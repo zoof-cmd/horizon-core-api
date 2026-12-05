@@ -1,0 +1,16 @@
+id = "hca_consumer"
+name = "Horizon Core API test consumer"
+version = "0.1.0"
+description = "Proves a mod can use Horizon Core API: listens to the same moments through the Fabric and the NeoForge layer and reports both."
+authors = ["zoof-cmd"]
+license = "LGPL-3.0-or-later"
+api = "0.2"
+side = "both"
+
+[native]
+game = "26.3"
+horizon = "c5a34fdce3a98df3532c821c7923afac16ecb190"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[dependencies]
+horizon_core_api = "^0.1"

@@ -1,0 +1,75 @@
+//! Horizon Core API's test consumer: the same moments heard through both layers, reported in chat.
+//!
+//! Every server and client tick is counted once through the Fabric layer and once through the NeoForge
+//! layer. When a player joins (heard through both layers too), the next server tick broadcasts the
+//! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
+
+use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
+use horizon_core_api::forge::NeoForge;
+use horizon_core_api::forge::event::entity::player::PlayerEvent;
+use horizon_core_api::forge::event::tick::{ClientTickEvent, ServerTickEvent};
+use mod_api::{Hooks, Registrar, RegistrationContext, ServerHost, Text};
+use std::sync::Once;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+
+static FABRIC_SERVER: AtomicU64 = AtomicU64::new(0);
+static FORGE_SERVER: AtomicU64 = AtomicU64::new(0);
+static FABRIC_CLIENT: AtomicU64 = AtomicU64::new(0);
+static FORGE_CLIENT: AtomicU64 = AtomicU64::new(0);
+static FABRIC_JOINS: AtomicU64 = AtomicU64::new(0);
+static FORGE_JOINS: AtomicU64 = AtomicU64::new(0);
+static REPORT: AtomicBool = AtomicBool::new(false);
+
+fn report(host: &mut dyn ServerHost) {
+    let line = format!(
+        "hca_consumer: server ticks fabric={} forge={}; client ticks fabric={} forge={}; joins fabric={} forge={}",
+        FABRIC_SERVER.load(Relaxed),
+        FORGE_SERVER.load(Relaxed),
+        FABRIC_CLIENT.load(Relaxed),
+        FORGE_CLIENT.load(Relaxed),
+        FABRIC_JOINS.load(Relaxed),
+        FORGE_JOINS.load(Relaxed),
+    );
+    let _ = host.messages().broadcast(Text::literal(line));
+}
+
+fn listen() {
+    // Fabric layer.
+    ServerTickEvents::END_SERVER_TICK.register(|_| {
+        FABRIC_SERVER.fetch_add(1, Relaxed);
+    });
+    ClientTickEvents::END_CLIENT_TICK.register(|_| {
+        FABRIC_CLIENT.fetch_add(1, Relaxed);
+    });
+    ServerPlayConnectionEvents::JOIN.register(|_, _, _| {
+        FABRIC_JOINS.fetch_add(1, Relaxed);
+        REPORT.store(true, Relaxed);
+    });
+
+    // NeoForge layer.
+    // The library runs the Fabric listeners first, so by now both counts include this tick.
+    NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
+        let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
+        if REPORT.swap(false, Relaxed) || n % 600 == 0 {
+            report(&mut *e.host);
+        }
+    });
+    NeoForge::EVENT_BUS.add_listener::<ClientTickEvent::Post>(|_| {
+        FORGE_CLIENT.fetch_add(1, Relaxed);
+    });
+    NeoForge::EVENT_BUS.add_listener::<PlayerEvent::PlayerLoggedInEvent>(|_| {
+        FORGE_JOINS.fetch_add(1, Relaxed);
+    });
+}
+
+#[derive(Default)]
+struct Consumer;
+
+#[mod_api::horizon_mod]
+impl Hooks for Consumer {
+    fn register(&self, _r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        // Registration may run more than once (each side, each world); listeners are added once.
+        static LISTEN: Once = Once::new();
+        LISTEN.call_once(listen);
+    }
+}

@@ -1,0 +1,56 @@
+# Horizon Core API
+
+A Fabric-API- and NeoForge-shaped library for [Horizon](https://github.com/zoof-cmd/horizon) native mods.
+It is a mod of its own: install it beside the mods that need it. Built against the `zoof-cmd/horizon` fork.
+
+```toml
+# your mod's horizon-mod.toml
+[dependencies]
+horizon_core_api = "^0.1"
+```
+
+```rust
+// Fabric names
+use horizon_core_api::fabric::ServerTickEvents;
+ServerTickEvents::END_SERVER_TICK.register(|server| { /* every server tick */ });
+
+// NeoForge names
+use horizon_core_api::forge::{NeoForge, event::tick::ServerTickEvent};
+NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.world_running */ });
+```
+
+Register listeners once, from your mod's `register` hook (see `examples/consumer`).
+
+## What exists (0.1.0)
+
+| Fabric | NeoForge | Horizon hook |
+|---|---|---|
+| `ServerTickEvents::START_SERVER_TICK` / `END_SERVER_TICK` | `ServerTickEvent::Pre` / `Post` | `server_tick` |
+| `ClientTickEvents::START_CLIENT_TICK` / `END_CLIENT_TICK` | `ClientTickEvent::Pre` / `Post` | `client_tick_pre` / `client_tick_post` |
+| `ServerPlayConnectionEvents::JOIN` / `DISCONNECT` | `PlayerEvent::PlayerLoggedInEvent` / `PlayerLoggedOutEvent` | `player_logged_in` / `player_logged_out` |
+
+Status of the whole API: **builds** (CI), not yet verified in game.
+What a call does less than its namesake is listed in the support matrix, `mod/src/pure/support.rs`.
+
+## Rules
+
+- Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
+  library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
+  `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.
+- The API is always the full call. Where Horizon cannot do it yet, the call exists, does what its support
+  row says, and gets completed in the library only, without changes to the mods that use it.
+- `mod/src/pure/` is game-free and tested with `cargo test --manifest-path pure-tests/Cargo.toml`.
+- The API grows from real needs: before porting a mod, map its hooks to library calls.
+
+## Layout
+
+- `mod/`: the library (`fabric/`, `forge/`, `pure/`).
+- `examples/consumer/`: a test mod that uses both layers and reports the counts in chat.
+- `pure-tests/`: tests of the core.
+- `.github/workflows/build.yml`: builds the library and the consumer against the newest fork nightly
+  (also weekly, to see drift early) and publishes the library's `.hmod` on a `v*` tag.
+
+## Licence
+
+LGPL-3.0-or-later (`LICENSE`, with the GPL-3.0 text it extends in `COPYING`). A mod that uses the
+library may have any licence; changes to the library itself stay open.

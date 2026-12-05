@@ -1,0 +1,14 @@
+[package]
+name = "horizon-core-api-pure"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+publish = false
+
+# The library's game-free core, compiled without the game so `cargo test` runs in seconds.
+[lib]
+path = "../mod/src/pure/mod.rs"
+
+[[test]]
+name = "pure"
+path = "tests.rs"

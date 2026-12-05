@@ -1,0 +1,16 @@
+id = "horizon_core_api"
+name = "Horizon Core API"
+version = "0.1.0"
+description = "A Fabric-API- and NeoForge-shaped library for Horizon native mods. Install it beside the mods that need it."
+authors = ["zoof-cmd"]
+license = "LGPL-3.0-or-later"
+homepage = "https://github.com/zoof-cmd/horizon-core-api"
+issues = "https://github.com/zoof-cmd/horizon-core-api/issues"
+api = "0.2"
+side = "both"
+
+[native]
+game = "26.3"
+# The zoof-cmd/horizon nightly CI builds against; CI rewrites this line to the release it checks.
+horizon = "c5a34fdce3a98df3532c821c7923afac16ecb190"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

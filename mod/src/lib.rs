@@ -1,0 +1,76 @@
+//! Horizon Core API: a Fabric-API- and NeoForge-shaped library for Horizon native mods.
+//!
+//! A mod declares `horizon_core_api = "^0.1"` under `[dependencies]` in its `horizon-mod.toml` and calls
+//! either layer:
+//!
+//! - [`fabric`]: Fabric API's names (`ServerTickEvents::END_SERVER_TICK.register(..)`);
+//! - [`forge`]: NeoForge's names (`NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(..)`).
+//!
+//! Both sit on one game-free core ([`pure`]). Only this library hooks into the game: a mod that uses it
+//! needs no hooks or mixins of its own for what the library offers. What a call does not do yet is
+//! listed in [`pure::support::SUPPORT`].
+
+pub mod fabric;
+pub mod forge;
+pub mod pure;
+
+pub use pure::support::{SUPPORT, Support, SupportEntry, support_of};
+
+use forge::event::entity::player::{PlayerArgs, PlayerEvent};
+use forge::event::tick::{ClientTickArgs, ClientTickEvent, ServerTickArgs, ServerTickEvent};
+use forge::{BusEvent, NeoForge};
+use mod_api::{
+    ClientHost, ClientTickPostEvent, ClientTickPreEvent, Hooks, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    ServerHost, ServerTickPhase,
+};
+
+/// This library's mod id.
+pub const MOD_ID: &str = "horizon_core_api";
+
+/// Posts `E` on the game bus only when something listens, so an unused event costs one lookup.
+fn post<'a, E: BusEvent>(mut args: E::Args<'a>) {
+    if NeoForge::EVENT_BUS.has_listener::<E>() {
+        NeoForge::EVENT_BUS.post::<E>(&mut args);
+    }
+}
+
+#[derive(Default)]
+struct HorizonCoreApi;
+
+#[mod_api::horizon_mod]
+impl Hooks for HorizonCoreApi {
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerTickEvent<'_>) {
+        #[allow(unreachable_patterns)]
+        match event.phase {
+            ServerTickPhase::ServerTickStart { world_running } => {
+                fabric::ServerTickEvents::START_SERVER_TICK.invoke(&mut *host);
+                post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
+            }
+            ServerTickPhase::ServerTickEnd { world_running } => {
+                fabric::ServerTickEvents::END_SERVER_TICK.invoke(&mut *host);
+                post::<ServerTickEvent::Post>(ServerTickArgs { host, world_running });
+            }
+            _ => {}
+        }
+    }
+
+    fn client_tick_pre(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent) {
+        fabric::ClientTickEvents::START_CLIENT_TICK.invoke(&mut *host);
+        post::<ClientTickEvent::Pre>(ClientTickArgs { host });
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        fabric::ClientTickEvents::END_CLIENT_TICK.invoke(&mut *host);
+        post::<ClientTickEvent::Post>(ClientTickArgs { host });
+    }
+
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        fabric::ServerPlayConnectionEvents::JOIN.invoke(&mut *host, event.player, event.name);
+        post::<PlayerEvent::PlayerLoggedInEvent>(PlayerArgs { host, player: event.player, name: event.name });
+    }
+
+    fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        fabric::ServerPlayConnectionEvents::DISCONNECT.invoke(&mut *host, event.player, event.name);
+        post::<PlayerEvent::PlayerLoggedOutEvent>(PlayerArgs { host, player: event.player, name: event.name });
+    }
+}
