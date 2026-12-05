@@ -29,10 +29,11 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 | `ClientTickEvents::START_CLIENT_TICK` / `END_CLIENT_TICK` | `ClientTickEvent::Pre` / `Post` | `client_tick_pre` / `client_tick_post` |
 | `ServerPlayConnectionEvents::JOIN` / `DISCONNECT` | `PlayerEvent::PlayerLoggedInEvent` / `PlayerLoggedOutEvent` | `player_logged_in` / `player_logged_out` |
 
-Status: every row above is **game-verified** on `nightly-2026-12-03-7c2220d` (2026-12-05): `tools/game-test.sh`
-runs the test consumer offscreen in a throwaway game home; its report showed equal Fabric and NeoForge counts
-(600 server ticks, 612 client ticks, one join). Disconnect and the `Pre`/`START` events are wired the same way
-but not asserted by the test yet.
+Status on `nightly-2026-12-03-7c2220d` (2026-12-05), checked by `tools/game-test.sh` (the test consumer, offscreen,
+in a throwaway game home):
+- **game-verified**: `END_SERVER_TICK`/`ServerTickEvent::Post`, `END_CLIENT_TICK`/`ClientTickEvent::Post`, `JOIN`/`PlayerLoggedInEvent`
+  (equal Fabric and NeoForge counts: 600 server ticks, 612 client ticks, one join);
+- **builds**: the `START`/`Pre` and `DISCONNECT`/`PlayerLoggedOutEvent` rows (wired the same way, not asserted yet).
 What a call does less than its namesake is listed in the support matrix, `mod/src/pure/support.rs`.
 
 ## Rules
