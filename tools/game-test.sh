@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# In-game check of the library with the test consumer, isolated from the player's own game:
+# a throwaway game home, its own control socket, offscreen (no window shown, the pointer is never taken).
+#
+# Usage: tools/game-test.sh [VERSION]   (VERSION: an installed launcher build, e.g. nightly-2026-12-03-7c2220d)
+# Needs: the launcher's build, resources, SDK and source of VERSION (read only), nix-shell (NixOS), a Wayland
+# session (winit needs a display even offscreen). Passes when the consumer's chat report shows equal
+# Fabric and NeoForge counts and one join.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+launcher="${HORIZON_LAUNCHER_DATA:-$HOME/.local/share/ElyHorizon/horizon}"
+version="${1:-$(ls "$launcher/sdk" | sort | tail -1)}"
+commit="$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$launcher/sdk/$version/horizon-prebuilt.json")"
+t="${HCA_TEST_DIR:-/tmp/hca-test}"
+mixins_sha=4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81
+
+rm -rf "$t"
+mkdir -p "$t/home/horizon-native-mods" "$t/work" "$t/pkg"
+for p in mod:horizon_core_api examples/consumer:hca_consumer; do
+    dir="${p%%:*}" id="${p##*:}"
+    cp -r "$root/$dir" "$t/pkg/$id"
+    sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
+    (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
+done
+printf 'mod.horizon_core_api:true\nmod.hca_consumer:true\n' > "$t/home/horizon-mods.txt"
+
+curl -fsSL --retry 3 -o "$t/mixins.tar.gz" https://horizon-mirror.nikitagrimm.de/Horizon-Mixins-Linux-x64.tar.gz
+echo "$mixins_sha  $t/mixins.tar.gz" | sha256sum -c -
+nix shell nixpkgs#gnutar nixpkgs#gzip -c tar -xzf "$t/mixins.tar.gz" -C "$t/work"
+
+b="$launcher/builds/$version"
+nix-shell -p gcc pkg-config alsa-lib udev --run "'$b/horizon-native-build' --build '$b' \
+    --resources '$launcher/resources/$version' --sdk '$launcher/sdk/$version' \
+    --source '$launcher/source/$version.tar.gz' --home '$t/home' --work '$t/work'" > "$t/build.jsonl"
+built="$(tail -1 "$t/build.jsonl" | sed -n 's/.*"built" *: *"\([^"]*\)".*/\1/p')"
+test -n "$built" || { tail -3 "$t/build.jsonl"; exit 1; }
+
+export HORIZON_HOME="$t/home" HORIZON_CONTROL="$t/ctl.sock"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+ctl="$built/horizon-ctl"
+cd "$t"
+"$ctl" launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause \
+    --resources "$launcher/resources/$version" > "$t/launch.json"
+trap '"$ctl" quit >/dev/null 2>&1 || true' EXIT
+sleep 35   # past the 600th server tick, the consumer's second report
+"$ctl" screenshot "$t/shot.png" >/dev/null
+report="$("$ctl" messages 20 | grep -o 'hca_consumer: server ticks fabric=600[^"]*' | head -1)"
+echo "${report:-no 600-tick report}"
+[[ "$report" =~ fabric=([0-9]+)\ forge=([0-9]+)\;\ client\ ticks\ fabric=([0-9]+)\ forge=([0-9]+)\;\ joins\ fabric=1\ forge=1 ]] \
+    && [[ "${BASH_REMATCH[1]}" == "${BASH_REMATCH[2]}" && "${BASH_REMATCH[3]}" == "${BASH_REMATCH[4]}" ]] \
+    && echo "PASS ($version, screenshot $t/shot.png)" || { echo FAIL; exit 1; }
