@@ -6,7 +6,7 @@ authors = ["zoof-cmd"]
 license = "LGPL-3.0-or-later"
 api = "0.2"
 side = "both"
-capabilities = []
+capabilities = ["registries"]
 
 [native]
 game = "26.3"

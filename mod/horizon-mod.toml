@@ -8,7 +8,7 @@ homepage = "https://github.com/zoof-cmd/horizon-core-api"
 issues = "https://github.com/zoof-cmd/horizon-core-api/issues"
 api = "0.2"
 side = "both"
-capabilities = []
+capabilities = ["registries"]
 
 [native]
 game = "26.3"
