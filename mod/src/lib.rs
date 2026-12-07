@@ -39,6 +39,36 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn server_starting(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartingEvent) {
+        fabric::ServerLifecycleEvents::SERVER_STARTING.invoke(&mut *host);
+        post::<forge::event::server::ServerStartingEvent>(host);
+    }
+
+    fn server_started(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartedEvent) {
+        fabric::ServerLifecycleEvents::SERVER_STARTED.invoke(&mut *host);
+        post::<forge::event::server::ServerStartedEvent>(host);
+    }
+
+    fn server_stopping(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
+        fabric::ServerLifecycleEvents::SERVER_STOPPING.invoke(&mut *host);
+        post::<forge::event::server::ServerStoppingEvent>(host);
+    }
+
+    fn server_stopped(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        fabric::ServerLifecycleEvents::SERVER_STOPPED.invoke(&mut *host);
+        post::<forge::event::server::ServerStoppedEvent>(host);
+    }
+
+    fn level_save(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelSaveEvent<'_>) {
+        use forge::event::level::{LevelEvent, SaveArgs};
+        post::<LevelEvent::Save>(SaveArgs { host, dimension: event.dimension });
+    }
+
+    fn living_damage_post(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingDamagePostEvent<'_>) {
+        use forge::event::entity::living::{DamageArgs, LivingDamageEvent};
+        post::<LivingDamageEvent::Post>(DamageArgs { level, entity: event.entity, kind: event.kind, source: event.source, container: event.container });
+    }
+
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerTickEvent<'_>) {
         #[allow(unreachable_patterns)]
         match event.phase {

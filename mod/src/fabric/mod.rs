@@ -9,5 +9,5 @@ mod lifecycle;
 mod networking;
 
 pub use crate::pure::event::Event;
-pub use lifecycle::{ClientTickEvents, ServerTickEvents};
+pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;

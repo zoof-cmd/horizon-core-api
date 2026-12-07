@@ -59,3 +59,18 @@ impl ClientTickEvents {
     /// At the end of the client tick (Horizon's `client_tick_post`).
     pub const END_CLIENT_TICK: &'static Event<ClientTickCallback> = &END_CLIENT_TICK;
 }
+
+/// Lifecycle of an integrated or dedicated server.
+pub struct ServerLifecycleEvents;
+
+static SERVER_STARTING: Event<ServerTickCallback> = Event::new();
+static SERVER_STARTED: Event<ServerTickCallback> = Event::new();
+static SERVER_STOPPING: Event<ServerTickCallback> = Event::new();
+static SERVER_STOPPED: Event<ServerTickCallback> = Event::new();
+
+impl ServerLifecycleEvents {
+    pub const SERVER_STARTING: &'static Event<ServerTickCallback> = &SERVER_STARTING;
+    pub const SERVER_STARTED: &'static Event<ServerTickCallback> = &SERVER_STARTED;
+    pub const SERVER_STOPPING: &'static Event<ServerTickCallback> = &SERVER_STOPPING;
+    pub const SERVER_STOPPED: &'static Event<ServerTickCallback> = &SERVER_STOPPED;
+}

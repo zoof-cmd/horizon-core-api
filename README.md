@@ -58,3 +58,21 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 LGPL-3.0-or-later (`LICENSE`, with the GPL-3.0 text it extends in `COPYING`). A mod that uses the
 library may have any licence; changes to the library itself stay open.
+
+### Server, worlds and combat
+
+`fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
+and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
+Starting is before play; started requires a successful world open. Stopped can also follow failed startup.
+Both integrated and dedicated servers are supported. Fabric listeners run first.
+
+```rust
+use horizon_core_api::forge::{NeoForge, event::{level::LevelEvent, entity::living::LivingDamageEvent}};
+NeoForge::EVENT_BUS.add_listener::<LevelEvent::Save>(|e| println!("saved {}", e.dimension));
+NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Post>(|e| {
+    println!("{} lost {} health", e.kind, e.container.health_damage());
+});
+```
+
+Save fires per dimension. Post observes final damage, including zero, and cannot cancel the hit.
+In Horizon it precedes death processing. Its level host is narrower than a world-write host.

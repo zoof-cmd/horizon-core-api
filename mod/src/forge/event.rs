@@ -63,6 +63,22 @@ pub mod tick {
 pub mod entity {
     //! `event.entity`.
 
+    pub mod living {
+        /// Final server-side hit, including hits fully absorbed. The damage cannot be changed here.
+        pub struct DamageArgs<'a> {
+            pub entity: i32,
+            pub kind: &'a str,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub container: &'a mod_api::DamageContainer,
+            pub level: &'a mut dyn mod_api::LevelRandomHost,
+        }
+        #[allow(non_snake_case)]
+        pub mod LivingDamageEvent {
+            pub struct Post;
+            impl crate::forge::BusEvent for Post { type Args<'a> = super::DamageArgs<'a>; }
+        }
+    }
+
     /// `event.entity.player`.
     pub mod player {
         use mod_api::ServerHost;
@@ -95,5 +111,33 @@ pub mod entity {
                 type Args<'a> = PlayerArgs<'a>;
             }
         }
+    }
+}
+
+/// Server lifecycle notifications.
+pub mod server {
+    use crate::forge::BusEvent;
+    use mod_api::ServerHost;
+    pub struct ServerStartingEvent;
+    impl BusEvent for ServerStartingEvent { type Args<'a> = &'a mut dyn ServerHost; }
+    pub struct ServerStartedEvent;
+    impl BusEvent for ServerStartedEvent { type Args<'a> = &'a mut dyn ServerHost; }
+    pub struct ServerStoppingEvent;
+    impl BusEvent for ServerStoppingEvent { type Args<'a> = &'a mut dyn ServerHost; }
+    pub struct ServerStoppedEvent;
+    impl BusEvent for ServerStoppedEvent { type Args<'a> = &'a mut dyn ServerHost; }
+}
+
+/// Level save notifications, once per saved dimension.
+pub mod level {
+    use mod_api::ServerHost;
+    pub struct SaveArgs<'a> {
+        pub host: &'a mut dyn ServerHost,
+        pub dimension: &'a str,
+    }
+    #[allow(non_snake_case)]
+    pub mod LevelEvent {
+        pub struct Save;
+        impl crate::forge::BusEvent for Save { type Args<'a> = super::SaveArgs<'a>; }
     }
 }
