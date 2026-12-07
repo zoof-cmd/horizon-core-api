@@ -108,3 +108,15 @@ fn handled_interaction_skips_later_listeners() {
     assert!(event.any_listener(|f| f(&mut seen)));
     assert_eq!(seen, [1, 2]);
 }
+
+#[test]
+fn failed_reload_preserves_last_valid_catalog() {
+    use horizon_core_api_pure::catalog::Catalog;
+    let data = Catalog::new(vec!["old"]);
+    let reading = data.snapshot();
+    assert_eq!(data.reload(|| Err("unknown slot")), Err("unknown slot"));
+    assert!(Arc::ptr_eq(&reading, &data.snapshot()));
+    data.reload(|| Ok::<_, ()>(vec!["new"])).unwrap();
+    assert_eq!(&*reading, &["old"]);
+    assert_eq!(&*data.snapshot(), &["new"]);
+}
