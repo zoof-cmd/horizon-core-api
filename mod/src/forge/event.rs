@@ -93,6 +93,21 @@ pub mod entity {
     pub mod player {
         use mod_api::ServerHost;
 
+        /// An attack that reached the server; the acting player is available from the host.
+        pub struct AttackArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub dimension: &'a str,
+            pub entity: i32,
+            pub kind: &'a str,
+            pub pos: [f64; 3],
+            pub cancelled: bool,
+        }
+        pub struct AttackEntityEvent;
+        impl crate::forge::BusEvent for AttackEntityEvent {
+            type Args<'a> = AttackArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+
         /// What a login or logout listener gets.
         pub struct PlayerArgs<'a> {
             /// The server.

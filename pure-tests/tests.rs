@@ -120,3 +120,22 @@ fn failed_reload_preserves_last_valid_catalog() {
     assert_eq!(&*reading, &["old"]);
     assert_eq!(&*data.snapshot(), &["new"]);
 }
+
+#[test]
+fn cancelled_attack_can_be_observed_and_restored_in_priority_order() {
+    struct Attack;
+    impl BusEvent for Attack {
+        type Args<'a> = (bool, Vec<u8>);
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.0 }
+    }
+    let bus = EventBus::new();
+    bus.add_listener_with_priority::<Attack>(EventPriority::Highest, |a| a.0 = true);
+    bus.add_listener_with_priority::<Attack>(EventPriority::High, |_| panic!("cancelled"));
+    bus.add_listener_receiving_cancelled::<Attack>(EventPriority::Normal, |a| {
+        assert!(a.0); a.1.push(1); a.0 = false;
+    });
+    bus.add_listener_with_priority::<Attack>(EventPriority::Low, |a| a.1.push(2));
+    let mut hit = (false, vec![]);
+    bus.post::<Attack>(&mut hit);
+    assert_eq!(hit, (false, vec![1, 2]));
+}

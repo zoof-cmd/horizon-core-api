@@ -48,9 +48,9 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "forge::EventBus::post (cancellation)",
-        support: Support::Stub,
-        behaviour: "No ICancellableEvent: every listener runs; receiveCanceled is not offered.",
-        unblocked_by: "Nothing in Horizon: add a cancel flag to pure::bus with the first cancellable event.",
+        support: Support::Partial,
+        behaviour: "AttackEntityEvent supports cancellation and receiving cancelled posts within this library. Other interaction hooks currently use interaction callbacks.",
+        unblocked_by: "Expose the remaining cancellable SDK events as typed bus events.",
     },
     SupportEntry {
         api: "forge::EventBus::register(object)",

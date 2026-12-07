@@ -57,11 +57,15 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
-        if interaction::ATTACK_ENTITY.any_listener(|listener| matches!(listener(&mut *host, event), mod_api::Flow::Cancel) || event.cancelled) {
-            mod_api::Flow::Cancel
-        } else {
-            mod_api::Flow::Continue
+        use forge::event::entity::player::{AttackArgs, AttackEntityEvent};
+        let mut cancelled = interaction::ATTACK_ENTITY.any_listener(|listener| matches!(listener(&mut *host, event), mod_api::Flow::Cancel) || event.cancelled);
+        if NeoForge::EVENT_BUS.has_listener::<AttackEntityEvent>() {
+            let mut args = AttackArgs { host, dimension: event.dimension, entity: event.entity, kind: event.kind, pos: event.pos, cancelled };
+            NeoForge::EVENT_BUS.post::<AttackEntityEvent>(&mut args);
+            cancelled = args.cancelled;
         }
+        event.cancelled = cancelled;
+        if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn server_starting(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartingEvent) {

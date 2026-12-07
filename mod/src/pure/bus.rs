@@ -22,6 +22,8 @@ pub enum EventPriority {
 pub trait BusEvent: 'static {
     /// What a listener is given; it may borrow the game while the event is posted.
     type Args<'a>;
+    /// Ordinary listeners skip cancelled events. Non-cancellable events keep this default.
+    fn is_cancelled(_: &Self::Args<'_>) -> bool { false }
 }
 
 /// A listener of `E`.
@@ -66,6 +68,19 @@ impl EventBus {
 
     /// Adds an already shared listener.
     pub fn add_arc<E: BusEvent>(&self, priority: EventPriority, listener: Arc<Listener<E>>) {
+        self.insert::<E>(priority, Arc::new(move |args| {
+            if !E::is_cancelled(args) { listener(args); }
+        }));
+    }
+
+    /// Receive all posts, even if a higher-priority listener already cancelled this event.
+    pub fn add_listener_receiving_cancelled<E: BusEvent>(
+        &self, priority: EventPriority, listener: impl for<'a> Fn(&mut E::Args<'a>) + Send + Sync + 'static,
+    ) {
+        self.insert::<E>(priority, Arc::new(listener));
+    }
+
+    fn insert<E: BusEvent>(&self, priority: EventPriority, listener: Arc<Listener<E>>) {
         let mut by_type = self.lock();
         let id = TypeId::of::<E>();
         let slot = match by_type.iter().position(|(t, _)| *t == id) {

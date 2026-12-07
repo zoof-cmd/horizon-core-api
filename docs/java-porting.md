@@ -10,3 +10,15 @@
 Example: Artifacts' `attribute/invincibilityticks/LivingEntityMixin.java` adjusts the cooldown immediately after `damageCooldownTime` is set, on two Java paths. Horizon exposes the server hit's damage container before absorption, including the post-attack cooldown. A Rust listener can modify this value. Client feedback and repeat-hit timing require separate tests before claiming parity with that Artifacts feature.
 
 The example consumer and `tools/game-test.sh` exercise a narrower contract: cap damage only to pigs; ordinary damage to cows is unchanged.
+
+For NeoForge-style attack listeners use `forge::event::entity::player::AttackEntityEvent`.
+Ordinary listeners skip a cancelled attack. `add_listener_receiving_cancelled` opts in at a
+specified priority; clearing `args.cancelled` lets subsequent ordinary listeners run. This
+applies within the library, after its interaction callbacks. By contrast, Mixin `cancel()`
+at a cancellable injection returns from the target method at that point: earlier side effects
+are not undone. A RETURN injection can replace an already computed value.
+
+Further reading: [Fabric callbacks](https://docs.fabricmc.net/develop/events),
+[Forge events](https://docs.minecraftforge.net/en/latest/concepts/events/),
+[NeoForge events](https://docs.neoforged.net/docs/concepts/events/), and
+[Mixin callback injectors](https://github.com/SpongePowered/Mixin/wiki/Advanced-Mixin-Usage---Callback-Injectors).
