@@ -12,6 +12,10 @@
 
 pub mod interaction;
 pub mod client;
+pub mod network;
+pub mod resources;
+pub mod attachments;
+pub mod transfer;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -55,6 +59,10 @@ impl Hooks for HorizonCoreApi {
         } else {
             mod_api::Flow::Continue
         }
+    }
+
+    fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
+        for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
