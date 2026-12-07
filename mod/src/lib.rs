@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod client;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -54,6 +55,22 @@ impl Hooks for HorizonCoreApi {
         } else {
             mod_api::Flow::Continue
         }
+    }
+
+    fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
+        for callback in client::ITEM_TOOLTIP.listeners() { callback(host, event); }
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
+        for callback in client::SCREEN_RENDER_POST.listeners() { callback(host, event); }
+    }
+
+    fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {
+        for callback in client::GUI_LAYER_DRAW.listeners() { callback(host, event); }
+    }
+
+    fn register_gui_layers(&self, host: &mod_api::RegistrationContext, event: &mut mod_api::RegisterGuiLayersEvent<'_>) {
+        for callback in client::REGISTER_GUI_LAYERS.listeners() { callback(host, event); }
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
