@@ -12,6 +12,8 @@
 
 pub mod interaction;
 pub mod client;
+pub mod curios;
+pub mod geckolib;
 pub mod network;
 pub mod resources;
 pub mod attachments;
@@ -63,6 +65,13 @@ impl Hooks for HorizonCoreApi {
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
+    }
+
+    fn mod_slot_will_change(&self, host: &dyn mod_api::Host, event: &mut mod_api::ModSlotWillChangeEvent<'_>) -> mod_api::Flow {
+        if curios::RULES.any_listener(|rule| !rule(host, event)) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn mod_slot_changed(&self, host: &dyn mod_api::Host, event: &mut mod_api::ModSlotChangedEvent<'_>) {
+        for listener in curios::CHANGED.listeners() { listener(host, event); }
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
