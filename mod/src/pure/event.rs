@@ -33,6 +33,11 @@ impl<L: ?Sized> Event<L> {
         self.lock().clone()
     }
 
+    /// Calls a snapshot in registration order until one listener handles the action.
+    pub fn any_listener(&self, mut handled: impl FnMut(&L) -> bool) -> bool {
+        self.listeners().iter().any(|listener| handled(listener))
+    }
+
     /// Whether nothing listens: callers can skip building the callback's arguments.
     pub fn is_empty(&self) -> bool {
         self.lock().is_empty()

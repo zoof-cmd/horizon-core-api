@@ -10,6 +10,7 @@
 //! needs no hooks or mixins of its own for what the library offers. What a call does not do yet is
 //! listed in [`pure::support::SUPPORT`].
 
+pub mod interaction;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -39,6 +40,30 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
+        if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
+            mod_api::Flow::Cancel
+        } else {
+            mod_api::Flow::Continue
+        }
+    }
+
+    fn right_click_block(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
+        if interaction::RIGHT_CLICK_BLOCK.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
+            mod_api::Flow::Cancel
+        } else {
+            mod_api::Flow::Continue
+        }
+    }
+
+    fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
+        if interaction::ATTACK_ENTITY.any_listener(|listener| matches!(listener(&mut *host, event), mod_api::Flow::Cancel) || event.cancelled) {
+            mod_api::Flow::Cancel
+        } else {
+            mod_api::Flow::Continue
+        }
+    }
+
     fn server_starting(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartingEvent) {
         fabric::ServerLifecycleEvents::SERVER_STARTING.invoke(&mut *host);
         post::<forge::event::server::ServerStartingEvent>(host);

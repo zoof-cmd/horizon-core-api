@@ -95,3 +95,16 @@ fn support_rows_are_unique_and_filled() {
         assert!(SUPPORT[..i].iter().all(|r| r.api != row.api), "duplicate row {}", row.api);
     }
 }
+
+#[test]
+fn handled_interaction_skips_later_listeners() {
+    type Check = dyn Fn(&mut Vec<u8>) -> bool + Send + Sync;
+    let event: Event<Check> = Event::new();
+    let mut seen = Vec::new();
+    assert!(!event.any_listener(|f| f(&mut seen)));
+    for (id, handles) in [(1, false), (2, true), (3, false)] {
+        event.register_arc(Arc::new(move |out| { out.push(id); handles }));
+    }
+    assert!(event.any_listener(|f| f(&mut seen)));
+    assert_eq!(seen, [1, 2]);
+}

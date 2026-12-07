@@ -34,6 +34,10 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    // This example mod protects armor stands without cancelling attacks on other entities.
+    horizon_core_api::interaction::ATTACK_ENTITY.register(|_, event| {
+        if event.kind == "minecraft:armor_stand" { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    });
     // Fabric layer.
     ServerTickEvents::END_SERVER_TICK.register(|_| {
         FABRIC_SERVER.fetch_add(1, Relaxed);

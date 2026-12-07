@@ -76,3 +76,9 @@ NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Post>(|e| {
 
 Save fires per dimension. Post observes final damage, including zero, and cannot cancel the hit.
 In Horizon it precedes death processing. Its level host is narrower than a world-write host.
+
+### Cancellable interactions
+
+Register `interaction::RIGHT_CLICK_ITEM`, `RIGHT_CLICK_BLOCK` or `ATTACK_ENTITY` from the consumer's registration hook. The first listener to return `mod_api::Flow::Cancel` (or set `event.cancelled`) stops this callback list. Item and block use run on client and server; restrict authoritative side effects to the server. For block use, set `*event.cancellation_result = mod_api::InteractionResult::Fail` before cancelling to prevent fall-through. Attack is server-only. The example consumer protects armor stands.
+
+For a quick build check without downloading or linking the game, use `RUSTC=<SDK's exact rustc> tools/check-sdk.sh <installed SDK directory>`.
