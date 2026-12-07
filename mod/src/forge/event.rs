@@ -64,6 +64,14 @@ pub mod entity {
     //! `event.entity`.
 
     pub mod living {
+        /// After armor and magic, before absorption. Listeners may adjust new damage and cooldown.
+        pub struct DamagePreArgs<'a> {
+            pub entity: i32,
+            pub kind: &'a str,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub container: &'a mut mod_api::DamageContainer,
+            pub level: &'a mut dyn mod_api::LevelRandomHost,
+        }
         /// Final server-side hit, including hits fully absorbed. The damage cannot be changed here.
         pub struct DamageArgs<'a> {
             pub entity: i32,
@@ -74,6 +82,8 @@ pub mod entity {
         }
         #[allow(non_snake_case)]
         pub mod LivingDamageEvent {
+            pub struct Pre;
+            impl crate::forge::BusEvent for Pre { type Args<'a> = super::DamagePreArgs<'a>; }
             pub struct Post;
             impl crate::forge::BusEvent for Post { type Args<'a> = super::DamageArgs<'a>; }
         }

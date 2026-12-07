@@ -89,6 +89,11 @@ impl Hooks for HorizonCoreApi {
         post::<LevelEvent::Save>(SaveArgs { host, dimension: event.dimension });
     }
 
+    fn living_damage_pre(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingDamagePreEvent<'_>) {
+        use forge::event::entity::living::{DamagePreArgs, LivingDamageEvent};
+        post::<LivingDamageEvent::Pre>(DamagePreArgs { level, entity: event.entity, kind: event.kind, source: event.source, container: event.container });
+    }
+
     fn living_damage_post(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingDamagePostEvent<'_>) {
         use forge::event::entity::living::{DamageArgs, LivingDamageEvent};
         post::<LivingDamageEvent::Post>(DamageArgs { level, entity: event.entity, kind: event.kind, source: event.source, container: event.container });

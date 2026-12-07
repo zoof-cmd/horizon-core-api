@@ -43,6 +43,16 @@ cd "$t"
 "$ctl" launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause \
     --resources "$launcher/resources/$version" > "$t/launch.json"
 trap '"$ctl" quit >/dev/null 2>&1 || true' EXIT
+# Both mobs start with ten health. The consumer caps only the pig's damage.
+for row in 'pig 9' 'cow 6'; do
+    read -r mob remaining <<< "$row"
+    tag=hca_combat_$mob
+    "$ctl" command "summon minecraft:$mob ~ ~ ~2 {NoAI:1b,Tags:[\"$tag\"]}" >/dev/null
+    "$ctl" command "damage @e[tag=$tag,limit=1] 4 minecraft:generic" >/dev/null
+    "$ctl" command "data get entity @e[tag=$tag,limit=1] Health" | grep -F "data: $remaining.0f" >/dev/null || {
+        echo "FAIL: expected $mob health $remaining after 4 damage"; exit 1;
+    }
+done
 sleep 35   # past the 600th server tick, the consumer's second report
 "$ctl" screenshot "$t/shot.png" >/dev/null
 report="$("$ctl" messages 20 | grep -o 'hca_consumer: server ticks fabric=600[^"]*' | head -1)"

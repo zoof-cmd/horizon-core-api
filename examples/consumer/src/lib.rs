@@ -34,6 +34,13 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
+    use horizon_core_api::forge::event::entity::living::LivingDamageEvent;
+    NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Pre>(|e| {
+        if e.kind == "minecraft:pig" {
+            e.container.set_new_damage(e.container.new_damage().min(1.0));
+        }
+    });
     // This example mod protects armor stands without cancelling attacks on other entities.
     horizon_core_api::interaction::ATTACK_ENTITY.register(|_, event| {
         if event.kind == "minecraft:armor_stand" { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
