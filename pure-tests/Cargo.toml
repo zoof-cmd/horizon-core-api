@@ -12,3 +12,23 @@ path = "../mod/src/pure/mod.rs"
 [[test]]
 name = "pure"
 path = "tests.rs"
+
+[[test]]
+name = "bedrock_json"
+path = "bedrock_json.rs"
+
+[[test]]
+name = "bedrock_geo"
+path = "bedrock_geo.rs"
+
+[[test]]
+name = "bedrock_animation"
+path = "bedrock_animation.rs"
+
+[[test]]
+name = "bedrock_molang"
+path = "bedrock_molang.rs"
+
+[[test]]
+name = "bedrock_smoke"
+path = "bedrock_smoke.rs"
