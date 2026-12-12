@@ -14,6 +14,7 @@ pub mod interaction;
 pub mod client;
 pub mod curios;
 pub mod geckolib;
+pub mod bedrock;
 pub mod network;
 pub mod resources;
 pub mod attachments;

@@ -32,3 +32,7 @@ path = "bedrock_molang.rs"
 [[test]]
 name = "bedrock_smoke"
 path = "bedrock_smoke.rs"
+
+[[test]]
+name = "bedrock_bake"
+path = "bedrock_bake.rs"
