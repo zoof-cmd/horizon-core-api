@@ -4,6 +4,8 @@
 //! layer. When a player joins (heard through both layers too), the next server tick broadcasts the
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
+mod pig;
+
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
 use horizon_core_api::forge::event::entity::player::PlayerEvent;
@@ -78,6 +80,10 @@ struct Consumer;
 
 #[mod_api::horizon_mod]
 impl Hooks for Consumer {
+    fn register_entity_renderers(&self, _cx: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
+        event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
+    }
+
     fn register(&self, _r: &mut dyn Registrar, _cx: &RegistrationContext) {
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();
