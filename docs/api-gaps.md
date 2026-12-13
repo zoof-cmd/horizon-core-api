@@ -78,6 +78,43 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ## Recommended next ten tasks
 
+### Content registry follow-up (pinned SDK 83fb8bb)
+
+* `ItemGroupEvents.modifyEntriesEvent`: the SDK
+  `build_creative_mode_tab_contents` hook supplies only additions, not the
+  original entries. For Fabric insertion/removal and visibility parity, the
+  fork needs a mutable full tab-entry view during `CreativeModeTabs.buildAllTabContents`.
+  `FabricItemGroup.builder` and custom tab registration have not been mapped.
+* `LootTableEvents.MODIFY` / NeoForge `LootTableLoadEvent`: SDK
+  `loot_table_load` already exposes mutable JSON on server data load/reload.
+  A Core API adapter remains to be implemented. Fabric `REPLACE` and
+  `ALL_LOADED` need their distinct replacement and complete-registry phases
+  checked; do not infer them from a per-table callback. `IGlobalLootModifier`
+  needs a post-roll mutable generated-loot hook with loot context, not a
+  table-load callback.
+* NeoForge `DataMapType`: SDK `data_map_types` registers types and reads
+  `data/<namespace>/data_maps/<registry folder>/<name>.json` during server
+  reload; values are not client-synchronized. A Core API wrapper remains to
+  be implemented; use the SDK directly meanwhile.
+* `FuelRegistry`, `CompostingChanceRegistry`, `FlammableBlockRegistry`,
+  `StrippableBlockRegistry`, `TillableBlockRegistry` and
+  `OxidizableBlocksRegistry`: no adapter has been established. The SDK's
+  `compost_item` observes a successful insertion, not registration; likewise
+  `brewing_fuel` is not furnace fuel registration. Investigate applicable
+  data files or require mutable lookups at the corresponding furnace,
+  composter, fire, axe, hoe and oxidation decisions before claiming parity.
+* `TradeOfferHelper`, `VillagerTradesEvent` and `WandererTradesEvent` need
+  the offer-list construction phase, not the SDK's `player_trade` or
+  `trade_select` notifications. `BiomeModifications` / `BiomeModifier`
+  require a mutable biome generation/spawn-settings phase, not `biome_colors`.
+  The relevant construction phases need fork hooks if no data-driven route
+  exists.
+* `FabricDefaultAttributeRegistry` and NeoForge attribute creation/modification
+  need the entity type's default attribute construction phase; item attribute
+  tooltips and modifiers do not supply it. Generic `DeferredRegister` /
+  `Registry.register` cannot be backed by the pure catalog alone: each
+  registry needs an actual SDK registration method and its own phase.
+
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
 1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.

@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ItemGroupEvents::modify_entries_event", support: Support::Partial,
+        behaviour: "Client-side append-only additions; cannot inspect, remove or position relative to existing entries, control visibility or run for search/inventory tabs. Fabric listeners run in registration order.",
+        unblocked_by: "A creative tab build hook exposing the mutable complete entries and visibility/ordering controls.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

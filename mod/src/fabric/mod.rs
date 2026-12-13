@@ -36,3 +36,19 @@ pub struct DataComponentRegistry;
 impl DataComponentRegistry {
     pub const EVENT: &'static Event<crate::components::RegisterComponentTypes> = &crate::components::COMPONENT_TYPES;
 }
+
+/// Fabric-style per-tab callback; Horizon supports appending entries only.
+pub struct ItemGroupEvents;
+pub struct ModifyEntriesEvent { tab: String }
+impl ItemGroupEvents {
+    pub fn modify_entries_event(tab: impl Into<String>) -> ModifyEntriesEvent {
+        ModifyEntriesEvent { tab: tab.into() }
+    }
+}
+impl ModifyEntriesEvent {
+    pub fn register(self, listener: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) + Send + Sync + 'static) {
+        crate::client::CREATIVE_TAB_CONTENTS.register(move |host, event| {
+            if event.tab == self.tab { listener(host, event); }
+        });
+    }
+}

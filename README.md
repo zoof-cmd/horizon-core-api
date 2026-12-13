@@ -38,6 +38,12 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
+`fabric::ItemGroupEvents::modify_entries_event(tab)` uses the client-side
+`build_creative_mode_tab_contents` hook. It can append stacks only: it cannot
+inspect, remove or insert relative to existing entries, or choose search-only
+visibility. The engine omits empty and duplicate stacks. This adapter is not
+yet game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

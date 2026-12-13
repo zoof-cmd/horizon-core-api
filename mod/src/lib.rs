@@ -116,6 +116,10 @@ impl Hooks for HorizonCoreApi {
         for callback in client::ITEM_TOOLTIP.listeners() { callback(host, event); }
     }
 
+    fn build_creative_mode_tab_contents(&self, host: &dyn ClientHost, event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) {
+        for callback in client::CREATIVE_TAB_CONTENTS.listeners() { callback(host, event); }
+    }
+
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
         for callback in client::SCREEN_RENDER_POST.listeners() { callback(host, event); }
     }
