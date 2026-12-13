@@ -74,6 +74,15 @@ operations, not construction-time `GoalRegistrar` entries.
 to the engine. Goal contexts provide the ticking mob and a read-only world
 snapshot; other entities may lack equipment/effects. Build-only.
 
+`mob_ai::PathfinderMob` wraps an existing SDK `MobRef` with navigation, move,
+look, jump and target methods. Refusals are preserved (`is_done` returns
+`None` for an unavailable handle); normal AI can replace a path or movement
+wish on its next tick. Inside a goal use `GoalContext` operations instead of
+trying to access a mob temporarily held out for ticking.
+`TamableAnimal` exposes SDK tame state and owner UUID, but `set_tamed` only
+sets the bit: it is **not** Java `tame(player)` and does not set an owner or
+run advancements, attribute changes or particles.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

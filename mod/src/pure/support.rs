@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "mob_ai::TamableAnimal", support: Support::Partial,
+        behaviour: "Owner UUID and tame flag only. Setting tame does not assign the owner, update attributes, award advancement or emit particles; owner None also means unavailable or non-tamable.",
+        unblocked_by: "SDK taming operation with owner assignment and vanilla side effects.",
+    },
+    SupportEntry {
+        api: "mob_ai::{PathfinderMob,Navigation,MoveControl,LookControl,JumpControl}", support: Support::Partial,
+        behaviour: "Server-side SDK handles, not Java class instances. Unavailable/stale mobs are refused; navigation and control wishes may be replaced by the mob's own AI. Goal ticks use GoalContext rather than these live host calls.",
+        unblocked_by: "By design: SDK mob handles and their scoped tick context.",
+    },
+    SupportEntry {
         api: "mob_ai::{Goal,GoalRegistrar,VanillaGoals}", support: Support::Partial,
         behaviour: "SDK goals attach through the consumer's EntityPart at mob construction; built-in GoalSpec is added through an existing MobRef, not GoalRegistrar. GoalContext uses a snapshot for other entities and read-only host. The pure selector is a standalone model, not the game's selector.",
         unblocked_by: "SDK construction-time GoalSpec insertion and richer synchronous entity access where needed.",
