@@ -1,6 +1,9 @@
 //! Game-independent GeckoLib-style animation descriptions.
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Instant, Duration};
+use super::bedrock::animation::{EventCursor, KeyframeEvent, KeyframeEventKind, LoopMode};
 use super::bedrock::{animation::{Animation, AnimationFile, Bone}, molang::MolangContext};
 
 /// One stage in an animation sequence.
@@ -98,6 +101,11 @@ impl Playback {
     /// Advances by nonnegative real ticks. Clip lengths are supplied in ticks;
     /// unknown or invalid lengths leave the clock on that stage.
     pub fn advance(&mut self, delta: f32, length: impl Fn(&str) -> Option<f32>) -> Option<PlaybackFrame> {
+        self.advance_observed(delta, length, |_, _, _| {})
+    }
+    // Visit even clips passed entirely between two render samples.
+    fn advance_observed(&mut self, delta: f32, length: impl Fn(&str) -> Option<f32>,
+        mut visit: impl FnMut(&str, f32, bool)) -> Option<PlaybackFrame> {
         if !delta.is_finite() || delta < 0.0 { return None; }
         let mut remaining = delta * self.speed;
         if !remaining.is_finite() { return None; }
@@ -114,17 +122,21 @@ impl Playback {
             if looping {
                 let time = (f64::from(self.time) + f64::from(remaining)).min(f64::from(duration)) as f32;
                 self.time = if duration > 0.0 && time >= duration { 0.0 } else { time };
+                if let Some(name) = name { visit(name, time, duration > 0. && time >= duration); }
                 return name.map(|name| PlaybackFrame { name: name.into(), time_ticks: time });
             }
             if holding {
                 self.time = (self.time + remaining).min(duration);
+                if let Some(name) = name { visit(name, self.time, false); }
                 return name.map(|name| PlaybackFrame { name: name.into(), time_ticks: self.time });
             }
             let left = (duration - self.time).max(0.0);
             if remaining < left {
                 self.time += remaining;
+                if let Some(name) = name { visit(name, self.time, false); }
                 return name.map(|name| PlaybackFrame { name: name.into(), time_ticks: self.time });
             }
+            if let Some(name) = name { visit(name, duration, true); }
             remaining -= left;
             self.stage += 1;
             self.time = 0.0;
@@ -136,6 +148,7 @@ impl Playback {
 pub enum PlayState { Continue, Stop }
 
 /// Input to a controller predicate. Age includes the partial tick.
+#[derive(Clone)]
 pub struct AnimationState {
     pub entity_id: u32,
     pub age: f32,
@@ -195,6 +208,29 @@ fn resolve<'a>(file: &'a AnimationFile, name: &str) -> Option<&'a Animation> {
 }
 
 type Predicate = Box<dyn FnMut(&mut AnimationState) -> PlayState + Send>;
+type Handler = Box<dyn FnMut(u32, &KeyframeEvent) + Send>;
+#[derive(Default)]
+struct Handlers {
+    cursor: EventCursor,
+    sound: Option<Handler>,
+    particle: Option<Handler>,
+    instruction: Option<Handler>,
+}
+impl Handlers {
+    fn visit(&mut self, id: u32, clip: &Animation, ticks: f32, end: bool) {
+        // Playback already cuts the interval at each stage/loop boundary.
+        let time = if end { clip.animation_length } else { ticks / 20. };
+        for event in self.cursor.advance(clip, time, LoopMode::Once) {
+            let handler = match event.kind {
+                KeyframeEventKind::Sound { .. } => &mut self.sound,
+                KeyframeEventKind::Particle { .. } => &mut self.particle,
+                KeyframeEventKind::Instruction(_) => &mut self.instruction,
+            };
+            if let Some(handler) = handler { handler(id, &event); }
+        }
+        if end { self.cursor.reset(); }
+    }
+}
 /// Keep one controller per entity. K is only needed for the legacy SDK clip path.
 pub struct AnimationController<K = ()> {
     native: Option<(K, i32)>,
@@ -209,13 +245,14 @@ pub struct AnimationController<K = ()> {
     frame: Option<PlaybackFrame>,
     triggers: BTreeMap<String, RawAnimation>,
     triggered: bool,
+    handlers: Handlers,
 }
 impl<K> Default for AnimationController<K> {
     fn default() -> Self {
         Self { native: None, name: String::new(), predicate: Box::new(|_| PlayState::Continue),
             playback: Playback::default(), last_age: None, transition_length: 0, transition_left: 0.,
             source: Pose::new(), pose: Pose::new(), frame: None,
-            triggers: BTreeMap::new(), triggered: false }
+            triggers: BTreeMap::new(), triggered: false, handlers: Handlers::default() }
     }
 }
 impl<K: Eq> AnimationController<K> {
@@ -235,6 +272,7 @@ impl<K: Eq> AnimationController<K> {
     pub fn set_animation(&mut self, animation: RawAnimation) {
         if self.playback.animation == animation { return; }
         self.playback.set_animation(animation);
+        self.handlers.cursor.reset();
         self.frame = None;
         self.last_age = None;
         self.transition_left = self.transition_length as f32;
@@ -243,6 +281,15 @@ impl<K: Eq> AnimationController<K> {
     pub fn frame(&self) -> Option<&PlaybackFrame> { self.frame.as_ref() }
 }
 impl AnimationController {
+    pub fn set_sound_keyframe_handler(&mut self, handler: impl FnMut(u32, &KeyframeEvent) + Send + 'static) {
+        self.handlers.sound = Some(Box::new(handler));
+    }
+    pub fn set_particle_keyframe_handler(&mut self, handler: impl FnMut(u32, &KeyframeEvent) + Send + 'static) {
+        self.handlers.particle = Some(Box::new(handler));
+    }
+    pub fn set_custom_instruction_keyframe_handler(&mut self, handler: impl FnMut(u32, &KeyframeEvent) + Send + 'static) {
+        self.handlers.instruction = Some(Box::new(handler));
+    }
     pub fn triggerable_anim(mut self, name: impl Into<String>, animation: RawAnimation) -> Self {
         self.triggers.insert(name.into(), animation);
         self
@@ -267,9 +314,21 @@ impl AnimationController {
             else if let Some(animation) = state.request.take() { self.set_animation(animation); }
         }
         let delta = self.last_age.replace(state.age).map_or(0., |last| (state.age - last).max(0.));
+        // Extra render passes at the end of a loop must not consume the next start event.
+        if self.frame.is_some() && self.transition_left == 0. && (delta == 0. || self.playback.speed == 0.) {
+            return &self.pose;
+        }
         let blend = delta.min(self.transition_left);
         self.transition_left -= blend;
-        self.frame = self.playback.advance(delta - blend, |name| Some(resolve(file, name)?.animation_length * 20.));
+        self.frame = self.playback.advance_observed(delta - blend,
+            |name| Some(resolve(file, name)?.animation_length * 20.),
+            |name, time, end| {
+                if self.transition_left == 0. {
+                    if let Some(clip) = resolve(file, name) {
+                        self.handlers.visit(state.entity_id, clip, time, end);
+                    }
+                }
+            });
         if self.triggered && self.frame.is_none() &&
             !matches!(self.playback.animation.stages().get(self.playback.stage), Some(AnimationStage::Wait(_))) {
             self.stop();
@@ -293,6 +352,84 @@ impl AnimationController {
             }
         } else { self.source.clear(); }
         &self.pose
+    }
+}
+
+#[derive(Default)]
+pub struct AnimatableManager {
+    controllers: Vec<AnimationController>,
+}
+impl AnimatableManager {
+    pub fn add(&mut self, controller: AnimationController) {
+        if let Some(existing) = self.controller(&controller.name) { *existing = controller; }
+        else { self.controllers.push(controller); }
+    }
+    pub fn controller(&mut self, name: &str) -> Option<&mut AnimationController> {
+        self.controllers.iter_mut().find(|c| c.name == name)
+    }
+    pub fn trigger_anim(&mut self, controller: &str, name: &str) -> bool {
+        self.controller(controller).is_some_and(|c| c.trigger_anim(controller, name))
+    }
+    pub fn update(&mut self, state: AnimationState, file: &AnimationFile, ctx: &mut dyn MolangContext,
+        mut apply: impl FnMut(&Pose)) {
+        for controller in &mut self.controllers { apply(controller.update(state.clone(), file, ctx)); }
+    }
+}
+
+struct Instance {
+    seen: Instant,
+    age: Option<f32>,
+    manager: Arc<OnceLock<Arc<Mutex<AnimatableManager>>>>,
+}
+#[derive(Default)]
+struct Instances {
+    entries: BTreeMap<u32, Instance>,
+    next_sweep: Option<Instant>,
+}
+/// One cache per animatable type and client world. Explicitly clear on world changes.
+#[derive(Default)]
+pub struct AnimatableInstanceCache(Mutex<Instances>);
+impl AnimatableInstanceCache {
+    pub fn clear(&self) { self.0.lock().unwrap_or_else(|e| e.into_inner()).entries.clear(); }
+    pub fn remove(&self, id: u32) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).entries.remove(&id);
+    }
+    pub fn get_manager_for_id(&self, id: u32, age: Option<f32>, register: impl FnOnce(&mut AnimatableManager))
+        -> Arc<Mutex<AnimatableManager>> {
+        let mut cache = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        let fresh = |entry: &Instance| now.duration_since(entry.seen) < Duration::from_secs(30);
+        if cache.next_sweep.is_none_or(|deadline| now >= deadline) {
+            cache.entries.retain(|_, entry| fresh(entry));
+            cache.next_sweep = Some(now + Duration::from_secs(1));
+        }
+        let entry = cache.entries.entry(id).or_insert_with(|| Instance {
+            seen: now, age, manager: Arc::default(),
+        });
+        if !fresh(entry) || age.zip(entry.age).is_some_and(|(new, old)| new + 1. < old) {
+            entry.manager = Arc::default();
+            entry.age = None;
+        }
+        entry.age = age.or(entry.age);
+        entry.seen = now;
+        let slot = entry.manager.clone();
+        drop(cache);
+        // Registration is consumer code: do not hold the world-wide lock while it runs.
+        slot.get_or_init(|| {
+            let mut manager = AnimatableManager::default();
+            register(&mut manager);
+            Arc::new(Mutex::new(manager))
+        }).clone()
+    }
+}
+pub trait GeoEntity {
+    fn register_controllers(&self, manager: &mut AnimatableManager);
+    fn get_animatable_instance_cache(&self) -> &AnimatableInstanceCache;
+    fn manager(&self, id: u32, age: Option<f32>) -> Arc<Mutex<AnimatableManager>> {
+        self.get_animatable_instance_cache().get_manager_for_id(id, age, |m| self.register_controllers(m))
+    }
+    fn trigger_anim(&self, id: u32, controller: &str, name: &str) -> bool {
+        self.manager(id, None).lock().unwrap_or_else(|e| e.into_inner()).trigger_anim(controller, name)
     }
 }
 

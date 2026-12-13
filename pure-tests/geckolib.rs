@@ -4,6 +4,55 @@ use horizon_core_api_pure::{bedrock::{animation, molang::MolangContext}, geckoli
 struct Queries;
 
 #[test]
+fn cache_routes_before_first_render_and_releases_reused_ids() {
+    use horizon_core_api_pure::geckolib::{AnimatableInstanceCache, AnimatableManager, GeoEntity};
+    use std::sync::Arc;
+    struct Mob(AnimatableInstanceCache);
+    impl GeoEntity for Mob {
+        fn get_animatable_instance_cache(&self) -> &AnimatableInstanceCache { &self.0 }
+        fn register_controllers(&self, m: &mut AnimatableManager) {
+            m.add(AnimationController::new("body", 0, |s| s.set_and_continue(D::IDLE))
+                .triggerable_anim("hit", D::ATTACK_SWING));
+        }
+    }
+    let mob = Mob(Default::default());
+    assert!(mob.trigger_anim(1, "body", "hit"));
+    let first = mob.manager(1, None);
+    assert!(Arc::ptr_eq(&first, &mob.manager(1, Some(40.))));
+    assert!(!Arc::ptr_eq(&first, &mob.manager(2, Some(40.))));
+    assert!(!Arc::ptr_eq(&first, &mob.manager(1, Some(1.))));
+    let next = mob.manager(1, None);
+    mob.0.remove(1);
+    assert!(!Arc::ptr_eq(&next, &mob.manager(1, None)));
+    let second = mob.manager(2, None);
+    mob.0.clear();
+    assert!(!Arc::ptr_eq(&second, &mob.manager(2, None)));
+}
+
+#[test]
+fn handlers_visit_crossed_stages_and_restart_on_loop() {
+    use std::sync::{Arc, Mutex};
+    let file = animation::parse(r#"{"format_version":"1.8.0","animations":{
+      "misc.spawn":{"animation_length":1,"bones":{},"sound_effects":{"0":{"effect":"start"}},
+        "particle_effects":{"0.5":{"effect":"dust"}},"timeline":{"1":"finish"}},
+      "misc.idle":{"animation_length":1,"bones":{},"timeline":{"0":"rest"}}
+    }}"#).unwrap();
+    let mut c = AnimationController::new("body", 0, |s| s.set_and_continue(D::SPAWN.then_loop("misc.idle")));
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let sound = calls.clone();
+    c.set_sound_keyframe_handler(move |id, _| sound.lock().unwrap().push((id,"sound")));
+    let particle = calls.clone();
+    c.set_particle_keyframe_handler(move |id, _| particle.lock().unwrap().push((id,"particle")));
+    let instruction = calls.clone();
+    c.set_custom_instruction_keyframe_handler(move |id, _| instruction.lock().unwrap().push((id,"script")));
+    for age in [0., 0., 26., 26., 40., 40., 41.] {
+        c.update(AnimationState::new(3, age, false), &file, &mut Queries);
+        if age == 40. { assert_eq!(calls.lock().unwrap().len(), 4); }
+    }
+    assert_eq!(*calls.lock().unwrap(), [(3,"sound"),(3,"particle"),(3,"script"),(3,"script"),(3,"script")]);
+}
+
+#[test]
 fn wire_trigger_interrupts_restarts_and_releases_predicate() {
     use horizon_core_api_pure::geckolib::TriggerMessage;
     let file = animation::parse(r#"{"format_version":"1.8.0","animations":{

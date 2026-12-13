@@ -5,6 +5,10 @@ use crate::network::{self, PayloadId, ToClient};
 
 pub struct TriggerChannel(ToClient<String>);
 impl TriggerChannel {
+    pub fn register_entity(r: &mut dyn mod_api::Registrar, id: PayloadId,
+        entity: &'static (impl GeoEntity + Sync)) -> Self {
+        Self::register(r, id, move |id, controller, name| { entity.trigger_anim(id, controller, name); })
+    }
     /// Register on both sides. Route the decoded trigger to the entity's client cache.
     pub fn register(r: &mut dyn mod_api::Registrar, id: PayloadId,
         receive: impl Fn(u32, &str, &str) + Send + Sync + 'static) -> Self {
