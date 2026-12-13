@@ -80,6 +80,15 @@ check_loot() {
     check_loot_value "$@"
 }
 
+# Compare direct inline rolls without depending on a loaded loot table.
+for item in kapibaramod:orangewood_wood minecraft:oak_log; do
+    "$ctl" command 'clear @p' >/dev/null
+    inline_status=0
+    inline_out="$("$ctl" command "loot give @p loot {pools:[{rolls:1,entries:[{type:\"minecraft:item\",name:\"$item\"}]}]}")" || inline_status=$?
+    inline_inventory="$("$ctl" command 'data get entity @p Inventory')"
+    echo "DIAG: inline loot $item: exit=$inline_status; loot: $inline_out; Inventory: $inline_inventory"
+done
+
 # 5 проверок: детерминированные loot tables; у leaves отдельной таблицы в порте нет.
 check_loot 160 151 163 kapibaramod:orangewood_wood
 check_loot 163 151 163 kapibaramod:orangewood_log
