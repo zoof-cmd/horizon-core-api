@@ -92,3 +92,10 @@ Order combines measured marker frequency with engineering impact and dependencie
 10. **Targeted event adapters and reload — M, library where hooks match.** Ticks 11, reload 8; exact particle registration 4 and several sleep/loot/clone events 2 each. Prioritize client reload and concrete sleep/loot/particle use cases; inspect each SDK phase and add a fork hook only for a demonstrated missing semantic.
 
 GeckoLib animation blending and event keyframes remain legitimate gaps, but their rank needs a separate open-license GeckoLib-dependent sample: this corpus contains no recognized GeckoLib markers. Similarly, a Mixin count of 14 motivates case-by-case phase analysis, not a blanket hook or generic injection facility.
+
+## GUI: fork hooks and host boundaries needed
+
+- `GuiGraphics.pose().scale` / rotation across ordinary draw calls needs an SDK
+  GUI pose stack shared by text, items, sprites, clipping and tooltips. The pinned
+  `DrawContext` has a shared translation stack; `GuiDraw::Push` can scale a
+  single `gui_paint` command buffer but does not scale subsequent direct calls.

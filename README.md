@@ -21,6 +21,11 @@ NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.wor
 
 Register listeners once, from your mod's `register` hook (see `examples/consumer`).
 
+`gui::GuiGraphics` adapts a hook's SDK `DrawContext` for text, fill, textures,
+items, text tooltips, clipping and 2D translation. Its pose has no scale/rotation,
+has an eight-entry limit and is shared across listeners; balance pushes and clips.
+Text drawing takes plain strings, and `render_item` omits count decorations.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |
