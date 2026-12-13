@@ -230,3 +230,9 @@ pub struct BuildCreativeModeTabContentsEvent;
 impl crate::forge::BusEvent for BuildCreativeModeTabContentsEvent {
     type Args<'a> = mod_api::BuildCreativeModeTabContentsEvent<'a>;
 }
+
+/// Server reload registration of data map types.
+pub struct RegisterDataMapTypesEvent;
+impl crate::forge::BusEvent for RegisterDataMapTypesEvent {
+    type Args<'a> = mod_api::DataMapTypesEvent<'a>;
+}

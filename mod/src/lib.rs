@@ -101,6 +101,10 @@ impl Hooks for HorizonCoreApi {
         post::<forge::event::RegisterEvent>(forge::event::RegisterComponentTypesArgs { context, types: event.types });
     }
 
+    fn data_map_types(&self, _host: &mut dyn ServerHost, event: &mut mod_api::DataMapTypesEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<forge::event::RegisterDataMapTypesEvent>(event);
+    }
+
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
     }

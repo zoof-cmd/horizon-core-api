@@ -45,6 +45,13 @@ visibility. The engine omits empty and duplicate stacks. This adapter is not
 yet game-verified. `forge::event::BuildCreativeModeTabContentsEvent` posts on
 the NeoForge bus after Fabric callbacks, with the same append-only limitation.
 
+For server-side data maps, register SDK `DataMap::ty()` values through
+`forge::event::RegisterDataMapTypesEvent`. Supply
+`data/<map namespace>/data_maps/<registry folder>/<map path>.json`; vanilla
+registry folders omit `minecraft/`, other registries include their namespace.
+Maps reload with server data and are not synchronized to clients. This adapter
+has not been game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

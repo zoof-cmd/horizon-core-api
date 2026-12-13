@@ -94,8 +94,8 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   table-load callback.
 * NeoForge `DataMapType`: SDK `data_map_types` registers types and reads
   `data/<namespace>/data_maps/<registry folder>/<name>.json` during server
-  reload; values are not client-synchronized. A Core API wrapper remains to
-  be implemented; use the SDK directly meanwhile.
+  reload; values are not client-synchronized. The Core API exposes the SDK
+  contract and a NeoForge registration event, not client synchronization.
 * `FuelRegistry`, `CompostingChanceRegistry`, `FlammableBlockRegistry`,
   `StrippableBlockRegistry`, `TillableBlockRegistry` and
   `OxidizableBlocksRegistry`: no adapter has been established. The SDK's

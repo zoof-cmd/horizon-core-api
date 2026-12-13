@@ -21,3 +21,6 @@ impl NeoForge {
 
 /// NeoForge-shaped typed NBT component descriptor.
 pub use crate::components::DataComponentType;
+
+/// SDK's typed data-map contract and its server-side read helpers.
+pub use mod_api::{DataMap, DataMapEntry, DataMapError, DataMapType, data_map_entries, data_map_value};

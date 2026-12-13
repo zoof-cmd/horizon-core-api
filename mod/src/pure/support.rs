@@ -39,6 +39,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "A creative tab build hook exposing mutable complete entries and visibility/ordering controls.",
     },
     SupportEntry {
+        api: "forge::DataMapType", support: Support::Partial,
+        behaviour: "SDK data maps are server-side only, with no automatic client sync or Java codec parity; mod map types are collected on every server data load.",
+        unblocked_by: "SDK client synchronization and broader codec support.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",
