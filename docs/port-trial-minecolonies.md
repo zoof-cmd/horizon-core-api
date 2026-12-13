@@ -103,6 +103,19 @@ In 26.3 the loot reader in `crates/horizon-world/src/loot.rs` selects a conditio
 
 A native `.hmod` has a flat root with its manifest, Cargo files and allowed source, plus `assets/<ns>/...` and `data/<ns>/...`; source under `src/` is restricted to `.rs` and `.toml`. Content path segments use `[a-z0-9_.-]`; binary and XML content are allowed within valid paths, without implying loader support. Root `blueprints/` must move under `data/<ns>/` and its loader must change. Content limits are **65,536 files, 16 MiB per file and 512 MiB unpacked total**; source has separate limits (65,536 files, 64 MiB unpacked, one registry file at 64 MiB). Verify vanilla/Forge and cross-mod namespace ownership and override policy rather than claiming `minecraft` or assuming those paths are accepted. Use server reload listeners for server data and client asset listeners for assets.
 
+## Registry size from resources
+
+The Java registrations are not fully literal, so the block and item ids were cross-checked against resource file names (`inv/registry-check.md`): blockstates and `block.<ns>.*` translation keys for blocks, item models and `item.<ns>.*` keys for items. These are the sizes the port has to reach; a resource file is evidence of a name, not proof of registration.
+
+| Mod | Blocks | Items | Block entity types |
+|---|---:|---:|---:|
+| minecolonies | 95 | 248 | 14 |
+| structurize | 10 | 14 | 1 |
+| domum_ornamentum | 100 | 118 | 2 |
+| blockui | 0 | 0 | 0 |
+
+Two Java hazards are resolved here: `blockScarecrow` is registered as `minecolonies:blockhutfield` (it inherits `REGISTRY_NAME`), and the six registrations that code inspection could not reduce to a literal (`blockScarecrow`, `blockHutTavern`, `blockHutStable`, `blockColonyBanner`, `blockSimpleQuarry`, `blockMediumQuarry`) all have matching `blockstates/` files at the names above. BlockUI registers no blocks or items; its package `blockui.mod.item` holds only helpers, and its content is the `gui/` XML, textures and language files.
+
 ## Direct mappings
 
 Filled in as groups are ported.
