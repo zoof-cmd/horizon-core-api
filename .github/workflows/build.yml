@@ -129,7 +129,7 @@ jobs:
           # compiles it) and writes its path to the step output OUTPUT.
           package() {
             local dir="$1" id="$2" key="$3" version out
-            version=$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/horizon-mod.toml" | head -1)
+            version=$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/horizon-mod.toml" | sed -n '1p')
             test -n "$version"
             sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$dir/horizon-mod.toml"
             grep -n '^horizon = ' "$dir/horizon-mod.toml"

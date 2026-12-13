@@ -61,6 +61,21 @@ engine sends `block_entity_update_tag` on chunk send and block updates.
   `ItemEntity.playerTouch` after successful inventory insertion, carrying the
   player, entity and inserted amount. `player_pickup_arrow`, hopper pickup and
   menu-slot pickup are different events and cannot substitute for it.
+## Server UI: fork host operations needed
+
+- Scoreboard objectives, scores, display slots and additional team options use
+  console commands, not direct SDK scoreboard handles. Names are restricted to
+  safe literal tokens. Score reads parse English command feedback and can fail
+  if its format differs; `get_or_create_player_score` creates a facade, not an
+  entry until a write.
+- Server titles use console commands. Literal and translated components,
+  siblings and the standard colour/decoration fields are supported; other
+  content, metadata, click/hover actions and additional style fields are
+  refused rather than silently flattened.
+- The entity-bound boss-bar helper removes its saved custom bar on entity leave
+  and orderly server stop. Registered namespaces are cleaned at server start;
+  unregistered namespaces cannot be inferred safely. Handle drop does not remove
+  a bar. Truly ephemeral mob-owned bars require an SDK transient operation.
 
 Survey date: 2026-12-13. This is an engineering shortlist, not a representative popularity study or a Java compatibility promise. Compare the exact, scenario-scoped statuses in [java-porting.md](java-porting.md); SDK hooks and Core API adapters are different layers.
 

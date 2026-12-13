@@ -33,6 +33,8 @@ pub mod villagers;
 pub mod wood;
 pub mod abilities;
 pub mod enchantments;
+pub mod server_ui;
+pub mod displays;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -357,6 +359,7 @@ impl Hooks for HorizonCoreApi {
 
     fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
         use forge::event::entity::{EntityLeaveLevelEvent, LeaveLevelArgs};
+        server_ui::entity_left(host, event.dimension, event.entity);
         for listener in entity_events::ENTITY_UNLOAD.listeners() {
             listener(&mut *host, event.dimension, event.entity, event.kind);
         }
@@ -527,6 +530,12 @@ impl Hooks for HorizonCoreApi {
     fn grindstone_take(&self, _host: &mut dyn ServerHost, event: &mut mod_api::GrindstoneTakeEvent<'_>) -> mod_api::Flow {
         NeoForge::EVENT_BUS.post::<forge::event::GrindstoneEvent::OnTakeItem>(event);
         if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn raid_state_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::RaidStateChangeEvent<'_>) {
+        post::<forge::event::RaidStateChangeEvent>(forge::event::RaidStateChangeArgs {
+            host, raid: event.raid, pos: event.pos, state: event.state,
+        });
     }
 
     fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
@@ -860,12 +869,14 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartedEvent) {
+        server_ui::cleanup_boss_bars(host);
         fabric::ServerLifecycleEvents::SERVER_STARTED.invoke(&mut *host);
         post::<forge::event::server::ServerStartedEvent>(host);
     }
 
     fn server_stopping(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
         server::stop();
+        server_ui::remove_entity_bars(host);
         fabric::ServerLifecycleEvents::SERVER_STOPPING.invoke(&mut *host);
         post::<forge::event::server::ServerStoppingEvent>(host);
     }

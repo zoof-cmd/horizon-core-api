@@ -636,6 +636,26 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "A journalled arbitrary container adapter and top-level-only transaction open.",
     },
     SupportEntry {
+        api: "server_ui::ServerBossEvent", support: Support::Partial,
+        behaviour: "Uses a named custom bar, not an ephemeral mob bar. Progress is quantized to one million units. Caller updates health and tracking; registered namespaces are cleaned at server start, and handle drop does not remove the bar.",
+        unblocked_by: "SDK transient mob boss events and floating-point progress.",
+    },
+    SupportEntry {
+        api: "server_ui::send_title", support: Support::Partial,
+        behaviour: "Console commands serialize literal and translated components, children and standard colour and decoration fields; unsupported content and extra styles are refused. Commands can partially succeed.",
+        unblocked_by: "Complete SDK component JSON serialization and a direct title packet operation.",
+    },
+    SupportEntry {
+        api: "server_ui::Scoreboard / PlayerTeam", support: Support::Partial,
+        behaviour: "Team creation, colour and joining use SDK handles; objectives, score and other team changes use validated console commands. Score reads depend on English feedback; score facade creation does not create an entry.",
+        unblocked_by: "SDK typed scoreboard objective and score host methods.",
+    },
+    SupportEntry {
+        api: "displays::spawn", support: Support::Partial,
+        behaviour: "Uses summon in the current level; during a transaction the returned entity id may not resolve before commit.",
+        unblocked_by: "A deferred, authoritative display spawn result.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

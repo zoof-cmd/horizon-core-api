@@ -180,3 +180,11 @@ path = "enchantments.rs"
 [[test]]
 name = "codec"
 path = "codec.rs"
+
+[[test]]
+name = "server_ui"
+path = "server_ui.rs"
+
+[[test]]
+name = "server_commands"
+path = "server_commands.rs"
