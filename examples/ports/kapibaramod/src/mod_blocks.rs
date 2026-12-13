@@ -1,4 +1,5 @@
-use mod_api::{Block, BlocksEvent};
+use horizon_core_api::blocks::register_with_item;
+use mod_api::BlocksEvent;
 
 pub const ORANGEWOOD_WOOD: &str = "kapibaramod:orangewood_wood";
 pub const ORANGEWOOD_LOG: &str = "kapibaramod:orangewood_log";
@@ -16,6 +17,6 @@ pub fn register_mod_blocks(event: &mut BlocksEvent<'_>) {
         (ORANGEWOOD_PLANKS, "minecraft:oak_planks"),
         (ORANGEWOOD_LEAVES, "minecraft:oak_leaves"),
     ] {
-        event.blocks.push(Block::new(name, template).with_item(true));
+        register_with_item(event, name, template);
     }
 }

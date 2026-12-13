@@ -1,7 +1,7 @@
 //! The two custom groups live in data/kapibaramod/horizon/creative_tab.
 use crate::{mod_blocks::*, mod_items::ORANGE_FRUIT};
 use horizon_core_api::fabric::ItemGroupEvents;
-use mod_api::{ItemStack, Registrar};
+use mod_api::Registrar;
 
 pub fn register_item_groups(r: &mut dyn Registrar) {
     for (tab, names) in [
@@ -11,8 +11,8 @@ pub fn register_item_groups(r: &mut dyn Registrar) {
         ("minecraft:natural_blocks", &[ORANGEWOOD_LEAVES][..]),
     ] {
         let keys: Vec<_> = names.iter().map(|name| r.item_key(name)).collect();
-        ItemGroupEvents::modify_entries_event(tab).register(move |_host, event| {
-            event.items.extend(keys.iter().filter_map(|&key| ItemStack::new(key, 1)));
+        ItemGroupEvents::modify_entries_event(tab).register_entries(move |entries| {
+            for &item in &keys { entries.add(item); }
         });
     }
 }

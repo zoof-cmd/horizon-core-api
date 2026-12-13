@@ -1,5 +1,10 @@
 //! Native declaration drafts and runtime state transitions.
 pub use crate::pure::blocks::*;
+
+/// The blocks batch owns both declarations; no duplicate record in `Hooks::items`.
+pub fn register_with_item(event: &mut mod_api::BlocksEvent<'_>, id: &str, template: &str) {
+    event.blocks.push(mod_api::Block::new(id, template).with_item(true));
+}
 use mod_api::{Block, BlockKey, BlockMetadata, BlockProperties, BlockState, BlockStateError, BlockStateProperty};
 
 #[allow(non_snake_case)]

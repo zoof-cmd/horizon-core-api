@@ -230,6 +230,13 @@ impl DataComponentRegistry {
 
 /// Fabric-style per-tab callback; Horizon supports appending entries only.
 pub struct ItemGroupEvents;
+pub use crate::pure::item_group::FabricItemGroup;
+pub struct ItemGroupEntries<'a>(&'a mut Vec<mod_api::ItemStack>);
+impl ItemGroupEntries<'_> {
+    pub fn add(&mut self, key: mod_api::ItemKey) {
+        self.0.extend(mod_api::ItemStack::new(key, 1));
+    }
+}
 pub struct ModifyEntriesEvent { tab: String }
 impl ItemGroupEvents {
     pub fn modify_entries_event(tab: impl Into<String>) -> ModifyEntriesEvent {
@@ -237,6 +244,9 @@ impl ItemGroupEvents {
     }
 }
 impl ModifyEntriesEvent {
+    pub fn register_entries(self, fill: impl Fn(&mut ItemGroupEntries<'_>) + Send + Sync + 'static) {
+        self.register(move |_, event| fill(&mut ItemGroupEntries(&mut event.items)));
+    }
     pub fn register(self, listener: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) + Send + Sync + 'static) {
         crate::client::CREATIVE_TAB_CONTENTS.register(move |host, event| {
             if event.tab == self.tab { listener(host, event); }

@@ -1,4 +1,35 @@
 use horizon_core_api_pure::item_properties::Properties;
+#[path = "../examples/ports/kapibaramod/groups.rs"]
+mod kapibara;
+
+#[test]
+fn creative_tabs_match_shipped_order_and_escape_titles() {
+    use horizon_core_api_pure::{bedrock::json::parse, item_group::FabricItemGroup};
+    let files = [
+        include_str!("../examples/ports/kapibaramod/data/kapibaramod/horizon/creative_tab/orange_items.json"),
+        include_str!("../examples/ports/kapibaramod/data/kapibaramod/horizon/creative_tab/orangewood_blocks.json"),
+    ];
+    for (json, file) in kapibara::groups().iter().zip(files) {
+        assert_eq!(parse(json).unwrap(), parse(file).unwrap());
+    }
+    let tab = FabricItemGroup::builder().display_name("A \"tab\"\n\\").icon("a:b").build().unwrap();
+    assert!(parse(&tab).is_ok());
+    assert!(FabricItemGroup::builder().build().is_err());
+}
+
+#[test]
+fn food_rolls_are_independent_ordered_and_bounded() {
+    use horizon_core_api_pure::item_properties::{FoodComponent, StatusEffectInstance};
+    let a = StatusEffectInstance::new("minecraft:regeneration", 400, 1);
+    let b = StatusEffectInstance::new("minecraft:resistance", 6000, 0);
+    let food = FoodComponent::builder().saturation_modifier(1.2).nutrition(4).always_edible()
+        .effect(a.clone(), 0.1).status_effect(b.clone(), 1.).build().unwrap();
+    assert_eq!(food.properties().food, Some((4, 9.6, true)));
+    assert_eq!(food.effects(), &[(a.clone(), 0.1), (b, 1.)]);
+    for p in [-0.1, 1.1, f32::NAN] {
+        assert!(FoodComponent::builder().effect(a.clone(), p).build().is_err());
+    }
+}
 
 #[test]
 fn java_food_modifier_does_not_change_absolute_food_units() {

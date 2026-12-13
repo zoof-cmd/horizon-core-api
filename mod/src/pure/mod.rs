@@ -19,6 +19,7 @@ pub mod menu;
 pub mod inventory;
 pub mod entity_type;
 pub mod item_properties;
+pub mod item_group;
 pub mod recipe_type;
 pub mod trinkets;
 pub mod command;

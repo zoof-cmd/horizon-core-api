@@ -1,7 +1,44 @@
 //! Item behavior and item declaration helpers over the SDK.
 /// SDK's native item-scoped trait, for ports that need the full SDK surface.
 pub use mod_api::ItemPart;
-pub use crate::pure::item_properties::{Properties, Rarity};
+pub use crate::pure::item_properties::{Properties, Rarity, FoodBuilder, FoodComponent, FoodProperties, StatusEffectInstance};
+
+impl FoodProperties {
+    /// Append independent rolls to the consumable declaration. Reject incompatible NBT before
+    /// touching the item, retaining custom animations, sounds, durations and previous effects.
+    pub fn apply(&self, item: &mut mod_api::Item) -> Result<(), &'static str> {
+        use mod_api::Tag;
+        let key = "minecraft:consumable";
+        let mut settings = match item.components.iter().rev().find(|(id, _)| id == key) {
+            Some((_, Some(Tag::Compound(value)))) => value.clone(),
+            Some((_, Some(_))) => return Err("expected consumable compound"),
+            _ => mod_api::Compound::default(),
+        };
+        if !self.effects().is_empty() {
+            let mut effects = match settings.get(&"on_consume_effects".into()) {
+                Some(Tag::List(values)) => values.clone(),
+                Some(_) => return Err("expected on_consume_effects list"),
+                None => Vec::new(),
+            };
+            for (instance, probability) in self.effects() {
+                let effect = Tag::compound([
+                    ("id", Tag::String(instance.id.clone())),
+                    ("duration", Tag::Int(instance.duration)),
+                    ("amplifier", Tag::Int(instance.amplifier.into())),
+                ]);
+                effects.push(Tag::compound([
+                    ("type", Tag::String("minecraft:apply_effects".into())),
+                    ("probability", Tag::Float(probability.to_bits())),
+                    ("effects", Tag::List(vec![effect])),
+                ]));
+            }
+            settings.insert("on_consume_effects".into(), Tag::List(effects));
+        }
+        self.properties().apply(item)?;
+        set_component(item, key, Tag::Compound(settings));
+        Ok(())
+    }
+}
 
 /// Java-shaped item behavior. `None` delegates to the next Part or vanilla.
 pub trait Item: Send + Sync + 'static {

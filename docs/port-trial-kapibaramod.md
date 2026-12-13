@@ -34,12 +34,12 @@ and [port](../examples/ports/kapibaramod). The upstream MIT notice is in `LICENS
 | Java call | What the port does | Owner |
 |---|---|---|
 | `new FoodComponent.Builder().nutrition(4).saturationModifier(1.2F).alwaysEdible().build()` | Fixed during this trial: `Properties::food_with_modifier(4, 1.2, true)` converts to 9.6 absolute saturation. `food` still takes absolute units. Covered in `pure-tests/item_properties.rs`. | Library |
-| `FoodComponent.Builder.statusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 400, 1), 1.0F)` | Constructs `minecraft:consumable` → `on_consume_effects` → `minecraft:apply_effects` with `items::set_component`. A typed builder should handle effect lists and probabilities without raw NBT or replacing unrelated settings. | Library |
-| `Registry.register(Registries.ITEM, Identifier.of(KapibaraMod.MOD_ID, name), item)` and `Registry.register(Registries.BLOCK, Identifier.of(KapibaraMod.MOD_ID, name), block)` | SDK `ItemsEvent` and `BlocksEvent` collect owned declarations. A shared declaration helper could hide the two batches. | Library |
+| `FoodComponent.Builder.statusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 400, 1), 1.0F)` | `FoodComponent::builder().status_effect(...)` appends independent rolls and retains existing consumable declaration settings. | Library — fixed |
+| `Registry.register(Registries.ITEM, Identifier.of(KapibaraMod.MOD_ID, name), item)` and `Registry.register(Registries.BLOCK, Identifier.of(KapibaraMod.MOD_ID, name), block)` | `blocks::register_with_item` declares both in `BlocksEvent`. | Library — fixed |
 | `AbstractBlock.Settings.copy(Blocks.OAK_LOG)` | `Block::new` selects the oak log template. The SDK admits a declaration later; returning a live Java-style registered block immediately would need registry access in the registration phase. The port only needs IDs. | Fork for synchronous live objects |
-| `Registry.register(Registries.ITEM_GROUP, Identifier.of(KapibaraMod.MOD_ID, "orange_items"), FabricItemGroup.builder().icon(...).displayName(...).entries(...).build())` | Static definitions in `data/kapibaramod/horizon/creative_tab/` preserve titles, icons and lists. A build-time group writer could emit them. | Library |
+| `Registry.register(Registries.ITEM_GROUP, Identifier.of(KapibaraMod.MOD_ID, "orange_items"), FabricItemGroup.builder().icon(...).displayName(...).entries(...).build())` | Pure `FabricItemGroup::builder()` in `groups.rs` generates static definitions. Tests compare both against `data/kapibaramod/horizon/creative_tab/`. | Library — fixed |
 | `FabricItemGroup.builder().icon(() -> new ItemStack(ModItems.ORANGE_FRUIT))` | A constant icon works here. A genuinely dynamic supplier needs an SDK callback when drawing the tab button. | Fork |
-| `entries.add(ModItems.ORANGE_FRUIT)` | The callback collects `ItemKey`s and filters absent `ItemStack::new(key, 1)` results. A typed append helper could hide this conversion. | Library |
+| `entries.add(ModItems.ORANGE_FRUIT)` | `register_entries` accepts a callback using `entries.add(item_key)`. | Library — fixed |
 
 ### Assets and data
 
