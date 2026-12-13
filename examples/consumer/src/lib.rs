@@ -20,6 +20,7 @@ mod command_demo;
 mod world_demo;
 mod ore_demo;
 mod entity_events_demo;
+mod saved_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -86,6 +87,9 @@ fn listen() {
         if let Err(error) = attachment_demo::join(host, player) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
         }
+        if let Err(error) = saved_demo::join(host) {
+            let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: saveddata error {error:?}")));
+        }
     });
     ServerPlayConnectionEvents::JOIN.register(|_, _, _| {
         FABRIC_JOINS.fetch_add(1, Relaxed);
@@ -99,6 +103,7 @@ fn listen() {
         reload_demo::tick(&mut *e.host);
         transfer_demo::tick(&mut *e.host);
         entity_events_demo::tick(&mut *e.host);
+        saved_demo::tick(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);
