@@ -1,6 +1,6 @@
 //! Per-animatable playback controller over Horizon baked bone animation clips.
 use mod_api::{AnimationState, KeyframeAnimation, ModelPart};
-pub use crate::pure::geckolib::{AnimationStage, DefaultAnimations, RawAnimation};
+pub use crate::pure::geckolib::{AnimationStage, DefaultAnimations, Playback, PlaybackFrame, RawAnimation};
 
 /// Keep one controller per animated instance (not one per entity type).
 pub struct AnimationController<K> {
