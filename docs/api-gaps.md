@@ -80,6 +80,14 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ### Item, entity and recipe ports: pinned SDK 83fb8bb
 
+`items::Item` is the SDK `ItemPart` trait, not an independent Java class.
+Scoped `use_item`, `use_on`, `inventory_tick`, `hurt_enemy`, `use_duration`
+and `tooltip` exist; each has SDK-specific arguments and sides. The global
+`living_entity_use_item_finish` occurs after vanilla completion and may replace
+the result; it is not a per-item `finishUsingItem` override. A fork-scoped
+finish hook is needed for equivalent item overrides; item foil and mining
+behavior need their own matching scoped decisions if no equivalent exists.
+
 The SDK general entity declaration exposes only `Misc`, not a Java entity
 factory or arbitrary mob categories. A full `EntityType.Builder.of(factory,
 category)` needs fork support for instance construction and category-aware

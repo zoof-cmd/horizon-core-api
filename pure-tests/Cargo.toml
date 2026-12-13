@@ -48,3 +48,7 @@ path = "trinkets.rs"
 [[test]]
 name = "entity_type"
 path = "entity_type.rs"
+
+[[test]]
+name = "item_properties"
+path = "item_properties.rs"

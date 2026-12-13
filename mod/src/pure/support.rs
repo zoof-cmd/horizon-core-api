@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "items::{Item,Properties}", support: Support::Partial,
+        behaviour: "Item is the SDK ItemPart trait, not a Java class: use_item, use_on, inventory_tick, hurt_enemy, use_duration and tooltip have SDK signatures and phases. Properties applies stack size and max damage to an SDK declaration; food, fire resistance, rarity and armor/tool materials are not wrapped.",
+        unblocked_by: "Additional wrappers and SDK hooks for Java methods and per-item completion, foil and mining behavior.",
+    },
+    SupportEntry {
         api: "entity_types::EntityType::builder / fabric::FabricEntityTypeBuilder", support: Support::Partial,
         behaviour: "Declares an SDK general entity in the consumer's registration hook, Misc category only; sized and summon policy supported. No Java factory, living mob category or implicit spawn egg.",
         unblocked_by: "SDK entity construction factories and non-Misc general entity categories.",
