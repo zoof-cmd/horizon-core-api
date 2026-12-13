@@ -19,7 +19,7 @@ impl Hooks for Vertigoes {
         items::register(registrar);
         myosotis::register(registrar);
     }
-    fn block_drops(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::BlockDropsEvent<'_>) -> mod_api::Flow {
+    fn block_drops(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockDropsEvent<'_>) -> mod_api::Flow {
         myosotis::drops(level, event)
     }
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
