@@ -1,6 +1,7 @@
 //! Item behavior and item declaration helpers over the SDK.
-/// SDK's item-scoped behavior trait; implement it with `#[mod_api::horizon_part]`.
+/// SDK's item-scoped behavior trait. The macro requires spelling the trait `ItemPart`.
 pub use mod_api::ItemPart as Item;
+pub use mod_api::ItemPart;
 pub use crate::pure::item_properties::{Properties, Rarity};
 
 /// Attach an item behavior in the consumer's own registration hook.

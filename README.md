@@ -60,7 +60,9 @@ Java factory, living-mob construction or implicit spawn egg. It has not been
 game-verified.
 
 `items::Item` reexports the SDK's `ItemPart` trait, and `items::register`
-attaches a Part through the consumer's registrar. Methods use SDK names and
+attaches a Part through the consumer's registrar. For the `horizon_part`
+macro, spell the implementation `impl ItemPart for ...` (the macro does not
+recognize the `Item` alias). Methods use SDK names and
 event types, not Java signatures. `items::Properties` applies stack size and
 durability, rarity, fire resistance and food components to an SDK item
 declaration; invalid or stackable durable items are refused. Food alone does
