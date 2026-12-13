@@ -383,8 +383,8 @@ and `getTickCount` need access to the real executor and server counter for exact
 | `ServerLevel.addFreshEntity` | No general insertion of an already constructed entity; use `level_spawn_mob` for mobs. |
 | `ServerLevel.sendParticles` | Host returns submission status, not recipient count. |
 | `Level.setBlock` | No client write or arbitrary update bits (e.g. 8). |
-| `Player.getInventory` / `addItem` / `drop` | Slot snapshots, no live insertion returning leftovers; `player_give_stack` drops overflow. Toss exposes refusal, not the spawned entity. |
-| `Player.giveExperiencePoints` | No signed point delta, only unsigned grants. |
+| `Player.getInventory` / `addItem` / `drop` | Slot snapshots with per-slot reads, count and removal; no live insertion returning leftovers; `player_give_stack` drops overflow. Toss exposes refusal, not the spawned entity. |
+| `Player.giveExperiencePoints` | No signed direct point delta: unsigned grant uses orb-style Mending. Signed `giveExperienceLevels` is available. |
 | `ItemStack.has` / `hurtAndBreak` | Typed decoding does not establish effective default component presence. `living_hurt_and_break` takes an equipped slot, not an arbitrary detached stack. |
 
 ### Content registry follow-up (pinned SDK 83fb8bb)
@@ -464,11 +464,11 @@ and `getTickCount` need access to the real executor and server counter for exact
 
 ### Item, entity and recipe ports: pinned SDK 83fb8bb
 
-`items::Item` delegates use, use-on, inventory tick, hurt-enemy, use duration
-and tooltip to an SDK ItemPart. Other callbacks can be implemented directly on
+`items::Item` delegates use, use-on, inventory tick, hurt-enemy, use duration,
+use animation, item bar and tooltip to an SDK ItemPart. Other callbacks can be implemented directly on
 `items::ItemPart`; the SDK `horizon_part` macro requires `impl ItemPart`.
-Scoped `use_item`, `use_on`, `inventory_tick`, `hurt_enemy`, `use_duration`
-and `tooltip` exist; each has SDK-specific arguments and sides. The global
+Scoped `use_item`, `use_on`, `inventory_tick`, `hurt_enemy`, `use_duration`,
+`use_animation`, `item_bar` and `tooltip` exist; each has SDK-specific arguments and sides. The global
 `living_entity_use_item_finish` occurs after vanilla completion and may replace
 the result; it is not a per-item `finishUsingItem` override. A fork-scoped
 finish hook is needed for equivalent item overrides; item foil and mining

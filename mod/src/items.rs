@@ -150,6 +150,11 @@ pub trait ItemStackExt {
     fn is_foil(&self, host: &dyn Host) -> bool;
     /// Effective vanilla bar before client-side item-bar Parts.
     fn default_item_bar(&self, host: &dyn Host) -> Option<mod_api::ItemBar>;
+    fn is_bar_visible(&self, host: &dyn Host) -> bool;
+    /// None when no bar is visible; this does not invoke client render Parts.
+    fn get_bar_width(&self, host: &dyn Host) -> Option<i32>;
+    /// None when no bar is visible; this does not invoke client render Parts.
+    fn get_bar_color(&self, host: &dyn Host) -> Option<u32>;
     /// Effective SDK use duration, including the item Part.
     fn use_duration(&self, host: &dyn Host) -> Option<i32>;
 }
@@ -173,5 +178,8 @@ impl ItemStackExt for ItemStack {
     }
     fn is_foil(&self, host: &dyn Host) -> bool { ItemResource::of(self).foil(host) }
     fn default_item_bar(&self, host: &dyn Host) -> Option<mod_api::ItemBar> { ItemResource::of(self).bar(host) }
+    fn is_bar_visible(&self, host: &dyn Host) -> bool { self.default_item_bar(host).is_some() }
+    fn get_bar_width(&self, host: &dyn Host) -> Option<i32> { self.default_item_bar(host).map(|bar| bar.width) }
+    fn get_bar_color(&self, host: &dyn Host) -> Option<u32> { self.default_item_bar(host).map(|bar| bar.color) }
     fn use_duration(&self, host: &dyn Host) -> Option<i32> { ItemResource::of(self).use_duration(host) }
 }
