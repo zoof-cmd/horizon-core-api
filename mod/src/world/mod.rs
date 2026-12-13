@@ -3,6 +3,9 @@ pub use crate::pure::world::*;
 pub use mod_api::{BlockPos, EquipmentSlot, Hand as InteractionHand, SoundSource, Vec3};
 use mod_api::*;
 mod player;
+mod living;
+pub use living::LivingEntity;
+pub use mod_api::ActiveEffect as MobEffectInstance;
 pub use player::{Player, ServerPlayer, ItemCooldowns};
 
 fn xyz(v: Vec3) -> [f64; 3] { [v.x, v.y, v.z] }
