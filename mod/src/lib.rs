@@ -57,7 +57,7 @@ impl Hooks for HorizonCoreApi {
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::player::PlayerInteractEvent::*;
         let cancelled = event.cancelled || interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled);
-        let mut args = RightClickArgs { host, hand: event.click.hand, stack: event.click.stack, pos: None,
+        let mut args = RightClickArgs { host: host.reborrow(), hand: event.click.hand, stack: Some(event.click.stack), pos: None,
             cancelled, cancellation_result: *event.cancellation_result };
         NeoForge::EVENT_BUS.post::<RightClickItem>(&mut args);
         *event.cancellation_result = args.cancellation_result;
@@ -68,7 +68,7 @@ impl Hooks for HorizonCoreApi {
     fn right_click_block(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::player::PlayerInteractEvent::*;
         let cancelled = event.cancelled || interaction::RIGHT_CLICK_BLOCK.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled);
-        let mut args = RightClickArgs { host, hand: event.click.hand, stack: event.click.stack, pos: Some(event.click.pos),
+        let mut args = RightClickArgs { host: host.reborrow(), hand: event.click.hand, stack: event.click.stack, pos: Some(event.click.pos),
             cancelled, cancellation_result: *event.cancellation_result };
         NeoForge::EVENT_BUS.post::<RightClickBlock>(&mut args);
         *event.cancellation_result = args.cancellation_result;
