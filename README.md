@@ -61,6 +61,17 @@ library may have any licence; changes to the library itself stay open.
 
 ### Server, worlds and combat
 
+### Sound events
+
+`sound::SoundEvent::create_variable_range_event("demo:bell")` creates an identifier
+descriptor, **not** a registry entry. `sound::play` broadcasts using SDK
+`ServerHost::level_play_sound`: the return value means queued, not heard.
+Package `assets/demo/sounds.json` with an event `bell`, for example
+`{"bell":{"sounds":["demo:bell"]}}`, and its audio at
+`assets/demo/sounds/bell.ogg`. Clients must have the resources. Sound
+registration via Java `Registry`/`DeferredRegister` is not implemented.
+Build-only, not game-verified.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

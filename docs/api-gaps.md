@@ -55,6 +55,12 @@ Numbers are distinct repositories out of 15 containing at least one listed marke
 
 The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `feature/camera-detached` branches of `zoof-cmd/horizon` are **not** capabilities of the pinned SDK. Recheck merge and version before relying on them.
 
+## Small content: fork hooks needed
+
+| Java API and phase | Pinned SDK boundary / missing hook |
+| --- | --- |
+| `Registry.register(SOUND_EVENT, …)` / NeoForge deferred sound registration at registry initialization | Mod sound events are resolved from `assets/<namespace>/sounds.json` and can be broadcast by ID. No sound-event registry insertion phase is exposed by the inspected SDK; add a server/client sound registry declaration and synchronization hook for registry parity. |
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.

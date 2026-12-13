@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::SoundEvent / forge::SoundEvent", support: Support::Partial,
+        behaviour: "The descriptor names a variable-range sound; it does not register a Java sound registry entry. Playback queues a server level broadcast; actual audio requires client resources.",
+        unblocked_by: "SDK sound registry declaration phase and registry-backed handles.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",
