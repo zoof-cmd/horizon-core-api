@@ -15,8 +15,8 @@ return false for these queries and must not be used to infer absence.
 
 `Host::instance_dir` is World-only. Expose the actual configuration directory
 and process paths during registration for `FabricLoader.getConfigDir`,
-`getGameDir`, and `FMLPaths.CONFIGDIR`; do not assume the config path equals
-`instance_dir/config` when the player directory can be relocated.
+`getGameDir`, and `FMLPaths.CONFIGDIR`; the `instance_dir/config` fallback
+cannot account for a relocated player directory.
 
 We selected 15 recognizable content mods, including accessory users, with permitted root `LICENSE` terms. Selection is purposive, not random or weighted by downloads; some smaller projects are included to cover Fabric and accessories. The table below fixes each repository and revision. We inspected the root license, not a legal clearance for all assets, dependencies or subdirectories: **check those rights separately before porting**. Supplementaries and Team Abnormals candidates had custom restrictions; Aether and Create had separately restricted assets and were excluded.
 

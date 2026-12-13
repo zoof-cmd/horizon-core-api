@@ -8,7 +8,7 @@
 pub mod event;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
-pub use crate::loader::{FMLEnvironment, ModList};
+pub use crate::loader::{FMLEnvironment, FMLPaths, ModList};
 
 static EVENT_BUS: EventBus = EventBus::new();
 

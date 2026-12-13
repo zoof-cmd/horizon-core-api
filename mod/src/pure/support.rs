@@ -39,6 +39,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "An SDK development-environment flag.",
     },
     SupportEntry {
+        api: "fabric::FabricLoader::get_config_dir / forge::FMLPaths::CONFIGDIR", support: Support::Partial,
+        behaviour: "World phase only: instance_dir/config without relocation detection.",
+        unblocked_by: "SDK config path available during registration.",
+    },
+    SupportEntry {
         api: "fabric::FabricLoader::get_game_dir / fabric::FabricLoader::get_environment_type / forge::FMLEnvironment::dist", support: Support::Partial,
         behaviour: "Requires an explicit Horizon host; instance_dir is only accessible in the World phase.",
         unblocked_by: "An appropriate process-wide SDK metadata API.",

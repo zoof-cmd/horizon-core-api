@@ -41,6 +41,9 @@ in a throwaway game home):
 - **builds**: the `START`/`Pre` and `DISCONNECT`/`PlayerLoggedOutEvent` rows (wired the same way, not asserted yet).
 What a call does less than its namesake is listed in the support matrix, `mod/src/pure/support.rs`.
 
+`FabricLoader::get_instance().get_config_dir(host)` and `FMLPaths::CONFIGDIR.get(host)`
+return `<instance>/config` in the World phase. The SDK does not expose relocated config paths.
+
 ## Rules
 
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the

@@ -16,11 +16,27 @@ impl FabricLoader {
     /// The instance directory. Only available in the SDK's World phase.
     pub fn get_game_dir(&self, host: &dyn Host) -> PathBuf { host.instance_dir() }
 
+    /// World phase fallback; does not create the directory or detect relocation.
+    pub fn get_config_dir(&self, host: &dyn Host) -> PathBuf {
+        self.get_game_dir(host).join("config")
+    }
+
     /// Physical process, not the logical side of an integrated server.
     pub fn get_environment_type(&self, host: &dyn Host) -> Dist { host.dist() }
 
     /// Horizon exposes no development-environment flag; always false.
     pub fn is_development_environment(&self) -> bool { false }
+}
+
+pub struct FMLPaths;
+pub struct ConfigDir;
+impl FMLPaths {
+    pub const CONFIGDIR: ConfigDir = ConfigDir;
+}
+impl ConfigDir {
+    pub fn get(&self, host: &dyn Host) -> PathBuf {
+        FabricLoader::get_instance().get_config_dir(host)
+    }
 }
 
 pub struct ModList;
