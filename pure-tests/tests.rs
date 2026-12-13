@@ -97,6 +97,20 @@ fn support_rows_are_unique_and_filled() {
 }
 
 #[test]
+fn breeding_support_does_not_claim_a_constructed_child() {
+    let row = SUPPORT.iter().find(|row| row.api == "forge::BabyEntitySpawnEvent").unwrap();
+    assert!(row.behaviour.contains("before construction"));
+    assert!(row.behaviour.contains("Cancellation"));
+}
+
+#[test]
+fn knockback_support_documents_timing_and_source() {
+    let row = SUPPORT.iter().find(|row| row.api == "forge::LivingKnockBackEvent").unwrap();
+    assert!(row.behaviour.contains("before resistance"));
+    assert!(row.behaviour.contains("current push"));
+}
+
+#[test]
 fn handled_interaction_skips_later_listeners() {
     type Check = dyn Fn(&mut Vec<u8>) -> bool + Send + Sync;
     let event: Event<Check> = Event::new();

@@ -384,6 +384,30 @@ pub mod tick {
 
 pub mod entity {
     //! `event.entity`.
+    /// Server-side breeding before a baby is created.
+    pub struct BabyEntitySpawnEvent;
+    pub struct BabyEntitySpawnArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub event: &'a mod_api::BabyEntitySpawnEvent<'a>,
+        pub cancelled: bool,
+    }
+    impl BabyEntitySpawnArgs<'_> {
+        pub fn get_parent_a(&self) -> u32 { self.event.parent }
+        pub fn get_parent_b(&self) -> u32 { self.event.partner }
+        pub fn get_caused_by_player(&self) -> Option<u128> { self.event.player }
+        /// The baby has not been constructed at this SDK phase.
+        pub fn get_child(&self) -> Option<mod_api::EntityRef> { None }
+        pub fn child_type(&self) -> &str { self.event.kind }
+        /// Replacement requires an unspawned entity handle, absent in the SDK.
+        pub fn set_child(&mut self, _: mod_api::EntityRef) -> Result<(), &'static str> {
+            Err("SDK does not expose an unspawned child")
+        }
+        pub fn set_cancelled(&mut self, cancelled: bool) { self.cancelled = cancelled; }
+    }
+    impl crate::forge::BusEvent for BabyEntitySpawnEvent {
+        type Args<'a> = BabyEntitySpawnArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
 
     pub struct ProjectileImpactArgs<'a> {
         pub host: &'a mut dyn mod_api::ServerHost,
@@ -428,6 +452,29 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        /// Before knockback resistance is applied.
+        pub struct LivingKnockBackEvent;
+        pub struct KnockBackArgs<'a> {
+            pub level: &'a mut dyn mod_api::LevelRandomHost,
+            pub event: &'a mod_api::LivingKnockbackEvent<'a>,
+            pub strength: f64,
+            pub ratio_x: f64,
+            pub ratio_z: f64,
+            pub cancelled: bool,
+        }
+        impl KnockBackArgs<'_> {
+            pub fn get_strength(&self) -> f64 { self.strength }
+            pub fn set_strength(&mut self, value: f64) { self.strength = value; }
+            pub fn get_ratio_x(&self) -> f64 { self.ratio_x }
+            pub fn get_ratio_z(&self) -> f64 { self.ratio_z }
+            pub fn set_ratio_x(&mut self, value: f64) { self.ratio_x = value; }
+            pub fn set_ratio_z(&mut self, value: f64) { self.ratio_z = value; }
+            pub fn set_cancelled(&mut self, cancelled: bool) { self.cancelled = cancelled; }
+        }
+        impl crate::forge::BusEvent for LivingKnockBackEvent {
+            type Args<'a> = KnockBackArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         pub use crate::forge::event::LivingEntityUseItemEvent;
         pub struct LivingEquipmentChangeEvent;
         pub struct EquipmentArgs<'a> {
