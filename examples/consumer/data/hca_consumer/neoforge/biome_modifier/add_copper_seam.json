@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "hca_consumer:copper_seam",
+  "step": "underground_ores"
+}

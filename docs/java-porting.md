@@ -47,6 +47,11 @@ the same modification twice. Example:
 {"type":"neoforge:add_features","biomes":"#minecraft:is_overworld","step":"underground_ores","features":"demo:tin"}
 ```
 
+`examples/consumer/src/ore_demo.rs` registers `hca_consumer:seam`. Its files under
+`examples/consumer/data/hca_consumer` connect a four-block copper seam to the underground ores
+step in Overworld biomes, with two attempts at Y 8–48. Test in newly generated chunks, or use
+`/place feature hca_consumer:copper_seam` at a stone position to exercise just the configured feature.
+
 ### Structures
 
 `register_structure_type(r, "tower", ty)` registers an SDK `StructureType` (generation point,
