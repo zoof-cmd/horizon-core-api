@@ -23,6 +23,13 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 
 ## What exists (0.1.0)
 
+`block_entity::BlockEntityType::Builder::of(factory, &["press"])` (also
+`FabricBlockEntityTypeBuilder::create`) takes optional `.ticker(server_tick)`,
+`.client_ticker(client_tick)` and `.get_update_tag(project)` before `.build(registrar, "press")`.
+Server tickers read `load_additional()` and replace NBT with `save_additional(tag)` (marks changed).
+NBT is engine-owned, not a Java object with disk callbacks. Only projected fields go to
+clients on chunk send or block update; `set_changed` alone does not request a packet.
+
 | Fabric | NeoForge | Horizon hook |
 |---|---|---|
 | `ServerTickEvents::START_SERVER_TICK` / `END_SERVER_TICK` | `ServerTickEvent::Pre` / `Post` | `server_tick` |

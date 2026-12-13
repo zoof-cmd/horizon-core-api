@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod block_entity;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
