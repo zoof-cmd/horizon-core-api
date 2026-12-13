@@ -111,11 +111,12 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   the consumer's registrar. The SDK's Part ordering and duplicate-kind rules
   differ from a global mutable registry; its own fixture attaches to vanilla glass.
 * `StrippableBlockRegistry` uses `tool_modified_state` as a scoped Part; it
-  preserves axis only. `TillableBlockRegistry` remains unmapped: the engine reads
+  preserves axis only. `TillableBlockRegistry` uses the same SDK Part with a
+  consumer-supplied predicate and fixed destination; additional Java actions
+  and drops are not available. The engine also reads
   `data/minecraft/block_transformer/axe.json` and `hoe.json`; these are whole
   transformer rule lists, not an additive registry. The global
-  `block_tool_modification` and scoped `tool_modified_state` hooks also exist;
-  an adapter still needs to preserve till predicates and effects.
+  `block_tool_modification` and scoped `tool_modified_state` hooks also exist.
   `OxidizableBlocksRegistry`: the engine reads NeoForge's
   `neoforge:oxidizables` block data map
   (`data/neoforge/data_maps/block/oxidizables.json`) including its inverse for

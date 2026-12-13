@@ -100,3 +100,15 @@ impl StrippableBlockRegistry {
         crate::strippable::add(registrar, source, destination);
     }
 }
+
+pub struct TillableBlockRegistry;
+impl TillableBlockRegistry {
+    pub fn register(
+        registrar: &mut dyn mod_api::Registrar,
+        source: &str,
+        destination: impl Into<String>,
+        predicate: impl Fn(&dyn mod_api::Host, &mod_api::ToolModifiedStateEvent<'_>) -> bool + Send + Sync + 'static,
+    ) {
+        crate::tillable::add(registrar, source, destination, predicate);
+    }
+}

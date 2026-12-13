@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::TillableBlockRegistry", support: Support::Partial,
+        behaviour: "A scoped tool_modified_state Part uses the caller's predicate and a fixed destination state. The predicate must be side-effect-free and handle simulated calls; Java till actions and extra drops are not provided. SDK Part ordering applies.",
+        unblocked_by: "A tool transformation API exposing Fabric's complete predicate and action contract.",
+    },
+    SupportEntry {
         api: "fabric::StrippableBlockRegistry", support: Support::Partial,
         behaviour: "A scoped tool_modified_state Part, registered through the consumer's registrar; preserves axis when present. Other state properties and Fabric's mutable global registry semantics are not reproduced. SDK Part ordering applies.",
         unblocked_by: "A state-property-copying global transformer registry with explicit ordering.",

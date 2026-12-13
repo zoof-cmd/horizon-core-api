@@ -73,6 +73,12 @@ attaches a block Part for axe stripping and carries the source axis when
 present. Other properties are not copied; invalid destination states leave the
 existing SDK result unchanged. Part ordering applies; not game-verified.
 
+`fabric::TillableBlockRegistry::register` accepts the consumer's registrar,
+source block, fixed destination state and predicate. The predicate runs for
+real and simulated hoe uses and must not mutate the world. It is responsible
+for conditions such as face and space above; Java till actions and extra drops
+are not implemented. Part ordering applies; not game-verified.
+
 `fabric::LootTableEvents::{REPLACE, MODIFY}` and
 `forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
 load or reload. A replacement listener returns true to claim the table; false
