@@ -59,7 +59,7 @@ The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `
 
 | Java API | Boundary and needed work |
 | --- | --- |
-| Fabric `PayloadTypeRegistry.play_s2c/play_c2s` and global receivers | SDK freezes payload declarations, codecs and handlers together during `Registrar::payload_handlers`; separate Fabric type registration and receiver installation are not yet adapted. Build a registration-phase coordinator without accepting late receivers silently. |
+| Fabric `PayloadTypeRegistry.play_s2c/play_c2s` and global receivers | Fabric-shaped `register_global_receiver` registers typed SDK declarations and receivers together during `Registrar::payload_handlers`; separate Fabric type registration and receiver installation are not yet adapted. Build a registration-phase coordinator without accepting late receivers silently. |
 | `StreamCodec` / `FriendlyByteBuf` item and NBT, composite 1–6 | Pure primitive codecs exist but are not connected to SDK `PayloadCodec`. Add registry-aware item and bounded network-NBT codecs and composite adapters; avoid confusing SDK's derived wire layout with arbitrary Java bytes. |
 | Legacy `SimpleChannel` | No Java-style message discriminator/encoder/decoder registration facade is implemented. It needs an explicit negotiated framing and dispatch adapter over SDK payload declarations, including duplicate ID and protocol checks. |
 | `ServerPlayNetworking` context `server().execute` | SDK `IPayloadContext::enqueue_work` exists and handles network/main executor differences. A Fabric-shaped context wrapper is not yet provided; do not call world hosts from the network executor. |

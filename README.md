@@ -154,6 +154,9 @@ Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login cou
 re-exports the SDK's `RegisterPayloadHandlersEvent` and `IPayloadContext`.
 Registration happens during `Hooks::register`; the SDK context supplies the
 connection-derived player, `enqueue_work` and `reply`.
+The Fabric-shaped `register_global_receiver` methods register a typed payload
+and its handler together through the SDK registrar; unlike Fabric they do not
+install or replace a receiver independently after type registration.
 
 `network::{FriendlyByteBuf,ByteBufCodecs,StreamCodec}` are game-free packet
 primitives; their bytes are **not automatically wired** to SDK `PayloadCodec`
@@ -161,6 +164,8 @@ or to the typed send API. UTF uses Java UTF-16 code-unit limits. Item and NBT
 codecs, general composite codecs and Java receiver-registration APIs are not
 implemented. See `docs/api-gaps.md`. These adapters are build-only; the existing
 SDK typed ping/pong remains the only game-verified networking fixture.
+`network::{CustomPacketPayload,PayloadType}` provide typed channel identifiers;
+they do not themselves register, negotiate or send a payload.
 
 Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and server pong 42).
 

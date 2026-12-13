@@ -1,5 +1,15 @@
 use horizon_core_api_pure::bytebuf::{Error, FriendlyByteBuf};
 use horizon_core_api_pure::stream_codec::{ByteBufCodecs as C, encode_list, decode_list, encode_optional, decode_optional};
+use horizon_core_api_pure::payload::{CustomPacketPayload, PayloadType};
+
+struct Ping;
+impl CustomPacketPayload for Ping {
+    fn payload_type() -> PayloadType<Self> { PayloadType::new("demo:ping") }
+}
+#[test]
+fn payload_type_preserves_channel() {
+    assert_eq!(Ping::payload_type().id(), "demo:ping");
+}
 
 #[test]
 fn vanilla_varint_vectors_and_boundaries() {
