@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::SavedData / fabric::PersistentState", support: Support::Partial,
+        behaviour: "Current level attachment; set_dirty writes a snapshot immediately, not a live Java object.",
+        unblocked_by: "Live level state handles with deferred save callbacks.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

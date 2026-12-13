@@ -36,3 +36,4 @@ pub struct DataComponentRegistry;
 impl DataComponentRegistry {
     pub const EVENT: &'static Event<crate::components::RegisterComponentTypes> = &crate::components::COMPONENT_TYPES;
 }
+pub use crate::saved::{SavedData as PersistentState, DataStorage as PersistentStateManager, Factory, LevelData};

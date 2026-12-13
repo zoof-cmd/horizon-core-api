@@ -141,6 +141,12 @@ mod may carry.
 
 ### Persistent attachments
 
+Import `forge::LevelData` and use `host.get_data_storage().compute_if_absent(Factory(new, load), "mod:name")?`
+on the current server level. Implement `SavedData::save` on the value. Edit
+`entry.value` then call `entry.set_dirty()?` to publish a snapshot immediately.
+Fabric aliases: `PersistentState`, `PersistentStateManager::get_or_create`.
+
+
 `attachments::saved` constructs a persistent typed attachment; `Audience::ServerOnly` keeps private player data server-side.
 
 Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).

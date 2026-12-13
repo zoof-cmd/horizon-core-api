@@ -6,6 +6,7 @@
 //! ```
 
 pub mod event;
+pub use crate::saved::{SavedData, DataStorage, Factory, LevelData};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 
