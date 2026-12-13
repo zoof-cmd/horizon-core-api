@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod commands;
+pub mod messages;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
@@ -52,6 +53,15 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn server_chat(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ServerChatEvent<'_>) -> mod_api::Flow {
+        messages::server(event)
+    }
+    fn client_chat(&self, _host: &mut dyn ClientHost, event: &mut mod_api::ClientChatEvent<'_>) -> mod_api::Flow {
+        messages::send(event)
+    }
+    fn client_chat_received(&self, _host: &mut dyn ClientHost, event: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Flow {
+        messages::receive(event)
+    }
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         commands::register(event);
     }
