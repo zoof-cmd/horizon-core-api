@@ -2,6 +2,12 @@
 
 ### Rendering — fork hooks needed
 
+`GeoItem` / `GeoItemRenderer` need a per-stack draw callback that accepts animated
+`ModelPart` geometry. The pinned [register_special_model_renderer hook](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-mod-vocab/src/hooks/register_special_model_renderer.rs#L14-L34)
+only returns `SpecialModelPart` references to pack models. No GeoItem stub is provided.
+`GeoBlockEntity` uses [on_chunk_unloaded](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-mod-vocab/src/hooks/on_chunk_unloaded.rs#L4-L12);
+individual client replacements and world exits need a dedicated client removal callback.
+
 `BlockEntityWithoutLevelRenderer.renderByItem` / `IClientItemExtensions.getCustomRenderer`
 need a per-stack callback during client item submission (GUI, dropped, held and
 display contexts), with display transform, pose, buffers, packed light and overlay.

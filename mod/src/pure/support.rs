@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "geckolib::GeoBlockEntity", support: Support::Partial,
+        behaviour: "Cache eviction on client chunk unload, clock rewind and idle expiry. A quick replacement at the same position may reuse animation state.",
+        unblocked_by: "Per-copy removal hook covering client replacements and world teardown.",
+    },
+    SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,
         behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",
