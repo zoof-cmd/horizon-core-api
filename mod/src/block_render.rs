@@ -45,20 +45,21 @@ impl RendererPart {
 impl BlockPart for RendererPart {}
 #[mod_api::horizon_part]
 impl BlockEntityPart for RendererPart {
-    fn block_entity_submit(&self, draw: &mut dyn BlockEntityDrawContext, event: &mut BlockEntitySubmitEvent<'_>) {
+    fn block_entity_submit(&self, _: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+        let draw = &mut *event.draw;
         let be = RenderBlockEntity { pos: event.pos, state: event.state, nbt: &event.entity.nbt };
         let (partial, light) = (draw.partial(), draw.light());
         draw.push();
         self.get().render(be, partial, draw, light);
         draw.pop();
     }
-    fn block_entity_view_distance(&self, event: &mut BlockEntityViewDistanceEvent<'_>) {
+    fn block_entity_view_distance(&self, _: &dyn ClientHost, event: &mut BlockEntityViewDistanceEvent<'_>) {
         event.distance = self.get().get_view_distance();
     }
-    fn block_entity_render_bounding_box(&self, event: &mut BlockEntityRenderBoundingBoxEvent<'_>) {
+    fn block_entity_render_bounding_box(&self, _: &dyn ClientHost, event: &mut BlockEntityRenderBoundingBoxEvent<'_>) {
         if self.get().should_render_off_screen() {
-            event.bounds = [f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY,
-                f64::INFINITY, f64::INFINITY, f64::INFINITY];
+            *event.bounds = [f32::NEG_INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY,
+                f32::INFINITY, f32::INFINITY, f32::INFINITY];
         }
     }
 }
