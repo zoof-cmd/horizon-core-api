@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "progress::CriteriaTriggers / progress::PlayerProgress", support: Support::Partial,
+        behaviour: "Mod trigger ids resolved when fired. JSON progress snapshot; no arbitrary criterion award.",
+        unblocked_by: "SDK typed progress and direct criterion award.",
+    },
+    SupportEntry {
         api: "forge::SavedData / fabric::PersistentState", support: Support::Partial,
         behaviour: "Current level attachment; set_dirty writes a snapshot immediately, not a live Java object.",
         unblocked_by: "Live level state handles with deferred save callbacks.",

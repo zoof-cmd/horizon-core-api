@@ -139,6 +139,15 @@ menu on right-click, and the menu closes when the cow dies and when the player m
 ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
 mod may carry.
 
+### Advancements and statistics
+
+`progress::Stats::register(r, "steps")` declares a custom stat. Use
+`Stats::award_custom(host, player, "example:steps", 1)` or SDK `player.award_stat`.
+`progress::CriteriaTriggers::register(id)` binds a trigger handle without a
+separate SDK registry. `trigger(host, player, predicate)` tests loaded mod
+criteria; success means reached. `PlayerProgress::get_advancements` returns
+the player's JSON snapshot. Direct award by advancement/criterion is unavailable.
+
 ### Game rules
 
 In `register`, use `r.game_rule_category("machines")?` and
