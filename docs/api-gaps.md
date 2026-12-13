@@ -641,6 +641,15 @@ relative to `crates/horizon-mod-vocab/src/` at the pinned SDK commit.
 | `screens::Screen / ButtonBuilder / EditBox` | `host/screens.rs::mod_screen_open` and `client/widgets.rs::{Widgets,Button,TextField}` provide a shell and separately routed widget group. `WidgetActions` adds button actions for an explicitly routed group; arbitrary existing screen widget insertion and automatic callbacks still need screen-owned widget access and input routing at initialization. |
 | `screens::AbstractSliderButton` | `client/widgets.rs::Widget` admits only Button and TextField; `host/draw.rs` offers drawing, not insertion of a custom widget into focus/navigation/narration. Need an SDK extensible widget/slider boundary. |
 
+### Pinned SDK audit: tooltips and drawing
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `RenderTooltipEvent::{GatherComponents,Pre}` | `hooks/render_tooltip_gather_components.rs` orders all text before images, and `render_tooltip_pre.rs::place` is an anchor before the positioner offsets it. Need arbitrary interleaved component rendering and the final positioned box at the renderer's draw boundary. |
+| `ItemTooltipCallback / ItemTooltipEvent / register_image` | `hooks/item_tooltip.rs` skips hidden tooltips and crossbow loaded-projectile sub-tooltips; `tooltip_component.rs` and `tooltip_component_draw.rs` are item-scoped. Need invocation at the missing tooltip construction sites and an independent payload-to-component registry. |
+| `HudRenderCallback / RenderGuiLayerEvent` | `hooks/gui_render_post.rs` follows the full GUI, even with F1; `gui_layer_post.rs` also fires after a hidden layer. Need the post-HUD, pre-screen boundary and Java-equivalent individual layer coverage/cancellation. |
+| `gui::GuiGraphics` | `host/draw.rs::{gui_paint,gui_tooltip,push_translation,gui_draw_item_decorations_with}` and `host/text.rs`: styled text and count decorations are available separately; normal draw/clip/tooltip calls share only a translation stack and `gui_tooltip` accepts text only. Need a shared scale/rotation pose and arbitrary image components for ordinary calls. |
+
 - SDK evidence: `hooks/screen_init_post.rs` observes opening or rectangle changes;
   `hooks/screen_closing.rs` runs before replacement; `hooks/screen_render_stages.rs`
   and `screen_render_post.rs` provide render phases but Post still fires after

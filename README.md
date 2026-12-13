@@ -71,6 +71,8 @@ For a mod-owned screen, `screens::WidgetActions::add_renderable_widget` adds an 
 button and its callback to one `Widgets` group. Route each group's input `Outcome`
 through the matching `WidgetActions::handle`; neither adding nor dispatching occurs
 automatically, and this does not edit a vanilla screen's widget collection.
+`GuiGraphics::render_item` omits count text; call `render_item_decorations`
+separately for the count and slot decorations, without drawing the icon again.
 `forge::input::InputEvent` exposes the SDK's noncancellable key event, cancellable
 mouse-button pre, mouse-button post, and cancellable gameplay scrolling on
 `NeoForge::EVENT_BUS`. Raw key events include repeats and consumed shortcuts;

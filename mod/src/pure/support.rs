@@ -475,7 +475,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "gui::GuiGraphics", support: Support::Partial,
-        behaviour: "draw_string accepts plain strings; styled components use separate methods and client-host measurement. Pose supports 2D translation only, with an eight-entry stack. Sprite drawing uses the GUI atlas. Tooltip draws text lines only; item_stack omits count decorations.",
+        behaviour: "draw_string accepts plain strings; styled components use separate methods and client-host measurement. Pose supports 2D translation only, with an eight-entry stack. Sprite drawing uses the GUI atlas. Tooltip draws text lines only; render_item omits count, available separately via render_item_decorations.",
         unblocked_by: "A shared GUI pose scale/rotation stack and image tooltip drawing in the SDK.",
     },
     SupportEntry {
