@@ -10,10 +10,11 @@ hca_setup() {
     commit="$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$launcher/sdk/$version/horizon-prebuilt.json")"
     base="${HCA_TEST_DIR:-${HCA_DEFAULT_TEST_DIR:-/tmp/hca-test}}"
     mkdir -p "$base"
+    base="$(cd "$base" && pwd -P)"
     t="$(mktemp -d "$base/run.XXXXXXXX")"
     mkdir -p "$t/home/horizon-native-mods" "$t/work" "$t/pkg"
     echo "test directory: $t"
-    trap 'rc=$?; if (( rc != 0 )); then echo "FAIL: ${HCA_TEST_NAME:-game} test (exit $rc)"; fi; if [[ -n "${ctl:-}" && -S "${HORIZON_CONTROL:-}" ]]; then "$ctl" quit >/dev/null 2>&1 || true; fi' EXIT
+    trap 'hca_cleanup $?' EXIT
 }
 
 hca_build() {
@@ -42,4 +43,30 @@ hca_build() {
 hca_launch() {
     cd "$t"
     "$ctl" launch "$@" --resources "$launcher/resources/$version" > "$t/launch.json"
+}
+
+# Preserve failed runs, or all runs with HCA_KEEP=1. Quit and wait for this
+# isolated game's process before removing only the directory made by mktemp.
+hca_cleanup() {
+    local rc="$1" i
+    if (( rc != 0 )); then echo "FAIL: ${HCA_TEST_NAME:-game} test (exit $rc)"; fi
+    if [[ -n "${ctl:-}" && -S "${HORIZON_CONTROL:-}" ]]; then
+        "$ctl" quit >/dev/null 2>&1 || true
+    fi
+    if (( rc == 0 )) && [[ "${HCA_KEEP:-0}" != 1 && -n "${t:-}" && -n "${base:-}" ]]; then
+        if [[ -n "${built:-}" ]]; then
+            for ((i=0; i<60; i++)); do
+                pgrep -f -- "$built/horizon-client" >/dev/null || break
+                sleep 1
+            done
+            if pgrep -f -- "$built/horizon-client" >/dev/null; then
+                echo "Keeping $t: game has not exited" >&2
+                return
+            fi
+        fi
+        if [[ "$t" == "$base"/run.* && -d "$t" && ! -L "$t" ]]; then
+            cd / || return
+            rm -rf -- "$t" || echo "Could not remove $t" >&2
+        fi
+    fi
 }
