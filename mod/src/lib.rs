@@ -51,6 +51,7 @@ pub mod bedrock;
 pub mod network;
 pub mod resources;
 pub mod attachments;
+pub mod entity_data;
 pub mod cca;
 pub mod transfer;
 pub mod loader;
