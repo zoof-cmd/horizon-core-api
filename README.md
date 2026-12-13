@@ -172,6 +172,6 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `transfer` | game-verified: item simulation and exact chest transfer via `transfer-test.sh`; fluids and other storage providers are builds only: no game scenario yet. |
 | `bedrock` | game-verified: model/animation consumer via `model-test.sh`; unsupported and unexercised format features are not covered. |
 | `geckolib` | game-verified: `tools/geckolib-test.sh` checks a per-entity controller switching from spin to nod; transitions and other models are not covered. |
-| `client` | builds only: tooltip, render-post and GUI-layer callbacks have no game scenario yet. |
+| `client` | game-verified: diamond tooltip and registered GUI-layer drawing via `tools/client-test.sh`; render-post remains builds only, with no game scenario. |
 | `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |

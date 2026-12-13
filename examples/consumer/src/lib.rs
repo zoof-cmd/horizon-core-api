@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod client_demo;
 mod transfer_demo;
 mod lifecycle_demo;
 mod damage_demo;
@@ -44,6 +45,7 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    client_demo::register();
     lifecycle_demo::register();
     damage_demo::register();
     reload_demo::register();
