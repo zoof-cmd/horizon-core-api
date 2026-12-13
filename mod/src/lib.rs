@@ -52,6 +52,24 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn mob_effect_applicable(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectApplicableEvent) -> Option<mod_api::EffectApplicable> {
+        use forge::event::entity::living::{EffectApplicableArgs, MobEffectEvent};
+        let mut args = EffectApplicableArgs { host, entity: event.entity, effect: event.effect, result: None };
+        NeoForge::EVENT_BUS.post::<MobEffectEvent::Applicable>(&mut args);
+        args.result
+    }
+    fn entity_place(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
+        use forge::event::block::{BlockEvent, EntityPlaceArgs};
+        let mut args = EntityPlaceArgs { host, placer: event.placer, pos: event.pos, state: event.state, placed_against: event.placed_against, placement: &event.placement, cancelled: false };
+        NeoForge::EVENT_BUS.post::<BlockEvent::EntityPlaceEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn farmland_trample(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::FarmlandTrampleEvent) -> mod_api::Flow {
+        use forge::event::block::{BlockEvent, FarmlandTrampleArgs};
+        let mut args = FarmlandTrampleArgs { context, entity: event.entity, pos: event.pos, state: event.state, distance: event.distance, cancelled: false };
+        NeoForge::EVENT_BUS.post::<BlockEvent::FarmlandTrampleEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn explosion_start(&self, host: &mut dyn ServerHost, event: &mut mod_api::ExplosionStartEvent<'_>) -> mod_api::Flow {
         use forge::event::explosion::{ExplosionEvent, StartArgs};
         let mut args = StartArgs { host, explosion: event.explosion, cancelled: false };

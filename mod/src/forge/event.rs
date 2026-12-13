@@ -116,6 +116,12 @@ pub mod entity {
             pub entity: Option<i32>,
             pub amplifier: i32,
         }
+        pub struct EffectApplicableArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub entity: mod_api::LivingRef,
+            pub effect: mod_api::EffectKey,
+            pub result: Option<mod_api::EffectApplicable>,
+        }
         pub struct EffectRemoveArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
             pub entity: mod_api::LivingRef,
@@ -132,6 +138,8 @@ pub mod entity {
         }
         #[allow(non_snake_case)]
         pub mod MobEffectEvent {
+            pub struct Applicable;
+            impl crate::forge::BusEvent for Applicable { type Args<'a> = super::EffectApplicableArgs<'a>; }
             pub struct Added;
             impl crate::forge::BusEvent for Added { type Args<'a> = super::EffectAddedArgs<'a>; }
             pub struct Remove;
@@ -434,6 +442,23 @@ pub mod explosion {
 
 /// Block destruction, on the server immediately before destruction.
 pub mod block {
+    pub struct EntityPlaceArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub placer: Option<mod_api::EntityRef>,
+        pub pos: mod_api::BlockPos,
+        pub state: mod_api::BlockStateId,
+        pub placed_against: mod_api::BlockStateId,
+        pub placement: &'a mod_api::Placement,
+        pub cancelled: bool,
+    }
+    pub struct FarmlandTrampleArgs<'a> {
+        pub context: &'a dyn mod_api::LoopContext,
+        pub entity: u32,
+        pub pos: [i32; 3],
+        pub state: u32,
+        pub distance: f64,
+        pub cancelled: bool,
+    }
     pub struct BreakArgs<'a> {
         pub host: &'a mut dyn mod_api::ServerHost,
         pub pos: [i32; 3],
@@ -443,6 +468,16 @@ pub mod block {
     }
     #[allow(non_snake_case)]
     pub mod BlockEvent {
+        pub struct EntityPlaceEvent;
+        impl crate::forge::BusEvent for EntityPlaceEvent {
+            type Args<'a> = super::EntityPlaceArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        pub struct FarmlandTrampleEvent;
+        impl crate::forge::BusEvent for FarmlandTrampleEvent {
+            type Args<'a> = super::FarmlandTrampleArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         pub struct BreakEvent;
         impl crate::forge::BusEvent for BreakEvent {
             type Args<'a> = super::BreakArgs<'a>;

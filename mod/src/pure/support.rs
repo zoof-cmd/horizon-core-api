@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}", support: Support::Partial,
+        behaviour: "Server-side only. Placement includes the multi-block descriptor; trampling receives a loop context and numeric block state, not a writable world.",
+        unblocked_by: "Client phases and a synchronous writable host for the landing phase.",
+    },
+    SupportEntry {
         api: "forge::ExplosionEvent::{Start,Detonate}", support: Support::Partial,
         behaviour: "Server only. Detonate exposes mutable block and entity lists but entity processing uses separate passes, so list order is not global damage order.",
         unblocked_by: "Client explosion notification and a unified ordered entity pass.",
