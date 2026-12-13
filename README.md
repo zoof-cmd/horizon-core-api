@@ -537,10 +537,10 @@ trying to access a mob temporarily held out for ticking.
 `get_owner_uuid` falls back to the SDK's vanilla owner. This does not change
 vanilla ownership, the sitting pose or collar rendering, nor does it run
 advancements, attribute changes or taming particles. `set_tamed` separately
-sets only the SDK tame bit.
+sets only the SDK tame bit; `tame` also sets this bit where the SDK supports it.
 `FollowOwnerGoal` and `SitWhenOrderedToGoal` can be registered as custom goals.
 Sitting stops navigation but does not change the pose. Following uses the goal
-context's navigation; distant teleports are deferred to a server tick, use the
+context's navigation; distant teleports are deferred to the level tick's end, use the
 SDK's collision-checked random teleport and are not vanilla's exact search.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`

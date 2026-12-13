@@ -273,6 +273,10 @@ impl Hooks for HorizonCoreApi {
     }
     fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
         use forge::event::tick::{LevelTickArgs, LevelTickEvent};
+        let mut host = host;
+        if let mod_api::HostSide::Server(ref mut server) = host {
+            mob_ai::process_follow_teleports(&mut **server, event.level);
+        }
         post::<LevelTickEvent::Post>(LevelTickArgs { host, level: event.level });
     }
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
@@ -812,7 +816,7 @@ impl Hooks for HorizonCoreApi {
                 post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
             }
             ServerTickPhase::ServerTickEnd { world_running } => {
-                mob_ai::process_follow_teleports(host);
+                mob_ai::clear_follow_teleports();
                 entity_menu::tick(&mut *host);
                 fabric::ServerTickEvents::END_SERVER_TICK.invoke(&mut *host);
                 post::<ServerTickEvent::Post>(ServerTickArgs { host, world_running });

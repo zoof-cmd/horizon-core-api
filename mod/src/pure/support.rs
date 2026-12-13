@@ -470,7 +470,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_ai::TamableAnimal", support: Support::Partial,
-        behaviour: "Persistent library owner UUID and sit order, with vanilla owner fallback. Library state does not update vanilla tame/owner or sit pose, sync collar rendering, update attributes, award advancement or emit taming particles.",
+        behaviour: "Persistent library owner UUID and sit order, with vanilla owner fallback. Taming also sets the SDK tame bit where supported, but not vanilla ownership or sit pose, collar rendering, attributes, advancement or taming particles.",
         unblocked_by: "SDK operation updating vanilla ownership, sitting pose and taming side effects.",
     },
     SupportEntry {
@@ -480,7 +480,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_ai::{Goal,GoalRegistrar,VanillaGoals}", support: Support::Partial,
-        behaviour: "SDK goals attach through the consumer's EntityPart at mob construction; built-in GoalSpec is added through an existing MobRef, not GoalRegistrar. FollowOwnerGoal and SitWhenOrderedToGoal use library tame attachments; sitting stops navigation but does not set a pose. Follow teleport is deferred to server tick and uses SDK random teleport, not vanilla's exact landing search. GoalContext uses a snapshot for other entities and read-only host. The pure selector is a standalone model, not the game's selector.",
+        behaviour: "SDK goals attach through the consumer's EntityPart at mob construction; built-in GoalSpec is added through an existing MobRef, not GoalRegistrar. FollowOwnerGoal and SitWhenOrderedToGoal use library tame attachments; sitting stops navigation but does not set a pose. Follow teleport is deferred to level tick end and uses SDK random teleport, not vanilla's exact landing search. GoalContext uses a snapshot for other entities and read-only host. The pure selector is a standalone model, not the game's selector.",
         unblocked_by: "SDK construction-time GoalSpec insertion and richer synchronous entity access where needed.",
     },
     SupportEntry {

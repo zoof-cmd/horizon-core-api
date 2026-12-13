@@ -94,12 +94,17 @@ impl TamableAnimal {
     /// Sets the tame bit only; does not assign owner or run taming side effects.
     pub fn set_tamed(self, host: &mut dyn mod_api::ServerHost, value: bool) -> bool { self.0.set_tamed(host, value) }
 
-    /// Library-owned persistent owner. Vanilla's own owner remains unchanged.
+    /// Library-owned persistent owner. Sets the SDK tame bit where supported,
+    /// but vanilla's own owner and taming side effects remain unchanged.
     pub fn tame(self, host: &mut dyn ServerHost, player: PlayerRef) -> Result<(), AttachmentError> {
         let holder = Holder::Entity(self.0.id());
         let mut state = TAME.get(host, holder)?;
         state.tame(player.uuid());
-        TAME.set(host, holder, state)
+        TAME.set(host, holder, state)?;
+        if self.0.is_tamed(host).is_some() {
+            self.0.set_tamed(host, true);
+        }
+        Ok(())
     }
     pub fn is_tame(self, host: &dyn Host) -> Result<bool, AttachmentError> {
         Ok(tame_state(host, self.0.entity())?.is_some_and(|s| s.owner.is_some())
@@ -159,10 +164,12 @@ impl Goal for FollowOwnerGoal {
             cx.look_at(pos);
             cx.move_to(pos, self.speed);
             if self.distance.should_teleport(distance) {
-                let mut pending = TELEPORTS.lock().unwrap_or_else(|e| e.into_inner());
                 let entity = cx.mob().entity();
-                if !pending.iter().any(|(mob, _)| *mob == entity) {
-                    pending.push((entity, owner.uuid()));
+                if let Some(level) = entity.level(cx.host()) {
+                    let mut pending = TELEPORTS.lock().unwrap_or_else(|e| e.into_inner());
+                    if !pending.iter().any(|(_, mob, _)| *mob == entity) {
+                        pending.push((level, entity, owner.uuid()));
+                    }
                 }
             }
         }
@@ -182,17 +189,25 @@ impl Goal for SitWhenOrderedToGoal {
     fn start(&mut self, cx: &mut GoalContext<'_>) { cx.stop_navigation(); }
 }
 
-static TELEPORTS: Mutex<Vec<(EntityRef, u128)>> = Mutex::new(Vec::new());
-pub(crate) fn process_follow_teleports(host: &mut dyn ServerHost) {
-    let pending = std::mem::take(&mut *TELEPORTS.lock().unwrap_or_else(|e| e.into_inner()));
-    for (entity, uuid) in pending {
+static TELEPORTS: Mutex<Vec<(mod_api::LevelRef, EntityRef, u128)>> = Mutex::new(Vec::new());
+pub(crate) fn clear_follow_teleports() {
+    TELEPORTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+pub(crate) fn process_follow_teleports(host: &mut dyn ServerHost, level: mod_api::LevelRef) {
+    let pending = {
+        let mut all = TELEPORTS.lock().unwrap_or_else(|e| e.into_inner());
+        let (selected, rest): (Vec<_>, Vec<_>) = all.drain(..).partition(|(at, _, _)| *at == level);
+        *all = rest;
+        selected
+    };
+    for (_, entity, uuid) in pending {
         if host.entity(entity.id()) != Some(entity) { continue; }
         let Some(living) = host.living(entity) else { continue };
         let animal = TamableAnimal(living);
         if animal.get_owner_uuid(host).ok().flatten() != Some(uuid)
             || animal.is_order_to_sit(host).unwrap_or(true) { continue; }
         let Some(owner) = host.player(uuid) else { continue };
-        if entity.level(host) != owner.entity().level(host) { continue; }
+        if entity.level(host) != Some(level) || owner.entity().level(host) != Some(level) { continue; }
         let (Some(pos), Some(own)) = (owner.entity().position(host), entity.position(host)) else { continue };
         if (0..3).map(|i| (pos[i] - own[i]).powi(2)).sum::<f64>() <= 144.0 { continue; }
         // The SDK validates collision and ground, unlike a raw entity teleport.
