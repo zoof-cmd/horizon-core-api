@@ -42,9 +42,10 @@ impl ServerPlayerEvents {
     pub const AFTER_RESPAWN: &'static Event<networking::ConnectionCallback> = &AFTER_RESPAWN;
 }
 
-/// Server death phases; the pinned SDK excludes the ender dragon.
+/// Incoming damage and server death phases.
 pub struct ServerLivingEntityEvents;
 impl ServerLivingEntityEvents {
+    pub const ALLOW_DAMAGE: &'static Event<AllowDamage> = &ALLOW_DAMAGE;
     pub const ALLOW_DEATH: &'static Event<crate::entity_events::AllowDeath> = &crate::entity_events::ALLOW_DEATH;
     pub const AFTER_DEATH: &'static Event<crate::entity_events::AfterDeath> = &crate::entity_events::AFTER_DEATH;
 }
@@ -312,3 +313,13 @@ impl TillableBlockRegistry {
 
 /// Fabric-shaped alias for the SDK's limited general-entity declaration builder.
 pub use crate::entity_types::EntityType as FabricEntityTypeBuilder;
+pub use crate::saved::{SavedData as PersistentState, DataStorage as PersistentStateManager, Factory, LevelData};
+pub use crate::rules::{GameRules as GameRuleRegistry, Category, GameRuleFactory, LevelRules};
+
+type AllowDamage = dyn Fn(&mod_api::LivingIncomingDamageEvent<'_>) -> bool + Send + Sync;
+pub(crate) static ALLOW_DAMAGE: crate::pure::event::Event<AllowDamage> = crate::pure::event::Event::new();
+impl crate::pure::event::Event<AllowDamage> {
+    pub fn register(&self, f: impl Fn(&mod_api::LivingIncomingDamageEvent<'_>) -> bool + Send + Sync + 'static) {
+        self.register_arc(std::sync::Arc::new(f));
+    }
+}

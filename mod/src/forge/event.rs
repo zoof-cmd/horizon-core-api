@@ -376,6 +376,19 @@ pub mod entity {
             type Args<'a> = DropsArgs<'a>;
             fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
         }
+        pub struct LivingIncomingDamageEvent;
+        pub struct IncomingArgs<'a> {
+            pub level: &'a mut dyn mod_api::LevelRandomHost,
+            pub entity: i32,
+            pub kind: &'a str,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub container: &'a mut mod_api::DamageContainer,
+            pub cancelled: bool,
+        }
+        impl crate::forge::BusEvent for LivingIncomingDamageEvent {
+            type Args<'a> = IncomingArgs<'a>;
+            fn is_cancelled(e: &IncomingArgs<'_>) -> bool { e.cancelled }
+        }
         /// After armor and magic, before absorption. Listeners may adjust new damage and cooldown.
         pub struct DamagePreArgs<'a> {
             pub entity: i32,

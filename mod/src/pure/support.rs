@@ -424,6 +424,21 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "A shared GUI pose scale/rotation stack and image tooltip drawing in the SDK.",
     },
     SupportEntry {
+        api: "damage::DamageSource", support: Support::Partial,
+        behaviour: "Type ids resolve on hurt in the target level. No merged damage tag query.",
+        unblocked_by: "SDK damage type tag access.",
+    },
+    SupportEntry {
+        api: "progress::CriteriaTriggers / progress::PlayerProgress", support: Support::Partial,
+        behaviour: "Mod trigger ids resolved when fired. JSON progress snapshot; no arbitrary criterion award.",
+        unblocked_by: "SDK typed progress and direct criterion award.",
+    },
+    SupportEntry {
+        api: "forge::SavedData / fabric::PersistentState", support: Support::Partial,
+        behaviour: "Current level attachment; set_dirty writes a snapshot immediately, not a live Java object.",
+        unblocked_by: "Live level state handles with deferred save callbacks.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

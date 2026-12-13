@@ -591,6 +591,43 @@ menu on right-click, and the menu closes when the cow dies and when the player m
 ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
 mod may carry.
 
+### Scheduled ticks
+
+Import `ticks::ScheduledTicks` on a level with a tick queue and call
+`level.schedule_tick(pos, block, delay)`. Attach `ticks::Block(callback)` as
+the block's SDK part. Horizon checks that the scheduled block still matches
+before calling `tick_block`. `Flow::Cancel` replaces the normal tick.
+`ServerTickEvents::START_SERVER_TICK` runs at `ServerTickStart`, before
+NeoForge `ServerTickEvent::Pre`; it is independent of the block queue.
+
+### Data-driven damage
+
+Define `example:frost` in `data/example/damage_type/frost.json`:
+`{"message_id":"frost","scaling":"never","exhaustion":0.1}`.
+Add it to a tag in `data/example/tags/damage_type/cold.json` with
+`{"replace":false,"values":["example:frost"]}`. Import `damage::LevelDamage`;
+`level.damage_sources().source("example:frost", Some(attacker)).hurt(host, target, 2.0)`
+uses the target's registry. `LivingDamageEvent::Pre` follows armor and magic;
+`Post` observes the result. Earlier, `ServerLivingEntityEvents::ALLOW_DAMAGE`
+can veto a hit before `LivingIncomingDamageEvent`. Runtime damage tag lookup is unavailable.
+
+### Advancements and statistics
+
+`progress::Stats::register(r, "steps")` declares a custom stat. Use
+`Stats::award_custom(host, player, "example:steps", 1)` or SDK `player.award_stat`.
+`progress::CriteriaTriggers::register(id)` binds a trigger handle without a
+separate SDK registry. `trigger(host, player, predicate)` tests loaded mod
+criteria; success means reached. `PlayerProgress::get_advancements` returns
+the player's JSON snapshot. Direct award by advancement/criterion is unavailable.
+
+### Game rules
+
+In `register`, use `r.game_rule_category("machines")?` and
+`GameRules::register(r, "enabled", Category("example:machines"), BooleanValue::create(true))?`
+for mod `example`. Fabric uses `GameRuleRegistry` and `GameRuleFactory::create_boolean_rule`.
+Import `LevelRules` for `level.get_game_rules(host).get_boolean(key)` or `get_int(key)`.
+The SDK returns `None` if the level or key cannot be resolved.
+
 ### Persistent attachments
 
 `cca::ComponentRegistry::get_or_create::<T>("mod:key")` is server-only.
@@ -600,6 +637,13 @@ with `|r| r.register_for_players(&key, T::default, policy)`. `key.get((host, uui
 returns a snapshot; commit with `set`, resend with `sync`. Factories take no player.
 `INVENTORY` falls back to `LOSSLESS_ONLY` even with keepInventory; `NEVER_COPY`
 also removes the component on a lossless `player_clone`.
+
+### SavedData and PersistentState
+
+Import `forge::LevelData` and use `host.get_data_storage().compute_if_absent(Factory(new, load), "mod:name")?`
+on the current server level. Implement `SavedData::save` on the value. Edit
+`entry.value` then call `entry.set_dirty()?` to publish a snapshot immediately.
+Fabric aliases: `PersistentState`, `PersistentStateManager::get_or_create`.
 
 
 `attachments::saved` constructs a persistent typed attachment; `Audience::ServerOnly` keeps private player data server-side.

@@ -52,6 +52,11 @@ pub mod network;
 pub mod resources;
 pub mod attachments;
 pub mod cca;
+pub mod saved;
+pub mod rules;
+pub mod progress;
+pub mod damage;
+pub mod ticks;
 pub mod transfer;
 pub mod loader;
 pub mod sound;
@@ -734,6 +739,17 @@ impl Hooks for HorizonCoreApi {
     fn level_save(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelSaveEvent<'_>) {
         use forge::event::level::{LevelEvent, SaveArgs};
         post::<LevelEvent::Save>(SaveArgs { host, dimension: event.dimension });
+    }
+
+    fn living_incoming_damage(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingIncomingDamageEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{IncomingArgs, LivingIncomingDamageEvent};
+        if fabric::ALLOW_DAMAGE.any_listener(|listener| !listener(event)) {
+            return mod_api::Flow::Cancel;
+        }
+        let mut args = IncomingArgs { level, entity: event.entity, kind: event.kind,
+            source: event.source, container: event.container, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingIncomingDamageEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn living_damage_pre(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingDamagePreEvent<'_>) {
