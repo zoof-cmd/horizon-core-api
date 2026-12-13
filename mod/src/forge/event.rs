@@ -2,6 +2,12 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+/// Gameplay enchantment reads. Changes affect the current read, not the stored stack.
+pub struct GetEnchantmentLevelEvent;
+impl crate::forge::BusEvent for GetEnchantmentLevelEvent {
+    type Args<'a> = mod_api::GetEnchantmentLevelEvent<'a>;
+}
+
 pub mod tick {
     //! `event.tick`.
 
