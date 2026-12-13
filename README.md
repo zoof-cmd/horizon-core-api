@@ -23,6 +23,16 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 
 ## What exists (0.1.0)
 
+Use `tags::{TagKey, Registries, BuiltInRegistries, IsTag}`:
+`TagKey::create(Registries::ITEM, id)` takes an SDK `Identifier`. Call
+`stack.is(host, &tag)` or `BuiltInRegistries::ITEM.get_tag(host, &tag)`.
+For `BLOCK` use `state.is(host, &tag)`; for `ENTITY_TYPE` use a namespaced entity ID
+as `&str` (membership only). Queries resolve against current pack data.
+Put `{"replace":false,"values":["minecraft:stick","#minecraft:planks"]}` in
+`data/example/tags/item/handles.json` for `example:handles`; `#` includes a tag.
+Use `data/<namespace>/tags/block/<path>.json` and `tags/entity_type/<path>.json`
+for the other registries. `replace: true` discards lower-priority entries.
+
 `block_entity::BlockEntityType::Builder::of(factory, &["press"])` (also
 `FabricBlockEntityTypeBuilder::create`) takes optional `.ticker(server_tick)`,
 `.client_ticker(client_tick)` and `.get_update_tag(project)` before `.build(registrar, "press")`.

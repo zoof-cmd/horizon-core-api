@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod block_entity;
+pub mod tags;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
