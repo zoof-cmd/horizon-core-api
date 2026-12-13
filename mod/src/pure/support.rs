@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::DynamicRegistries", support: Support::Partial,
+        behaviour: "Declares SDK datapack schemas through the consumer registrar; synced registries require the mod on clients.",
+        unblocked_by: "SDK support for arbitrary Java-compatible codecs and registry semantics.",
+    },
+    SupportEntry {
         api: "fabric::AttachmentRegistry", support: Support::Partial,
         behaviour: "Builds SDK attachments with a static id, initializer, optional persistent codec, copy-on-death flag and tracking-client sync. Access uses SDK descriptors and explicit host/holder.",
         unblocked_by: "SDK distinct network codecs, recipient predicates and entity attachment presence API.",

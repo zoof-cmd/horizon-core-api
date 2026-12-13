@@ -517,7 +517,8 @@ an evaluator can still run for a colliding id registered by another mod.
 - `TagsUpdatedEvent`, tracking events, `LivingEntityUseItemEvent` and
   `ItemStackedOnOtherEvent`: the pinned SDK **does have** corresponding hooks;
   these names still need adapters to dispatch them, they are not missing hooks.
-- `DynamicRegistries.register/register_synced`: arbitrary dynamic registry
-  declaration and synchronization need SDK registry lifecycle support.
+- `DynamicRegistries.register/register_synced` use SDK datapack schemas and
+  required-client sync, not arbitrary Java codecs; full codec parity needs an
+  SDK extension.
 - `ModelLoadingPlugin.register`: Java model loading/rewriting callbacks need
   an SDK model-load extension point; specialised model loaders are not equivalent.

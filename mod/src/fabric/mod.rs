@@ -259,6 +259,16 @@ impl PlayerBlockBreakEvents {
 /// Fabric-shaped component descriptor and registration callback.
 pub use crate::components::DataComponentType;
 pub use crate::attachments::{AttachmentRegistry, AttachmentBuilder, AttachmentType};
+/// SDK datapack registries use declarative schemas, not arbitrary Java codecs.
+pub struct DynamicRegistries;
+impl DynamicRegistries {
+    pub fn register(registrar: &mut dyn mod_api::Registrar, path: &str, fields: Vec<mod_api::DatapackField>) -> Result<(), mod_api::DatapackRegistrationError> {
+        registrar.declare_datapack_registry(path, mod_api::DatapackRegistrySync::ServerOnly, fields)
+    }
+    pub fn register_synced(registrar: &mut dyn mod_api::Registrar, path: &str, fields: Vec<mod_api::DatapackField>) -> Result<(), mod_api::DatapackRegistrationError> {
+        registrar.declare_datapack_registry(path, mod_api::DatapackRegistrySync::Required, fields)
+    }
+}
 pub use crate::sound::SoundEvent;
 pub use crate::particles::FabricParticleTypes;
 pub struct DataComponentRegistry;

@@ -12,6 +12,9 @@ Java entity extension methods.
 Its rendering callback receives the SDK layer event. Vanilla replacement and
 removal are not yet provided. `BlockEntityRendererFactories` requires the
 block-renderer implementation from the later api-geo-block integration.
+`DynamicRegistries` delegates to SDK datapack registration: it accepts the
+SDK's declarative fields rather than arbitrary codecs; synced registries
+require clients to have the mod.
 
 Loader metadata adapters are partial: `is_mod_loaded`/`is_loaded` and
 `is_development_environment` always return false, not a reliable negative
