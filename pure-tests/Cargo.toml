@@ -18,6 +18,10 @@ path = "config.rs"
 path = "../mod/src/pure/mod.rs"
 
 [[test]]
+name = "inventory_count"
+path = "inventory_count.rs"
+
+[[test]]
 name = "pure"
 path = "tests.rs"
 

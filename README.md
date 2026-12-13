@@ -439,12 +439,14 @@ game-verified.
 
 `items::Item` is a Java-shaped trait whose `r#use` and `use_on` delegate to
 the SDK's scoped item hooks; inventory ticks, hurt-enemy, use duration and
-hover text are also forwarded. `items::register` attaches the adapter through the
+hover text, client use animation and item-bar decisions are also forwarded. `items::register` attaches the adapter through the
 consumer's registrar. `items::ItemPart` and `items::register_part` expose the
 SDK directly for its other callbacks; implement `ItemPart` using the SDK's
 `horizon_part` macro. Arguments are SDK host and event types.
 Inventory ticks cover server-side player inventory stacks only; hurt-enemy
 observes landed hits on mobs, not player targets; duration has no user argument.
+`items::ItemStackExt` reads effective SDK foil, duration and the default visible
+bar; its bar reads do not run client rendering Parts.
 `items::Properties` applies stack size and
 durability, rarity, fire resistance and food components to an SDK item
 declaration; invalid or stackable durable items are refused. Food alone does

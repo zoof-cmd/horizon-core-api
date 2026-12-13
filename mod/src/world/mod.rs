@@ -132,6 +132,12 @@ impl<'a> Level<'a> {
         let HostSide::Server(host) = &mut self.side else { return None };
         self.level.spawn_mob(*host, kind, xyz(pos), reason)
     }
+    /// Construct and add an item entity. This is not a general addFreshEntity
+    /// for an already constructed entity.
+    pub fn spawn_item(&mut self, pos: Vec3, stack: ItemStack, pickup_delay: u32) -> Option<Result<Option<EntityRef>, StackWriteError>> {
+        let HostSide::Server(host) = &mut self.side else { return None };
+        Some(self.level.spawn_item(*host, pos.x, pos.y, pos.z, stack, pickup_delay))
+    }
     /// None on the client; server errors are preserved.
     pub fn explode(&mut self, source: Option<EntityRef>, at: Vec3, radius: f32, fire: bool,
         interaction: ExplosionInteraction, settings: ExplosionSettings) -> Option<Result<(), ExplodeError>> {

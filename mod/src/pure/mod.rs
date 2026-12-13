@@ -26,6 +26,7 @@ pub mod entity_type;
 pub mod item_properties;
 pub mod recipe_type;
 pub mod trinkets;
+pub mod inventory_count;
 pub mod command;
 pub mod geckolib;
 pub mod world;

@@ -186,8 +186,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "world::Player::{get_inventory,add_item,drop,give_experience_points}", support: Support::Partial,
-        behaviour: "Server snapshots; give drops overflow; toss returns a refused stack, not an entity; unsigned points.",
-        unblocked_by: "Live inventory insertion with remainder, toss entity handle and signed XP delta.",
+        behaviour: "Server inventory snapshots support slot reads, count and slot removal; give drops overflow; toss returns a refused stack, not an entity. Point grants are unsigned and use orb-style Mending; levels support signed deltas.",
+        unblocked_by: "Live inventory insertion with remainder, toss entity handle and signed direct XP point delta.",
     },
     SupportEntry {
         api: "world::ItemStackExt::{has,hurt_and_break}", support: Support::Partial,
@@ -436,8 +436,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "items::{Item,Properties}", support: Support::Partial,
-        behaviour: "Item delegates use, use_on, inventory_tick, hurt_enemy, get_use_duration and append_hover_text through a scoped SDK Part. Inventory ticks are server-player-only; hurt_enemy observes landed hits on mobs only; use_duration has no user. Properties applies stack size, durability, rarity, fire resistance and food components; food alone does not add a consumable component. Material helpers require explicit SDK component values.",
-        unblocked_by: "Additional wrappers and SDK hooks for Java methods and per-item completion, foil and mining behavior.",
+        behaviour: "Item delegates use, use_on, inventory_tick, hurt_enemy, use_duration, use_animation, item_bar and tooltip through a scoped SDK Part. Inventory ticks are server-player-only; hurt_enemy observes landed hits on mobs only; use_duration has no user. Properties use SDK declarations rather than Java classes.",
+        unblocked_by: "SDK scoped item completion, computed foil and mining behavior.",
     },
     SupportEntry {
         api: "entity_types::EntityType::builder / fabric::FabricEntityTypeBuilder", support: Support::Partial,

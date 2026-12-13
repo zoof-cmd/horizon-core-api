@@ -19,6 +19,27 @@ impl<'a> Player<'a> {
     pub fn get_inventory(&self) -> Option<Vec<(u32, ItemStack)>> {
         self.player.inventory_slots(self.host)
     }
+    /// Outer None means the player or slot is unavailable; inner None is an empty slot.
+    pub fn get_item(&self, slot: u32) -> Option<Option<ItemStack>> {
+        if slot > 42 { return None; }
+        Some(self.get_inventory()?.into_iter().find_map(|(at, stack)| (at == slot).then_some(stack)))
+    }
+    /// Count all matching item identities across the SDK inventory snapshot.
+    pub fn count(&self, item: ItemKey) -> Option<u64> {
+        Some(crate::pure::inventory_count::total(self.get_inventory()?.into_iter()
+            .filter_map(|(_, stack)| (stack.item() == item).then_some(stack.count()))))
+    }
+    /// Remove at most `count` from one slot. No stack is returned if the SDK write fails.
+    pub fn remove_item(&mut self, slot: u32, count: u32) -> Option<Result<Option<ItemStack>, PlayerDataRefusal>> {
+        let Some(stack) = self.get_item(slot)? else { return Some(Ok(None)) };
+        let split = stack.split(count);
+        if split.taken.is_none() { return Some(Ok(None)); }
+        let result = match split.remainder {
+            Some(remaining) => self.player.update_inventory_slot(self.host, slot, remaining),
+            None => self.player.set_inventory_slot(self.host, slot, None),
+        };
+        Some(result.map(|()| split.taken))
+    }
     /// Uses /give semantics: overflow drops for this player.
     pub fn add_item(&mut self, stack: ItemStack) -> Result<(), PlayerDataRefusal> {
         self.player.give_stack(self.host, stack)
