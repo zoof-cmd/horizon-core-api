@@ -7,6 +7,7 @@
 mod pig;
 mod client_demo;
 mod transfer_demo;
+mod item_relay;
 mod lifecycle_demo;
 mod damage_demo;
 mod reload_demo;
@@ -48,6 +49,7 @@ fn report(host: &mut dyn ServerHost) {
 
 fn listen() {
     client_demo::register();
+    item_relay::register();
     lifecycle_demo::register();
     damage_demo::register();
     reload_demo::register();

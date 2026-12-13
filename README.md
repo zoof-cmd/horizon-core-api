@@ -179,6 +179,10 @@ For a block's local state use `forge::EnergyStorage::new(capacity, max_receive, 
 and save `serialize_nbt()` in its NBT. `deserialize_nbt` clamps to capacity.
 Local buffers are separate from SDK journalled handlers.
 
+Consumer fixture: put a diamond block at `174 150 164` in the Overworld
+with chests directly above and below. `item_relay.rs` moves one item down
+every 20 game ticks while the marker is present.
+
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 
