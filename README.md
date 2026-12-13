@@ -176,6 +176,17 @@ Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and 
 
 Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greeting loaded on join and read again on `/reload`).
 
+### Local containers and world storage
+
+`forge::ItemStackHandler` / `SimpleContainer` and `fabric::SimpleInventory`
+share fixed-size slots. Wrap a local inventory with `fabric::InventoryStorage::of`
+for amount-based operations. Local simulation makes no writes. Use
+`transfer::item_stack(host, &stack)` to preserve item identity, components and
+stack limits. `serialize_nbt` and `deserialize_nbt` on an `ItemResource` inventory
+use `Size` and sparse `Items`; the receiving layout must match. Local containers
+are not part of Horizon's transaction journal. For live SDK capabilities use
+`transfer::HandlerStorage` or `transfer::move_exact`.
+
 ### Transactional transfers
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.

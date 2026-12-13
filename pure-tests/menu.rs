@@ -1,4 +1,37 @@
 use horizon_core_api_pure::menu::*;
+use horizon_core_api_pure::inventory::*;
+
+#[test]
+fn handler_simulation_filters_and_remainders() {
+    let mut input = Slot::new(8);
+    input.may_place = |item| *item != "stone";
+    let mut inv = ItemStackHandler::with_slots(vec![input]);
+    let eggs = Stack::new("egg", 12, 16);
+    assert_eq!(inv.insert_item(0, eggs.clone(), true).unwrap().count, 4);
+    assert!(inv.get_stack_in_slot(0).is_none());
+    assert!(!inv.is_item_valid(0, &"stone"));
+    assert_eq!(inv.insert_item(0, eggs, false).unwrap().count, 4);
+    assert_eq!(inv.extract_item(0, 3, true).unwrap().count, 3);
+    assert_eq!(inv.extract_item(0, 100, false).unwrap().count, 8);
+    assert!(inv.extract_item(0, 1, false).is_none());
+}
+
+#[test]
+fn storage_prefers_merging_and_restores_sparse_contents_atomically() {
+    let mut inv = SimpleInventory::new(3);
+    inv.insert_item(2, Stack::new("egg", 10, 16), false);
+    let mut view = InventoryStorage::of(&mut inv);
+    assert_eq!(view.insert(Stack::new("egg", 40, 16), true), 38);
+    assert_eq!(view.insert(Stack::new("egg", 9, 16), false), 9);
+    assert_eq!(view.extract(&"egg", 18, true), 18);
+    assert_eq!(inv.get_stack_in_slot(2).unwrap().count, 16);
+    let entries: Vec<_> = inv.entries().map(|(i, s)| (i, s.clone())).collect();
+    assert!(!inv.restore([(0, Stack::new("x", 1, 1)), (0, Stack::new("x", 1, 1))]));
+    assert!(!inv.restore([(0, Stack::new("egg", 17, 16))]));
+    assert_eq!(InventoryStorage::of(&mut inv).extract(&"egg", 20, false), 19);
+    assert!(inv.restore(entries));
+    assert_eq!(inv.get_stack_in_slot(0).unwrap().count, 3);
+}
 
 fn menu() -> AbstractContainerMenu<&'static str> {
     let mut m = AbstractContainerMenu::new(2);

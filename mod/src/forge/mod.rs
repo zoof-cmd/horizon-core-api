@@ -8,6 +8,7 @@
 pub mod event;
 pub use crate::menu::{IMenuTypeExtension, MenuProvider, SimpleMenuProvider};
 pub use crate::menu::{AbstractContainerMenu, Slot, DataSlot, ContainerData};
+pub use crate::transfer::{SimpleContainer, ItemStackHandler};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 

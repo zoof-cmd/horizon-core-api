@@ -8,4 +8,5 @@ pub mod support;
 pub mod catalog;
 pub mod entity_menu;
 pub mod menu;
+pub mod inventory;
 pub mod trinkets;
