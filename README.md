@@ -66,6 +66,8 @@ and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.
 Both integrated and dedicated servers are supported. Fabric listeners run first.
 
+Status (2026-12-13): game-verified with `tools/lifecycle-test.sh` for integrated-server starting, started, stopping and stopped.
+
 ```rust
 use horizon_core_api::forge::{NeoForge, event::{level::LevelEvent, entity::living::LivingDamageEvent}};
 NeoForge::EVENT_BUS.add_listener::<LevelEvent::Save>(|e| println!("saved {}", e.dimension));
