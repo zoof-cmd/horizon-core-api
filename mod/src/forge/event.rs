@@ -6,11 +6,11 @@ pub mod screen {
     use mod_api::{ClientHost, ScreenClosingEvent, ScreenInitPostEvent};
     pub struct InitArgs<'a> {
         pub host: &'a dyn ClientHost,
-        pub event: &'a mut ScreenInitPostEvent<'a>,
+        pub event: &'a ScreenInitPostEvent<'a>,
     }
     pub struct ClosingArgs<'a> {
         pub host: &'a dyn ClientHost,
-        pub event: &'a mut ScreenClosingEvent<'a>,
+        pub event: &'a ScreenClosingEvent<'a>,
     }
     #[allow(non_snake_case)]
     pub mod ScreenEvent {

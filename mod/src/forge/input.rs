@@ -4,7 +4,7 @@ use crate::forge::BusEvent;
 
 pub struct KeyArgs<'a> {
     pub host: &'a mut dyn ClientHost,
-    pub event: &'a mut InputKeyEvent<'a>,
+    pub event: &'a InputKeyEvent<'a>,
 }
 pub struct MouseButtonPreArgs<'a> {
     pub host: &'a mut dyn ClientHost,
