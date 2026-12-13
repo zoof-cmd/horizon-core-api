@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Shared setup for isolated Horizon game tests. Source from a test script.
+
+fail() { echo "FAIL: $*"; exit 1; }
+
+hca_setup() {
+    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+    launcher="${HORIZON_LAUNCHER_DATA:-$HOME/.local/share/ElyHorizon/horizon}"
+    version="${1:-$(ls "$launcher/sdk" | grep '^nightly-' | sort | tail -1)}"
+    commit="$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$launcher/sdk/$version/horizon-prebuilt.json")"
+    base="${HCA_TEST_DIR:-${HCA_DEFAULT_TEST_DIR:-/tmp/hca-test}}"
+    mkdir -p "$base"
+    t="$(mktemp -d "$base/run.XXXXXXXX")"
+    mkdir -p "$t/home/horizon-native-mods" "$t/work" "$t/pkg"
+    echo "test directory: $t"
+    trap 'rc=$?; if (( rc != 0 )); then echo "FAIL: ${HCA_TEST_NAME:-game} test (exit $rc)"; fi; if [[ -n "${ctl:-}" && -S "${HORIZON_CONTROL:-}" ]]; then "$ctl" quit >/dev/null 2>&1 || true; fi' EXIT
+}
+
+hca_build() {
+    local p dir id b
+    for p in mod:horizon_core_api examples/consumer:hca_consumer; do
+        dir="${p%%:*}" id="${p##*:}"
+        cp -r "$root/$dir" "$t/pkg/$id"
+        sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
+        (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
+    done
+    printf 'mod.horizon_core_api:true\nmod.hca_consumer:true\n' > "$t/home/horizon-mods.txt"
+    curl -fsSL --retry 3 -o "$t/mixins.tar.gz" https://horizon-mirror.nikitagrimm.de/Horizon-Mixins-Linux-x64.tar.gz
+    echo "4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81  $t/mixins.tar.gz" | sha256sum -c -
+    nix shell nixpkgs#gnutar nixpkgs#gzip -c tar -xzf "$t/mixins.tar.gz" -C "$t/work"
+    b="$launcher/builds/$version"
+    nix-shell -p gcc pkg-config alsa-lib udev --run "'$b/horizon-native-build' --build '$b' \
+        --resources '$launcher/resources/$version' --sdk '$launcher/sdk/$version' \
+        --source '$launcher/source/$version.tar.gz' --home '$t/home' --work '$t/work'" > "$t/build.jsonl" || { cat "$t/build.jsonl"; return 1; }
+    built="$(tail -1 "$t/build.jsonl" | sed -n 's/.*"built" *: *"\([^"]*\)".*/\1/p')"
+    [[ -n "$built" ]] || { tail -3 "$t/build.jsonl"; return 1; }
+    export HORIZON_HOME="$t/home" HORIZON_CONTROL="$t/ctl.sock"
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+    ctl="$built/horizon-ctl"
+}
+
+hca_launch() {
+    cd "$t"
+    "$ctl" launch "$@" --resources "$launcher/resources/$version" > "$t/launch.json"
+}
