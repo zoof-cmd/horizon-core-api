@@ -3,6 +3,15 @@ pub use crate::pure::worldgen::*;
 use mod_api::{DatapackEntry, DatapackField, FeatureContext, FeatureError, FeatureType, RandomSource, Registrar};
 use std::marker::PhantomData;
 
+impl crate::fabric::BiomeModifications {
+    /// Supply an explicit modifier ID in the registering mod's namespace.
+    pub fn add_feature(r: &mut dyn Registrar, id: &str, selector: BiomeSelector, step: &str,
+        key: ResourceKey<PlacedFeature>) -> Result<(), mod_api::BiomeModifierError> {
+        let modifier = crate::forge::BiomeModifiers::AddFeaturesBiomeModifier::new(selector, step, &[key])?;
+        r.declare_biome_modifier(id, modifier.0)
+    }
+}
+
 /// The SDK validates schema bounds and supplies defaults before placement.
 pub trait FeatureConfiguration: Sized + 'static {
     fn schema() -> Vec<DatapackField>;

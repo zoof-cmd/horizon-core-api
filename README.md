@@ -36,6 +36,12 @@ in a throwaway game home):
 - **builds**: the `START`/`Pre` and `DISCONNECT`/`PlayerLoggedOutEvent` rows (wired the same way, not asserted yet).
 What a call does less than its namesake is listed in the support matrix, `mod/src/pure/support.rs`.
 
+### World generation
+
+See [the 26.3 porting guide](docs/java-porting.md#world-generation-263) for `worldgen::Feature`,
+placed features and NeoForge JSON. Fabric `BiomeModifications::add_feature` accepts IDs and tags
+at registration, rather than arbitrary predicates. SDK builds and pure tests do not exercise generation in game.
+
 ## Rules
 
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the

@@ -1,6 +1,14 @@
 use horizon_core_api_pure::worldgen::*;
 
 #[test]
+fn biome_selection_preserves_tag_references_for_pack_resolution() {
+    let ids = ["#minecraft:is_overworld", "demo:forest"];
+    assert_eq!(BiomeSelector::matching(ids).unwrap().into_ids(), ids);
+    assert!(BiomeSelector::matching([]).is_err());
+    assert!(BiomeSelector::matching(["##demo:forest"]).is_err());
+}
+
+#[test]
 fn same_id_different_registries_in_26_3() {
     let id = "demo:ores/tin";
     assert_eq!(ResourceKey::<ConfiguredFeature>::new(id).unwrap().data_path(), "data/demo/worldgen/feature/ores/tin.json");

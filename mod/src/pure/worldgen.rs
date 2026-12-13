@@ -33,3 +33,21 @@ impl Registry for ConfiguredFeature { const DIRECTORY: &'static str = "worldgen/
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PlacedFeature {}
 impl Registry for PlacedFeature { const DIRECTORY: &'static str = "worldgen/placed_feature"; }
+
+/// SDK holder set: biome IDs and `#` tags, resolved at pack load.
+#[derive(Debug, Clone)]
+pub struct BiomeSelector(Vec<String>);
+impl BiomeSelector {
+    pub fn matching<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<Self, &'static str> {
+        let mut ids = Vec::new();
+        for name in names {
+            ResourceKey::<Biome>::new(name.strip_prefix('#').unwrap_or(name))?;
+            ids.push(name.to_owned());
+        }
+        if ids.is_empty() { return Err("empty biome selector"); }
+        Ok(Self(ids))
+    }
+    pub fn into_ids(self) -> Vec<String> { self.0 }
+}
+pub enum Biome {}
+impl Registry for Biome { const DIRECTORY: &'static str = "worldgen/biome"; }

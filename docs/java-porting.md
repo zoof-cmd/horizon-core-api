@@ -37,6 +37,16 @@ Fields sit beside `type`. `data/<ns>/worldgen/placed_feature/<id>.json` names th
 its ordered placement modifiers. Use `ResourceKey::<PlacedFeature>::new("demo:tin")` for a biome
 reference. `data_path()` gives the pack path; keys do not install resources or check pack contents.
 
+`fabric::BiomeModifications::add_feature(r, "add_tin", selector, "underground_ores", key)`
+uses SDK `declare_biome_modifier`. Build `selector` with `BiomeSelector::matching(["#minecraft:is_overworld"])`.
+Alternatively save `forge::BiomeModifiers::AddFeaturesBiomeModifier::new(selector, step, &[key])?.json()`
+as `data/<ns>/neoforge/biome_modifier/add_tin.json`. Horizon already reads these files; do not declare
+the same modification twice. Example:
+
+```json
+{"type":"neoforge:add_features","biomes":"#minecraft:is_overworld","step":"underground_ores","features":"demo:tin"}
+```
+
 ## GeckoLib entities
 
 A GeckoLib entity's `GeoModel` names three files: geometry, texture and animations. Keep the files and port the

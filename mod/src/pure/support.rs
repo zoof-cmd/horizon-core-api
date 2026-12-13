@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::BiomeModifications::add_feature", support: Support::Partial,
+        behaviour: "Registration takes a modifier ID and biome IDs/tags. No arbitrary Java biome predicate.",
+        unblocked_by: "A biome modification callback over resolved biome entries before generation settings freeze.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

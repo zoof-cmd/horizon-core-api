@@ -36,3 +36,6 @@ pub struct DataComponentRegistry;
 impl DataComponentRegistry {
     pub const EVENT: &'static Event<crate::components::RegisterComponentTypes> = &crate::components::COMPONENT_TYPES;
 }
+
+/// Declare a data-driven biome modification during the consumer's registration.
+pub struct BiomeModifications;
