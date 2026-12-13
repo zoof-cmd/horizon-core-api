@@ -369,6 +369,26 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK negotiation of custom inner schemas.",
     },
     SupportEntry {
+        api: "items::{Item,Properties}", support: Support::Partial,
+        behaviour: "Item delegates use, use_on, inventory_tick, hurt_enemy, get_use_duration and append_hover_text through a scoped SDK Part. Inventory ticks are server-player-only; hurt_enemy observes landed hits on mobs only; use_duration has no user. Properties applies stack size, durability, rarity, fire resistance and food components; food alone does not add a consumable component. Material helpers require explicit SDK component values.",
+        unblocked_by: "Additional wrappers and SDK hooks for Java methods and per-item completion, foil and mining behavior.",
+    },
+    SupportEntry {
+        api: "entity_types::EntityType::builder / fabric::FabricEntityTypeBuilder", support: Support::Partial,
+        behaviour: "Declares an SDK general entity in the consumer's registration hook, Misc category only; sized and summon policy supported. No Java factory, living mob category or implicit spawn egg.",
+        unblocked_by: "SDK entity construction factories and non-Misc general entity categories.",
+    },
+    SupportEntry {
+        api: "fabric::BiomeModifications::add_spawn / forge::RegisterSpawnPlacementsEvent", support: Support::Partial,
+        behaviour: "Declarative SDK rules through the consumer's registrar, not Java selector/predicate callbacks or a posted event. Placement applies to owned types; biome spawn additions name biomes or tags.",
+        unblocked_by: "SDK support for arbitrary registration-phase selectors and Java event semantics.",
+    },
+    SupportEntry {
+        api: "recipes::{register_crafting,register_type,recipes_of_type}", support: Support::Partial,
+        behaviour: "Custom crafting kinds use the SDK Wire codec and grid contract; custom non-crafting types are read-only and must be matched by the consumer. Reload replaces published recipes; no general Java RecipeManager or arbitrary recipe class parity.",
+        unblocked_by: "SDK matching/assembly support for arbitrary registered recipe types and Java-equivalent context.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

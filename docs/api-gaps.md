@@ -320,6 +320,56 @@ while `menu_quick_move` is scoped to mod block entities.
 
 ### Priorities
 
+### Item, entity and recipe ports: pinned SDK 83fb8bb
+
+`items::Item` delegates use, use-on, inventory tick, hurt-enemy, use duration
+and tooltip to an SDK ItemPart. Other callbacks can be implemented directly on
+`items::ItemPart`; the SDK `horizon_part` macro requires `impl ItemPart`.
+Scoped `use_item`, `use_on`, `inventory_tick`, `hurt_enemy`, `use_duration`
+and `tooltip` exist; each has SDK-specific arguments and sides. The global
+`living_entity_use_item_finish` occurs after vanilla completion and may replace
+the result; it is not a per-item `finishUsingItem` override. A fork-scoped
+finish hook is needed for equivalent item overrides; item foil and mining
+behavior need their own matching scoped decisions if no equivalent exists.
+`ItemResource::foil` reads effective stack components; a fixed glint can use
+the `minecraft:enchantment_glint_override` item component. A dynamically
+computed `Item.isFoil` override still needs a matching scoped client decision.
+`player_destroyed_block` observes a successful block removal before drops,
+but is not the item-scoped `Item.mineBlock` call and cannot establish its
+return/wear semantics; a fork item hook at that call is needed.
+Tool and armor materials are not Java `Tier`/`ArmorMaterial` objects in the
+SDK. The `items::ToolMaterial` and `ArmorMaterial` helpers apply caller-supplied
+components and durability rather than deriving material rules.
+`items::set_component` can set the SDK item's raw NBT component patch,
+and `data/<namespace>/horizon/item/<name>.json` can declare `components` such
+as `minecraft:tool`, `minecraft:equippable` and
+`minecraft:attribute_modifiers`. These are lower-level declarations, not a
+validated material builder; custom material behavior needs corresponding SDK
+item/equipment hooks.
+
+The SDK general entity declaration exposes only `Misc`, not a Java entity
+factory or arbitrary mob categories. A full `EntityType.Builder.of(factory,
+category)` needs fork support for instance construction and category-aware
+natural spawning. Native-owned entity rendering is separately affected by
+horizon-rust/horizon#21564. Spawn eggs require an item whose use actually
+constructs the target type, not a pure descriptor; investigate the general
+entity spawn boundary before claiming parity.
+`ServerHost::summon` can create a supported kind at explicit coordinates, but
+does not itself implement `SpawnEggItem.useOn`: collision-aware placement,
+spawner configuration, offspring, stack-component transfer, consumption and
+client prediction still need the matching engine behavior. An SDK hook that
+performs the whole spawn-egg action for a chosen entity type is needed; a
+plain summon is not a drop-in replacement.
+
+`data/<namespace>/recipe/<name>.json` is the server data-pack recipe path.
+SDK `register_crafting_recipe_serializer` supports custom crafting kinds with
+Wire codecs and owned crafting grids. SDK `register_recipe_type` plus
+`register_read_only_recipe_serializer` exposes custom machine recipe JSON and
+sync, but the engine does not match those types: the mod must do so.
+`LevelRef::recipe_for` matches SDK-supported types; it is not arbitrary Java
+`RecipeManager.getRecipeFor`. Arbitrary custom machine matching needs a fork
+hook into recipe selection and assembly with the relevant level/input context.
+
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
 1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.

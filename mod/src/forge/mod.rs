@@ -103,3 +103,13 @@ impl EntityAttributeModificationEvent {
 }
 
 pub use crate::sound::SoundEvent;
+
+
+pub struct RegisterSpawnPlacementsEvent;
+impl RegisterSpawnPlacementsEvent {
+    pub fn register(
+        registrar: &mut dyn mod_api::Registrar, id: &str, rule: mod_api::SpawnPlacementRule,
+    ) -> Result<(), mod_api::SpawnPlacementError> {
+        crate::spawning::register_placement(registrar, id, rule)
+    }
+}

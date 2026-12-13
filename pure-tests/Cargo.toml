@@ -104,3 +104,15 @@ path = "bytebuf.rs"
 [[test]]
 name = "network"
 path = "network.rs"
+
+[[test]]
+name = "entity_type"
+path = "entity_type.rs"
+
+[[test]]
+name = "item_properties"
+path = "item_properties.rs"
+
+[[test]]
+name = "recipe_type"
+path = "recipe_type.rs"

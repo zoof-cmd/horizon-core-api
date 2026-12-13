@@ -214,6 +214,45 @@ additions, removals, then modify operations when world biome data builds;
 arbitrary Java selector callbacks and custom modifier implementations are not
 provided. This wrapper has not been game-verified.
 
+`recipes::register_crafting` registers an SDK `CraftingRecipeKind` (also
+exported as `CustomRecipe`) in the
+consumer's own registration hook; `register_type` registers a read-only custom
+type and serializer. Data-pack recipes live at
+`data/<namespace>/recipe/<name>.json`. Query `recipes_of_type` again after
+reload. `recipes::RecipeManager::get_recipe_for` delegates to SDK
+`LevelRef::recipe_for` for engine-matchable recipes; custom
+non-crafting types must be matched by the consumer. These adapters have not
+been game-verified.
+
+`fabric::BiomeModifications::add_spawn` and
+`forge::RegisterSpawnPlacementsEvent::register` use the consumer's own
+registrar and declarative SDK rules; they do not post a Java event or accept
+arbitrary Java callbacks. The former adds spawners to named biomes or tags.
+These adapters have not been game-verified.
+
+`entity_types::EntityType::builder().sized(w, h).build(registrar, id)`
+declares an SDK general entity. `fabric::FabricEntityTypeBuilder` aliases this
+limited builder. Only the SDK's `Misc` category is available; there is no
+Java factory, living-mob construction or implicit spawn egg. It has not been
+game-verified.
+
+`items::Item` is a Java-shaped trait whose `r#use` and `use_on` delegate to
+the SDK's scoped item hooks; inventory ticks, hurt-enemy, use duration and
+hover text are also forwarded. `items::register` attaches the adapter through the
+consumer's registrar. `items::ItemPart` and `items::register_part` expose the
+SDK directly for its other callbacks; implement `ItemPart` using the SDK's
+`horizon_part` macro. Arguments are SDK host and event types.
+Inventory ticks cover server-side player inventory stacks only; hurt-enemy
+observes landed hits on mobs, not player targets; duration has no user argument.
+`items::Properties` applies stack size and
+durability, rarity, fire resistance and food components to an SDK item
+declaration; invalid or stackable durable items are refused. Food alone does
+not add `minecraft:consumable`; use an appropriate template or component.
+`items::ToolMaterial` (`Tier`) and `items::ArmorMaterial` apply durability
+and caller-supplied NBT components to an SDK declaration; they do not derive
+Java material rules, slot attributes, sounds or repair ingredients. These
+interfaces have not been game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

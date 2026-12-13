@@ -223,6 +223,13 @@ impl FabricDefaultAttributeRegistry {
 /// Declare a data-driven biome modification during the consumer's registration.
 pub struct BiomeModifications;
 impl BiomeModifications {
+    pub fn add_spawn(
+        registrar: &mut dyn mod_api::Registrar, id: &str, biomes: Vec<String>,
+        spawners: Vec<mod_api::BiomeModifierSpawner>,
+    ) -> Result<(), mod_api::BiomeModifierError> {
+        crate::spawning::add_spawn(registrar, id, biomes, spawners)
+    }
+
     pub fn register(registrar: &mut dyn mod_api::Registrar, id: &str, modifier: mod_api::BiomeModifier) -> Result<(), mod_api::BiomeModifierError> {
         registrar.declare_biome_modifier(id, modifier)
     }
@@ -265,3 +272,6 @@ impl TillableBlockRegistry {
         crate::tillable::add(registrar, source, destination, predicate);
     }
 }
+
+/// Fabric-shaped alias for the SDK's limited general-entity declaration builder.
+pub use crate::entity_types::EntityType as FabricEntityTypeBuilder;
