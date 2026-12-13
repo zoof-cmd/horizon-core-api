@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::LivingEvent::LivingJumpEvent / forge::LivingFallEvent / forge::LivingHealEvent", support: Support::Partial,
+        behaviour: "The SDK supplies a loop context and entity ID, not a writable world host or Java entity object; callbacks run inside the tick.",
+        unblocked_by: "A safe synchronous world host and richer entity handles at these phases.",
+    },
+    SupportEntry {
         api: "fabric::ServerWorldEvents::{LOAD,UNLOAD} / forge::LevelEvent::{Load,Unload}", support: Support::Partial,
         behaviour: "Server levels only; callbacks receive a dimension key and server host, not a Java level object. Fabric listeners run before the NeoForge bus.",
         unblocked_by: "SDK client level event adapters for NeoForge and richer level context.",

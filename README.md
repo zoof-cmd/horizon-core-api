@@ -86,6 +86,9 @@ not covered. Not game-verified.
 `PlayerTickEvent::{Pre,Post}` and `LevelTickEvent::{Pre,Post}` carry a
 side-specific host and the SDK player or level handle; they run on both sides.
 They are not game-verified.
+`LivingEvent::LivingJumpEvent`, `LivingFallEvent`, and `LivingHealEvent` run
+inside the entity tick with a loop context rather than a writable world host.
+Fall and heal support cancellation and amount changes. Not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

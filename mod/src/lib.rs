@@ -52,6 +52,22 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn living_jump(&self, context: &mod_api::LoopContext, event: &mut mod_api::LivingJumpEvent<'_>) {
+        use forge::event::entity::living::{JumpArgs, LivingEvent};
+        post::<LivingEvent::LivingJumpEvent>(JumpArgs { context, entity: event.entity, kind: event.kind });
+    }
+    fn living_fall(&self, context: &mod_api::LoopContext, event: &mut mod_api::LivingFallEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{FallArgs, LivingFallEvent};
+        let mut args = FallArgs { context, entity: event.entity, kind: event.kind, distance: event.distance, multiplier: event.multiplier, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingFallEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn living_heal(&self, context: &mod_api::LoopContext, event: &mut mod_api::LivingHealEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{HealArgs, LivingHealEvent};
+        let mut args = HealArgs { context, entity: event.entity, amount: event.amount, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingHealEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn player_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPreEvent) {
         use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
         post::<PlayerTickEvent::Pre>(PlayerTickArgs { host, player: event.player });

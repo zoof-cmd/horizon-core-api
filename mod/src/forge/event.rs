@@ -110,6 +110,40 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        pub struct JumpArgs<'a> {
+            pub context: &'a mod_api::LoopContext,
+            pub entity: u32,
+            pub kind: &'a str,
+        }
+        #[allow(non_snake_case)]
+        pub mod LivingEvent {
+            pub struct LivingJumpEvent;
+            impl crate::forge::BusEvent for LivingJumpEvent { type Args<'a> = super::JumpArgs<'a>; }
+        }
+        pub struct FallArgs<'a> {
+            pub context: &'a mod_api::LoopContext,
+            pub entity: u32,
+            pub kind: &'a str,
+            pub distance: &'a mut f64,
+            pub multiplier: &'a mut f32,
+            pub cancelled: bool,
+        }
+        pub struct LivingFallEvent;
+        impl crate::forge::BusEvent for LivingFallEvent {
+            type Args<'a> = FallArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        pub struct HealArgs<'a> {
+            pub context: &'a mod_api::LoopContext,
+            pub entity: u32,
+            pub amount: &'a mut f32,
+            pub cancelled: bool,
+        }
+        pub struct LivingHealEvent;
+        impl crate::forge::BusEvent for LivingHealEvent {
+            type Args<'a> = HealArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         /// Server-side pre-death decision. Cancellation does not heal the entity.
         pub struct DeathArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
