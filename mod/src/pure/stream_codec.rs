@@ -1,6 +1,26 @@
 //! Explicit packet codecs; no dependency on the SDK's separate typed wire format.
 use super::bytebuf::{Error, FriendlyByteBuf};
 
+/// SDK PayloadCodec for Vec<u8> permits 4096 list entries. The SDK owns
+/// the outer length and schema; bump the protocol version for codec changes.
+pub const MAX_FRAME: usize = 4096;
+impl<T> StreamCodec<T> {
+    pub fn encode_frame(self, value: &T) -> Result<Vec<u8>, Error> {
+        let mut buf = FriendlyByteBuf::bounded(MAX_FRAME);
+        (self.encode)(&mut buf, value)?;
+        let bytes = buf.finish()?;
+        if bytes.len() > MAX_FRAME { return Err(Error::Length); }
+        Ok(bytes)
+    }
+    pub fn decode_frame(self, bytes: Vec<u8>) -> Result<T, Error> {
+        if bytes.len() > MAX_FRAME { return Err(Error::Length); }
+        let mut buf = FriendlyByteBuf::from_bytes(bytes);
+        let value = (self.decode)(&mut buf)?;
+        if buf.remaining() != 0 { return Err(Error::TrailingBytes); }
+        Ok(value)
+    }
+}
+
 pub struct StreamCodec<T> {
     pub encode: fn(&mut FriendlyByteBuf, &T) -> Result<(), Error>,
     pub decode: fn(&mut FriendlyByteBuf) -> Result<T, Error>,

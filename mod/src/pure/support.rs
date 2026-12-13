@@ -35,8 +35,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "network::{FriendlyByteBuf,StreamCodec,ByteBufCodecs}", support: Support::Partial,
-        behaviour: "Game-free primitive and tuple codecs only; no registry-aware item or NBT encoding or automatic SDK PayloadCodec integration.",
-        unblocked_by: "Registry-aware item/NBT support and a bounded Java codec-to-transport bridge.",
+        behaviour: "StreamCodec frames use typed SDK Vec<u8> payloads capped at 4096 bytes. Version inner layouts explicitly.",
+        unblocked_by: "SDK negotiation of custom inner schemas.",
     },
     SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,

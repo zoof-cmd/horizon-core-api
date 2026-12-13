@@ -48,3 +48,7 @@ path = "trinkets.rs"
 [[test]]
 name = "bytebuf"
 path = "bytebuf.rs"
+
+[[test]]
+name = "network"
+path = "network.rs"

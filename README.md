@@ -159,8 +159,10 @@ and its handler together through the SDK registrar; unlike Fabric they do not
 install or replace a receiver independently after type registration.
 
 `network::{FriendlyByteBuf,ByteBufCodecs,StreamCodec}` are game-free packet
-primitives; their bytes are **not automatically wired** to SDK `PayloadCodec`
-or to the typed send API. UTF uses Java UTF-16 code-unit limits. `Composite`
+primitives. Use `network::receiver(codec, handler)` and `codec.encode_frame(&value)`
+with typed `Vec<u8>` SDK tokens (4096 bytes maximum, exact consumption).
+Only the envelope is fingerprinted: bump the protocol version on layout changes.
+UTF uses Java UTF-16 code-unit limits. `Composite`
 supports tuples of one to six field codecs. Item and NBT
 codecs and independent Java receiver-registration APIs are not
 implemented. See `docs/api-gaps.md`. These adapters are build-only; the existing

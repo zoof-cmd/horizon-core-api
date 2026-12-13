@@ -1,16 +1,24 @@
 //! Bounded, game-free Minecraft packet primitives.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Error { EndOfInput, VarIntTooLong, Length, Utf8 }
+pub enum Error { EndOfInput, VarIntTooLong, Length, Utf8, TrailingBytes, InvalidData }
 
 #[derive(Default, Debug, Clone)]
-pub struct FriendlyByteBuf { data: Vec<u8>, cursor: usize }
+pub struct FriendlyByteBuf { data: Vec<u8>, cursor: usize, limit: Option<usize>, overflow: bool }
 impl FriendlyByteBuf {
     pub fn new() -> Self { Self::default() }
-    pub fn from_bytes(data: Vec<u8>) -> Self { Self { data, cursor: 0 } }
+    pub fn from_bytes(data: Vec<u8>) -> Self { Self { data, ..Self::default() } }
+    pub fn bounded(limit: usize) -> Self { Self { limit: Some(limit), ..Self::default() } }
+    pub fn finish(self) -> Result<Vec<u8>, Error> {
+        if self.overflow { Err(Error::Length) } else { Ok(self.data) }
+    }
     pub fn into_bytes(self) -> Vec<u8> { self.data }
     pub fn remaining(&self) -> usize { self.data.len() - self.cursor }
-    pub fn write_bytes(&mut self, bytes: &[u8]) { self.data.extend_from_slice(bytes); }
+    pub fn write_bytes(&mut self, bytes: &[u8]) {
+        if self.limit.is_some_and(|max| bytes.len() > max - self.data.len()) {
+            self.overflow = true;
+        } else if !self.overflow { self.data.extend_from_slice(bytes); }
+    }
     pub fn read_bytes(&mut self, len: usize) -> Result<&[u8], Error> {
         let end = self.cursor.checked_add(len).ok_or(Error::Length)?;
         let result = self.data.get(self.cursor..end).ok_or(Error::EndOfInput)?;
@@ -19,13 +27,14 @@ impl FriendlyByteBuf {
     }
     pub fn write_var_int(&mut self, value: i32) {
         let mut n = value as u32;
-        while n & !0x7f != 0 { self.data.push((n as u8 & 0x7f) | 0x80); n >>= 7; }
-        self.data.push(n as u8);
+        while n & !0x7f != 0 { self.write_bytes(&[(n as u8 & 0x7f) | 0x80]); n >>= 7; }
+        self.write_bytes(&[n as u8]);
     }
     pub fn read_var_int(&mut self) -> Result<i32, Error> {
         let mut n = 0u32;
         for shift in (0..35).step_by(7) {
             let b = self.read_bytes(1)?[0];
+            if shift == 28 && b > 15 { return Err(Error::VarIntTooLong); }
             n |= ((b & 0x7f) as u32) << shift;
             if b & 0x80 == 0 { return Ok(n as i32); }
         }
