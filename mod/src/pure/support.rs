@@ -35,7 +35,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "network::{FriendlyByteBuf,StreamCodec,ByteBufCodecs}", support: Support::Partial,
-        behaviour: "Game-free primitive codecs only; no registry-aware item or NBT encoding, composite builder, or automatic SDK PayloadCodec integration.",
+        behaviour: "Game-free primitive and tuple codecs only; no registry-aware item or NBT encoding or automatic SDK PayloadCodec integration.",
         unblocked_by: "Registry-aware item/NBT support and a bounded Java codec-to-transport bridge.",
     },
     SupportEntry {

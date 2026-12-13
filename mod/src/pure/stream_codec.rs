@@ -11,6 +11,33 @@ impl<T> StreamCodec<T> {
     pub const fn new(encode: fn(&mut FriendlyByteBuf, &T) -> Result<(), Error>, decode: fn(&mut FriendlyByteBuf) -> Result<T, Error>) -> Self { Self { encode, decode } }
 }
 
+/// A tuple of one to six field codecs, in packet order.
+pub trait Composite {
+    type Value;
+    fn encode_fields(&self, buffer: &mut FriendlyByteBuf, value: &Self::Value) -> Result<(), Error>;
+    fn decode_fields(&self, buffer: &mut FriendlyByteBuf) -> Result<Self::Value, Error>;
+}
+macro_rules! composite {
+    ($( $name:ident : $index:tt ),+) => {
+        impl<$($name),+> Composite for ($(StreamCodec<$name>,)+) {
+            type Value = ($($name,)+);
+            fn encode_fields(&self, buffer: &mut FriendlyByteBuf, value: &Self::Value) -> Result<(), Error> {
+                $((self.$index.encode)(buffer, &value.$index)?;)+
+                Ok(())
+            }
+            fn decode_fields(&self, buffer: &mut FriendlyByteBuf) -> Result<Self::Value, Error> {
+                Ok(($((self.$index.decode)(buffer)?,)+))
+            }
+        }
+    };
+}
+composite!(A:0);
+composite!(A:0,B:1);
+composite!(A:0,B:1,C:2);
+composite!(A:0,B:1,C:2,D:3);
+composite!(A:0,B:1,C:2,D:3,E:4);
+composite!(A:0,B:1,C:2,D:3,E:4,F:5);
+
 pub struct ByteBufCodecs;
 impl ByteBufCodecs {
     pub const VAR_INT: StreamCodec<i32> = StreamCodec::new(|b,v| { b.write_var_int(*v); Ok(()) }, |b| b.read_var_int());
