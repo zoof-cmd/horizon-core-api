@@ -32,6 +32,9 @@ colour and membership, and `send_action_bar` targets a player.
 billboard. Spawn ids may not resolve until a transaction commits.
 Score objectives, friendly fire, title/subtitle packets and transient boss
 bars need SDK operations; see `docs/api-gaps.md`.
+`forge::event::RaidStateChangeEvent` forwards Horizon's raid state hook; its
+raid handle permits SDK raid reads. This is not a direct NeoForge event
+equivalent, and a terminal raid already removed from storage cannot be read.
 
 ## What exists (0.1.0)
 

@@ -2,6 +2,16 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+/// Horizon's raid state notification; it is not a direct NeoForge event equivalent.
+pub struct RaidStateChangeArgs<'a> {
+    pub host: &'a mut dyn mod_api::ServerHost,
+    pub event: &'a mut mod_api::RaidStateChangeEvent<'a>,
+}
+pub struct RaidStateChangeEvent;
+impl crate::forge::BusEvent for RaidStateChangeEvent {
+    type Args<'a> = RaidStateChangeArgs<'a>;
+}
+
 pub mod tick {
     //! `event.tick`.
 
