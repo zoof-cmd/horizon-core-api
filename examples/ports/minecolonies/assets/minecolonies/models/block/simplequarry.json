@@ -1,0 +1,6 @@
+{
+  "parent": "minecolonies:block/digsite",
+  "textures": {
+    "pick": "item/iron_pickaxe"
+  }
+}
