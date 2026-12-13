@@ -78,6 +78,11 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ## Fork hooks needed: configuration
 
+Mod Menu `ModMenuApi.getModConfigScreenFactory` / NeoForge `IConfigScreenFactory`
+need a per-mod factory invoked by the Mods list's Configure button with a parent
+screen. The SDK offers `register_setting` for individual controls and `mod_screen_open`
+over a world, but no such factory or return-to-parent hook.
+
 NeoForge STARTUP needs an early config kind before ordinary registration. Horizon
 `register_configs` only supports Common, Client and Server. For world-local creation
 and correction at SERVER load, expose a scoped writable `serverconfig` file at
