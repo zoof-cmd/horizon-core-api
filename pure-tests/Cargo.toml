@@ -82,6 +82,10 @@ name = "geckolib"
 path = "geckolib.rs"
 
 [[test]]
+name = "geo_block"
+path = "geo_block.rs"
+
+[[test]]
 name = "fuel"
 path = "fuel.rs"
 

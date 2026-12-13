@@ -397,19 +397,19 @@ struct Instance {
     manager: Arc<OnceLock<Arc<Mutex<AnimatableManager>>>>,
 }
 #[derive(Default)]
-struct Instances {
-    entries: BTreeMap<u32, Instance>,
+struct Instances<K> {
+    entries: BTreeMap<K, Instance>,
     next_sweep: Option<Instant>,
 }
 /// One cache per animatable type and client world. Explicitly clear on world changes.
 #[derive(Default)]
-pub struct AnimatableInstanceCache(Mutex<Instances>);
-impl AnimatableInstanceCache {
+pub struct AnimatableInstanceCache<K = u32>(Mutex<Instances<K>>);
+impl<K: Ord> AnimatableInstanceCache<K> {
     pub fn clear(&self) { self.0.lock().unwrap_or_else(|e| e.into_inner()).entries.clear(); }
-    pub fn remove(&self, id: u32) {
+    pub fn remove(&self, id: K) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).entries.remove(&id);
     }
-    pub fn get_manager_for_id(&self, id: u32, age: Option<f32>, register: impl FnOnce(&mut AnimatableManager))
+    pub fn get_manager_for_id(&self, id: K, age: Option<f32>, register: impl FnOnce(&mut AnimatableManager))
         -> Arc<Mutex<AnimatableManager>> {
         let mut cache = self.0.lock().unwrap_or_else(|e| e.into_inner());
         let now = Instant::now();
@@ -445,6 +445,56 @@ pub trait GeoEntity {
     }
     fn trigger_anim(&self, id: u32, controller: &str, name: &str) -> bool {
         self.manager(id, None).lock().unwrap_or_else(|e| e.into_inner()).trigger_anim(controller, name)
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, Ord, PartialOrd)]
+pub struct BlockInstance {
+    pub dimension: String,
+    pub pos: [i32; 3],
+}
+impl BlockInstance {
+    pub fn new(dimension: impl Into<String>, pos: [i32; 3]) -> Self {
+        Self { dimension: dimension.into(), pos }
+    }
+}
+pub type BlockInstanceCache = AnimatableInstanceCache<BlockInstance>;
+pub trait GeoBlockEntity: Sync {
+    fn register_controllers(&self, manager: &mut AnimatableManager);
+    fn get_animatable_instance_cache(&self) -> &BlockInstanceCache;
+    fn manager(&self, at: BlockInstance, age: Option<f32>) -> Arc<Mutex<AnimatableManager>> {
+        self.get_animatable_instance_cache().get_manager_for_id(at, age, |m| self.register_controllers(m))
+    }
+    fn trigger_anim(&self, at: BlockInstance, controller: &str, name: &str) -> bool {
+        self.manager(at, None).lock().unwrap_or_else(|e| e.into_inner()).trigger_anim(controller, name)
+    }
+}
+
+/// Positive Y rotation in degrees; baked models face north.
+pub fn facing_rotation(facing: &str) -> f32 {
+    match facing { "east" => -90., "south" => 180., "west" => 90., _ => 0. }
+}
+
+pub struct BlockTriggerMessage<'a> {
+    pub at: BlockInstance,
+    pub controller: &'a str,
+    pub name: &'a str,
+}
+impl<'a> BlockTriggerMessage<'a> {
+    fn valid(&self) -> bool {
+        !self.at.dimension.is_empty() && self.at.dimension.len() <= 256 && !self.at.dimension.contains('\0')
+            && TriggerMessage { entity_id: 0, controller: self.controller, name: self.name }.valid()
+    }
+    pub fn encode(&self) -> Option<String> {
+        let [x,y,z] = self.at.pos;
+        self.valid().then(|| format!("{}\0{x}\0{y}\0{z}\0{}\0{}", self.at.dimension, self.controller, self.name))
+    }
+    pub fn decode(wire: &'a str) -> Option<Self> {
+        let mut fields = wire.split('\0');
+        let dim = fields.next()?;
+        let pos = [fields.next()?.parse().ok()?, fields.next()?.parse().ok()?, fields.next()?.parse().ok()?];
+        let msg = Self { at: BlockInstance::new(dim, pos), controller: fields.next()?, name: fields.next()? };
+        (fields.next().is_none() && msg.valid()).then_some(msg)
     }
 }
 

@@ -3,6 +3,7 @@ use mod_api::*;
 use std::sync::OnceLock;
 
 pub struct RenderBlockEntity<'a> {
+    pub host: &'a dyn ClientHost,
     pub pos: [i32; 3],
     pub state: BlockState,
     pub nbt: &'a Compound,
@@ -14,6 +15,7 @@ pub trait BlockEntityRenderer: Send + Sync + 'static {
         draw: &mut dyn BlockEntityDrawContext, light: u32);
     fn should_render_off_screen(&self) -> bool { false }
     fn get_view_distance(&self) -> f64 { 64.0 }
+    fn on_chunk_unloaded(&self, _dimension: &str, _pos: [i32; 3]) {}
 }
 
 pub struct BlockEntityRenderers<'a>(&'a mut dyn Registrar);
@@ -60,9 +62,14 @@ impl RendererPart {
 impl BlockPart for RendererPart {}
 #[mod_api::horizon_part]
 impl BlockEntityPart for RendererPart {
-    fn block_entity_submit(&self, _: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+    fn on_chunk_unloaded(&self, side: HostSide<'_>, event: &mut OnChunkUnloadedEvent<'_>) {
+        if let (HostSide::Client(host), Some(renderer)) = (side, self.renderer.get()) {
+            renderer.on_chunk_unloaded(host.dimension(), event.pos);
+        }
+    }
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let draw = &mut *event.draw;
-        let be = RenderBlockEntity { pos: event.pos, state: event.state, nbt: &event.entity.nbt };
+        let be = RenderBlockEntity { host, pos: event.pos, state: event.state, nbt: &event.entity.nbt };
         let (partial, light) = (draw.partial(), draw.light());
         draw.push();
         self.get().render(be, partial, draw, light);
