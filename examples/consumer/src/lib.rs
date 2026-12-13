@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod network_demo;
 mod attachment_demo;
 mod attack_demo;
 mod entity_menu_demo;
@@ -55,7 +56,8 @@ fn listen() {
     ServerTickEvents::END_SERVER_TICK.register(|_| {
         FABRIC_SERVER.fetch_add(1, Relaxed);
     });
-    ClientTickEvents::END_CLIENT_TICK.register(|_| {
+    ClientTickEvents::END_CLIENT_TICK.register(|host| {
+        network_demo::tick(host);
         FABRIC_CLIENT.fetch_add(1, Relaxed);
     });
     ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
@@ -100,6 +102,7 @@ impl Hooks for Consumer {
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         r.menu_part("hca_consumer:cow", entity_menu_demo::CowMenu);
+        network_demo::register(r);
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();
         LISTEN.call_once(listen);

@@ -1,0 +1,34 @@
+use horizon_core_api::network::{self, PayloadId, ToServer};
+use mod_api::{ClientHost, Registrar, Text, VarInt};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+
+static PING: OnceLock<ToServer<VarInt>> = OnceLock::new();
+static SENT: AtomicBool = AtomicBool::new(false);
+static PONG: AtomicI32 = AtomicI32::new(0);
+
+pub fn register(r: &mut dyn Registrar) {
+    network::register(r, "1", |payloads| {
+        let pong = payloads.play_to_client_typed::<VarInt>(PayloadId("hca_consumer:pong".into()), |value, _| {
+            PONG.store(value.0, Ordering::Release);
+            Ok(())
+        });
+        let ping = payloads.play_to_server_typed::<VarInt>(PayloadId("hca_consumer:ping".into()), move |value, cx| {
+            let next = value.0.checked_add(1).ok_or("ping overflow")?;
+            pong.reply(cx, &VarInt(next)).map(drop).map_err(|e| format!("{e:?}"))
+        });
+        let _ = PING.set(ping);
+    });
+}
+
+pub fn tick(host: &mut dyn ClientHost) {
+    if !SENT.load(Ordering::Acquire) {
+        if let Some(ping) = PING.get() {
+            if ping.send(host, &VarInt(41)).is_ok() { SENT.store(true, Ordering::Release); }
+        }
+    }
+    let value = PONG.swap(0, Ordering::AcqRel);
+    if value != 0 {
+        let _ = host.chat_line(Text::literal(format!("hca_consumer: pong={value}")));
+    }
+}

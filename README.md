@@ -132,3 +132,9 @@ mod may carry.
 `attachments::saved` constructs a persistent typed attachment; `Audience::ServerOnly` keeps private player data server-side.
 
 Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).
+
+### Typed networking
+
+`network::register` declares typed payload handlers during registration; retain their tokens to send or reply.
+
+Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and server pong 42).
