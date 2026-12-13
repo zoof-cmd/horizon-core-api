@@ -139,6 +139,15 @@ menu on right-click, and the menu closes when the cow dies and when the player m
 ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
 mod may carry.
 
+### Scheduled ticks
+
+Import `ticks::ScheduledTicks` on a level with a tick queue and call
+`level.schedule_tick(pos, block, delay)`. Attach `ticks::Block(callback)` as
+the block's SDK part. Horizon checks that the scheduled block still matches
+before calling `tick_block`. `Flow::Cancel` replaces the normal tick.
+`ServerTickEvents::START_SERVER_TICK` runs at `ServerTickStart`, before
+NeoForge `ServerTickEvent::Pre`; it is independent of the block queue.
+
 ### Data-driven damage
 
 Define `example:frost` in `data/example/damage_type/frost.json`:
@@ -147,7 +156,8 @@ Add it to a tag in `data/example/tags/damage_type/cold.json` with
 `{"replace":false,"values":["example:frost"]}`. Import `damage::LevelDamage`;
 `level.damage_sources().source("example:frost", Some(attacker)).hurt(host, target, 2.0)`
 uses the target's registry. `LivingDamageEvent::Pre` follows armor and magic;
-`Post` observes the result. Runtime damage tag lookup is unavailable.
+`Post` observes the result. Earlier, `ServerLivingEntityEvents::ALLOW_DAMAGE`
+can veto a hit before `LivingIncomingDamageEvent`. Runtime damage tag lookup is unavailable.
 
 ### Advancements and statistics
 

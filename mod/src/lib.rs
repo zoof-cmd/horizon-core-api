@@ -24,6 +24,7 @@ pub mod saved;
 pub mod rules;
 pub mod progress;
 pub mod damage;
+pub mod ticks;
 pub mod transfer;
 pub mod fabric;
 pub mod forge;
