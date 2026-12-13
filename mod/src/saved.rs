@@ -20,7 +20,7 @@ pub trait LevelData {
 impl LevelData for dyn ServerHost + '_ {
     fn get_data_storage(&mut self) -> DataStorage<'_> { DataStorage(self) }
 }
-pub struct Entry<'a, T> {
+pub struct Entry<'a, T: SavedData> {
     host: &'a mut dyn ServerHost,
     key: AttachmentType<T>,
     pub value: T,
