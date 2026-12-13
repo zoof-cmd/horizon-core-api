@@ -508,6 +508,45 @@ Do not assume a mod-namespace `ResourceKey` makes these entries load. Supporting
 mod namespaces and pack overlays at painting and banner registry load is fork
 work. The keys' `data_path` reports the conventional Java path, not evidence
 that Horizon admits that namespace.
+### Client sound, particles and UI: SDK 83fb8bb
+
+`ClientHost::play_local_sound` queues a `SoundPlay` at the next audio update;
+`SoundRef` controls one play (state, stop, fade, pitch and position), including
+waiting and stale handles. `SimpleSoundInstance` helpers here are explicit
+requests, not full Java constructors; the consumer must retain the handle and
+use client ticks to follow an entity, handle despawn/world changes and choose
+volume updates. Fades to zero stop, so they are not a general zero-volume
+setter. Fork work for full `AbstractTickableSoundInstance`: a sound-owned tick
+and removal lifecycle, entity attachment and arbitrary live volume updates.
+`music` chooses the situational `Music` and `music_layers` supplies loops;
+direct Java `MusicManager` start/stop/status parity is not exposed by these
+hooks. Sound resources are `assets/<namespace>/sounds.json` and Ogg assets.
+
+`register_particle_providers` is asked once on the client and resolves on
+resource load. Use the consumer's registrar and register particle keys with
+its own `Registrar`; Core API does not forward a different mod's ownership.
+`assets/<namespace>/particles/<path>.json` lists sprite textures and may
+declare `horizon:behaviour` spawn values; textures are under
+`assets/<namespace>/textures/particle/`. An SDK `ParticleProvider` receives
+`ModParticle` after age and previous-position updates; no automatic motion
+is applied for a provider. It cannot access the world in `tick`, runs shared
+provider code with four per-particle state numbers, and cannot select arbitrary
+Java render types. The SDK's group registration controls supported blend groups.
+Fork hooks for full `TextureSheetParticle` and `SpriteSet` parity need
+per-instance construction, sprite atlas access, custom rendering and world
+context at the appropriate particle-engine phases. `add_particle` is local
+and its boolean means submitted, not rendered.
+
+Client tick pre/post already dispatch through `ClientTickEvents`; unlike a
+world-only tick they also run on the title screen and while paused.
+`ClientHost::show_action_bar` is the local `set_overlay_message` equivalent.
+The inspected SDK exposes toast admission/edit/cancel (`toast_add`), not a
+general custom toast producer; reading `client_titles` is not a local title
+setter. Full `SystemToast`/custom `Toast` needs queue creation, lifetime and
+render hooks; local `set_title` needs a title setter with fade/timing controls.
+Do not substitute the server player title or toast mechanisms for a local
+client operation. Screen shake and flash need appropriate camera/overlay
+phases, not just a tick callback.
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 

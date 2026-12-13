@@ -49,6 +49,7 @@ pub mod hud;
 pub mod tooltips;
 pub mod component;
 pub mod item_models;
+pub mod client_fx;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;

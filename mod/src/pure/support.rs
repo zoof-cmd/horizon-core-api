@@ -524,6 +524,21 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK general matrix/vertex buffer bridge, complete Java render state and material support.",
     },
     SupportEntry {
+        api: "client_fx::SoundManager / SimpleSoundInstance / Music", support: Support::Partial,
+        behaviour: "SoundPlay requests queue local playback through ClientHost and expose SDK SoundRef controls; music selection and layers use consumer SDK hooks. Tick-following and volume scheduling are consumer-managed, not Java SoundManager parity.",
+        unblocked_by: "Tickable sound ownership and lifecycle hooks, full MusicManager controls and exact Java instance semantics.",
+    },
+    SupportEntry {
+        api: "client_fx::ParticleFactoryRegistry / add_particle", support: Support::Partial,
+        behaviour: "SDK providers tick shared code over ModParticle; sprite sets and spawn values are resource-defined. Local spawn can be submitted but is not guaranteed visible; no world access in particle ticks or arbitrary particle render type.",
+        unblocked_by: "Per-particle provider construction, world context and arbitrary render-type/sprite-set APIs.",
+    },
+    SupportEntry {
+        api: "client_fx::set_overlay_message / title / toast", support: Support::Partial,
+        behaviour: "Local action bar via show_action_bar; existing client tick adapters also run paused and on title screen. Local title and custom toast creation are not provided by this adapter.",
+        unblocked_by: "SDK local title writes and custom toast producer/render lifecycle.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

@@ -138,6 +138,9 @@ impl WorldRenderEvents {
 pub struct ParticleFactoryRegistry;
 impl ParticleFactoryRegistry {
     pub const EVENT: &'static Event<crate::particles::RegisterCallback> = &crate::particles::REGISTER;
+    pub fn register(providers: &mut dyn mod_api::ParticleProviders, name: String, provider: std::sync::Arc<dyn mod_api::ParticleProvider>) {
+        crate::client_fx::ParticleFactoryRegistry::register(providers, name, provider);
+    }
 }
 pub struct ColorProviderRegistry;
 impl ColorProviderRegistry {
