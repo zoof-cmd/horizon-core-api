@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "content_effects::{ENCHANT_EFFECT,CONSUME_EFFECT}", support: Support::Partial,
+        behaviour: "Runtime dispatch only, not component-type registration. Enchantments dispatch only custom post_attack attacker-to-victim entries for player weapons hitting mobs, excluding all_of. Consume effects dispatch for acting players.",
+        unblocked_by: "SDK custom enchantment component registration and dispatch for all component contexts; consumable dispatch for other living holders.",
+    },
+    SupportEntry {
         api: "mob_effect::{SHOULD_APPLY_EFFECT_TICK_THIS_TICK,APPLY_EFFECT_TICK,ON_EFFECT_STARTED}", support: Support::Partial,
         behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. Registration and attribute modifiers are not supplied by these callbacks.",
         unblocked_by: "SDK effect declarations with attribute modifiers and richer ticking access.",

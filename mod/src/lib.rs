@@ -24,6 +24,7 @@ pub mod transfer;
 pub mod sound;
 pub mod particles;
 pub mod mob_effect;
+pub mod content_effects;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -54,6 +55,12 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn enchant_effect(&self, host: &mut dyn ServerHost, event: &mut mod_api::EnchantEffectEvent<'_>) {
+        for callback in content_effects::ENCHANT_EFFECT.listeners() { callback(&mut *host, event); }
+    }
+    fn consume_effect(&self, host: &mut dyn ServerHost, event: &mut mod_api::ConsumeEffectEvent<'_>) {
+        for callback in content_effects::CONSUME_EFFECT.listeners() { callback(&mut *host, event); }
+    }
     fn should_apply_effect_tick_this_tick(&self, host: &dyn mod_api::Host, event: &mut mod_api::ShouldApplyEffectTickThisTickEvent) {
         for callback in mob_effect::SHOULD_APPLY_EFFECT_TICK_THIS_TICK.listeners() { callback(host, event); }
     }

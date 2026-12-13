@@ -65,7 +65,7 @@ library may have any licence; changes to the library itself stay open.
 
 `sound::SoundEvent::create_variable_range_event("demo:bell")` creates an identifier
 descriptor, **not** a registry entry. `sound::play` broadcasts using SDK
-`ServerHost::level_play_sound`: the return value means queued, not heard.
+`LevelRef::play_sound`: the return value means queued, not heard.
 Package `assets/demo/sounds.json` with an event `bell`, for example
 `{"bell":{"sounds":["demo:bell"]}}`, and its audio at
 `assets/demo/sounds/bell.ogg`. Clients must have the resources. Sound
@@ -95,6 +95,25 @@ directly mutate the ticking mob. The start hook uses SDK `mob_effect_added`
 (including repeated additions); its entity ID can be absent for a player.
 Effect attribute modifiers are not supported by the declaration. These are
 server-side content-effect hooks, not Java subclass instances. Build-only.
+
+### Potions, brewing, enchantments and food
+
+The pinned SDK has brewing start/complete and pre-brew hooks but no established
+brewing-recipe insertion or potion registry adapter: `BUILD` / `add_mix` cannot
+be implemented by replacing an already running brew. See `docs/api-gaps.md`.
+
+Enchantments use `data/<namespace>/enchantment/<name>.json`. Register
+`content_effects::ENCHANT_EFFECT` for custom namespaced `post_attack` effect
+kinds. The SDK only dispatches attacker-to-victim player-weapon hits on mobs,
+not player victims or nested `minecraft:all_of`. This is runtime dispatch,
+not registration of an `EnchantmentEffectComponents` type or codec.
+
+Food is represented by item `minecraft:food` and `minecraft:consumable`
+components rather than `FoodProperties.Builder`. Register
+`content_effects::CONSUME_EFFECT` to handle custom namespaced
+`on_consume_effects` payloads for the acting player. The SDK also offers
+`LivingRef::apply_consume_effect` to apply one loaded effect without eating.
+Neither callback is game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
