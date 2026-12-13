@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ClientModInitializer / fabric::DedicatedServerModInitializer / forge::FMLCommonSetupEvent / forge::FMLClientSetupEvent / forge::FMLDedicatedServerSetupEvent / forge::FMLLoadCompleteEvent", support: Support::Partial,
+        behaviour: "Serial phases at client_setup after initial resource loading (later than NeoForge), or dedicated server_about_to_start. Work drains on the hook thread.",
+        unblocked_by: "Separate SDK loader phases before resource loading.",
+    },
+    SupportEntry {
         api: "fabric::FabricLoader::is_mod_loaded / forge::ModList::is_loaded", support: Support::Stub,
         behaviour: "Always false. Host::on is a user preference, not evidence that a mod is installed.",
         unblocked_by: "A public installed-mod query from the SDK.",

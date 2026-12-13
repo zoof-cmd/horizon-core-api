@@ -50,8 +50,18 @@ fn post<'a, E: BusEvent>(mut args: E::Args<'a>) {
 #[derive(Default)]
 struct HorizonCoreApi;
 
+static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
+
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn client_setup(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientSetupEvent) {
+        STARTUP.start(&forge::MOD_BUS, false);
+    }
+
+    fn server_about_to_start(&self, _: &mut dyn ServerHost, event: &mut mod_api::ServerAboutToStartEvent) {
+        if event.dedicated { STARTUP.start(&forge::MOD_BUS, true); }
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel

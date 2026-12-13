@@ -6,6 +6,8 @@
 //! ```
 
 pub mod event;
+pub use crate::pure::setup::{MOD_BUS, FMLCommonSetupEvent, FMLClientSetupEvent,
+    FMLDedicatedServerSetupEvent, FMLLoadCompleteEvent};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 pub use crate::loader::{FMLEnvironment, FMLPaths, ModList};

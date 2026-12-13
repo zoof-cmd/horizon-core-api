@@ -44,6 +44,13 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 `FabricLoader::get_instance().get_config_dir(host)` and `FMLPaths::CONFIGDIR.get(host)`
 return `<instance>/config` in the World phase. The SDK does not expose relocated config paths.
 
+Call `ModInitializer::on_initialize(|| ...)` directly in `register`. Register
+`ClientModInitializer::on_initialize_client` or `DedicatedServerModInitializer::on_initialize_server`
+there too. These run once before `forge::MOD_BUS` posts common setup, physical-side
+setup and load complete. `event.enqueue_work(f)` runs FIFO after each phase's
+listeners. All run serially at `client_setup` after initial resources (later
+than NeoForge), or dedicated `server_about_to_start`, too late for registration.
+
 ## Rules
 
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the

@@ -3,6 +3,7 @@
 
 pub mod bedrock;
 pub mod bus;
+pub mod setup;
 pub mod event;
 pub mod support;
 pub mod catalog;
