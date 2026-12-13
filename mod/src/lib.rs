@@ -106,7 +106,7 @@ impl Hooks for HorizonCoreApi {
         NeoForge::EVENT_BUS.post::<forge::event::RegisterDataMapTypesEvent>(event);
     }
 
-    fn loot_table_load(&self, _context: &mod_api::DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
+    fn loot_table_load(&self, _context: &dyn mod_api::DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
         for callback in loot::REPLACE.listeners() {
             let original = event.table.clone();
             if callback(event) { break; }
