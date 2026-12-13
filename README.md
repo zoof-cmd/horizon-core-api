@@ -106,9 +106,13 @@ and `.register_block_entity_renderer(...)`. The provider runs lazily on client u
 `BlockEntityRenderer::render` gets synced NBT, partial tick, the combined pose/draw
 context and packed light. No overlay is exposed. Off-screen rendering bypasses
 frustum culling only; chunk visibility and cached view distance still apply.
-The consumer's `hca_consumer:pig_plinth` demonstrates `block_render::draw_bedrock_model`:
-bake once in the provider, then pass the model, sprite, local foot position, scale and
-RGB tint each frame. Try `/setblock ~ ~ ~2 hca_consumer:pig_plinth`.
+The consumer's `hca_consumer:pig_plinth` demonstrates `GeoBlockEntity` and `GeoBlockRenderer`
+with a looping `nod` and a triggerable `spin`. Try `/setblock ~ ~ ~2 hca_consumer:pig_plinth`.
+Controllers share baked assets but keep separate state per dimension and position.
+Horizontal `facing` rotates the model around the block center. Register `BlockTriggerChannel`
+on both sides and keep the returned handle to call `send(host, player, at, "head", "spin")`
+on the server, with `at = BlockInstance::new(dimension, pos)`. Client chunk unload clears
+the entry; quick replacements without unload may reuse it until clock rewind or idle expiry.
 
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
