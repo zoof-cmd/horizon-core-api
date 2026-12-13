@@ -83,3 +83,66 @@ pub struct FluidRenderHandler {
     pub tint: u32,
 }
 pub type IClientFluidTypeExtensions = FluidRenderHandler;
+
+pub struct FluidConstants;
+impl FluidConstants {
+    pub const BUCKET: u64 = 81_000;
+    pub const DROPLETS_PER_MB: u64 = Self::BUCKET / 1000;
+}
+
+pub fn to_droplets(mb: u32) -> u64 { u64::from(mb) * FluidConstants::DROPLETS_PER_MB }
+
+/// Whole mB only. The caller retains any fractional remainder.
+pub fn to_millibuckets(droplets: u64) -> Option<u32> {
+    (droplets / FluidConstants::DROPLETS_PER_MB).try_into().ok()
+}
+
+/// A single variant, including its components, stored in Fabric droplets.
+#[derive(Clone, Debug)]
+pub struct SingleFluidStorage<R> {
+    capacity: u64,
+    fluid: Option<R>,
+    amount: u64,
+}
+impl<R: Clone + Eq> SingleFluidStorage<R> {
+    pub fn new(capacity: u64) -> Self { Self { capacity, fluid: None, amount: 0 } }
+    pub fn capacity(&self) -> u64 { self.capacity }
+    pub fn amount(&self) -> u64 { self.amount }
+    pub fn fluid(&self) -> Option<&R> { self.fluid.as_ref() }
+    pub fn insert(&mut self, resource: &R, amount: u64, simulate: bool) -> u64 {
+        if self.fluid().is_some_and(|stored| stored != resource) { return 0; }
+        let moved = amount.min(self.capacity - self.amount);
+        if moved != 0 && !simulate {
+            self.fluid.get_or_insert_with(|| resource.clone());
+            self.amount += moved;
+        }
+        moved
+    }
+    pub fn extract(&mut self, resource: &R, amount: u64, simulate: bool) -> u64 {
+        if self.fluid() != Some(resource) { return 0; }
+        let moved = amount.min(self.amount);
+        if !simulate {
+            self.amount -= moved;
+            if self.amount == 0 { self.fluid = None; }
+        }
+        moved
+    }
+}
+
+/// Millibucket view. Only whole mB ever enter the backing store.
+#[derive(Clone, Debug)]
+pub struct FluidTank<R>(SingleFluidStorage<R>);
+impl<R: Clone + Eq> FluidTank<R> {
+    pub fn new(capacity: u32) -> Self { Self(SingleFluidStorage::new(to_droplets(capacity))) }
+    pub fn capacity(&self) -> u32 { to_millibuckets(self.0.capacity()).expect("u32 capacity") }
+    pub fn amount(&self) -> u32 { to_millibuckets(self.0.amount()).expect("bounded by capacity") }
+    pub fn fluid(&self) -> Option<&R> { self.0.fluid() }
+    pub fn fill(&mut self, fluid: &R, amount: u32, simulate: bool) -> u32 {
+        to_millibuckets(self.0.insert(fluid, to_droplets(amount), simulate)).expect("bounded by request")
+    }
+    pub fn drain(&mut self, amount: u32, simulate: bool) -> Option<(R, u32)> {
+        let fluid = self.fluid()?.clone();
+        let moved = self.0.extract(&fluid, to_droplets(amount), simulate);
+        (moved != 0).then_some((fluid, to_millibuckets(moved)?))
+    }
+}

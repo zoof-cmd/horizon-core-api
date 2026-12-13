@@ -3,6 +3,60 @@ pub use crate::pure::fluids::*;
 use mod_api::{FluidKey, FluidModel, Registrar, WorldFluid};
 use std::collections::BTreeMap;
 use std::sync::{LazyLock, RwLock};
+pub use mod_api::{FluidResource as FluidVariant, FluidStack};
+use mod_api::{HostTransaction, ResourceHandler, ServerHost};
+
+pub trait IFluidHandler {
+    fn fill(&mut self, stack: &FluidStack, simulate: bool) -> u32;
+    fn drain(&mut self, amount: u32, simulate: bool) -> Option<FluidStack>;
+}
+
+pub struct FluidTank(crate::pure::fluids::FluidTank<FluidVariant>);
+pub type SingleFluidStorage = crate::pure::fluids::SingleFluidStorage<FluidVariant>;
+
+impl FluidTank {
+    pub fn new(capacity: u32) -> Self { Self(crate::pure::fluids::FluidTank::new(capacity)) }
+    pub fn capacity(&self) -> u32 { self.0.capacity() }
+    pub fn amount(&self) -> u32 { self.0.amount() }
+    pub fn fluid(&self) -> Option<FluidStack> {
+        self.0.fluid().map(|variant| variant.to_stack(self.amount()))
+    }
+}
+
+impl IFluidHandler for FluidTank {
+    fn fill(&mut self, stack: &FluidStack, simulate: bool) -> u32 {
+        self.0.fill(&FluidVariant::of(stack), stack.amount, simulate)
+    }
+    fn drain(&mut self, amount: u32, simulate: bool) -> Option<FluidStack> {
+        self.0.drain(amount, simulate).map(|(variant, n)| variant.to_stack(n))
+    }
+}
+
+/// One tank of a live SDK capability. Simulated calls roll back the host transaction.
+pub struct HandlerTank<'a> {
+    pub host: &'a mut dyn ServerHost,
+    pub handler: &'a dyn ResourceHandler<FluidVariant>,
+    pub index: usize,
+}
+impl IFluidHandler for HandlerTank<'_> {
+    fn fill(&mut self, stack: &FluidStack, simulate: bool) -> u32 {
+        let variant = FluidVariant::of(stack);
+        if simulate {
+            return crate::transfer::simulate_insert(self.host, self.handler, self.index, &variant, stack.amount);
+        }
+        self.host.transaction(|host, tx| {
+            Ok::<_, ()>(self.handler.insert(host, tx, self.index, &variant, stack.amount))
+        }).unwrap_or(0)
+    }
+    fn drain(&mut self, amount: u32, simulate: bool) -> Option<FluidStack> {
+        let variant = self.handler.resource(self.host, self.index)?;
+        let moved = self.host.transaction(|host, tx| {
+            let n = self.handler.extract(host, tx, self.index, &variant, amount);
+            if simulate { Err(n) } else { Ok(n) }
+        }).unwrap_or_else(|n| n);
+        (moved != 0).then(|| variant.to_stack(moved))
+    }
+}
 
 static SWIM: LazyLock<RwLock<BTreeMap<String, bool>>> = LazyLock::new(RwLock::default);
 static MODELS: LazyLock<RwLock<BTreeMap<String, FluidRenderHandler>>> = LazyLock::new(RwLock::default);

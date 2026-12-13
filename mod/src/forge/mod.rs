@@ -7,6 +7,7 @@
 
 pub mod event;
 pub use crate::fluids::{FluidType, Properties as FluidProperties, IClientFluidTypeExtensions};
+pub use crate::fluids::{FluidTank, FluidStack, IFluidHandler};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 

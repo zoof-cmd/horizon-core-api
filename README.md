@@ -168,6 +168,13 @@ tint in `data/demo/horizon/fluid/oil.json`. `fluid_type.0.can_swim` controls pla
 swimming. Other properties and handler tint are metadata; `can_be_replaced_with`
 is a local predicate, not an override of world spread.
 
+`forge::FluidTank` holds one component-aware `FluidVariant` in mB. Use
+`IFluidHandler::fill(&mut tank, &stack, true)` to simulate and `false` to commit.
+`fluids::HandlerTank` exposes the same interface over a journalled SDK capability.
+`fabric::SingleFluidStorage` keeps exact droplets (81,000 per bucket, 81 per mB).
+`fluids::to_millibuckets` rounds down and rejects overflow. Keep the remainder
+when bridging units. Local storage supports simulation, not SDK rollback.
+
 ### Transactional transfers
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
