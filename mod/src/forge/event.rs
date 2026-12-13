@@ -2,6 +2,8 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+pub mod input { pub use crate::forge::input::*; }
+
 pub mod screen {
     use mod_api::{ClientHost, DrawContext, ScreenClosingEvent, ScreenInitPostEvent, ScreenView};
     pub struct OpeningArgs<'a> {
@@ -27,6 +29,20 @@ pub mod screen {
     #[allow(non_snake_case)]
     pub mod ScreenEvent {
         pub use crate::screen_input::{KeyPressedPre, KeyReleasedPre, CharTypedPre, MousePressedPre, MouseReleasedPre, MouseScrolledPre, MouseDraggedPre};
+        #[allow(non_snake_case)]
+        pub mod KeyPressed { pub use crate::screen_input::KeyPressedPre as Pre; }
+        #[allow(non_snake_case)]
+        pub mod KeyReleased { pub use crate::screen_input::KeyReleasedPre as Pre; }
+        #[allow(non_snake_case)]
+        pub mod CharacterTyped { pub use crate::screen_input::CharTypedPre as Pre; }
+        #[allow(non_snake_case)]
+        pub mod MouseButtonPressed { pub use crate::screen_input::MousePressedPre as Pre; }
+        #[allow(non_snake_case)]
+        pub mod MouseButtonReleased { pub use crate::screen_input::MouseReleasedPre as Pre; }
+        #[allow(non_snake_case)]
+        pub mod MouseScrolled { pub use crate::screen_input::MouseScrolledPre as Pre; }
+        #[allow(non_snake_case)]
+        pub mod MouseDragged { pub use crate::screen_input::MouseDraggedPre as Pre; }
         pub struct Opening;
         impl crate::forge::BusEvent for Opening {
             type Args<'a> = super::OpeningArgs<'a>;

@@ -82,7 +82,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
-        if world_render::BLOCK_OUTLINE.any_listener(|callback| matches!(callback(host, event), mod_api::Flow::Cancel) || event.cancelled) {
+        if event.cancelled || world_render::BLOCK_OUTLINE.any_listener(|callback| matches!(callback(host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
         } else {
             mod_api::Flow::Continue
