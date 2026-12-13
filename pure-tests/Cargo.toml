@@ -34,6 +34,10 @@ name = "cca"
 path = "cca.rs"
 
 [[test]]
+name = "blocks"
+path = "blocks.rs"
+
+[[test]]
 name = "bedrock_json"
 path = "bedrock_json.rs"
 

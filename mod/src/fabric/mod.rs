@@ -168,6 +168,7 @@ impl KeyBindingHelper {
 
 pub use crate::loader::FabricLoader;
 pub use crate::pure::setup::{ModInitializer, ClientModInitializer, DedicatedServerModInitializer};
+pub use crate::interaction::{UseBlockCallback, UseItemCallback, AttackEntityCallback};
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

@@ -94,6 +94,30 @@ retains geometry the listeners already submitted.
 
 ## What exists (0.1.0)
 
+`blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
+.light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
+Light is constant; sound copies a vanilla block. Add new properties with
+`StateDefinition::add(property, default)` then `apply_to(&mut block)` before content admission.
+Integer ranges and directions become ordered enum strings. For registered blocks use
+`BlockExt::default_block_state` and `BlockStateExt::set_value` with SDK `BlockMetadata`.
+
+Use `tags::{TagKey, Registries, BuiltInRegistries, IsTag}`:
+`TagKey::create(Registries::ITEM, id)` takes an SDK `Identifier`. Call
+`stack.is(host, &tag)` or `BuiltInRegistries::ITEM.get_tag(host, &tag)`.
+For `BLOCK` use `state.is(host, &tag)`; for `ENTITY_TYPE` use a namespaced entity ID
+as `&str` (membership only). Queries resolve against current pack data.
+Put `{"replace":false,"values":["minecraft:stick","#minecraft:planks"]}` in
+`data/example/tags/item/handles.json` for `example:handles`; `#` includes a tag.
+Use `data/<namespace>/tags/block/<path>.json` and `tags/entity_type/<path>.json`
+for the other registries. `replace: true` discards lower-priority entries.
+
+`block_entity::BlockEntityType::Builder::of(factory, &["press"])` (also
+`FabricBlockEntityTypeBuilder::create`) takes optional `.ticker(server_tick)`,
+`.client_ticker(client_tick)` and `.get_update_tag(project)` before `.build(registrar, "press")`.
+Server tickers read `load_additional()` and replace NBT with `save_additional(tag)` (marks changed).
+NBT is engine-owned, not a Java object with disk callbacks. Only projected fields go to
+clients on chunk send or block update; `set_changed` alone does not request a packet.
+
 | Fabric | NeoForge | Horizon hook |
 |---|---|---|
 | `ServerTickEvents::START_SERVER_TICK` / `END_SERVER_TICK` | `ServerTickEvent::Pre` / `Post` | `server_tick` |
@@ -355,6 +379,11 @@ In Horizon it precedes death processing. Its level host is narrower than a world
 Status (2026-12-13): game-verified with `tools/damage-test.sh` (damage pre/post, pig cap and cow control).
 
 ### Cancellable interactions
+
+`UseBlockCallback::EVENT` and `UseItemCallback::EVENT` return `InteractionResult`;
+`Pass` continues the callback list. NeoForge `RightClickBlock` and `RightClickItem`
+then receive cancellation and result. `AttackEntityCallback` maps non-pass to server
+cancellation. `EntityInteractSpecific` can only claim the server click.
 
 Register `interaction::RIGHT_CLICK_ITEM`, `RIGHT_CLICK_BLOCK` or `ATTACK_ENTITY` from the consumer's registration hook. The first listener to return `mod_api::Flow::Cancel` (or set `event.cancelled`) stops this callback list. Item and block use run on client and server; restrict authoritative side effects to the server. For block use, set `*event.cancellation_result = mod_api::InteractionResult::Fail` before cancelling to prevent fall-through. Attack is server-only. The example consumer protects armor stands.
 

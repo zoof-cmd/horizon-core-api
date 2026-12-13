@@ -483,6 +483,36 @@ pub mod entity {
         }
         #[allow(non_snake_case)]
         pub mod PlayerInteractEvent {
+            pub struct RightClickBlock;
+            pub struct RightClickItem;
+            pub struct EntityInteractSpecific;
+            pub struct RightClickArgs<'a> {
+                pub host: mod_api::HostSide<'a>,
+                pub hand: mod_api::Hand,
+                pub stack: Option<&'a mod_api::ItemStack>,
+                pub pos: Option<[i32; 3]>,
+                pub cancelled: bool,
+                pub cancellation_result: mod_api::InteractionResult,
+            }
+            impl crate::forge::BusEvent for RightClickBlock {
+                type Args<'a> = RightClickArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            impl crate::forge::BusEvent for RightClickItem {
+                type Args<'a> = RightClickArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct SpecificArgs<'a> {
+                pub host: &'a mut dyn mod_api::ServerHost,
+                pub entity: i32,
+                pub kind: &'a str,
+                pub hit: [f64; 3],
+                pub cancelled: bool,
+            }
+            impl crate::forge::BusEvent for EntityInteractSpecific {
+                type Args<'a> = SpecificArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
             pub struct LeftClickBlock;
             impl crate::forge::BusEvent for LeftClickBlock {
                 type Args<'a> = super::LeftClickBlockArgs<'a>;

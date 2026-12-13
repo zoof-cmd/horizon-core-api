@@ -1,5 +1,15 @@
 # Java mod API gaps: survey and priorities
 
+### Block entities — fork hooks needed
+
+`PlayerBlockBreakEvents.AFTER` needs a confirmed player break, not `break_block`
+or loot generation. `EntityInteractSpecific` and attack need client hooks and
+a full result channel instead of server claim/cancel.
+
+`BlockEntity.loadAdditional/saveAdditional` have no independent disk callbacks. Horizon
+persists the tick compound. `getUpdatePacket` has no custom packet constructor; the
+engine sends `block_entity_update_tag` on chunk send and block updates.
+
 Survey date: 2026-12-13. This is an engineering shortlist, not a representative popularity study or a Java compatibility promise. Compare the exact, scenario-scoped statuses in [java-porting.md](java-porting.md); SDK hooks and Core API adapters are different layers.
 
 ## Method and limitations

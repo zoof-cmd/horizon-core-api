@@ -20,6 +20,9 @@ pub mod flammable;
 pub mod strippable;
 pub mod tillable;
 pub use pure::fuel;
+pub mod block_entity;
+pub mod tags;
+pub mod blocks;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -171,6 +174,7 @@ impl Hooks for HorizonCoreApi {
     }
     fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
         use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
+        for callback in mob_effect::ON_EFFECT_STARTED.listeners() { callback(&mut *host, event); }
         post::<MobEffectEvent::Added>(EffectAddedArgs { host, effect: event.effect, entity: event.entity, amplifier: event.amplifier });
     }
     fn mob_effect_remove(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectRemoveEvent) -> mod_api::Flow {
@@ -470,24 +474,35 @@ impl Hooks for HorizonCoreApi {
     fn apply_effect_tick(&self, host: &dyn mod_api::Host, event: &mut mod_api::ApplyEffectTickEvent<'_>) {
         for callback in mob_effect::APPLY_EFFECT_TICK.listeners() { callback(host, event); }
     }
-    fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
-        for callback in mob_effect::ON_EFFECT_STARTED.listeners() { callback(&mut *host, event); }
-    }
 
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
-        if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
-            mod_api::Flow::Cancel
-        } else {
-            mod_api::Flow::Continue
-        }
+        use forge::event::entity::player::PlayerInteractEvent::*;
+        let cancelled = event.cancelled || interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled);
+        let mut args = RightClickArgs { host: host.reborrow(), hand: event.click.hand, stack: Some(event.click.stack), pos: None,
+            cancelled, cancellation_result: *event.cancellation_result };
+        NeoForge::EVENT_BUS.post::<RightClickItem>(&mut args);
+        *event.cancellation_result = args.cancellation_result;
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn right_click_block(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
-        if interaction::RIGHT_CLICK_BLOCK.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
-            mod_api::Flow::Cancel
-        } else {
-            mod_api::Flow::Continue
-        }
+        use forge::event::entity::player::PlayerInteractEvent::*;
+        let cancelled = event.cancelled || interaction::RIGHT_CLICK_BLOCK.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled);
+        let mut args = RightClickArgs { host: host.reborrow(), hand: event.click.hand, stack: event.click.stack, pos: Some(event.click.pos),
+            cancelled, cancellation_result: *event.cancellation_result };
+        NeoForge::EVENT_BUS.post::<RightClickBlock>(&mut args);
+        *event.cancellation_result = args.cancellation_result;
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn entity_interact_specific(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityInteractSpecificEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::player::PlayerInteractEvent::*;
+        let mut args = SpecificArgs { host, entity: event.entity, kind: event.kind, hit: event.location, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<EntityInteractSpecific>(&mut args);
+        event.cancelled = args.cancelled;
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn entity_interact(&self, mut host: mod_api::HostSide, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
