@@ -1,6 +1,6 @@
 //! Mojang-shaped owned text components.
 pub use crate::pure::chat_formatting::ChatFormatting;
-pub use mod_api::TextStyle;
+pub use mod_api::text::TextStyle;
 use mod_api::Text;
 
 #[derive(Clone, Debug, PartialEq)]
