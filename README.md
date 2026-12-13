@@ -140,6 +140,18 @@ not integrated into SDK `Widgets` focus or narration.
 
 ## What exists (0.1.0)
 
+`curios::CuriosApi` and `trinkets::TrinketsApi` use saved player/entity attachments.
+Define `data/<ns>/{curios,trinkets}/slots/` and `entities/` JSON. Trinkets slots use
+`<group>/<name>.json`. Validators support built-in `tag`, `all` and explicit
+`#namespace:item_tag` (HCA extension). Use distinct modifier IDs per slot and index.
+Server changes require a top-level transaction; each slot holds one unit, up to
+1024 indices per definition. Death follows the slot rule and `keep_inventory`
+when `living_drops` fires. No inventory screen is provided.
+
+Consumer: right-click a gold nugget or hold it and run `/hca_curios equip ring`,
+then `/hca_curios list ring` and `/hca_curios unequip ring`. The optional item ID
+checks the held item; it does not grant items.
+
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
 Light is constant; sound copies a vanilla block. Add new properties with

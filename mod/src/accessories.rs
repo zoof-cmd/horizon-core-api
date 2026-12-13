@@ -44,6 +44,7 @@ fn allowed(host: &dyn Host, ctx: &SlotContext, slot: &Slot, stack: &ItemStack) -
         "curios:all" | "trinkets:all" => true,
         "curios:tag" => tagged(&slot.id.replace('/', ":")) || tagged("curios:curio"),
         "trinkets:tag" => tagged(&format!("trinkets:{}", slot.id)),
+        tag if tag.starts_with('#') => tagged(&tag[1..]),
         _ => false,
     });
     valid && behavior(slot.format, stack.item()).is_none_or(|b| b.can_equip(host, ctx, stack))

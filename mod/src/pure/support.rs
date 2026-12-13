@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "curios::CuriosApi / trinkets::TrinketsApi", support: Support::Partial,
+        behaviour: "Server layouts, tracked attachments, single items, tag/all validators. Death relies on living_drops. No UI or cosmetic slots.",
+        unblocked_by: "mod-inventory-slots and full predicate and death lifecycle support.",
+    },
+    SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,
         behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",

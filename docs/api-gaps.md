@@ -1,5 +1,13 @@
 # Java mod API gaps: survey and priorities
 
+### Curios / Trinkets — fork hooks needed
+
+Inventory UI and cosmetic slots await `mod-inventory-slots`. The pinned SDK only
+publishes `mod_slot_will_change` and `mod_slot_changed`. Attachment sync reaches the
+owner and tracking Horizon clients, not vanilla clients. Slot definitions are server
+resources; use `accessories::stack` for a known slot on a client. Death policy runs
+at `living_drops`, not when that event is skipped. No arbitrary Java validators.
+
 ### Block entities — fork hooks needed
 
 `PlayerBlockBreakEvents.AFTER` needs a confirmed player break, not `break_block`
