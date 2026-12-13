@@ -80,6 +80,14 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ### Item, entity and recipe ports: pinned SDK 83fb8bb
 
+The SDK general entity declaration exposes only `Misc`, not a Java entity
+factory or arbitrary mob categories. A full `EntityType.Builder.of(factory,
+category)` needs fork support for instance construction and category-aware
+natural spawning. Native-owned entity rendering is separately affected by
+horizon-rust/horizon#21564. Spawn eggs require an item whose use actually
+constructs the target type, not a pure descriptor; investigate the general
+entity spawn boundary before claiming parity.
+
 `data/<namespace>/recipe/<name>.json` is the server data-pack recipe path.
 SDK `register_crafting_recipe_serializer` supports custom crafting kinds with
 Wire codecs and owned crafting grids. SDK `register_recipe_type` plus

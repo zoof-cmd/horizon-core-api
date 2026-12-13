@@ -52,6 +52,12 @@ registrar and declarative SDK rules; they do not post a Java event or accept
 arbitrary Java callbacks. The former adds spawners to named biomes or tags.
 These adapters have not been game-verified.
 
+`entity_types::EntityType::builder().sized(w, h).build(registrar, id)`
+declares an SDK general entity. `fabric::FabricEntityTypeBuilder` aliases this
+limited builder. Only the SDK's `Misc` category is available; there is no
+Java factory, living-mob construction or implicit spawn egg. It has not been
+game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

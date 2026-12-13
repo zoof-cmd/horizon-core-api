@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "entity_types::EntityType::builder / fabric::FabricEntityTypeBuilder", support: Support::Partial,
+        behaviour: "Declares an SDK general entity in the consumer's registration hook, Misc category only; sized and summon policy supported. No Java factory, living mob category or implicit spawn egg.",
+        unblocked_by: "SDK entity construction factories and non-Misc general entity categories.",
+    },
+    SupportEntry {
         api: "fabric::BiomeModifications::add_spawn / forge::RegisterSpawnPlacementsEvent", support: Support::Partial,
         behaviour: "Declarative SDK rules through the consumer's registrar, not Java selector/predicate callbacks or a posted event. Placement applies to owned types; biome spawn additions name biomes or tags.",
         unblocked_by: "SDK support for arbitrary registration-phase selectors and Java event semantics.",

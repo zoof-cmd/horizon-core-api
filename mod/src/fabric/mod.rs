@@ -46,3 +46,6 @@ impl BiomeModifications {
         crate::spawning::add_spawn(registrar, id, biomes, spawners)
     }
 }
+
+/// Fabric-shaped alias for the SDK's limited general-entity declaration builder.
+pub use crate::entity_types::EntityType as FabricEntityTypeBuilder;
