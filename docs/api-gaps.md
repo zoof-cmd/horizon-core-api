@@ -155,9 +155,14 @@ level, but not a general source predicate or bounded integer parser. A library
 can validate a bound after parsing, but that is not equivalent to Brigadier:
 client suggestions and parse errors still use the SDK's unrestricted integer.
 
-**Fork hooks needed for full command-tree parity:** expose registration of
+`command/mod.rs::CommandArgumentValue` supplies single and plural selectors.
+`command/command_argument.rs::CommandArgumentType::suggest` handles completions
+for registered custom arguments, including `ChoiceArgument`. No fork needed for either.
+
+**Fork hooks needed for full command-tree parity:** extend `command/types.rs::Command` and
+`hooks/register_commands.rs::register_commands` to expose registration of
 arbitrary Brigadier-shaped nodes, including literals after arguments, parser
-bounds, per-node requirements and client-visible suggestions at the server
+bounds, per-node requirements and suggestions on built-in nodes at the server
 command-tree construction phase (`Commands` construction, also on reload);
 evaluate source predicates at the corresponding traversal/execution phase.
 The existing flat usages are sufficient for a restricted adapter, not proof of

@@ -40,8 +40,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::CommandRegistrationCallback / forge::RegisterCommandsEvent", support: Support::Partial,
-        behaviour: "Flat SDK usages only; integer bounds checked on execution, not client parsing; entity and player arguments cannot yet be dispatched.",
-        unblocked_by: "SDK arbitrary command nodes and typed adapter support.",
+        behaviour: "Flat usages; selectors deliver resolved IDs. Custom argument types own suggestions. Built-in integer bounds are checked only at execution.",
+        unblocked_by: "command/types.rs::Command needs nested nodes, parser bounds and per-node predicates and suggestions.",
     },
     SupportEntry {
         api: "fabric::ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents", support: Support::Partial,

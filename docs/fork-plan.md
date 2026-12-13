@@ -40,7 +40,7 @@ M — день-два, L — больше.
 | 12 | `EntityType` с произвольной фабрикой, `MobCategory`, natural spawning; `add_fresh_entity` | мобы модов, яйца призыва, `addFreshEntity` | L |
 | 13 | Регистрация и поиск провайдеров capabilities (item/fluid/energy для BE/entity/item) | `RegisterCapabilitiesEvent`, `ItemStorage` | L |
 | 14 | Влить `feature/mod-inventory-slots` (доделать death-тест на ПК) | Curios/Trinkets | L (WIP на ПК) |
-| 15 | Полное дерево Brigadier: литералы после аргументов, требования узлов, подсказки | `RegisterCommandsEvent` целиком | L |
+| 15 | `command/types.rs::Command`: литералы после аргументов, границы парсера, предикаты и подсказки на встроенных узлах. Селекторы и подсказки собственных типов уже доступны через `CommandArgumentValue` и `CommandArgumentType::suggest` | `RegisterCommandsEvent` целиком | L |
 | 16 | Зелья, рецепты варки, модификаторы атрибутов эффектов | `Potion`, `RegisterBrewingRecipesEvent`, `MobEffect.addAttributeModifier` | M |
 | 17 | Полный изменяемый список вкладки творческого режима; конструирование торговых предложений; runtime loot modifier; клиентская синхронизация data maps | `BuildCreativeModeTabContentsEvent`, `VillagerTradesEvent`, `IGlobalLootModifier`, `DataMapType` | M |
 | 18 | Меню: отменяемый клик до перемещения в любом окне, синхронизируемые int для standalone-меню | `AbstractContainerMenu.clicked/addDataSlot` | M |

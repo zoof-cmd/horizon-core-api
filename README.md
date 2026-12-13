@@ -920,8 +920,13 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 ### Interaction phase limitations
 
 The command and message adapters are partial: SDK command registrations use flat usages,
-integer limits are checked only at execution, and entity/player arguments are not yet
-dispatched by the adapter. Chat callbacks see SDK pre-delivery phases, not a confirmed
+integer limits are checked only at execution. `entity()`/`player()` expose resolved
+runtime IDs and UUIDs via `get_entity_id`/`get_player_uuid` (decimal strings via
+the original getters); `entities()`/`players()` preserve selector order. For suggestions
+register `r.register_command_argument("mode", commands::ChoiceArgument::new(["low", "high"]))`
+in the owning mod, then use `argument("mode", custom("demo:mode"))` and `get_string`.
+Dynamic providers implement `CommandArgumentType::suggest`.
+Chat callbacks see SDK pre-delivery phases, not a confirmed
 post-delivery notification; client send callbacks do not cover command sends.
 
 `fabric::UseEntityCallback::EVENT` and `forge::PlayerInteractEvent::EntityInteract` use
