@@ -22,6 +22,7 @@ impl MenuPart for MenuLayout {
 
 struct BlockLayout(fn(&dyn mod_api::Host) -> Screen);
 
+#[mod_api::horizon_part]
 impl mod_api::BlockPart for BlockLayout {}
 
 #[mod_api::horizon_part]
