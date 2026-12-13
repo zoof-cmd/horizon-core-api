@@ -4,9 +4,9 @@
 with the original harmful classification and colour. Its damage behavior
 belongs to `VertigoesEventHandler`, not to the effect class.
 
-* **Fork:** potion registry and brewing recipe registration are not exposed
-  by the pinned SDK. `FragilityPotion`, the three `VelocityPotion` variants,
-  and the four upstream brewing mixes are not registered.
+* **Library:** potion registry and brewing recipes will be addressed after
+  `api-deepen` merges. `FragilityPotion`, the three `VelocityPotion` variants,
+  and the four upstream brewing mixes are not registered in this branch.
 
 Glass Heart limitations:
 
@@ -22,8 +22,14 @@ Item behavior:
 
 * `AquaticPearlItem.inventoryTick` maps to `items::Item::inventory_tick` and
   gives water breathing for 260 ticks while the pearl is selected.
-* **Library:** implement Plant Pearl block placement, its mining speed, aquatic
-  water placement, the Compromise Ring timer, Unstoppable Force and Ender
+* **Fork:** Plant Pearl's `BlockItem.useOn` needs a supplied stack and the real
+  player's `UseOnContext`; the SDK operation substitutes a fake actor and hit
+  position. The fake-actor workaround is not used because its protection checks
+  and attribution differ from the real player.
+* Plant Pearl's 16× Plant Essence mining speed uses a `minecraft:tool` rule.
+  **Library:** verify effective component defaults and mining behavior in game.
+* **Library:** implement aquatic water placement, the
+  Compromise Ring timer, Unstoppable Force and Ender
   Myosotis use and the pearl tooltips. They are not yet ported.
 * **Library:** `MyosotisBlock` and `PottedMyosotisBlock` need player-break
   drops with custom coordinate data. `PlantEssenceBlock` needs matching

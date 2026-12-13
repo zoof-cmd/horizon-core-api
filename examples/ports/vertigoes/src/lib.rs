@@ -45,6 +45,15 @@ impl Hooks for Vertigoes {
             items.register(name, move |id| {
                 let mut item = Item::new(id, "minecraft:stick");
                 if single { item.max_stack_size = Some(1); }
+                if name == "plant_pearl" {
+                    horizon_core_api::items::set_component(&mut item, "minecraft:tool",
+                        mod_api::Tag::compound([
+                            ("rules", mod_api::Tag::List(vec![mod_api::Tag::compound([
+                                ("blocks", mod_api::Tag::String("vertigoes:plant_essence".into())),
+                                ("speed", mod_api::Tag::Float(16.0_f32.to_bits())),
+                            ])])),
+                        ]));
+                }
                 item
             }).expect("unique item");
         }
