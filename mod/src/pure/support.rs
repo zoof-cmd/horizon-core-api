@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ScreenKeyboardEvents / fabric::ScreenMouseEvents", support: Support::Partial,
+        behaviour: "Global SDK pre-input callbacks, not per-screen events; SDK excludes some loading screens, dialogs and prompts. Callbacks return Flow rather than boolean. Fabric callbacks run before the NeoForge bus.",
+        unblocked_by: "Screen-instance handles and equivalent input coverage in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::ScreenEvents::{AFTER_INIT,REMOVE,AFTER_RENDER}", support: Support::Partial,
         behaviour: "Global observations filtered by SDK screen id, not per-screen-instance events. Init observes opening or rectangle changes at most once per frame; remove is the pre-replacement closing phase.",
         unblocked_by: "Stable screen-instance handles and exact init and removal phases in the SDK.",

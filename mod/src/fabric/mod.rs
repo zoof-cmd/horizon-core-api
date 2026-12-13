@@ -20,6 +20,21 @@ impl ScreenEvents {
     pub const AFTER_RENDER: &'static Event<crate::client::ScreenRenderPostEventCallback> = &crate::client::SCREEN_RENDER_POST;
 }
 
+/// Global pre-input observations; return `Flow::Cancel` to block the screen action.
+pub struct ScreenKeyboardEvents;
+impl ScreenKeyboardEvents {
+    pub const ALLOW_KEY_PRESS: &'static Event<crate::screen_input::KeyPressedCallback> = &crate::screen_input::KEY_PRESSED;
+    pub const ALLOW_KEY_RELEASE: &'static Event<crate::screen_input::KeyReleasedCallback> = &crate::screen_input::KEY_RELEASED;
+    pub const ALLOW_CHAR_TYPED: &'static Event<crate::screen_input::CharTypedCallback> = &crate::screen_input::CHAR_TYPED;
+}
+pub struct ScreenMouseEvents;
+impl ScreenMouseEvents {
+    pub const ALLOW_MOUSE_CLICK: &'static Event<crate::screen_input::MousePressedCallback> = &crate::screen_input::MOUSE_PRESSED;
+    pub const ALLOW_MOUSE_RELEASE: &'static Event<crate::screen_input::MouseReleasedCallback> = &crate::screen_input::MOUSE_RELEASED;
+    pub const ALLOW_MOUSE_SCROLL: &'static Event<crate::screen_input::MouseScrolledCallback> = &crate::screen_input::MOUSE_SCROLLED;
+    pub const ALLOW_MOUSE_DRAG: &'static Event<crate::screen_input::MouseDraggedCallback> = &crate::screen_input::MOUSE_DRAGGED;
+}
+
 /// Register using the consuming mod's own registrar, not the library's registrar.
 pub struct KeyBindingHelper;
 impl KeyBindingHelper {

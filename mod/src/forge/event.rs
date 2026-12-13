@@ -14,6 +14,7 @@ pub mod screen {
     }
     #[allow(non_snake_case)]
     pub mod ScreenEvent {
+        pub use crate::screen_input::{KeyPressedPre, KeyReleasedPre, CharTypedPre, MousePressedPre, MouseReleasedPre, MouseScrolledPre, MouseDraggedPre};
         #[allow(non_snake_case)]
         pub mod Init {
             pub struct Post;

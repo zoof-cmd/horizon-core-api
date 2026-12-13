@@ -39,6 +39,11 @@ observations; filter using the screen identity in each event. `AFTER_INIT` is
 observed at most once per frame, and `REMOVE` runs before replacement rather than
 being a per-screen-instance callback. NeoForge `ScreenEvent::Init::Post` and
 `Closing` share these SDK phases. Fabric callbacks run before the NeoForge bus.
+Screen keyboard and mouse pre-input listeners are global observations as well.
+Fabric-shaped listeners return `Flow::Cancel` to prevent the action; NeoForge-shaped
+pre-input listeners may set or clear `cancelled`. SDK screen input excludes some
+loading, connection, dialog and prompt screens. Key press and character input are
+separate: cancelling one does not cancel the other.
 
 ## What exists (0.1.0)
 

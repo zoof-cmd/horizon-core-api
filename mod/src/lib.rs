@@ -16,6 +16,7 @@ pub mod entity_menu;
 pub mod client;
 pub mod key_mapping;
 pub mod screens;
+pub mod screen_input;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -53,6 +54,14 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> mod_api::Flow { screen_input::key_pressed(host, event) }
+    fn screen_key_released_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyReleasedPreEvent<'_>) -> mod_api::Flow { screen_input::key_released(host, event) }
+    fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenCharTypedPreEvent<'_>) -> mod_api::Flow { screen_input::char_typed(host, event) }
+    fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_pressed(host, event) }
+    fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_released(host, event) }
+    fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_scrolled(host, event) }
+    fn screen_mouse_dragged_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_dragged(host, event) }
+
     fn screen_init_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenInitPostEvent<'_>) {
         for callback in screens::AFTER_INIT.listeners() { callback(host, event); }
         post::<forge::event::screen::ScreenEvent::Init::Post>(forge::event::screen::InitArgs { host, event });
