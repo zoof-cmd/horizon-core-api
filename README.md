@@ -38,7 +38,9 @@ stack's component patch only, not inherited defaults or other mods' gameplay
 level modifiers. If both components are present, `stored_enchantments` wins.
 Malformed components return an error. `enchant` checks support and compatibility
 before merging a component patch, and requires a client host because the SDK's
-support check is client-only. The game validates writes at its stack boundary.
+support check is client-only. The support check also applies to enchanted books;
+if the SDK reports the book unsupported, the operation refuses it. The game
+validates writes at its stack boundary.
 Other gameplay-level operations missing from the SDK are in `docs/api-gaps.md`.
 
 `items::ItemStackExt` provides damageability, effective maximum damage,

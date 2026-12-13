@@ -31,10 +31,7 @@ pub enum EnchantmentError {
     StackWrite(mod_api::StackError),
 }
 
-fn read_component(stack: &ItemStack, name: &str) -> Result<Option<ItemEnchantments>, EnchantmentError> {
-    let Some(tag) = stack.components().and_then(|c| c.as_nbt().get(&name.into())) else {
-        return Ok(None);
-    };
+fn parse_component(tag: &Tag) -> Result<ItemEnchantments, EnchantmentError> {
     let Tag::Compound(entries) = tag else { return Err(EnchantmentError::MalformedComponent) };
     let mut values = Vec::new();
     for (id, tag) in entries {
@@ -49,7 +46,12 @@ fn read_component(stack: &ItemStack, name: &str) -> Result<Option<ItemEnchantmen
         };
         values.push((parsed.to_string(), level));
     }
-    ItemEnchantments::parse(values).map(Some).map_err(|_| EnchantmentError::MalformedComponent)
+    ItemEnchantments::parse(values).map_err(|_| EnchantmentError::MalformedComponent)
+}
+
+fn read_component(stack: &ItemStack, name: &str) -> Result<Option<ItemEnchantments>, EnchantmentError> {
+    stack.components().and_then(|c| c.as_nbt().get(&name.into()))
+        .map(parse_component).transpose()
 }
 
 /// Reads a stored component, not the effective gameplay enchantments.
@@ -83,7 +85,11 @@ impl ItemStackEnchantmentsExt for ItemStack {
         let book = host.item_key(&Identifier::parse("minecraft:enchanted_book").expect("valid identifier"))
             == Some(self.item());
         let name = if book { STORED } else { ENCHANTMENTS };
-        let mut entries = read_component(self, name)?.unwrap_or_default();
+        // Merge with the effective prototype value too, so writing a new patch
+        // cannot silently erase enchantments inherited from the item.
+        let component = mod_api::ComponentId::new(name).expect("valid component id");
+        let effective = mod_api::ItemResource::of(self).value(host, &component);
+        let mut entries = effective.as_ref().map(parse_component).transpose()?.unwrap_or_default();
         if entries.keys().any(|existing| existing != id && !host.enchantments_compatible(existing, &id)) {
             return Err(EnchantmentError::Incompatible);
         }
