@@ -54,7 +54,9 @@ struct HorizonCoreApi;
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
     fn raid_state_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::RaidStateChangeEvent<'_>) {
-        post::<forge::event::RaidStateChangeEvent>(forge::event::RaidStateChangeArgs { host, event });
+        post::<forge::event::RaidStateChangeEvent>(forge::event::RaidStateChangeArgs {
+            host, raid: event.raid, pos: event.pos, state: event.state,
+        });
     }
 
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {

@@ -15,7 +15,7 @@ pub fn run(host: &mut dyn ServerHost, event: &mod_api::RunModCommandEvent<'_>) -
     if let Some(bar) = bar {
         let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((old_player, old_bar)) = active.take() { old_bar.remove_player(host, old_player); }
-        if bar.add_player(host, player) { *active = Some((player, bar)); }
+        if bar.add_player(host, *player) { *active = Some((*player, bar)); }
     }
     mod_api::Flow::Cancel
 }
