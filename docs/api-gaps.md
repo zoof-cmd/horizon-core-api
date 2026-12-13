@@ -78,6 +78,17 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ## Recommended next ten tasks
 
+### Item, entity and recipe ports: pinned SDK 83fb8bb
+
+`data/<namespace>/recipe/<name>.json` is the server data-pack recipe path.
+SDK `register_crafting_recipe_serializer` supports custom crafting kinds with
+Wire codecs and owned crafting grids. SDK `register_recipe_type` plus
+`register_read_only_recipe_serializer` exposes custom machine recipe JSON and
+sync, but the engine does not match those types: the mod must do so.
+`LevelRef::recipe_for` matches SDK-supported types; it is not arbitrary Java
+`RecipeManager.getRecipeFor`. Arbitrary custom machine matching needs a fork
+hook into recipe selection and assembly with the relevant level/input context.
+
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
 1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.

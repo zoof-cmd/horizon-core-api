@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "recipes::{register_crafting,register_type,recipes_of_type}", support: Support::Partial,
+        behaviour: "Custom crafting kinds use the SDK Wire codec and grid contract; custom non-crafting types are read-only and must be matched by the consumer. Reload replaces published recipes; no general Java RecipeManager or arbitrary recipe class parity.",
+        unblocked_by: "SDK matching/assembly support for arbitrary registered recipe types and Java-equivalent context.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

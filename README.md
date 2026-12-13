@@ -38,6 +38,14 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
+`recipes::register_crafting` registers an SDK `CraftingRecipeKind` in the
+consumer's own registration hook; `register_type` registers a read-only custom
+type and serializer. Data-pack recipes live at
+`data/<namespace>/recipe/<name>.json`. Query `recipes_of_type` again after
+reload. For engine-matchable recipes use SDK `LevelRef::recipe_for`; custom
+non-crafting types must be matched by the consumer. These adapters have not
+been game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.
