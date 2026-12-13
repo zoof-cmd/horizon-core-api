@@ -53,6 +53,9 @@ pub mod ModConfigEvent {
 }
 
 pub(crate) fn dispatch(id: &str, file: &str, kind: ConfigKind, text: Option<&str>, reload: bool) -> Option<&'static ModConfig> {
+    if let (ConfigKind::Common, Some(text)) = (kind, text) {
+        crate::fabric::config::load(id, file, text);
+    }
     let config = CONFIGS.lock().expect("config registry").iter().copied()
         .find(|c| c.mod_id == id && c.sdk_kind() == kind && c.file() == file);
     let config = config?;

@@ -1,6 +1,45 @@
 use horizon_core_api_pure::config::*;
 
 #[test]
+fn struct_config_keeps_handles_and_validates_json() {
+    use horizon_core_api_pure::auto_config::{AutoConfig, ConfigData, Json};
+    struct Options { rows: ConfigValue<i32>, names: ConfigValue<Vec<String>> }
+    impl ConfigData for Options {
+        const MOD_ID: &'static str = "demo";
+        fn define(b: &mut Builder) -> Self {
+            b.push("ui");
+            Self {
+                rows: b.define_in_range("rows", 3, 1, 6),
+                names: b.define_list("names", Vec::new(), |s: &String| !s.is_empty()),
+            }
+        }
+    }
+    let holder = AutoConfig::register::<Options>(Json);
+    let fields = holder.get_config();
+    holder.file.load(r#"{"ui":{"rows":5,"names":["α","a\"b"]}}"#).unwrap();
+    let saved = holder.file.serialize(false);
+    assert!(holder.file.load("[").is_err());
+    assert_eq!(AutoConfig::get_config_holder::<Options>().get_config().rows.get(), 5);
+    assert_eq!(holder.file.load(r#"{"ui":{"rows":8,"names":[null]}}"#).unwrap().len(), 2);
+    assert_eq!(fields.rows.get(), 3);
+    holder.file.load(&saved).unwrap();
+    assert_eq!(fields.names.get(), ["α", "a\"b"]);
+    assert_eq!(AutoConfig::register::<Options>(Json).get_config().rows.get(), 5);
+}
+
+#[test]
+fn midnight_static_fields_follow_the_live_schema() {
+    use horizon_core_api_pure::auto_config::MidnightConfig;
+    static SHOW: std::sync::OnceLock<ConfigValue<bool>> = std::sync::OnceLock::new();
+    let file = MidnightConfig::init("demo", |b| {
+        assert!(SHOW.set(b.define("show", false)).is_ok());
+    });
+    assert_eq!(file.name(), "demo.json");
+    file.load(r#"{"show":true}"#).unwrap();
+    assert!(SHOW.get().unwrap().get());
+}
+
+#[test]
 fn server_overlay_is_volatile_and_reloads_without_losing_local_values() {
     let mut builder = Builder::new();
     let count = builder.define_in_range("count", 5, 1, 10);

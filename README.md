@@ -177,6 +177,31 @@ filter by `args.config.mod_id` and kind. Invalid values revert to defaults in me
 syntax errors retain the last snapshot without posting. `save_global(host.config_files())`
 explicitly rewrites the owner's global file with schema comments, dropping unknown keys.
 
+#### Fabric AutoConfig and MidnightConfig
+
+```rust
+use horizon_core_api::fabric::config::*;
+struct Options { rows: ConfigValue<i32> }
+impl ConfigData for Options {
+    const MOD_ID: &'static str = "demo";
+    fn define(b: &mut Builder) -> Self {
+        Self { rows: b.define_in_range("rows", 5, 1, 20) }
+    }
+}
+// In the owner's register_configs:
+// AutoConfig::register::<Options>(Toml).register(event);
+// In an owner hook:
+// let holder = AutoConfig::get_config_holder::<Options>();
+// holder.get_config().rows.set(8);
+// holder.save(host.config_files())?;
+```
+
+Choose `Toml` or `Json` for `config/demo.toml` or `config/demo.json`. For static
+fields, keep `MidnightConfig::init("demo", |b| { let _ = SHOW.set(b.define("show", true)); })`
+in a `LazyLock`, with `SHOW: OnceLock<ConfigValue<bool>>`. Call `.register(event)`
+on that file each collection. Both adapters use COMMON load/reload and require the
+owner's file service for explicit saves. MidnightConfig uses JSON. Use one schema per file.
+
 ### Typed networking
 
 `network::register` declares typed payload handlers during registration; retain their tokens to send or reply.
