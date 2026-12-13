@@ -1,12 +1,16 @@
-//! Registration-only first step of the Vertigoes port.
+//! Incremental Horizon port of Vertigoes.
+mod glass_heart;
 use horizon_core_api::forge::DeferredRegister;
-use mod_api::{Block, BlocksEvent, Hooks, Item, ItemsEvent, RegistrationContext};
+use mod_api::{Block, BlocksEvent, Hooks, Item, ItemsEvent, Registrar, RegistrationContext};
 
 #[derive(Default)]
 struct Vertigoes;
 
 #[mod_api::horizon_mod]
 impl Hooks for Vertigoes {
+    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        glass_heart::register(registrar);
+    }
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         let mut blocks = DeferredRegister::<Block>::create("vertigoes");
         for (name, template, item) in [
@@ -18,7 +22,6 @@ impl Hooks for Vertigoes {
             blocks.register(name, move |id| Block::new(id, template).with_item(item)).expect("unique block");
         }
         blocks.apply_blocks(event);
-        // TODO(step 2): register GlassHeartBlockEntity and its behavior.
     }
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {

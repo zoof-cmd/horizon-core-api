@@ -5,6 +5,8 @@
 Copyright 2026 damoc1es (damocles.dev). Licensed under Apache-2.0; see `LICENSE`.
 
 Ported to Rust: the registration in `src/lib.rs` replaces the Java
-`Vertigoes.java` entry point with Horizon declarations. The port is incomplete:
-block entity and custom item behavior are not implemented in this step.
+`Vertigoes.java` entry point with Horizon declarations; `src/glass_heart.rs`
+adapts `GlassHeartBlock.java` and `GlassHeartBlockEntity.java` with the
+limitations noted in `docs/port-trial-vertigoes.md`. Custom item behavior
+is not implemented yet.
 Files in `assets/vertigoes` and `data/vertigoes` are copied unmodified.
