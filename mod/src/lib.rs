@@ -403,6 +403,7 @@ impl Hooks for HorizonCoreApi {
     fn gui_layer_pre(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerPreEvent<'_>) -> mod_api::Flow {
         let mut args = hud::LayerArgs { host, layer: event.layer, draw: event.draw, cancelled: event.cancelled };
         NeoForge::EVENT_BUS.post::<hud::RenderGuiLayerEvent::Pre>(&mut args);
+        if !args.cancelled && hud::apply_edit(args.host, args.layer, args.draw) { args.cancelled = true; }
         event.cancelled = args.cancelled;
         if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }

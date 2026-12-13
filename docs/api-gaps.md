@@ -511,9 +511,9 @@ an evaluator can still run for a colliding id registered by another mod.
 - Fabric attachments: SDK attachments use an explicit host/holder and one codec
   for storage/sync; recipient predicates, an independent network codec and
   Java entity methods need further adaptation or SDK support.
-- `HudElementRegistry.replace_element/remove_element`: insertion is available;
-  vanilla cancellation via `gui_layer_pre` is not equivalent to registry
-  replacement/removal and has not been exposed under those names.
+- `HudElementRegistry.replace_element/remove_element` cancel through
+  `gui_layer_pre`; the SDK retains the ordering slot, and replacement draws in
+  pre rather than substituting the original registry callback.
 - `TagsUpdatedEvent`, tracking events, `LivingEntityUseItemEvent` and
   `ItemStackedOnOtherEvent`: the pinned SDK **does have** corresponding hooks;
   these names still need adapters to dispatch them, they are not missing hooks.

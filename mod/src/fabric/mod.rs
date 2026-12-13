@@ -206,6 +206,12 @@ pub use crate::hud::VanillaGuiLayers as VanillaHudElements;
 /// Register SDK HUD layers before the client registration phase.
 pub struct HudElementRegistry;
 impl HudElementRegistry {
+    /// Hide the layer at its original location. The SDK keeps its ordering slot.
+    pub fn remove_element(id: &str) { crate::hud::remove_element(id); }
+    /// Draw at the original layer's pre phase, then cancel that layer.
+    pub fn replace_element(id: &str, element: impl Fn(&dyn mod_api::ClientHost, &mut dyn mod_api::DrawContext) + Send + Sync + 'static) {
+        crate::hud::replace_element(id, element);
+    }
     fn attach(
         id: impl Into<String>, placement: mod_api::GuiLayerPlacement,
         element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static,

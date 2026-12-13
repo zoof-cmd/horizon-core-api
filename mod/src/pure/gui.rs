@@ -14,6 +14,19 @@ impl IdClaims {
 }
 impl Default for IdClaims { fn default() -> Self { Self::new() } }
 
+/// Per-id edits: subsequent edits replace the previous one.
+pub struct HudEdits<T>(Vec<(String, Option<T>)>);
+impl<T> Default for HudEdits<T> { fn default() -> Self { Self(Vec::new()) } }
+impl<T> HudEdits<T> {
+    pub fn set(&mut self, id: &str, value: Option<T>) {
+        if let Some(entry) = self.0.iter_mut().find(|entry| entry.0 == id) { entry.1 = value; }
+        else { self.0.push((id.to_owned(), value)); }
+    }
+    pub fn get(&self, id: &str) -> Option<&Option<T>> {
+        self.0.iter().find(|entry| entry.0 == id).map(|entry| &entry.1)
+    }
+}
+
 /// Convert two fill corners to a normalized `[x, y, width, height]`.
 pub fn fill_rect(x0: i32, y0: i32, x1: i32, y1: i32) -> [f32; 4] {
     let (left, right) = (x0.min(x1), x0.max(x1));
