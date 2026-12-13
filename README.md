@@ -53,6 +53,9 @@ their block screen hooks, and recipe-book menus may use frozen layouts.
 `fabric::WorldRenderEvents::LAST` selects `AfterLevel`. Both run during view
 extraction rather than at draw time. Submitted geometry is subject to the SDK's
 shared limits and shader/transparency stage fallbacks.
+`WorldRenderEvents::BLOCK_OUTLINE` runs at `block_highlight` only for eligible
+outlines after HUD/game-mode checks; it can cancel the default outline but does
+not provide Fabric's replacement-rendering context.
 Particle provider registration is exposed as `fabric::ParticleFactoryRegistry::EVENT`
 and `forge::client::RegisterParticleProvidersEvent` on the event bus. These register
 SDK tick providers with declarative spawn/sprite data, not Java particle factories;
@@ -70,6 +73,11 @@ exposed: the SDK's stopping phase is later than Fabric's.
 camera pose and roll phases. Horizon asks pose and roll separately, not as one
 NeoForge camera-angles event; fog changes RGB only, and invalid FOV modifiers
 are rejected by the SDK. Camera edits do not move the hand or player aim.
+`forge::render::RenderPlayerEvent::{Pre,Post}` and `RenderHandEvent` use the
+corresponding SDK phases. The hand adapter exposes hand, pose and draw context,
+not all NeoForge hand/player state; its drawing pose stack is distinct from the
+default-hand pose. Cancelled player pre skips player post; cancelled hand drawing
+retains geometry the listeners already submitted.
 
 ## What exists (0.1.0)
 

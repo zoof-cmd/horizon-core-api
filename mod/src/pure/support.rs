@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::WorldRenderEvents::BLOCK_OUTLINE", support: Support::Partial,
+        behaviour: "SDK block_highlight runs only after eligibility, HUD and game-mode checks and can suppress the default outline; it does not supply Fabric's rendering context for replacement drawing.",
+        unblocked_by: "A matching block-outline draw phase and full Fabric rendering context in the SDK.",
+    },
+    SupportEntry {
+        api: "forge::render::{RenderPlayerEvent,RenderHandEvent}", support: Support::Partial,
+        behaviour: "Player callbacks use SDK render snapshots and draw context. Hand exposes the hand, pose fields and draw context, not the full SDK or NeoForge player/item render state. The hand draw pose stack differs from the default-hand pose.",
+        unblocked_by: "Full first-person hand/player context and matching pose-stack semantics in the SDK and adapter.",
+    },
+    SupportEntry {
         api: "forge::viewport::ViewportEvent::{CameraPose,CameraRoll,ComputeFogColor} / forge::viewport::ComputeFovModifierEvent", support: Support::Partial,
         behaviour: "Camera yaw/pitch and roll are separate SDK phases rather than one NeoForge event; fog changes RGB only, and FOV modifiers outside 0.01..=10 are rejected by the SDK. Camera changes do not move the hand or player aim.",
         unblocked_by: "A unified camera-angles hook and full NeoForge viewport context in the SDK.",

@@ -23,10 +23,12 @@ macro_rules! input_event {
             fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
         }
         pub(crate) fn $dispatch(host: &dyn ClientHost, event: &mut mod_api::$event<'_>) -> Flow {
-            let cancelled = $constant.any_listener(|callback| matches!(callback(host, event), Flow::Cancel));
+            let cancelled = $constant.any_listener(|callback| matches!(callback(host, event), Flow::Cancel) || event.cancelled);
             let mut args = $args { host, event, cancelled };
             crate::forge::NeoForge::EVENT_BUS.post::<$marker>(&mut args);
-            if args.cancelled { Flow::Cancel } else { Flow::Continue }
+            let cancelled = args.cancelled;
+            event.cancelled = cancelled;
+            if cancelled { Flow::Cancel } else { Flow::Continue }
         }
     };
 }

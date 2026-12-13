@@ -8,16 +8,16 @@ pub struct KeyArgs<'a> {
 }
 pub struct MouseButtonPreArgs<'a> {
     pub host: &'a mut dyn ClientHost,
-    pub event: &'a mut MouseButtonPreEvent,
+    pub event: &'a MouseButtonPreEvent,
     pub cancelled: bool,
 }
 pub struct MouseButtonPostArgs<'a> {
     pub host: &'a mut dyn ClientHost,
-    pub event: &'a mut MouseButtonPostEvent,
+    pub event: &'a MouseButtonPostEvent,
 }
 pub struct MouseScrollingArgs<'a> {
     pub host: &'a mut dyn ClientHost,
-    pub event: &'a mut MouseScrollingEvent,
+    pub event: &'a MouseScrollingEvent,
     pub cancelled: bool,
 }
 

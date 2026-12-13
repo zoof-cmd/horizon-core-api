@@ -59,6 +59,33 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
+        if world_render::BLOCK_OUTLINE.any_listener(|callback| matches!(callback(host, event), mod_api::Flow::Cancel) || event.cancelled) {
+            mod_api::Flow::Cancel
+        } else {
+            mod_api::Flow::Continue
+        }
+    }
+
+    fn render_player_pre(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPreEvent<'_>) -> mod_api::Flow {
+        use forge::render::{PlayerPreArgs, RenderPlayerEvent};
+        let mut args = PlayerPreArgs { host, player: event.player, who: event.who, draw: event.draw, hidden: event.hidden, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<RenderPlayerEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn render_player_post(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPostEvent<'_>) {
+        use forge::render::{PlayerPostArgs, RenderPlayerEvent};
+        post::<RenderPlayerEvent::Post>(PlayerPostArgs { host, player: event.player, who: event.who, parts: event.parts, draw: event.draw });
+    }
+    fn render_hand(&self, host: &dyn ClientHost, event: &mut mod_api::RenderHandEvent<'_, '_>) -> mod_api::Flow {
+        use forge::render::{HandArgs, RenderHandEvent};
+        let mut args = HandArgs { host, hand: event.render.hand, translation: &mut event.render.translation, rotation: &mut event.render.rotation, scale: &mut event.render.scale, draw: event.draw, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<RenderHandEvent>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn compute_fov_modifier(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeFovModifierEvent<'_>) {
         use forge::viewport::{ComputeFovModifierEvent, FovArgs};
         post::<ComputeFovModifierEvent>(FovArgs { host, player: event.player, base: event.base, modifier: &mut event.modifier });
@@ -131,9 +158,12 @@ impl Hooks for HorizonCoreApi {
 
     fn mouse_button_pre(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPreEvent) -> mod_api::Flow {
         use forge::input::{InputEvent, MouseButtonPreArgs};
-        let mut args = MouseButtonPreArgs { host, event, cancelled: false };
+        let cancelled = event.cancelled;
+        let mut args = MouseButtonPreArgs { host, event, cancelled };
         NeoForge::EVENT_BUS.post::<InputEvent::MouseButton::Pre>(&mut args);
-        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+        let cancelled = args.cancelled;
+        event.cancelled = cancelled;
+        if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn mouse_button_post(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPostEvent) {
@@ -143,9 +173,12 @@ impl Hooks for HorizonCoreApi {
 
     fn mouse_scrolling(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseScrollingEvent) -> mod_api::Flow {
         use forge::input::{InputEvent, MouseScrollingArgs};
-        let mut args = MouseScrollingArgs { host, event, cancelled: false };
+        let cancelled = event.cancelled;
+        let mut args = MouseScrollingArgs { host, event, cancelled };
         NeoForge::EVENT_BUS.post::<InputEvent::MouseScrollingEvent>(&mut args);
-        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+        let cancelled = args.cancelled;
+        event.cancelled = cancelled;
+        if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {

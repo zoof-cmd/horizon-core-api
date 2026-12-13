@@ -45,6 +45,7 @@ impl HandledScreens {
 pub struct WorldRenderEvents;
 impl WorldRenderEvents {
     pub const LAST: &'static Event<crate::world_render::RenderCallback> = &crate::world_render::LAST;
+    pub const BLOCK_OUTLINE: &'static Event<crate::world_render::BlockOutlineCallback> = &crate::world_render::BLOCK_OUTLINE;
 }
 pub struct ParticleFactoryRegistry;
 impl ParticleFactoryRegistry {

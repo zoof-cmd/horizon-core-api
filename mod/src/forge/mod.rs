@@ -9,6 +9,7 @@ pub mod event;
 pub mod client;
 pub mod input;
 pub mod viewport;
+pub mod render;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 
