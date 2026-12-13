@@ -1,6 +1,19 @@
 use horizon_core_api_pure::trinkets::*;
 
 #[test]
+fn veto_and_failed_commit_never_publish() {
+    for (allow, fail, expected) in [(false, false, "pre"), (true, true, "pre/write"), (true, false, "pre/write/post")] {
+        let mut trace = String::new();
+        let result = change(&mut trace, |s| { s.push_str("pre"); allow }, |s| {
+            s.push_str("/write");
+            if fail { Err(()) } else { Ok(()) }
+        }, |s| s.push_str("/post"));
+        assert_eq!(trace, expected);
+        assert_eq!(result, if fail { Err(()) } else { Ok(allow) });
+    }
+}
+
+#[test]
 fn prefixed_trinkets_merge_and_copy_policy() {
     let mut d = Definitions::default();
     d.load("data/a/trinkets/slots/hand/ring.json", r#"{"amount":2}"#).unwrap();

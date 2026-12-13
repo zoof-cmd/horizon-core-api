@@ -6,6 +6,12 @@ pub struct LivingEntity<'a> {
 }
 
 impl<'a> LivingEntity<'a> {
+    pub fn replace_transient_modifier(&mut self, attribute: &str, modifier: AttributeModifier) -> bool {
+        self.living.replace_attribute_modifier(self.host, attribute, modifier, ModifierLifetime::Transient)
+    }
+    pub fn remove_modifier(&mut self, attribute: &str, id: &Identifier) -> bool {
+        self.living.remove_attribute_modifier(self.host, attribute, id)
+    }
     pub fn new(host: &'a mut dyn ServerHost, living: LivingRef) -> Self { Self { host, living } }
     pub fn get_health(&self) -> Option<f32> { self.living.health(self.host) }
     pub fn set_health(&mut self, value: f32) -> bool { self.living.set_health(self.host, value) }

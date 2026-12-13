@@ -4,6 +4,135 @@ use crate::pure::trinkets::{Definitions, DropAction, Slot};
 use mod_api::*;
 use std::sync::{Arc, RwLock};
 use std::collections::BTreeMap;
+use crate::pure::trinkets::{Format, change};
+use crate::world::LivingEntity;
+
+#[derive(Clone)]
+pub struct SlotContext {
+    pub entity: LivingRef,
+    pub slot: String,
+    pub index: usize,
+}
+pub trait ICurioItem: Send + Sync + 'static {
+    fn can_equip(&self, _: &dyn Host, _: &SlotContext, _: &ItemStack) -> bool { true }
+    fn on_equip(&self, _: &mut dyn ServerHost, _: &SlotContext, _: &ItemStack) {}
+    fn on_unequip(&self, _: &mut dyn ServerHost, _: &SlotContext, _: &ItemStack) {}
+    fn tick(&self, _: &mut dyn ServerHost, _: &SlotContext, _: &ItemStack) {}
+    fn curio_tick(&self, host: &mut dyn ServerHost, ctx: &SlotContext, stack: &ItemStack) {
+        self.tick(host, ctx, stack);
+    }
+    /// Use stable unique modifier IDs for each slot and index.
+    fn attribute_modifiers(&self, _: &SlotContext, _: &ItemStack) -> Vec<(String, AttributeModifier)> { vec![] }
+}
+type Behavior = Arc<dyn ICurioItem>;
+static ITEMS: RwLock<Vec<(Format, ItemKey, Behavior)>> = RwLock::new(Vec::new());
+fn behavior(format: Format, item: ItemKey) -> Option<Behavior> {
+    ITEMS.read().unwrap_or_else(|e| e.into_inner()).iter()
+        .find(|(f, k, _)| *f == format && *k == item).map(|(_, _, b)| b.clone())
+}
+fn register(format: Format, item: ItemKey, behavior: impl ICurioItem) {
+    let mut items = ITEMS.write().unwrap_or_else(|e| e.into_inner());
+    items.retain(|(f,k,_)| *f != format || *k != item);
+    items.push((format, item, Arc::new(behavior)));
+}
+
+fn allowed(host: &dyn Host, ctx: &SlotContext, slot: &Slot, stack: &ItemStack) -> bool {
+    if stack.count() != 1 { return false; }
+    let tagged = |name: &str| Identifier::parse(name).ok().and_then(|id| host.tags().key(&id))
+        .and_then(|tag| host.tags().is_in_tag(stack.item(), tag)) == Some(true);
+    let valid = slot.validators.iter().any(|v| match v.as_str() {
+        "curios:all" | "trinkets:all" => true,
+        "curios:tag" => tagged(&slot.id.replace('/', ":")) || tagged("curios:curio"),
+        "trinkets:tag" => tagged(&format!("trinkets:{}", slot.id)),
+        _ => false,
+    });
+    valid && behavior(slot.format, stack.item()).is_none_or(|b| b.can_equip(host, ctx, stack))
+}
+
+fn lifecycle(host: &mut dyn ServerHost, ctx: &SlotContext, format: Format, item: &ItemStack, equip: bool) {
+    let Some(b) = behavior(format, item.item()) else { return };
+    for (attr, modifier) in b.attribute_modifiers(ctx, item) {
+        let mut living = LivingEntity::new(host, ctx.entity);
+        if equip { living.replace_transient_modifier(&attr, modifier); }
+        else { living.remove_modifier(&attr, &modifier.id); }
+    }
+    if equip { b.on_equip(host, ctx, item); } else { b.on_unequip(host, ctx, item); }
+}
+
+#[derive(Clone, Copy)]
+pub struct Inventory {
+    entity: LivingRef,
+    holder: Holder,
+}
+impl Inventory {
+    pub fn of(host: &dyn Host, entity: LivingRef) -> Result<Self, Error> {
+        let e = entity.entity();
+        let holder = if e.kind(host).ok_or(Error::Stale)?.id(host) == "minecraft:player" {
+            Holder::Player(e.known_uuid(host).ok_or(Error::Stale)?)
+        } else { Holder::Entity(e.id()) };
+        Ok(Self { entity, holder })
+    }
+    fn layout(&self, host: &dyn Host) -> Result<Vec<Slot>, Error> {
+        let kind = self.entity.entity().kind(host).ok_or(Error::Stale)?;
+        Ok(slots(host, kind.id(host)))
+    }
+    fn context(&self, slot: &Slot, index: usize) -> SlotContext {
+        SlotContext { entity: self.entity, slot: slot.id.clone(), index }
+    }
+    pub fn replace(&self, host: &mut dyn ServerHost, id: &str, index: usize,
+        new: Option<ItemStack>) -> Result<Option<ItemStack>, Error> {
+        self.exchange(host, id, index, new, |_, _| Ok(()))
+    }
+    fn exchange(&self, mut host: &mut dyn ServerHost, id: &str, index: usize, new: Option<ItemStack>,
+        transfer: impl FnOnce(&mut dyn ServerHost, Option<&ItemStack>) -> Result<(), Error>) -> Result<Option<ItemStack>, Error> {
+        let slot = self.layout(host)?.into_iter().find(|s| s.id == id && index < s.count.min(1024) as usize)
+            .ok_or(Error::InvalidSlot)?;
+        let ctx = self.context(&slot, index);
+        if let Some(item) = &new {
+            if !allowed(host, &ctx, &slot, item) { return Err(Error::Veto); }
+        }
+        let mut data = DATA.get(host, self.holder)?;
+        let old = read(host, &data, id, index)?;
+        let wire_id = if slot.format == Format::Curios { id.replace('/', ":") } else { format!("trinkets:{id}") };
+        let entity = self.entity.entity();
+        let accepted = change(&mut host,
+            |h| h.mod_slot_will_change(entity, &wire_id, index, false, old.clone(), new.clone(), "horizon_core_api"),
+            |h| h.transaction(|h, _| {
+                transfer(h, old.as_ref())?;
+                let key = key(id, index);
+                if let Some(item) = &new {
+                    let nbt = item.to_saved_nbt(h).ok_or(Error::InvalidStack)?;
+                    data.insert(key.as_str().into(), Tag::Compound(nbt));
+                } else { data.remove(&key.as_str().into()); }
+                DATA.set(h, self.holder, data).map_err(Error::Storage)
+            }),
+            |h| {
+                if let Some(item) = &old { lifecycle(*h, &ctx, slot.format, item, false); }
+                if let Some(item) = &new { lifecycle(*h, &ctx, slot.format, item, true); }
+                h.mod_slot_changed(entity, &wire_id, index, false, old.clone(), new.clone(), "horizon_core_api");
+            })?;
+        if accepted { Ok(old) } else { Err(Error::Veto) }
+    }
+    fn tick(&self, host: &mut dyn ServerHost) {
+        let Ok(layout) = self.layout(host) else { return };
+        if layout.is_empty() { return; }
+        let Ok(data) = DATA.get(host, self.holder) else { return };
+        if data.is_empty() { return; }
+        for slot in layout {
+            for i in 0..slot.count.min(1024) as usize {
+                let Ok(Some(stack)) = read(host, &data, &slot.id, i) else { continue };
+                let Some(b) = behavior(slot.format, stack.item()) else { continue };
+                b.curio_tick(host, &self.context(&slot, i), &stack);
+            }
+        }
+    }
+}
+pub(crate) fn tick(host: &mut dyn ServerHost, entity: EntityRef) {
+    if ITEMS.read().unwrap_or_else(|e| e.into_inner()).is_empty() { return; }
+    if let Some(living) = host.living(entity) {
+        if let Ok(inventory) = Inventory::of(host, living) { inventory.tick(host); }
+    }
+}
 
 static DATA: AttachmentType<Compound> = attachments::saved("horizon_core_api", "accessories",
     Compound::new, AttachmentCodec { encode: |c| Ok(c.clone()), decode: |c| Ok(c.clone()) },

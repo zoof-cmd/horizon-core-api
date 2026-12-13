@@ -36,6 +36,15 @@ pub enum Format { Trinkets, Curios }
 pub enum DropRule { Keep, Drop, Destroy, #[default] Default }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropAction { Keep, Drop, Destroy }
+
+/// Keep validation outside the transaction and publish only after a successful commit.
+pub fn change<H, E>(host: &mut H, allow: impl FnOnce(&mut H) -> bool,
+    commit: impl FnOnce(&mut H) -> Result<(), E>, publish: impl FnOnce(&mut H)) -> Result<bool, E> {
+    if !allow(host) { return Ok(false); }
+    commit(host)?;
+    publish(host);
+    Ok(true)
+}
 impl DropRule {
     /// The simple slot-level decision. Curios `CuriosCommonEvents.handleDrops`
     /// and Trinkets `TrinketEnums.DropRule`: explicit rules override keepInventory;

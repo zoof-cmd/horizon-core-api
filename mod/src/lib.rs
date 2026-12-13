@@ -249,7 +249,10 @@ impl Hooks for HorizonCoreApi {
         use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
         post::<PlayerTickEvent::Pre>(PlayerTickArgs { host, player: event.player });
     }
-    fn player_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPostEvent) {
+    fn player_tick_post(&self, mut host: mod_api::HostSide, event: &mut mod_api::PlayerTickPostEvent) {
+        if let mod_api::HostSide::Server(h) = host.reborrow() {
+            accessories::tick(h, event.player.entity());
+        }
         use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
         post::<PlayerTickEvent::Post>(PlayerTickArgs { host, player: event.player });
     }
