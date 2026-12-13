@@ -38,3 +38,11 @@ pub fn fill_rect(x0: i32, y0: i32, x1: i32, y1: i32) -> [f32; 4] {
 pub fn scissor_rect(x0: i32, y0: i32, x1: i32, y1: i32) -> [f32; 4] {
     [x0 as f32, y0 as f32, (i64::from(x1) - i64::from(x0)) as f32, (i64::from(y1) - i64::from(y0)) as f32]
 }
+
+/// Forward a decoration-only request without conflating no override and an empty override.
+pub fn item_decorations<T>(
+    stack: &T, at: [f32; 2], text: Option<&str>,
+    draw: impl FnOnce(&T, [f32; 2], Option<&str>),
+) {
+    draw(stack, at, text);
+}

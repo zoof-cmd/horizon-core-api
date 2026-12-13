@@ -70,8 +70,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::HudElementRegistry", support: Support::Partial,
-        behaviour: "Queues before/after/first/last SDK HUD layers. Replacement and removal cancel the original at pre-draw; its ordering slot remains and replacements receive the pre-draw context.",
-        unblocked_by: "Native registry-level replacement/removal with Java callback and lifecycle semantics.",
+        behaviour: "Queues before/after/first/last SDK HUD layers under Core API's registration context; SDK ownership validation can reject consumer-namespaced ids. Replacement and removal cancel the original at pre-draw; its ordering slot remains and replacements receive the pre-draw context.",
+        unblocked_by: "Consumer-owned registration delegation and native registry-level replacement/removal with Java callback and lifecycle semantics.",
     },
     SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,

@@ -650,6 +650,14 @@ relative to `crates/horizon-mod-vocab/src/` at the pinned SDK commit.
 | `HudRenderCallback / RenderGuiLayerEvent` | `hooks/gui_render_post.rs` follows the full GUI, even with F1; `gui_layer_post.rs` also fires after a hidden layer. Need the post-HUD, pre-screen boundary and Java-equivalent individual layer coverage/cancellation. |
 | `gui::GuiGraphics` | `host/draw.rs::{gui_paint,gui_tooltip,push_translation,gui_draw_item_decorations_with}` and `host/text.rs`: styled text and count decorations are available separately; normal draw/clip/tooltip calls share only a translation stack and `gui_tooltip` accepts text only. Need a shared scale/rotation pose and arbitrary image components for ordinary calls. |
 
+### Pinned SDK audit: menu screens and HUD registry
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `forge::MenuScreens / fabric::HandledScreens` | `hooks/menu_screen.rs` lays out a content-owned blockless menu and requires every server slot; `hooks/screen_draw.rs` is block-scoped. Need an independent client screen factory and layout, without imposing server slot registration or exposing additional slots. |
+| `HandledScreens::register / RegisterMenuScreensEvent` | `hooks/menu_screen.rs` is a menu-scoped Part registered by its owner; `host/screens.rs` opens only the SDK's mod-screen shell. Need a client-side factory registration event with consumer ownership and Java screen construction context for both block and blockless menus. |
+| `fabric::HudElementRegistry` | `hooks/register_gui_layers.rs` collects namespaced layers with owner validation and ordering, while `gui_layer_pre.rs` supplies cancellation and drawing, not registry removal. Need delegated registration under the consumer's identity, and registry-level replace/remove preserving exact Java ordering and callbacks. |
+
 - SDK evidence: `hooks/screen_init_post.rs` observes opening or rectangle changes;
   `hooks/screen_closing.rs` runs before replacement; `hooks/screen_render_stages.rs`
   and `screen_render_post.rs` provide render phases but Post still fires after
