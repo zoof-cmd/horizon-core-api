@@ -30,7 +30,7 @@ pub struct SupportEntry {
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "items::{Item,Properties}", support: Support::Partial,
-        behaviour: "Item delegates use, use_on, inventory_tick, hurt_enemy, get_use_duration and append_hover_text through a scoped SDK Part. Properties applies stack size, durability, rarity, fire resistance and food components; food alone does not add a consumable component. Material helpers require explicit SDK component values.",
+        behaviour: "Item delegates use, use_on, inventory_tick, hurt_enemy, get_use_duration and append_hover_text through a scoped SDK Part. Inventory ticks are server-player-only; hurt_enemy observes landed hits on mobs only; use_duration has no user. Properties applies stack size, durability, rarity, fire resistance and food components; food alone does not add a consumable component. Material helpers require explicit SDK component values.",
         unblocked_by: "Additional wrappers and SDK hooks for Java methods and per-item completion, foil and mining behavior.",
     },
     SupportEntry {

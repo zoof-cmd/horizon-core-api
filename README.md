@@ -66,6 +66,8 @@ hover text are also forwarded. `items::register` attaches the adapter through th
 consumer's registrar. `items::ItemPart` and `items::register_part` expose the
 SDK directly for its other callbacks; implement `ItemPart` using the SDK's
 `horizon_part` macro. Arguments are SDK host and event types.
+Inventory ticks cover server-side player inventory stacks only; hurt-enemy
+observes landed hits on mobs, not player targets; duration has no user argument.
 `items::Properties` applies stack size and
 durability, rarity, fire resistance and food components to an SDK item
 declaration; invalid or stackable durable items are refused. Food alone does
