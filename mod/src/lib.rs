@@ -56,7 +56,7 @@ impl Hooks for HorizonCoreApi {
         config::sync::register(r);
     }
 
-    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientPlayerLoggingOutEvent<'_>) {
+    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientPlayerLoggingOutEvent) {
         config::sync::logout();
     }
 
