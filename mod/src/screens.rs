@@ -1,6 +1,7 @@
 //! Mod-owned screen callbacks. The SDK owns the screen shell; the mod owns its state.
 use mod_api::{ClientHost, Flow};
 use std::sync::{Arc, Mutex};
+static SCREEN_IDS: crate::pure::gui::IdClaims = crate::pure::gui::IdClaims::new();
 
 pub use mod_api::client::widgets::{Outcome, TextField as EditBox, WidgetId, Widgets};
 
@@ -45,7 +46,9 @@ event!(Release, RELEASE, ScreenMouseButtonReleasedPreEvent, Flow);
 event!(Drag, DRAG, ScreenMouseDraggedPreEvent, Flow);
 
 /// Register a screen once; `id` must be the id passed to `mod_screen_open`.
-pub fn register<S: Screen>(id: &str, screen: S) {
+/// Returns false if this library already registered the id.
+pub fn register<S: Screen>(id: &str, screen: S) -> bool {
+    if !SCREEN_IDS.claim(id) { return false; }
     let state = Arc::new(Mutex::new(screen));
     let init_state = Arc::clone(&state);
     let init_id = id.to_owned();
@@ -77,6 +80,7 @@ pub fn register<S: Screen>(id: &str, screen: S) {
     input!(MOUSE, mouse_clicked);
     input!(RELEASE, mouse_released);
     input!(DRAG, mouse_dragged);
+    true
 }
 
 /// Open the registered mod screen in an SDK-supported context.

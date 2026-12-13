@@ -13,12 +13,24 @@ pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
 pub struct ColorProviderRegistry;
 impl ColorProviderRegistry {
+    pub const ITEM: ItemColorRegistry = ItemColorRegistry;
     pub fn register_item_source(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_tint(id, evaluator)
+    }
+}
+pub struct ItemColorRegistry;
+impl ItemColorRegistry {
+    /// Register a named model tint source; the model JSON must refer to it.
+    pub fn register(&self, id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) -> bool {
         crate::item_models::register_tint(id, evaluator)
     }
 }
 pub struct ItemProperties;
 impl ItemProperties {
+    /// Register a numeric `range_dispatch` property, not a legacy per-item predicate.
+    pub fn register(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_range(id, evaluator)
+    }
     pub fn register_range(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) -> bool {
         crate::item_models::register_range(id, evaluator)
     }
