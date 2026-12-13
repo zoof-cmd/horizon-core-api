@@ -206,7 +206,7 @@ scripts are not run in CI. `HCA_KEEP=1` preserves the run directory.
 | Script | Assertions |
 | --- | --- |
 | `tools/commands-test.sh` | Ping reply and non-integer command rejection. |
-| `tools/config-test.sh` | Integrated client's server-config value and file reload; **not remote network synchronization**. |
+| `tools/config-test.sh` | Integrated and separate LAN client server-config value and file reload. |
 | `tools/entity-events-test.sh` | Cow join, death and drops; player jump, fall, death clone and respawn. |
 | `tools/gameplay-test.sh` | Custom advancement trigger predicate, gamerule, scheduled block tick and SavedData across an isolated world restart. |
 | `tools/content-test.sh` | Loot load callback, data map value, custom-item fuel and compost, axe stripping. |
