@@ -72,7 +72,7 @@ jobs:
           if [ -z "$tag" ]; then
             tag=$(gh api --paginate "repos/$HORIZON_REPO/releases?per_page=100" \
               --jq '.[] | select(.tag_name | startswith("nightly-")) | select(any(.assets[]; .name == "horizon-sdk-linux-x86_64.tar.gz")) | .tag_name' \
-              | head -1)
+              | sed -n '1p')
           fi
           test -n "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
