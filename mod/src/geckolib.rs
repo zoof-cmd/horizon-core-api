@@ -1,7 +1,50 @@
-//! Per-animatable playback controller over Horizon baked bone animation clips.
-use mod_api::{KeyframeAnimation, ModelPart};
+//! Per-entity animation and Bedrock rendering. The native SDK clip path remains available via `apply`.
+use mod_api::{BlockEntityDrawContext, EntityRenderState, KeyframeAnimation, ModelPart};
+use crate::bedrock::{self, animation::{Animation, AnimationFile}, geo::Geometry, molang::MolangContext};
 pub use crate::pure::geckolib::*;
 use crate::network::{self, PayloadId, ToClient};
+
+/// Bake at resource load and share across instances. Each submission starts in bind pose.
+pub struct GeoEntityRenderer {
+    model: ModelPart,
+    animations: AnimationFile,
+    sprite: String,
+    base: Option<Animation>,
+}
+impl GeoEntityRenderer {
+    pub fn new(geometry: &Geometry, animations: AnimationFile, sprite: impl Into<String>)
+        -> Result<Self, bedrock::bake::BakeError> {
+        Ok(Self { model: bedrock::bake_model(geometry)?, animations, sprite: sprite.into(), base: None })
+    }
+    /// Optional age-driven layer, independent of controller switches.
+    pub fn with_base_animation(mut self, animation: Animation) -> Self {
+        self.base = Some(animation);
+        self
+    }
+    pub fn submit(&self, animatable: &impl GeoEntity, entity: &EntityRenderState,
+        draw: &mut dyn BlockEntityDrawContext, ctx: &mut dyn MolangContext) -> Result<(), String> {
+        let mut model = self.model.clone();
+        if let Some(base) = &self.base {
+            if let Some(t) = bedrock::animation::play_time(base.loop_mode.clone(), base.animation_length, entity.age / 20.) {
+                bedrock::apply_animation(&mut model, base, t, ctx);
+            }
+        }
+        let moving = entity.living.is_some_and(|l| l.walk_animation_speed.abs() > 0.01);
+        let mut state = AnimationState::new(entity.id, entity.age, moving);
+        state.partial_tick = entity.partial;
+        animatable.manager(entity.id, Some(entity.age)).lock().unwrap_or_else(|e| e.into_inner())
+            .update(state, &self.animations, ctx, |pose| bedrock::apply_pose(&mut model, pose));
+
+        let transform = LivingTransform::new(entity.yaw, entity.living.map(|l| (l.body_rot, l.scale, l.age_scale)));
+        draw.rotate_about([0., 1., 0.], transform.yaw_degrees, [0.; 3]);
+        draw.scale(transform.scale);
+        draw.translate(transform.translation);
+        if !draw.model_part(&model, &self.sprite, 0xFFFFFF) {
+            return Err(format!("model sprite not found: {}", self.sprite));
+        }
+        Ok(())
+    }
+}
 
 pub struct TriggerChannel(ToClient<String>);
 impl TriggerChannel {

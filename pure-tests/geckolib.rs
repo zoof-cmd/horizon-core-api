@@ -4,6 +4,31 @@ use horizon_core_api_pure::{bedrock::{animation, molang::MolangContext}, geckoli
 struct Queries;
 
 #[test]
+fn living_body_transform_and_pig_animation_switch() {
+    use horizon_core_api_pure::geckolib::{LivingTransform, AnimatableManager};
+    let baby = LivingTransform::new(20., Some((75., 1.5, 0.5)));
+    assert_eq!(baby.yaw_degrees, 105.);
+    assert_eq!(baby.scale, [-0.75, -0.75, 0.75]);
+    assert_eq!(baby.translation, [0., -1.501, 0.]);
+    assert_eq!(LivingTransform::new(20., None).yaw_degrees, 160.);
+    let file = animation::parse(include_str!("../examples/consumer/assets/hca_consumer/animations/hca_pig.animation.json")).unwrap();
+    let mut manager = AnimatableManager::default();
+    manager.add(AnimationController::new("head", 0, |s| {
+        s.set_and_continue(RawAnimation::begin().then_loop(if s.age < 160. { "spin" } else { "nod" }))
+    }));
+    let mut sample = |age| {
+        let mut rotation = None;
+        manager.update(AnimationState::new(15, age, false), &file, &mut Queries,
+            |pose| rotation = Some(pose["head"].rotation));
+        rotation.unwrap()
+    };
+    assert_eq!(sample(130.), [0.; 3]);
+    assert_eq!(sample(150.), [0., 180., 0.]);
+    assert_eq!(sample(160.), [0.; 3]);
+    assert_eq!(sample(170.), [30., 0., 0.]);
+}
+
+#[test]
 fn cache_routes_before_first_render_and_releases_reused_ids() {
     use horizon_core_api_pure::geckolib::{AnimatableInstanceCache, AnimatableManager, GeoEntity};
     use std::sync::Arc;

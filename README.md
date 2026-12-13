@@ -141,6 +141,30 @@ own file; the screenshots show the expected orientation, a 45° cube, and Molang
 The conversion rules come from Blockbench's Bedrock import and Java export and are documented in
 `mod/src/pure/bedrock/bake.rs`. Vanilla sprites are named without a namespace (`entity/pig/pig_temperate`).
 
+### GeckoLib controllers
+
+Implement `geckolib::GeoEntity` and give each type an `AnimatableInstanceCache`. In `register_controllers`:
+
+```rust
+use horizon_core_api::geckolib::{AnimationController, DefaultAnimations as D};
+manager.add(AnimationController::new("body", 4, |state| {
+    state.set_and_continue(if state.is_moving() { D::WALK } else { D::IDLE })
+}).triggerable_anim("hit", D::ATTACK_SWING));
+```
+
+`GeoEntityRenderer::new` bakes once. Call `submit` from the SDK renderer as in `examples/consumer/src/pig.rs`.
+Controllers add their poses in registration order. A new selection blends to its first pose over the specified
+ticks before playback. Sound, particle and custom instruction handlers receive `(entity_id, &KeyframeEvent)`
+on render updates; enqueue effects rather than re-entering the locked manager. The SDK `play`/`apply` path
+for native clips does not use these Bedrock features.
+
+Call `entity.trigger_anim(id, "body", "hit")` locally, or register `TriggerChannel::register_entity` on both
+sides with a mod-specific payload ID and the same client-side cache used for rendering. Retain the channel
+and call `channel.send(host, player, id, "body", "hit")` per recipient. Playback starts on the next render.
+Cache entries expire after 30 seconds of inactivity on subsequent accesses or on age rollback over one tick.
+Use `remove(id)` on despawn and `clear()` on world changes when available; IDs alone cannot detect every reuse.
+The renderer is limited to SDK-supported entity types (native-owned types: Horizon #21564).
+
 ### Menus bound to an entity
 
 `entity_menu::open(host, player, entity, menu, title, extra, options)` opens a mod menu for an entity, as a horse's
@@ -194,7 +218,7 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `resources` | game-verified: server listener via `reload-test.sh`; other resource operations are builds only: not exercised. |
 | `transfer` | game-verified: item simulation and exact chest transfer via `transfer-test.sh`; fluids and other storage providers are builds only: no game scenario yet. |
 | `bedrock` | game-verified: model/animation consumer via `model-test.sh`; unsupported and unexercised format features are not covered. |
-| `geckolib` | game-verified: `tools/geckolib-test.sh` checks a per-entity controller switching from spin to nod; transitions and other models are not covered. |
+| `geckolib` | Pure tests cover controllers, events, trigger routing and pig poses. The migrated `tools/geckolib-test.sh` fixture and network triggering need in-game verification. |
 | `client` | game-verified: diamond tooltip and registered GUI-layer drawing via `tools/client-test.sh`; render-post remains builds only, with no game scenario. |
 | `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |

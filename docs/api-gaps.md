@@ -110,4 +110,8 @@ Order combines measured marker frequency with engineering impact and dependencie
 9. **Menus and item storage — M–L, primarily library.** Menus 9, storage 6. Generalize beyond entity-bound cow menu; add handler discovery and transaction tests, checking screen registration and provider boundaries before requesting fork hooks.
 10. **Targeted event adapters and reload — M, library where hooks match.** Ticks 11, reload 8; exact particle registration 4 and several sleep/loot/clone events 2 each. Prioritize client reload and concrete sleep/loot/particle use cases; inspect each SDK phase and add a fork hook only for a demonstrated missing semantic.
 
-GeckoLib animation blending and event keyframes remain legitimate gaps, but their rank needs a separate open-license GeckoLib-dependent sample: this corpus contains no recognized GeckoLib markers. Similarly, a Mixin count of 14 motivates case-by-case phase analysis, not a blanket hook or generic injection facility.
+GeckoLib Bedrock controllers now blend poses and dispatch keyframes during rendering. For exact cache invalidation
+the renderer needs client entity removal and world replacement notifications at Java `ClientLevel.removeEntity`
+and `Minecraft.setLevel` (ID plus world identity); submit alone only allows age and inactivity heuristics.
+The corpus contains no recognized GeckoLib markers. A Mixin count of 14 motivates case-by-case phase analysis,
+not a blanket hook or generic injection facility.

@@ -147,6 +147,21 @@ impl Playback {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PlayState { Continue, Stop }
 
+/// Model-space transform at the feet of a rendered entity, in draw order.
+pub struct LivingTransform {
+    pub yaw_degrees: f32,
+    pub scale: [f32; 3],
+    pub translation: [f32; 3],
+}
+impl LivingTransform {
+    /// The living tuple is (body rotation, entity scale, age scale).
+    pub fn new(yaw: f32, living: Option<(f32, f32, f32)>) -> Self {
+        let (body, size, age) = living.unwrap_or((yaw, 1., 1.));
+        let scale = size * age;
+        Self { yaw_degrees: 180. - body, scale: [-scale, -scale, scale], translation: [0., -1.501, 0.] }
+    }
+}
+
 /// Input to a controller predicate. Age includes the partial tick.
 #[derive(Clone)]
 pub struct AnimationState {

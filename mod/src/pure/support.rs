@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "geckolib::GeoEntityRenderer / AnimatableInstanceCache", support: Support::Partial,
+        behaviour: "SDK-supported entity types only. Predicates, triggers and event handlers advance on render submissions. Cache cleanup uses age and inactivity unless the caller removes IDs or clears the world.",
+        unblocked_by: "Client entity removal and world-change notifications, plus rendering support for native-owned types.",
+    },
+    SupportEntry {
         api: "fabric::EntityRendererRegistry / EntityModelLayerRegistry / LivingEntityFeatureRendererRegistrationCallback", support: Support::Partial,
         behaviour: "Renderer factories take no Java provider context; SDK renderers cover only supported entity families, model ids reject vanilla and duplicates, and entity layers run after vanilla layers on supported living targets only. Layers are rebuilt on each resource reload; no Java renderer object is exposed.",
         unblocked_by: "SDK support for additional entity families, renderer objects and Java registration semantics.",
