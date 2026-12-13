@@ -4,7 +4,7 @@ use crate::pure::trinkets::{Definitions, DropAction, Slot};
 use mod_api::*;
 use std::sync::{Arc, RwLock};
 use std::collections::BTreeMap;
-use crate::pure::trinkets::{Format, change};
+use crate::pure::trinkets::{Format, change, death_change, storage_key};
 use crate::world::LivingEntity;
 
 #[derive(Clone)]
@@ -77,8 +77,8 @@ impl Inventory {
         for slot in self.layout(host)? {
             if requested.is_some_and(|id| id != slot.id && Some(id) != slot.id.strip_prefix("curios/")) { continue; }
             for index in 0..slot.count.min(1024) as usize {
-                if read(host, &data, &slot.id, index)?.is_some() { continue; }
-                let result = self.exchange(host, &slot.id, index, Some(unit.clone()), |h, old| {
+                if read(host, &data, slot.format, &slot.id, index)?.is_some() { continue; }
+                let result = self.exchange(host, slot.format, &slot.id, index, Some(unit.clone()), |h, old| {
                     if old.is_some() { return Err(Error::Stale); }
                     let current = self.entity.hand_item(h, hand).ok_or(Error::Stale)?;
                     if current.count() != held.count() || !current.same_item(&held) || !current.same_components(&held) {
@@ -103,8 +103,8 @@ impl Inventory {
             .ok_or(Error::InvalidSlot)?;
         let data = DATA.get(host, self.holder)?;
         for i in 0..slot.count.min(1024) as usize {
-            if read(host, &data, &slot.id, i)?.is_none() { continue; }
-            self.exchange(host, &slot.id, i, None, |h, old| {
+            if read(host, &data, slot.format, &slot.id, i)?.is_none() { continue; }
+            self.exchange(host, slot.format, &slot.id, i, None, |h, old| {
                 player.give_stack(h, old.ok_or(Error::Stale)?.clone()).map_err(|_| Error::InvalidStack)
             })?;
             return Ok(());
@@ -127,11 +127,17 @@ impl Inventory {
     }
     pub fn replace(&self, host: &mut dyn ServerHost, id: &str, index: usize,
         new: Option<ItemStack>) -> Result<Option<ItemStack>, Error> {
-        self.exchange(host, id, index, new, |_, _| Ok(()))
+        let format = if id.starts_with("curios/") { Format::Curios } else { Format::Trinkets };
+        self.replace_for(host, format, id, index, new)
     }
-    fn exchange(&self, mut host: &mut dyn ServerHost, id: &str, index: usize, new: Option<ItemStack>,
+    /// Replace a slot with an explicit format, including Trinkets' `curios` group.
+    pub fn replace_for(&self, host: &mut dyn ServerHost, format: Format, id: &str, index: usize,
+        new: Option<ItemStack>) -> Result<Option<ItemStack>, Error> {
+        self.exchange(host, format, id, index, new, |_, _| Ok(()))
+    }
+    fn exchange(&self, mut host: &mut dyn ServerHost, format: Format, id: &str, index: usize, new: Option<ItemStack>,
         transfer: impl FnOnce(&mut dyn ServerHost, Option<&ItemStack>) -> Result<(), Error>) -> Result<Option<ItemStack>, Error> {
-        let slot = self.layout(host)?.into_iter().find(|s| s.id == id && index < s.count.min(1024) as usize)
+        let slot = self.layout(host)?.into_iter().find(|s| s.format == format && s.id == id && index < s.count.min(1024) as usize)
             .ok_or(Error::InvalidSlot)?;
         let ctx = self.context(&slot, index);
         if let Some(item) = &new {
@@ -139,7 +145,7 @@ impl Inventory {
         }
         if host.transaction_current().is_some() { return Err(Error::Stale); }
         let mut data = DATA.get(host, self.holder)?;
-        let old = read(host, &data, id, index)?;
+        let old = read(host, &data, format, id, index)?;
         let wire_id = if slot.format == Format::Curios { id.replace('/', ":") } else { format!("trinkets:{id}") };
         let entity = self.entity.entity();
         let accepted = change(&mut host,
@@ -147,7 +153,10 @@ impl Inventory {
             |h| h.transaction(|h, _| {
                 if DATA.get(h, self.holder)? != data { return Err(Error::Stale); }
                 transfer(h, old.as_ref())?;
-                let key = key(id, index);
+                let key = storage_key(format, id, index);
+                if format == Format::Trinkets && !id.starts_with("curios/") {
+                    data.remove(&format!("{id}:{index}").as_str().into());
+                }
                 if let Some(item) = &new {
                     let nbt = item.to_saved_nbt(h).ok_or(Error::InvalidStack)?;
                     data.insert(key.as_str().into(), Tag::Compound(nbt));
@@ -168,7 +177,7 @@ impl Inventory {
         if data.is_empty() { return; }
         for slot in layout {
             for i in 0..slot.count.min(1024) as usize {
-                let Ok(Some(stack)) = read(host, &data, &slot.id, i) else { continue };
+                let Ok(Some(stack)) = read(host, &data, slot.format, &slot.id, i) else { continue };
                 let Some(b) = behavior(slot.format, stack.item()) else { continue };
                 let ctx = self.context(&slot, i);
                 for (attr, modifier) in b.attribute_modifiers(&ctx, &stack) {
@@ -213,10 +222,10 @@ pub struct StacksHandler {
 impl StacksHandler {
     pub fn get_stack_in_slot(&self, host: &mut dyn Host, index: usize) -> Result<Option<ItemStack>, Error> {
         if index >= self.slot.count as usize { return Err(Error::InvalidSlot); }
-        stack(host, self.inventory.holder, &self.slot.id, index)
+        stack_for(host, self.inventory.holder, self.slot.format, &self.slot.id, index)
     }
     pub fn replace(&self, host: &mut dyn ServerHost, index: usize, item: Option<ItemStack>) -> Result<Option<ItemStack>, Error> {
-        self.inventory.replace(host, &self.slot.id, index, item)
+        self.inventory.replace_for(host, self.slot.format, &self.slot.id, index, item)
     }
 }
 impl ICuriosItemHandler {
@@ -230,7 +239,7 @@ impl ICuriosItemHandler {
         let data = DATA.get(host, self.0.holder)?;
         for slot in self.0.layout(host)?.into_iter().filter(|s| s.format == self.1) {
             for i in 0..slot.count.min(1024) as usize {
-                if let Some(item) = read(host, &data, &slot.id, i)? { visit(self.0.context(&slot, i), item); }
+                if let Some(item) = read(host, &data, slot.format, &slot.id, i)? { visit(self.0.context(&slot, i), item); }
             }
         }
         Ok(())
@@ -299,9 +308,15 @@ pub enum Error { InvalidSlot, InvalidStack, Veto, Stale, Storage(AttachmentError
 impl From<AttachmentError> for Error {
     fn from(e: AttachmentError) -> Self { Self::Storage(e) }
 }
-fn key(slot: &str, index: usize) -> String { format!("{slot}:{index}") }
-fn read(host: &dyn Host, data: &Compound, slot: &str, index: usize) -> Result<Option<ItemStack>, Error> {
-    match data.get(&key(slot, index).as_str().into()) {
+fn read(host: &dyn Host, data: &Compound, format: Format, slot: &str, index: usize) -> Result<Option<ItemStack>, Error> {
+    let key = storage_key(format, slot, index);
+    let legacy = format!("{slot}:{index}");
+    let value = data.get(&key.as_str().into()).or_else(|| {
+        if format == Format::Trinkets && !slot.starts_with("curios/") {
+            data.get(&legacy.as_str().into())
+        } else { None }
+    });
+    match value {
         None => Ok(None),
         Some(Tag::Compound(nbt)) => ItemStack::from_saved_nbt(host, nbt).map(Some).ok_or(Error::InvalidStack),
         _ => Err(Error::InvalidStack),
@@ -309,12 +324,18 @@ fn read(host: &dyn Host, data: &Compound, slot: &str, index: usize) -> Result<Op
 }
 /// Read the synced copy without needing the server's slot definitions.
 pub fn stack(host: &mut dyn Host, holder: Holder, slot: &str, index: usize) -> Result<Option<ItemStack>, Error> {
+    let format = if slot.starts_with("curios/") { Format::Curios } else { Format::Trinkets };
+    stack_for(host, holder, format, slot, index)
+}
+/// Read a synced stack with an explicit format for ambiguous slot names.
+pub fn stack_for(host: &mut dyn Host, holder: Holder, format: Format, slot: &str, index: usize) -> Result<Option<ItemStack>, Error> {
     let data = DATA.get(host, holder)?;
-    read(host, &data, slot, index)
+    read(host, &data, format, slot, index)
 }
 
 pub(crate) fn death(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
     let Some(entity) = host.entity(event.entity) else { return };
+    let Some(living) = host.living(entity) else { return };
     let holder = event.player.map(Holder::Player).unwrap_or(Holder::Entity(event.entity));
     let Some(pos) = entity.position(host) else { return };
     let Some(level) = entity.level(host) else { return };
@@ -322,17 +343,37 @@ pub(crate) fn death(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>)
     let layout = slots(host, event.kind);
     if layout.is_empty() { return; }
     let Ok(mut data) = DATA.get(host, holder) else { return };
-    let mut drops = Vec::new();
-    let mut changed = false;
+    let mut removed = Vec::new();
     for slot in layout {
         let action = slot.drop_rule.resolve(keep);
         if action == DropAction::Keep { continue; }
         for index in 0..slot.count.min(1024) as usize {
-            let Ok(Some(item)) = read(host, &data, &slot.id, index) else { continue };
-            data.remove(&key(&slot.id, index).as_str().into());
-            changed = true;
-            if action == DropAction::Drop { drops.push(ItemDrop::new(item, pos, [0., 0.2, 0.], 10)); }
+            let Ok(Some(item)) = read(host, &data, slot.format, &slot.id, index) else { continue };
+            data.remove(&storage_key(slot.format, &slot.id, index).as_str().into());
+            if slot.format == Format::Trinkets && !slot.id.starts_with("curios/") {
+                data.remove(&format!("{}:{index}", slot.id).as_str().into());
+            }
+            removed.push((slot.clone(), index, item, action));
         }
     }
-    if changed && DATA.set(host, holder, data).is_ok() { event.drops.extend(drops); }
+    if removed.is_empty() { return; }
+    let mut host = host;
+    let _ = death_change(&mut host,
+        |h| DATA.set(*h, holder, data),
+        |h| {
+            for (slot, index, item, _) in &removed {
+                let ctx = SlotContext { entity: living, slot: slot.id.clone(), index: *index };
+                lifecycle(*h, &ctx, slot.format, item, false);
+            }
+        },
+        |h| {
+            for (slot, index, item, action) in &removed {
+                let wire_id = if slot.format == Format::Curios { slot.id.replace('/', ":") }
+                    else { format!("trinkets:{}", slot.id) };
+                h.mod_slot_changed(entity, &wire_id, *index, false, Some(item.clone()), None, "death");
+                if *action == DropAction::Drop {
+                    event.drops.push(ItemDrop::new(item.clone(), pos, [0., 0.2, 0.], 10));
+                }
+            }
+        });
 }

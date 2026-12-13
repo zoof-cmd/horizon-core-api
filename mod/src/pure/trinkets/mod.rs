@@ -31,6 +31,23 @@ use super::bedrock::json::{self, Value};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Format { Trinkets, Curios }
 
+/// Namespaced attachment key; public slot IDs remain unchanged.
+pub fn storage_key(format: Format, slot: &str, index: usize) -> String {
+    match format {
+        Format::Curios => format!("{slot}:{index}"),
+        Format::Trinkets => format!("trinkets/{slot}:{index}"),
+    }
+}
+
+/// Death removal is not vetoable; publish only after the storage write succeeds.
+pub fn death_change<H, E>(host: &mut H, commit: impl FnOnce(&mut H) -> Result<(), E>,
+    unequip: impl FnOnce(&mut H), changed: impl FnOnce(&mut H)) -> Result<(), E> {
+    commit(host)?;
+    unequip(host);
+    changed(host);
+    Ok(())
+}
+
 /// Slot drop policy; KEEP/DROP/DESTROY correspond to explicit policy decisions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DropRule { Keep, Drop, Destroy, #[default] Default }

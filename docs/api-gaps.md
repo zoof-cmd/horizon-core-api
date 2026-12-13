@@ -7,8 +7,8 @@ publishes `mod_slot_will_change` and `mod_slot_changed`. Attachment sync reaches
 owner and tracking Horizon clients, not vanilla clients. Slot definitions are server
 resources; use `accessories::stack` for a known slot on a client. Death policy runs
 at `living_drops`, not when that event is skipped. No arbitrary Java validators.
-Death-time removal bypasses slot-change vetoes and unequip callbacks. A Trinkets
-group named `curios` collides with the synthetic Curios storage keys; do not use it.
+Death-time removal bypasses slot-change vetoes. Legacy Trinkets entries in a group
+named `curios` cannot be distinguished from Curios entries and are not migrated.
 
 ### Block entities — fork hooks needed
 

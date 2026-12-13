@@ -147,8 +147,10 @@ Define `data/<ns>/{curios,trinkets}/slots/` and `entities/` JSON. Trinkets slots
 Server changes require a top-level transaction; each slot holds one unit, up to
 1024 indices per definition. Death follows the slot rule and `keep_inventory`
 when `living_drops` fires. No inventory screen is provided.
-Avoid a Trinkets group named `curios`: it shares storage keys with Curios slots.
-Death-time removal does not invoke slot-change vetoes or item unequip callbacks.
+Death-time removal bypasses slot-change vetoes, but invokes unequip callbacks and
+publishes `mod_slot_changed` with source `death`. For the ambiguous Trinkets group
+`curios`, use `stack_for`/`replace_for` with `Format::Trinkets`; existing legacy
+entries in that group cannot be distinguished from Curios entries and are not migrated.
 
 Consumer: right-click a gold nugget or hold it and run `/hca_curios equip ring`,
 then `/hca_curios list ring` and `/hca_curios unequip ring`. The optional item ID

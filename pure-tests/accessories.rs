@@ -1,6 +1,26 @@
 use horizon_core_api_pure::trinkets::*;
 
 #[test]
+fn storage_keys_separate_formats_even_for_curios_group() {
+    assert_ne!(storage_key(Format::Curios, "curios/ring", 0),
+        storage_key(Format::Trinkets, "curios/ring", 0));
+    assert_ne!(storage_key(Format::Trinkets, "curios/ring", 0),
+        storage_key(Format::Trinkets, "curios/ring", 1));
+}
+
+#[test]
+fn death_publishes_only_after_successful_removal_without_veto() {
+    let mut trace = Vec::new();
+    assert_eq!(death_change(&mut trace, |t| { t.push("write"); Err::<(), _>(()) },
+        |t| t.push("unequip"), |t| t.push("changed")), Err(()));
+    assert_eq!(trace, ["write"]);
+    trace.clear();
+    assert_eq!(death_change(&mut trace, |t| { t.push("write"); Ok::<_, ()>(()) },
+        |t| t.push("unequip"), |t| t.push("changed")), Ok(()));
+    assert_eq!(trace, ["write", "unequip", "changed"]);
+}
+
+#[test]
 fn veto_and_failed_commit_never_publish() {
     for (allow, fail, expected) in [(false, false, "pre"), (true, true, "pre/write"), (true, false, "pre/write/post")] {
         let mut trace = String::new();
