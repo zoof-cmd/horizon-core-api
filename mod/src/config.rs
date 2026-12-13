@@ -26,7 +26,7 @@ impl ModConfig {
         if !configs.iter().any(|c| std::ptr::eq(*c, self)) {
             configs.push(self);
         }
-        event.configs.push(Config::new(self.mod_id, self.sdk_kind(), self.spec.defaults_toml()).file(self.file()));
+        event.configs.push(Config::new(self.mod_id, self.sdk_kind(), &self.spec.defaults_toml()).file(&self.file()));
     }
     /// Explicit export to the owner's `host.config_files()` (global config directory).
     /// For SERVER this writes the fallback, never a world's override.
