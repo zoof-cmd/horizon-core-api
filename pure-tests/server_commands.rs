@@ -32,3 +32,15 @@ fn titles_escape_text_and_refuse_selectors() {
     assert_eq!(lines[2], r#"title Alex title {"text":"\"Hello\"\n"}"#);
     assert!(title_commands("@a", "a", "b", 0, 0, 0).is_none());
 }
+
+#[test]
+fn styled_translations_escape_unicode_and_children() {
+    use horizon_core_api_pure::server_commands::{Component, Content, Style};
+    let child = Component { content: Content::Literal("Привет \"🌍\"".into()), ..Default::default() };
+    let text = Component {
+        content: Content::Translate { key: "example.key".into(), fallback: None, arguments: vec![child] },
+        style: Style { color: Some("gold".into()), bold: Some(true), italic: Some(false), ..Default::default() },
+        children: vec![Component { content: Content::Literal("!".into()), ..Default::default() }],
+    };
+    assert_eq!(text.json(), r#"{"translate":"example.key","with":[{"text":"Привет \"🌍\""}],"color":"gold","bold":true,"italic":false,"extra":[{"text":"!"}]}"#);
+}

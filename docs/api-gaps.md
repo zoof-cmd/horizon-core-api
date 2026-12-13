@@ -7,12 +7,14 @@
   safe literal tokens. Score reads parse English command feedback and can fail
   if its format differs; `get_or_create_player_score` creates a facade, not an
   entry until a write.
-- Server titles use console commands. The current adapter handles literal
-  `Text` only and explicitly refuses styled, translated or child components;
-  full component serialization needs an adapter for all SDK text forms.
+- Server titles use console commands. Literal and translated components,
+  siblings and the standard colour/decoration fields are supported; other
+  content, metadata, click/hover actions and additional style fields are
+  refused rather than silently flattened.
 - The entity-bound boss-bar helper removes its saved custom bar on entity leave
-  and orderly server stop. A crash can leave it persisted; truly ephemeral
-  mob-owned bars require an SDK transient boss-bar operation.
+  and orderly server stop. Registered namespaces are cleaned at server start;
+  unregistered namespaces cannot be inferred safely. Handle drop does not remove
+  a bar. Truly ephemeral mob-owned bars require an SDK transient operation.
 
 Survey date: 2026-12-13. This is an engineering shortlist, not a representative popularity study or a Java compatibility promise. Compare the exact, scenario-scoped statuses in [java-porting.md](java-porting.md); SDK hooks and Core API adapters are different layers.
 

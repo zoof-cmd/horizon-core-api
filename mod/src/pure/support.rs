@@ -30,8 +30,13 @@ pub struct SupportEntry {
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "server_ui::ServerBossEvent", support: Support::Partial,
-        behaviour: "Uses a named persistent custom boss bar, not an ephemeral mob bar. Progress is quantized to one million units; caller updates health and tracking. Players persist across sessions.",
+        behaviour: "Uses a named custom bar, not an ephemeral mob bar. Progress is quantized to one million units. Caller updates health and tracking; registered namespaces are cleaned at server start, and handle drop does not remove the bar.",
         unblocked_by: "SDK transient mob boss events and floating-point progress.",
+    },
+    SupportEntry {
+        api: "server_ui::send_title", support: Support::Partial,
+        behaviour: "Console commands serialize literal and translated components, children and standard colour and decoration fields; unsupported content and extra styles are refused. Commands can partially succeed.",
+        unblocked_by: "Complete SDK component JSON serialization and a direct title packet operation.",
     },
     SupportEntry {
         api: "server_ui::Scoreboard / PlayerTeam", support: Support::Partial,

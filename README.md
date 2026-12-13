@@ -31,10 +31,13 @@ colour and membership, and `send_action_bar` targets a player.
 `Display::from_entity` to edit its text, item, block, transformation or
 billboard. Spawn ids may not resolve until a transaction commits.
 Scoreboard and team operations also use validated console commands.
-`send_title` sends timing, subtitle and title commands for literal text; it
-refuses styled or translated components rather than flattening them.
-`ServerBossEvent::for_entity` removes its custom bar on entity leave or normal
-server stop; a crash can leave the saved bar behind. See `docs/api-gaps.md`.
+`send_title` preserves literal and translated components, children, colour and
+standard decoration styles. Other text forms are refused, not flattened.
+Register each namespace with `register_boss_namespace` during mod registration,
+before server startup, to reserve and clean its `<namespace>:boss/` prefix.
+`ServerBossEvent::for_entity` derives its id from the entity UUID and removes
+the custom bar on entity leave or normal server stop. Dropping the handle does
+not remove a bar. See `docs/api-gaps.md`.
 `forge::event::RaidStateChangeEvent` forwards Horizon's raid state hook; its
 raid handle permits SDK raid reads. This is not a direct NeoForge event
 equivalent, and a terminal raid already removed from storage cannot be read.

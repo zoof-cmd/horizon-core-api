@@ -157,6 +157,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartedEvent) {
+        server_ui::cleanup_boss_bars(host);
         fabric::ServerLifecycleEvents::SERVER_STARTED.invoke(&mut *host);
         post::<forge::event::server::ServerStartedEvent>(host);
     }

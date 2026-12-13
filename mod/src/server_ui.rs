@@ -12,16 +12,25 @@ pub mod BossEvent {
 #[derive(Clone, Copy)]
 pub struct ServerBossEvent { bar: BossBarRef }
 static ENTITY_BARS: std::sync::Mutex<Vec<(String, u32, ServerBossEvent)>> = std::sync::Mutex::new(Vec::new());
+static BOSS_NAMESPACES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// Register a namespace during mod registration, before server startup, to clean
+/// its `<namespace>:boss/` bars left by a crash. Reserve that prefix for this API.
+pub fn register_boss_namespace(namespace: &str) -> bool {
+    if namespace.is_empty() || !namespace.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-' | b'.')) { return false; }
+    let mut names = BOSS_NAMESPACES.lock().unwrap_or_else(|e| e.into_inner());
+    if !names.iter().any(|name| name == namespace) { names.push(namespace.to_owned()); }
+    true
+}
 impl ServerBossEvent {
     pub fn existing(host: &dyn ServerHost, id: &str) -> Option<Self> {
         Some(Self { bar: host.boss_bar(id)? })
     }
     /// Creates a uniquely named custom bar and tracks it until the entity leaves its level.
     /// `entity_id` and `dimension` must identify the entity owning this bar.
-    pub fn for_entity(host: &mut dyn ServerHost, mod_id: &str, uuid: u128, dimension: &str, entity_id: u32, name: Text, color: BossBarColor, overlay: BossBarOverlay) -> Result<Option<Self>, TextFormError> {
-        if mod_id.is_empty() || !mod_id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-' | b'.')) {
-            return Ok(None);
-        }
+    pub fn for_entity(host: &mut dyn ServerHost, mod_id: &str, dimension: &str, entity_id: u32, name: Text, color: BossBarColor, overlay: BossBarOverlay) -> Result<Option<Self>, TextFormError> {
+        if !register_boss_namespace(mod_id) { return Ok(None); }
+        let Some(entity) = host.entity(entity_id) else { return Ok(None) };
+        let Some(uuid) = entity.uuid(host) else { return Ok(None) };
         let id = format!("{mod_id}:boss/{uuid:032x}");
         let Some(bar) = Self::new(host, &id, name, color, overlay)? else { return Ok(None) };
         ENTITY_BARS.lock().unwrap_or_else(|e| e.into_inner()).push((dimension.to_owned(), entity_id, bar));
@@ -53,6 +62,17 @@ impl ServerBossEvent {
     }
     /// Remove the saved custom bar and invalidate this handle.
     pub fn remove(&self, host: &mut dyn ServerHost) -> bool { self.bar.remove(host) }
+}
+
+pub(crate) fn cleanup_boss_bars(host: &mut dyn ServerHost) {
+    let names = BOSS_NAMESPACES.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for bar in host.boss_bars() {
+        if let Some(id) = bar.id(host) {
+            if names.iter().any(|name| id.starts_with(&format!("{name}:boss/"))) {
+                bar.remove(host);
+            }
+        }
+    }
 }
 
 pub(crate) fn entity_left(host: &mut dyn ServerHost, dimension: &str, entity_id: u32) {
@@ -170,17 +190,66 @@ pub fn send_action_bar(host: &mut dyn ServerHost, player: PlayerRef, message: Te
 #[derive(Debug)]
 pub enum TitleError { UnsupportedText, PlayerUnavailable, InvalidArgument, CommandFailed }
 
-/// Dispatch a literal title and subtitle; complex styled/translated trees are refused.
-pub fn send_title(host: &mut dyn ServerHost, player: PlayerRef, title: &Text, subtitle: &Text, fade_in: u32, stay: u32, fade_out: u32) -> Result<(), TitleError> {
-    fn literal(text: &Text) -> Option<&str> {
-        if text.style != Default::default() || !text.children.is_empty()
-            || !matches!(&text.metadata, mod_api::Tag::Compound(m) if m.is_empty()) { return None; }
-        match &text.content { mod_api::text::TextContent::Literal(s) => Some(s), _ => None }
-    }
-    let title = literal(title).ok_or(TitleError::UnsupportedText)?;
-    let subtitle = literal(subtitle).ok_or(TitleError::UnsupportedText)?;
+pub struct ClientboundSetTitleTextPacket(pub Text);
+pub struct ClientboundSetSubtitleTextPacket(pub Text);
+pub struct ClientboundSetTitlesAnimationPacket { pub fade_in: u32, pub stay: u32, pub fade_out: u32 }
+pub struct ClientboundSetActionBarTextPacket(pub Text);
+
+fn send_title_part(host: &mut dyn ServerHost, player: PlayerRef, text: &Text, part: usize) -> Result<(), TitleError> {
+    let json = title_component(text, 1)?.json();
     let player = player.name(host).ok_or(TitleError::PlayerUnavailable)?;
-    let commands = crate::pure::server_commands::title_commands(&player, title, subtitle, fade_in, stay, fade_out)
+    let commands = crate::pure::server_commands::title_json_commands(&player, &json, &json, 0, 0, 0).ok_or(TitleError::InvalidArgument)?;
+    if host.commands().run_command(&commands[part]) { Ok(()) } else { Err(TitleError::CommandFailed) }
+}
+impl ClientboundSetTitleTextPacket {
+    pub fn send(&self, host: &mut dyn ServerHost, player: PlayerRef) -> Result<(), TitleError> { send_title_part(host, player, &self.0, 2) }
+}
+impl ClientboundSetSubtitleTextPacket {
+    pub fn send(&self, host: &mut dyn ServerHost, player: PlayerRef) -> Result<(), TitleError> { send_title_part(host, player, &self.0, 1) }
+}
+impl ClientboundSetTitlesAnimationPacket {
+    pub fn send(&self, host: &mut dyn ServerHost, player: PlayerRef) -> Result<(), TitleError> {
+        let player = player.name(host).ok_or(TitleError::PlayerUnavailable)?;
+        let lines = crate::pure::server_commands::title_json_commands(&player, "\"\"", "\"\"", self.fade_in, self.stay, self.fade_out).ok_or(TitleError::InvalidArgument)?;
+        if host.commands().run_command(&lines[0]) { Ok(()) } else { Err(TitleError::CommandFailed) }
+    }
+}
+impl ClientboundSetActionBarTextPacket {
+    pub fn send(&self, host: &mut dyn ServerHost, player: PlayerRef) -> Result<bool, TextFormError> { send_action_bar(host, player, self.0.clone()) }
+}
+
+fn title_component(text: &Text, depth: usize) -> Result<crate::pure::server_commands::Component, TitleError> {
+    use crate::pure::server_commands::{Component, Content, Style};
+    use mod_api::text::TextContent;
+    if depth > 512 || !matches!(&text.metadata, mod_api::Tag::Compound(m) if m.is_empty())
+        || !matches!(&text.style.metadata, mod_api::Tag::Compound(m) if m.is_empty())
+        || text.style.shadow_color.is_some() || text.style.click.is_some() || text.style.hover.is_some()
+        || text.style.insertion.is_some() || text.style.font.is_some() {
+        return Err(TitleError::UnsupportedText);
+    }
+    let convert = |value: &Text| title_component(value, depth + 1);
+    let content = match &text.content {
+        TextContent::Literal(s) => Content::Literal(s.clone()),
+        TextContent::Translatable { key, fallback, arguments } => Content::Translate {
+            key: key.clone(), fallback: fallback.clone(),
+            arguments: arguments.iter().map(convert).collect::<Result<_, _>>()?,
+        },
+        _ => return Err(TitleError::UnsupportedText),
+    };
+    Ok(Component {
+        content,
+        style: Style { color: text.style.color.clone(), bold: text.style.bold, italic: text.style.italic,
+            underlined: text.style.underlined, strikethrough: text.style.strikethrough, obfuscated: text.style.obfuscated },
+        children: text.children.iter().map(convert).collect::<Result<_, _>>()?,
+    })
+}
+
+/// Dispatch literal or translated text and their supported styles without flattening.
+pub fn send_title(host: &mut dyn ServerHost, player: PlayerRef, title: &Text, subtitle: &Text, fade_in: u32, stay: u32, fade_out: u32) -> Result<(), TitleError> {
+    let title = title_component(title, 1)?.json();
+    let subtitle = title_component(subtitle, 1)?.json();
+    let player = player.name(host).ok_or(TitleError::PlayerUnavailable)?;
+    let commands = crate::pure::server_commands::title_json_commands(&player, &title, &subtitle, fade_in, stay, fade_out)
         .ok_or(TitleError::InvalidArgument)?;
     for line in commands {
         if !host.commands().run_command(&line) { return Err(TitleError::CommandFailed); }
