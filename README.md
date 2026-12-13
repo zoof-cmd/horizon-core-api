@@ -151,6 +151,12 @@ Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login cou
 
 Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and server pong 42).
 
+`server::MinecraftServer(host)` exposes players, loaded levels and the observed
+tick count. `server::execute` queues work for the next tick start until stopping.
+`ServerAboutToStartEvent` runs before levels exist. `SYNC_DATA_PACK_CONTENTS`
+and `OnDatapackSyncEvent` run per recipient at join or reload. `END_DATA_PACK_RELOAD`
+reports successful applies on the next tick only; failed prepares never apply.
+
 ### Server resource reload
 
 Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and publish data-pack resources on server reload.

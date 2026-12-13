@@ -168,10 +168,20 @@ pub mod entity {
     }
 }
 
+pub struct OnDatapackSyncEvent;
+pub struct SyncArgs<'a> {
+    pub host: &'a mut dyn mod_api::ServerHost,
+    pub player: mod_api::PlayerRef,
+    pub recipe_types: &'a mut Vec<String>,
+}
+impl crate::forge::BusEvent for OnDatapackSyncEvent { type Args<'a> = SyncArgs<'a>; }
+
 /// Server lifecycle notifications.
 pub mod server {
     use crate::forge::BusEvent;
     use mod_api::ServerHost;
+    pub struct ServerAboutToStartEvent;
+    impl BusEvent for ServerAboutToStartEvent { type Args<'a> = &'a mut dyn ServerHost; }
     pub struct ServerStartingEvent;
     impl BusEvent for ServerStartingEvent { type Args<'a> = &'a mut dyn ServerHost; }
     pub struct ServerStartedEvent;

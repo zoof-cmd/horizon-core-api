@@ -69,6 +69,8 @@ static SERVER_STOPPING: Event<ServerTickCallback> = Event::new();
 static SERVER_STOPPED: Event<ServerTickCallback> = Event::new();
 
 impl ServerLifecycleEvents {
+    pub const SYNC_DATA_PACK_CONTENTS: &'static Event<crate::server::SyncData> = &crate::server::SYNC;
+    pub const END_DATA_PACK_RELOAD: &'static Event<crate::server::EndReload> = &crate::server::END;
     pub const SERVER_STARTING: &'static Event<ServerTickCallback> = &SERVER_STARTING;
     pub const SERVER_STARTED: &'static Event<ServerTickCallback> = &SERVER_STARTED;
     pub const SERVER_STOPPING: &'static Event<ServerTickCallback> = &SERVER_STOPPING;

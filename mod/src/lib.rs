@@ -19,6 +19,7 @@ pub mod geckolib;
 pub mod bedrock;
 pub mod network;
 pub mod resources;
+pub mod server;
 pub mod attachments;
 pub mod transfer;
 pub mod fabric;
@@ -102,6 +103,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
+        server::track(event);
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
     }
 
@@ -140,6 +142,18 @@ impl Hooks for HorizonCoreApi {
         if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
+    fn server_about_to_start(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerAboutToStartEvent) {
+        server::start();
+        post::<forge::event::server::ServerAboutToStartEvent>(host);
+    }
+
+    fn datapack_sync(&self, host: &mut dyn ServerHost, event: &mut mod_api::DatapackSyncEvent<'_>) {
+        for callback in server::SYNC.listeners() { callback(host, event.player); }
+        post::<forge::event::OnDatapackSyncEvent>(forge::event::SyncArgs {
+            host, player: event.player, recipe_types: event.recipe_types,
+        });
+    }
+
     fn server_starting(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartingEvent) {
         fabric::ServerLifecycleEvents::SERVER_STARTING.invoke(&mut *host);
         post::<forge::event::server::ServerStartingEvent>(host);
@@ -151,11 +165,13 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_stopping(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
+        server::stop();
         fabric::ServerLifecycleEvents::SERVER_STOPPING.invoke(&mut *host);
         post::<forge::event::server::ServerStoppingEvent>(host);
     }
 
     fn server_stopped(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        server::stop();
         fabric::ServerLifecycleEvents::SERVER_STOPPED.invoke(&mut *host);
         post::<forge::event::server::ServerStoppedEvent>(host);
     }
@@ -183,6 +199,7 @@ impl Hooks for HorizonCoreApi {
         #[allow(unreachable_patterns)]
         match event.phase {
             ServerTickPhase::ServerTickStart { world_running } => {
+                server::tick(host);
                 fabric::ServerTickEvents::START_SERVER_TICK.invoke(&mut *host);
                 post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
             }
