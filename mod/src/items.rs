@@ -17,6 +17,41 @@ pub fn set_component(item: &mut mod_api::Item, id: impl Into<String>, value: mod
     item.components.push((id, Some(value)));
 }
 
+/// A tool's explicit SDK component values. No Java tier rules are inferred.
+pub struct ToolMaterial {
+    pub durability: u32,
+    pub tool: mod_api::Tag,
+    pub attribute_modifiers: Option<mod_api::Tag>,
+    pub repairable: Option<mod_api::Tag>,
+}
+pub type Tier = ToolMaterial;
+impl ToolMaterial {
+    pub fn apply(self, item: &mut mod_api::Item) -> Result<(), &'static str> {
+        Properties::new().durability(self.durability).apply(item)?;
+        set_component(item, "minecraft:tool", self.tool);
+        if let Some(value) = self.attribute_modifiers { set_component(item, "minecraft:attribute_modifiers", value); }
+        if let Some(value) = self.repairable { set_component(item, "minecraft:repairable", value); }
+        Ok(())
+    }
+}
+
+/// A single armor item's explicit SDK component values.
+pub struct ArmorMaterial {
+    pub durability: u32,
+    pub equippable: mod_api::Tag,
+    pub attribute_modifiers: Option<mod_api::Tag>,
+    pub repairable: Option<mod_api::Tag>,
+}
+impl ArmorMaterial {
+    pub fn apply(self, item: &mut mod_api::Item) -> Result<(), &'static str> {
+        Properties::new().durability(self.durability).apply(item)?;
+        set_component(item, "minecraft:equippable", self.equippable);
+        if let Some(value) = self.attribute_modifiers { set_component(item, "minecraft:attribute_modifiers", value); }
+        if let Some(value) = self.repairable { set_component(item, "minecraft:repairable", value); }
+        Ok(())
+    }
+}
+
 impl Properties {
     /// Apply to an SDK declaration; SDK admission validates the resulting values.
     pub fn apply(&self, item: &mut mod_api::Item) -> Result<(), &'static str> {

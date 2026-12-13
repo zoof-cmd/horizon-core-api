@@ -64,8 +64,10 @@ event types, not Java signatures. `items::Properties` applies stack size and
 durability, rarity, fire resistance and food components to an SDK item
 declaration; invalid or stackable durable items are refused. Food alone does
 not add `minecraft:consumable`; use an appropriate template or component.
-Full tool/armor materials are not wrapped. This interface has not been
-game-verified.
+`items::ToolMaterial` (`Tier`) and `items::ArmorMaterial` apply durability
+and caller-supplied NBT components to an SDK declaration; they do not derive
+Java material rules, slot attributes, sounds or repair ingredients. These
+interfaces have not been game-verified.
 
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the

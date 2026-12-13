@@ -94,7 +94,9 @@ computed `Item.isFoil` override still needs a matching scoped client decision.
 but is not the item-scoped `Item.mineBlock` call and cannot establish its
 return/wear semantics; a fork item hook at that call is needed.
 Tool and armor materials are not Java `Tier`/`ArmorMaterial` objects in the
-SDK. `items::set_component` can set the SDK item's raw NBT component patch,
+SDK. The `items::ToolMaterial` and `ArmorMaterial` helpers apply caller-supplied
+components and durability rather than deriving material rules.
+`items::set_component` can set the SDK item's raw NBT component patch,
 and `data/<namespace>/horizon/item/<name>.json` can declare `components` such
 as `minecraft:tool`, `minecraft:equippable` and
 `minecraft:attribute_modifiers`. These are lower-level declarations, not a
