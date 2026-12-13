@@ -36,3 +36,13 @@ pub struct DataComponentRegistry;
 impl DataComponentRegistry {
     pub const EVENT: &'static Event<crate::components::RegisterComponentTypes> = &crate::components::COMPONENT_TYPES;
 }
+
+pub struct BiomeModifications;
+impl BiomeModifications {
+    pub fn add_spawn(
+        registrar: &mut dyn mod_api::Registrar, id: &str, biomes: Vec<String>,
+        spawners: Vec<mod_api::BiomeModifierSpawner>,
+    ) -> Result<(), mod_api::BiomeModifierError> {
+        crate::spawning::add_spawn(registrar, id, biomes, spawners)
+    }
+}

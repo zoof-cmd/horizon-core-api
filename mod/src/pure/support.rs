@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::BiomeModifications::add_spawn / forge::RegisterSpawnPlacementsEvent", support: Support::Partial,
+        behaviour: "Declarative SDK rules through the consumer's registrar, not Java selector/predicate callbacks or a posted event. Placement applies to owned types; biome spawn additions name biomes or tags.",
+        unblocked_by: "SDK support for arbitrary registration-phase selectors and Java event semantics.",
+    },
+    SupportEntry {
         api: "recipes::{register_crafting,register_type,recipes_of_type}", support: Support::Partial,
         behaviour: "Custom crafting kinds use the SDK Wire codec and grid contract; custom non-crafting types are read-only and must be matched by the consumer. Reload replaces published recipes; no general Java RecipeManager or arbitrary recipe class parity.",
         unblocked_by: "SDK matching/assembly support for arbitrary registered recipe types and Java-equivalent context.",

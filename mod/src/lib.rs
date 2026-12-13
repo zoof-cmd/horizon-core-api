@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod recipes;
+pub mod spawning;
 pub mod components;
 pub mod entity_menu;
 pub mod client;

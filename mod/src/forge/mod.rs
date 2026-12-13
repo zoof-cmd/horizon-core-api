@@ -21,3 +21,12 @@ impl NeoForge {
 
 /// NeoForge-shaped typed NBT component descriptor.
 pub use crate::components::DataComponentType;
+
+pub struct RegisterSpawnPlacementsEvent;
+impl RegisterSpawnPlacementsEvent {
+    pub fn register(
+        registrar: &mut dyn mod_api::Registrar, id: &str, rule: mod_api::SpawnPlacementRule,
+    ) -> Result<(), mod_api::SpawnPlacementError> {
+        crate::spawning::register_placement(registrar, id, rule)
+    }
+}
