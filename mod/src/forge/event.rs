@@ -383,6 +383,30 @@ pub mod tick {
 }
 
 pub mod entity {
+    /// Server-side breeding before a baby is created.
+    pub struct BabyEntitySpawnEvent;
+    pub struct BabyEntitySpawnArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub event: &'a mod_api::BabyEntitySpawnEvent<'a>,
+        pub cancelled: bool,
+    }
+    impl BabyEntitySpawnArgs<'_> {
+        pub fn get_parent_a(&self) -> u32 { self.event.parent }
+        pub fn get_parent_b(&self) -> u32 { self.event.partner }
+        pub fn get_caused_by_player(&self) -> Option<u128> { self.event.player }
+        /// The baby has not been constructed at this SDK phase.
+        pub fn get_child(&self) -> Option<mod_api::EntityRef> { None }
+        pub fn child_type(&self) -> &str { self.event.kind }
+        /// Replacement requires an unspawned entity handle, absent in the SDK.
+        pub fn set_child(&mut self, _: mod_api::EntityRef) -> Result<(), &'static str> {
+            Err("SDK does not expose an unspawned child")
+        }
+        pub fn set_cancelled(&mut self, cancelled: bool) { self.cancelled = cancelled; }
+    }
+    impl crate::forge::BusEvent for BabyEntitySpawnEvent {
+        type Args<'a> = BabyEntitySpawnArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
     //! `event.entity`.
 
     pub struct ProjectileImpactArgs<'a> {

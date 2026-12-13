@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::BabyEntitySpawnEvent", support: Support::Partial,
+        behaviour: "Animal breeding on the server, before construction: parent IDs, responsible player UUID and child type only. Cancellation prevents offspring and rewards after parents enter cooldown. Child entity and replacement are unavailable; turtles, frogs, sniffers and armadillos are excluded.",
+        unblocked_by: "An unspawned child handle and replacement operation, plus equivalent missing breeding paths.",
+    },
+    SupportEntry {
         api: "fabric::BlockEntityRendererFactories / forge::EntityRenderersEvent::RegisterRenderers::register_block_entity_renderer",
         support: Support::Partial,
         behaviour: "Both names delegate to the existing block-entity Part registration using the consumer's registrar during Hooks::register; Fabric's factory context is an empty marker, and SDK client renderer events have no registrar.",

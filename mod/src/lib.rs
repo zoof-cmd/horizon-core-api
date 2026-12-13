@@ -119,6 +119,12 @@ static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn baby_entity_spawn(&self, host: &mut dyn ServerHost, event: &mut mod_api::BabyEntitySpawnEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::{BabyEntitySpawnArgs, BabyEntitySpawnEvent};
+        let mut args = BabyEntitySpawnArgs { host, event, cancelled: false };
+        NeoForge::EVENT_BUS.post::<BabyEntitySpawnEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn tags_updated(&self, _host: mod_api::HostSide<'_>, event: &mut mod_api::TagsUpdatedEvent) {
         post::<forge::event::TagsUpdatedEvent>(event.cause);
     }
