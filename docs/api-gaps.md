@@ -41,6 +41,22 @@ Numbers are distinct repositories out of 15 containing at least one listed marke
 | Armor / equipment rendering: Fabric `ArmorRenderer.register`, NeoForge `IClientItemExtensions.getHumanoidArmorModel` / `getArmorTexture`, `EquipmentClientInfo`, GeckoLib `GeoArmorRenderer` | — | `render_worn_equipment` can hide/tint slots, but has no per-stack renderer, replacement model or texture selection. Entity layers lack the worn stack and the exact vanilla equipment phase. | Fork hook needed in humanoid armor / equipment layer submission at each worn stack, with slot, stack, posed model, texture selection and drawing context, including suppression of vanilla rendering. |
 | Block entity and item renderer registration / GeckoLib `GeoBlockRenderer`, `GeoItemRenderer` | — | `block_entity_submit` is scoped to the owning mod's blocks, not a shared registration registry; Bedrock baking alone cannot hook item drawing. | Fork hooks needed at block entity renderer registry construction and item model submission with item stack, display context and draw context, respectively. |
 | Entity renderer event parity | — | SDK has entity-renderer and model-layer registration plus living-layer registration; callbacks, direct Fabric-shaped methods and library-wide NeoForge mod-bus events use SDK rather than Java contexts. Layers lack renderer objects and exclude armor stands / dragons; several entity families ignore registered renderers. | Fork support for the missing families and renderer context; per-mod event-bus ownership. |
+
+### Worn armor: missing fork hook
+
+At pinned SDK `83fb8bb`, `render_worn_equipment` receives an `EntityRenderState` and mutable
+`EquipmentRender`. The latter contains only per-slot hidden bits and RGB tints: it can suppress
+the base, glint or trim, but cannot set a model or texture or submit geometry. `EntityRenderState`
+contains no worn item stacks; the hook has no stack, posed armor model, texture selector or draw
+context. Thus hiding vanilla here and adding an unrelated entity layer cannot implement
+item-specific `ArmorRenderer`, `IClientItemExtensions`, or a Bedrock `GeoArmorRenderer`.
+
+The fork needs an equipment submission hook at the `HumanoidArmorLayer` /
+`EquipmentLayerRenderer` per-slot draw (including the player path), with the actual item stack,
+slot, entity render state, posed parent/armor parts, draw context, and model and texture override
+or full custom submission plus a way to suppress that piece's vanilla draw. It must preserve
+the equipment render phase and expose the information needed for dye, trim and glint; a
+post-model entity layer alone cannot reproduce these semantics.
 | Ticks: `ServerTickEvents`, `ClientTickEvents`, `PlayerTickEvent`, `LevelTickEvent`, `ServerTickEvent`, `ClientTickEvent` | 11 | Server/client pre/post adapters; selected end ticks verified. Player/level semantics are not implied. | Library for covered phases; investigate player/level hooks and phase parity. |
 | Interaction: `PlayerInteractEvent`, `AttackEntityEvent`, `UseItemCallback`, `UseBlockCallback`, `AttackEntityCallback`, `EntityInteractEvent` | 10 | Attack verified; item/block use builds only; SDK `entity_interact` exists. | Library adapter and tests where hooks suffice; investigate exact result/side/phase gaps. |
 | `DataComponentType`, `DataComponents` | 10 | SDK `component_types` exists; do not infer complete Core API registration, persistence or synchronization from hook name. | Investigate SDK contract; library adapter where sufficient, fork only for missing capability. |
