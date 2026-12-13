@@ -10,7 +10,7 @@ struct Vertigoes;
 
 #[mod_api::horizon_mod]
 impl Hooks for Vertigoes {
-    fn register_configs(&self, _: &RegistrationContext, event: &mut mod_api::RegisterConfigsEvent<'_>) {
+    fn register_configs(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::RegisterConfigsEvent<'_>) {
         config::get().config.register(event);
     }
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
