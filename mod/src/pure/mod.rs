@@ -9,3 +9,4 @@ pub mod catalog;
 pub mod entity_menu;
 pub mod trinkets;
 pub mod server_ui;
+pub mod server_commands;

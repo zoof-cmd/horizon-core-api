@@ -60,17 +60,76 @@ pub fn team_color(name: &str) -> Option<Option<TeamColor>> {
 }
 pub struct Scoreboard;
 impl Scoreboard {
+    pub fn add_objective(host: &mut dyn ServerHost, name: &str, criteria: &str, display_name: &str) -> bool {
+        crate::pure::server_commands::objective_add(name, criteria, display_name)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    pub fn remove_objective(host: &mut dyn ServerHost, name: &str) -> bool {
+        crate::pure::server_commands::objective_remove(name)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    pub fn set_display_objective(host: &mut dyn ServerHost, slot: &str, objective: Option<&str>) -> bool {
+        crate::pure::server_commands::display_objective(slot, objective)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    pub fn get_or_create_player_score(holder: &str, objective: &str) -> Option<PlayerScore> {
+        crate::pure::server_commands::score_get(holder, objective)?;
+        Some(PlayerScore { holder: holder.to_owned(), objective: objective.to_owned() })
+    }
     pub fn add_player_team(host: &mut dyn ServerHost, name: &str) -> Result<PlayerTeam, TeamError> {
-        host.add_team(name).map(|team| PlayerTeam { team })
+        host.add_team(name).map(|team| PlayerTeam { team, name: name.to_owned() })
     }
     pub fn add_player_to_team(host: &mut dyn ServerHost, holder: ScoreHolder, team: &PlayerTeam) -> Result<bool, TeamError> {
         host.team_join(team.team.clone(), holder)
     }
 }
-pub struct PlayerTeam { team: mod_api::TeamRef }
+pub struct PlayerScore { holder: String, objective: String }
+impl PlayerScore {
+    pub fn set(&self, host: &mut dyn ServerHost, value: i32) -> bool {
+        crate::pure::server_commands::score_set(&self.holder, &self.objective, value)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    pub fn add(&self, host: &mut dyn ServerHost, value: u32) -> bool {
+        crate::pure::server_commands::score_add(&self.holder, &self.objective, value)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    /// Returns None when the command fails or feedback is not the expected English form.
+    pub fn get(&self, host: &mut dyn ServerHost) -> Option<i32> {
+        let line = crate::pure::server_commands::score_get(&self.holder, &self.objective)?;
+        let result = host.commands().run_command_with_output(&line);
+        if !result.success { return None; }
+        let prefix = format!("{} has ", self.holder);
+        result.feedback.iter().find_map(|line| line.strip_prefix(&prefix)?.split_whitespace().next()?.parse().ok())
+    }
+}
+pub struct PlayerTeam { team: mod_api::TeamRef, name: String }
 impl PlayerTeam {
     pub fn set_color(&self, host: &mut dyn ServerHost, color: Option<TeamColor>) -> bool {
         host.team_set_color(self.team.clone(), color)
+    }
+    fn option(&self, host: &mut dyn ServerHost, option: &str, value: &str) -> bool {
+        if host.team(&self.name).as_ref() != Some(&self.team) { return false; }
+        crate::pure::server_commands::team_option(&self.name, option, value)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    pub fn set_allow_friendly_fire(&self, host: &mut dyn ServerHost, value: bool) -> bool {
+        self.option(host, "friendlyFire", if value { "true" } else { "false" })
+    }
+    pub fn set_nametag_visibility(&self, host: &mut dyn ServerHost, value: &str) -> bool {
+        self.option(host, "nametagVisibility", value)
+    }
+    pub fn set_collision_rule(&self, host: &mut dyn ServerHost, value: &str) -> bool {
+        self.option(host, "collisionRule", value)
+    }
+    pub fn set_prefix(&self, host: &mut dyn ServerHost, value: &str) -> bool {
+        if host.team(&self.name).as_ref() != Some(&self.team) { return false; }
+        crate::pure::server_commands::team_text(&self.name, "prefix", value)
+            .is_some_and(|line| host.commands().run_command(&line))
+    }
+    pub fn set_suffix(&self, host: &mut dyn ServerHost, value: &str) -> bool {
+        if host.team(&self.name).as_ref() != Some(&self.team) { return false; }
+        crate::pure::server_commands::team_text(&self.name, "suffix", value)
+            .is_some_and(|line| host.commands().run_command(&line))
     }
 }
 

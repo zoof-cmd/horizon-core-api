@@ -1,0 +1,58 @@
+//! Strict literal-only command construction; never accepts entity selectors.
+fn token(value: &str) -> Option<&str> {
+    if !value.is_empty() && value.len() <= 128 && value.bytes().all(|b|
+        b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':')
+    ) { Some(value) } else { None }
+}
+
+pub fn json_literal(text: &str) -> String {
+    let mut out = String::from("{\"text\":\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push_str("\"}");
+    out
+}
+
+pub fn objective_add(name: &str, criteria: &str, display: &str) -> Option<String> {
+    Some(format!("scoreboard objectives add {} {} {}", token(name)?, token(criteria)?, json_literal(display)))
+}
+pub fn objective_remove(name: &str) -> Option<String> { Some(format!("scoreboard objectives remove {}", token(name)?)) }
+pub fn score_set(holder: &str, objective: &str, value: i32) -> Option<String> {
+    Some(format!("scoreboard players set {} {} {value}", token(holder)?, token(objective)?))
+}
+pub fn score_add(holder: &str, objective: &str, value: u32) -> Option<String> {
+    if value > i32::MAX as u32 { return None; }
+    Some(format!("scoreboard players add {} {} {value}", token(holder)?, token(objective)?))
+}
+pub fn score_get(holder: &str, objective: &str) -> Option<String> {
+    Some(format!("scoreboard players get {} {}", token(holder)?, token(objective)?))
+}
+pub fn display_objective(slot: &str, objective: Option<&str>) -> Option<String> {
+    if !matches!(slot, "sidebar" | "list" | "below_name") { return None; }
+    let mut out = format!("scoreboard objectives setdisplay {slot}");
+    if let Some(objective) = objective { out.push(' '); out.push_str(token(objective)?); }
+    Some(out)
+}
+pub fn team_option(team: &str, option: &str, value: &str) -> Option<String> {
+    let valid = match option {
+        "friendlyFire" => matches!(value, "true" | "false"),
+        "nametagVisibility" => matches!(value, "always" | "never" | "hideForOtherTeams" | "hideForOwnTeam"),
+        "collisionRule" => matches!(value, "always" | "never" | "pushOtherTeams" | "pushOwnTeam"),
+        _ => false,
+    };
+    valid.then_some(())?;
+    Some(format!("team modify {} {option} {value}", token(team)?))
+}
+pub fn team_text(team: &str, option: &str, value: &str) -> Option<String> {
+    if !matches!(option, "prefix" | "suffix") { return None; }
+    Some(format!("team modify {} {option} {}", token(team)?, json_literal(value)))
+}
