@@ -49,6 +49,12 @@ M — день-два, L — больше.
 | 21 | Конфиги: STARTUP до регистрации, world SERVER config до старта сервера, экран настроек из списка модов | `ModConfigSpec`, `IConfigScreenFactory`, Mod Menu | L |
 | 22 | `living_equipment_change` уже подключён; добавить хоста встроенного сервера и применимые body/saddle игроков со старым и новым стеком. Остальное: пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
 
+### ИИ животных: границы SDK 83fb8bb
+
+- `crates/horizon-mod-vocab/src/host/living.rs`, `LivingBackendMut::living_set_tamed` меняет только флаг, сохраняя владельца; для `TamableAnimal.tame(player)` нужна отдельная операция с назначением владельца и ванильными побочными эффектами. Там же нужны чтение и изменение `orderedToSit`, с сохранением и синхронизацией движком.
+- `crates/horizon-mod-vocab/src/hooks/baby_entity_spawn.rs`, `Hooks::baby_entity_spawn` позволяет отмену, но не предоставляет ещё не добавленного в мир детёныша. Для `Animal.getBreedOffspring` / `spawnChildFromBreeding` расширить границу фабрикой или изменяемым handle детёныша до добавления, сохранив семантику родителей и отмены; отдельно учесть пути откладывания яиц. `hooks/entity_breed.rs` — только уведомление, не фабрика.
+- `crates/horizon-mod-vocab/src/host/mobs.rs`, `MobsBackendMut::mob_add_goal` уже принимает `GoalSpec::Breed` и `GoalSpec::Tempt`; это не пробел SDK. Для переопределения `Animal.isFood` нужна отдельная точка решения в пути взаимодействия животного и проверках пищи, а не изменение существующего описателя цели.
+
 ## Не форк: работа библиотеки
 
 `DeferredRegister`/`RegistryObject`/`DeferredHolder` для поддержанных реестров, координатор регистрации
