@@ -22,6 +22,10 @@ name = "pure"
 path = "tests.rs"
 
 [[test]]
+name = "accessories"
+path = "accessories.rs"
+
+[[test]]
 name = "world"
 path = "world.rs"
 

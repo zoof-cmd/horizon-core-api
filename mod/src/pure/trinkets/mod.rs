@@ -125,7 +125,7 @@ impl Definitions {
         let parts: Vec<_> = path.split('/').collect();
         if parts.len() < 4 || parts[0] != "data" || !valid_component(parts[1]) || !path.ends_with(".json") { return Err("unknown resource path".into()); }
         let Value::Object(o) = json::parse(text).map_err(|e| e.to_string())? else { return Err("expected JSON object".into()); };
-        let rest = &parts[2..];
+        let rest = parts[2..].strip_prefix(&["trinkets"]).unwrap_or(&parts[2..]);
         match rest {
             ["slots", group, file] if valid_component(group) => {
                 let name = file.strip_suffix(".json").ok_or("expected .json")?;
@@ -205,6 +205,9 @@ impl Definitions {
     /// Resolve direct entity IDs. Unknown entity tags are deliberately not guessed;
     /// use `slots_for_with_tags` when the caller has resolved them.
     pub fn slots_for(&self, entity: &str) -> Vec<Slot> { self.slots_for_with_tags(entity, &[]) }
+    pub fn entity_tags(&self) -> impl Iterator<Item = &str> {
+        self.entities.keys().filter_map(|(_, id)| id.strip_prefix('#'))
+    }
     /// Include resolved entity-type tags, supplied without a leading `#`.
     pub fn slots_for_with_tags(&self, entity: &str, tags: &[&str]) -> Vec<Slot> {
         let mut result = Vec::new();

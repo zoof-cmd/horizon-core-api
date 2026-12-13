@@ -48,6 +48,7 @@ pub mod tooltips;
 pub mod component;
 pub mod item_models;
 pub mod curios;
+pub mod accessories;
 pub mod geckolib;
 pub mod bedrock;
 pub mod worldgen;
@@ -314,6 +315,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
+        accessories::death(host, event);
         use forge::event::entity::living::{DropsArgs, LivingDropsEvent};
         let mut args = DropsArgs { host, entity: event.entity, kind: event.kind, player: event.player, source: event.source, recently_hit: event.recently_hit, drops: event.drops, cancelled: false };
         NeoForge::EVENT_BUS.post::<LivingDropsEvent>(&mut args);
@@ -659,6 +661,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
+        accessories::reload(event);
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
     }
 
