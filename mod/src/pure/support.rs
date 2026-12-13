@@ -554,6 +554,41 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK local title writes and custom toast producer/render lifecycle.",
     },
     SupportEntry {
+        api: "enchantments::EnchantmentHelper / ItemStackEnchantmentsExt", support: Support::Partial,
+        behaviour: "Reads levels from the stack's stored component patch without other mods' get_enchantment_level modifiers or inherited item defaults. Stored-enchantments takes precedence if both patches exist. Writes require client-only SDK support checks and are validated by the game at write-back.",
+        unblocked_by: "SDK effective gameplay-enchantment reads and server-side enchantment support checks.",
+    },
+    SupportEntry {
+        api: "abilities::ItemAbilities / ToolActions", support: Support::Partial,
+        behaviour: "Item-scoped rules are called at shield and shears action sites; no general host-side can-perform query. Other action sites retain vanilla answers.",
+        unblocked_by: "SDK host query and engine action-site coverage.",
+    },
+    SupportEntry {
+        api: "forge::event::GrindstoneEvent", support: Support::Partial,
+        behaviour: "Place and take hooks are server-side; cancelling take does not undo the already-taken result.",
+        unblocked_by: "Client-side grindstone lifecycle hooks where required.",
+    },
+    SupportEntry {
+        api: "forge::event::entity::player::PlayerEvent::ItemSmeltedEvent", support: Support::Partial,
+        behaviour: "Server-side SDK result-slot notification can include zero-count callbacks on shift-click and hotbar swaps.",
+        unblocked_by: "SDK event semantics matching the intended consumer's slot-take cases.",
+    },
+    SupportEntry {
+        api: "items::ItemStackExt", support: Support::Partial,
+        behaviour: "Damageability, effective maximum and repairability use SDK resources. Damage reads the numeric override, not an inherited prototype; writes are validated at the game boundary.",
+        unblocked_by: "SDK effective damage read and immediate stack validation.",
+    },
+    SupportEntry {
+        api: "forge::event::GetEnchantmentLevelEvent", support: Support::Partial,
+        behaviour: "Changes affect gameplay reads on both sides, not saved enchantments, tooltips, the anvil or grindstone.",
+        unblocked_by: "A separate SDK boundary for modifying stored enchantments and non-gameplay reads.",
+    },
+    SupportEntry {
+        api: "forge::event::ItemFishedEvent", support: Support::Partial,
+        behaviour: "Server-side fishing rewards hook allows changing the drop list; invalid stack writes discard the entire event write-back, including cancellation and rod damage.",
+        unblocked_by: "SDK write-back semantics matching NeoForge's fixed-size list and cancellation.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

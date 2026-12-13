@@ -41,3 +41,5 @@ pub mod wood;
 pub mod pose;
 pub mod render_primitives;
 pub mod client_fx;
+pub mod abilities;
+pub mod enchantments;

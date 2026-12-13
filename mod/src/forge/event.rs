@@ -143,6 +143,40 @@ pub mod screen {
     }
 }
 
+/// Gameplay enchantment reads. Changes affect the current read, not the stored stack.
+pub struct GetEnchantmentLevelEvent;
+impl crate::forge::BusEvent for GetEnchantmentLevelEvent {
+    type Args<'a> = mod_api::GetEnchantmentLevelEvent<'a>;
+}
+
+/// Fishing loot before it is awarded. The SDK accepts list changes as well as
+/// stack changes, unlike NeoForge's fixed-size drop list.
+pub struct ItemFishedEvent;
+impl crate::forge::BusEvent for ItemFishedEvent {
+    type Args<'a> = mod_api::ItemFishedEvent<'a>;
+    fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+}
+
+pub struct AnvilUpdateEvent;
+impl crate::forge::BusEvent for AnvilUpdateEvent {
+    type Args<'a> = mod_api::AnvilUpdateEvent<'a>;
+    fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+}
+
+#[allow(non_snake_case)]
+pub mod GrindstoneEvent {
+    pub struct OnPlaceItem;
+    impl crate::forge::BusEvent for OnPlaceItem {
+        type Args<'a> = mod_api::GrindstonePlaceEvent<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
+    pub struct OnTakeItem;
+    impl crate::forge::BusEvent for OnTakeItem {
+        type Args<'a> = mod_api::GrindstoneTakeEvent<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
+}
+
 pub mod tick {
     //! `event.tick`.
 
@@ -389,6 +423,13 @@ pub mod entity {
             type Args<'a> = IncomingArgs<'a>;
             fn is_cancelled(e: &IncomingArgs<'_>) -> bool { e.cancelled }
         }
+        /// Death experience after vanilla eligibility checks, server-side.
+        pub struct LivingExperienceDropEvent;
+        impl crate::forge::BusEvent for LivingExperienceDropEvent {
+            type Args<'a> = mod_api::LivingExperienceDropEvent<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+
         /// After armor and magic, before absorption. Listeners may adjust new damage and cooldown.
         pub struct DamagePreArgs<'a> {
             pub entity: i32,
@@ -565,6 +606,11 @@ pub mod entity {
                 type Args<'a> = CloneArgs<'a>;
             }
 
+            pub struct ItemCraftedEvent;
+            impl BusEvent for ItemCraftedEvent { type Args<'a> = mod_api::ItemCraftedEvent<'a>; }
+            pub struct ItemSmeltedEvent;
+            impl BusEvent for ItemSmeltedEvent { type Args<'a> = mod_api::ItemSmeltedEvent<'a>; }
+
             /// `PlayerEvent.PlayerLoggedInEvent`.
             pub struct PlayerLoggedInEvent;
             impl BusEvent for PlayerLoggedInEvent {
@@ -680,6 +726,13 @@ pub mod block {
             type Args<'a> = super::FarmlandTrampleArgs<'a>;
             fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
         }
+        /// Runs after the block's own tool-modification part.
+        pub struct BlockToolModificationEvent;
+        impl crate::forge::BusEvent for BlockToolModificationEvent {
+            type Args<'a> = mod_api::BlockToolModificationEvent<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+
         pub struct BreakEvent;
         impl crate::forge::BusEvent for BreakEvent {
             type Args<'a> = super::BreakArgs<'a>;

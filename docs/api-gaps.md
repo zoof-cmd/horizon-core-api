@@ -39,6 +39,28 @@ a full result channel instead of server claim/cancel.
 `BlockEntity.loadAdditional/saveAdditional` have no independent disk callbacks. Horizon
 persists the tick compound. `getUpdatePacket` has no custom packet constructor; the
 engine sends `block_entity_update_tag` on chunk send and block updates.
+## Enchantments, items and rewards: SDK boundaries
+
+- `EnchantmentHelper.getItemEnchantmentLevel` now reads the stack's saved
+  component patch, without inherited defaults or gameplay modifiers. Entity
+  equipment level and effective gameplay reads need public host operations.
+  `ItemStack.enchant` writes a component patch after compatibility checks, but
+  `enchantment_supports` is client-only; a server-side check and immediate
+  authoritative validation need SDK support. The SDK
+  `get_enchantment_level` hook only edits a read already in progress; the
+  owner-aware `enchantment_level_for` asks a distinct hook on a caller-supplied
+  list and cannot substitute for the regular gameplay read.
+- `ItemStack.hasAnyOf` needs an enchantment-tag membership query over the
+  effective stack; the SDK's tag-based random enchanting operation is not such
+  a query. Hooks are needed where Java reads an enchantment's holder/tag and
+  the entity's equipment slots.
+- `ItemStack.canPerformAction` needs a general host query and engine action-site
+  coverage. The SDK's item-scoped part currently participates in shield
+  blocking and shearing/carving; tool transformations use a separate block hook.
+- `PlayerEvent.ItemPickupEvent` needs a player item-entity pickup hook at
+  `ItemEntity.playerTouch` after successful inventory insertion, carrying the
+  player, entity and inserted amount. `player_pickup_arrow`, hopper pickup and
+  menu-slot pickup are different events and cannot substitute for it.
 
 Survey date: 2026-12-13. This is an engineering shortlist, not a representative popularity study or a Java compatibility promise. Compare the exact, scenario-scoped statuses in [java-porting.md](java-porting.md); SDK hooks and Core API adapters are different layers.
 

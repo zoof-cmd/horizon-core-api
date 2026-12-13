@@ -164,3 +164,11 @@ path = "pose.rs"
 [[test]]
 name = "client_fx"
 path = "client_fx.rs"
+
+[[test]]
+name = "abilities"
+path = "abilities.rs"
+
+[[test]]
+name = "enchantments"
+path = "enchantments.rs"

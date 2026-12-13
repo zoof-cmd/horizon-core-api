@@ -137,6 +137,45 @@ an SDK button, `EditBox` aliases its text field, and `Widgets` reports outcomes
 rather than invoking a Java button callback. `AbstractSliderButton` is a
 library-managed slider: route input and react to value changes yourself; it is
 not integrated into SDK `Widgets` focus or narration.
+`forge::event::GetEnchantmentLevelEvent` observes gameplay enchantment reads on
+both sides. Edits affect the current read, not the stack's saved enchantments,
+anvil, grindstone or tooltip. `forge::event::ItemFishedEvent` runs server-side
+before rewards; cancellation still damages the rod. Unlike NeoForge, the SDK
+allows changing the drop list itself. Invalid stack writes discard the entire
+event write-back, including cancellation and rod damage.
+
+Enchantments are data-driven: define `data/<namespace>/enchantment/<name>.json`
+in a data pack, and enchantment tags in
+`data/<namespace>/tags/enchantment/<name>.json`. `enchantments::ResourceKey<Enchantment>`
+stores a stable identifier; it is not a resolved holder. Import
+`enchantments::ItemStackEnchantmentsExt` for `get_enchantments()` and `enchant`.
+`EnchantmentHelper::get_item_enchantment_level` and `get_enchantments` read the
+stack's component patch only, not inherited defaults or other mods' gameplay
+level modifiers. If both components are present, `stored_enchantments` wins.
+Malformed components return an error. `enchant` checks support and compatibility
+before merging a component patch, and requires a client host because the SDK's
+support check is client-only. The support check also applies to enchanted books;
+if the SDK reports the book unsupported, the operation refuses it. The game
+validates writes at its stack boundary.
+Other gameplay-level operations missing from the SDK are in `docs/api-gaps.md`.
+
+`items::ItemStackExt` provides damageability, effective maximum damage,
+damage override access and repair-material checks over SDK item resources.
+`get_damage_value` reads the stack override, not an inherited damage default;
+the game validates written damage when it accepts the stack.
+
+`abilities::register` attaches an item-scoped `can_perform_action` part;
+`ItemAbilities` and its `ToolActions` alias name the currently queried
+shield and shears actions. Horizon does not yet query these rules at every
+vanilla action site, nor expose a general host-side ability query.
+
+The event bus also exposes `BlockEvent::BlockToolModificationEvent` after the
+block's own part (including simulated queries), `LivingExperienceDropEvent`,
+`AnvilUpdateEvent`, `GrindstoneEvent::{OnPlaceItem,OnTakeItem}`, and
+`PlayerEvent::{ItemCraftedEvent,ItemSmeltedEvent}`. Grindstone take cancellation
+does not undo taking the result; it skips XP, sound and input consumption.
+Crafting is a server-side notification after a grid result is taken. Smelting
+follows the SDK's result-slot notification, including its zero-count cases.
 
 ## What exists (0.1.0)
 

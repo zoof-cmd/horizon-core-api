@@ -31,6 +31,8 @@ pub mod entity_types;
 pub mod items;
 pub mod villagers;
 pub mod wood;
+pub mod abilities;
+pub mod enchantments;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -430,6 +432,48 @@ impl Hooks for HorizonCoreApi {
 
     fn can_swim_in_fluid(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::CanSwimInFluidEvent<'_>) {
         if let Some(allowed) = fluids::swim(event.fluid) { event.can_swim = allowed; }
+    }
+
+    fn get_enchantment_level(&self, event: &mut mod_api::GetEnchantmentLevelEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<forge::event::GetEnchantmentLevelEvent>(event);
+    }
+
+    fn item_fished(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ItemFishedEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::ItemFishedEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn living_experience_drop(&self, _host: &mut dyn ServerHost, event: &mut mod_api::LivingExperienceDropEvent) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::entity::living::LivingExperienceDropEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn block_tool_modification(&self, _host: &dyn mod_api::Host, event: &mut mod_api::BlockToolModificationEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::block::BlockEvent::BlockToolModificationEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn item_crafted(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ItemCraftedEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<PlayerEvent::ItemCraftedEvent>(event);
+    }
+
+    fn item_smelted(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ItemSmeltedEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<PlayerEvent::ItemSmeltedEvent>(event);
+    }
+
+    fn anvil_update(&self, _host: mod_api::HostSide<'_>, event: &mut mod_api::AnvilUpdateEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::AnvilUpdateEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn grindstone_place(&self, _host: &mut dyn ServerHost, event: &mut mod_api::GrindstonePlaceEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::GrindstoneEvent::OnPlaceItem>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn grindstone_take(&self, _host: &mut dyn ServerHost, event: &mut mod_api::GrindstoneTakeEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::GrindstoneEvent::OnTakeItem>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
