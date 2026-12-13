@@ -40,6 +40,17 @@ impl Matrix3f {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Quaternionf { pub x: f32, pub y: f32, pub z: f32, pub w: f32 }
 impl Quaternionf {
+    /// Normalize a finite nonzero quaternion and convert it to SDK axis/degrees.
+    pub fn normalized_axis_angle(self) -> Option<(Self, [f32; 3], f32)> {
+        let q = [self.x as f64, self.y as f64, self.z as f64, self.w as f64];
+        let norm = q.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if !norm.is_finite() || norm == 0. { return None; }
+        let [x,y,z,w] = q.map(|v| v / norm);
+        let length = (x*x+y*y+z*z).sqrt();
+        let axis = if length == 0. { [1.,0.,0.] } else { [(x/length) as f32,(y/length) as f32,(z/length) as f32] };
+        let degrees = (2. * length.atan2(w)).to_degrees() as f32;
+        Some((Self { x:x as f32,y:y as f32,z:z as f32,w:w as f32 }, axis, degrees))
+    }
     pub fn matrix(self) -> Matrix4f {
         let Self{x,y,z,w}=self;
         Matrix4f([

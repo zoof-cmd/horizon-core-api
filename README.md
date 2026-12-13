@@ -65,8 +65,12 @@ library may have any licence; changes to the library itself stay open.
 
 `render_primitives::{PoseStack, Axis, Quaternionf, Matrix4f}` provide game-free
 post-multiplied transform math. Normal matrices are inverse-transpose and
-`None` for singular transforms. **This stack does not change the SDK draw pose**:
-use `BlockEntityDrawContext::{push,pop,translate,scale,rotate_about}` for draws.
+`None` for singular transforms. The pure stack does not change SDK draws.
+`DrawPoseStack::new(draw)` mirrors operations to the SDK; `last()` is relative
+to the unknown initial SDK pose. Use `draw()` for rendering only, never for
+external transform changes. Unclosed pushes are popped on drop; changes at the
+root remain on the SDK context. Quaternion rotations are normalized, and
+non-finite or zero quaternions are rejected without changing either stack.
 `LevelRenderer::render_line_box` submits twelve untextured world-space lines;
 `ItemRenderer::render_static` and `BlockRenderDispatcher::render_single_block`
 delegate to the SDK item and block helpers using its current pose. They do not

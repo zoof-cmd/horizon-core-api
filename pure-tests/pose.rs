@@ -1,6 +1,25 @@
 use horizon_core_api_pure::pose::{Axis, PoseStack};
+use horizon_core_api_pure::pose::Quaternionf;
 use horizon_core_api_pure::render_primitives::{BufferError, LightTexture, MultiBufferSource, OverlayTexture, RenderType, line_box};
 fn close(a:[f32;3],b:[f32;3]) { for i in 0..3 { assert!((a[i]-b[i]).abs()<1e-5, "{a:?} != {b:?}"); } }
+#[test]
+fn quaternion_axis_angle_matches_matrix() {
+    for q in [
+        Quaternionf { x:1.,y:2.,z:3.,w:4. },
+        Quaternionf { x:-1.,y:-2.,z:-3.,w:-4. },
+        Quaternionf { x:0.,y:0.,z:0.,w:-1. },
+        Quaternionf { x:1.0e-20,y:2.0e-20,z:0.,w:1. },
+    ] {
+        let (normalized, axis, degrees) = q.normalized_axis_angle().unwrap();
+        let (s,w) = (degrees.to_radians()/2.).sin_cos();
+        let rebuilt = Quaternionf { x:axis[0]*s,y:axis[1]*s,z:axis[2]*s,w };
+        for p in [[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]] {
+            close(normalized.matrix().transform_point(p), rebuilt.matrix().transform_point(p));
+        }
+    }
+    assert!(Quaternionf { x:0.,y:0.,z:0.,w:0. }.normalized_axis_angle().is_none());
+    assert!(Quaternionf { x:f32::NAN,y:0.,z:0.,w:1. }.normalized_axis_angle().is_none());
+}
 #[test]
 fn post_multiplication_and_stack_restore() {
     let mut p=PoseStack::new(); p.translate(3.,0.,0.); p.mul_pose(Axis::YP.rotation_degrees(90.));

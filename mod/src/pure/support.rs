@@ -35,7 +35,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "render_primitives::{PoseStack,LevelRenderer,ItemRenderer,BlockRenderDispatcher}", support: Support::Partial,
-        behaviour: "PoseStack is independent pure math and does not modify SDK draw poses. Line boxes submit world-space untextured lines, not Java buffers. Item/block use the SDK's current draw pose and its narrower model/context API. Java light packing differs from SDK draw-light packing.",
+        behaviour: "PoseStack is independent pure math; DrawPoseStack mirrors operations to SDK draws and exposes matrices relative to the unknown initial SDK pose. Line boxes submit world-space untextured lines, not Java buffers. Item/block use the SDK's current draw pose and its narrower model/context API. Java light packing differs from SDK draw-light packing.",
         unblocked_by: "SDK general matrix/vertex buffer bridge, complete Java render state and material support.",
     },
     SupportEntry {
