@@ -11,3 +11,21 @@ mod networking;
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
+
+/// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
+pub struct UseEntityCallback;
+impl UseEntityCallback {
+    pub const EVENT: &'static Event<crate::interaction::UseEntityCallbackFn> = &crate::interaction::USE_ENTITY;
+}
+pub struct AttackBlockCallback;
+impl AttackBlockCallback {
+    pub const EVENT: &'static Event<crate::interaction::AttackBlockCallbackFn> = &crate::interaction::ATTACK_BLOCK;
+}
+pub struct PlayerBlockBreakEvents;
+impl PlayerBlockBreakEvents {
+    pub const BEFORE: &'static Event<crate::interaction::BeforeBlockBreakCallback> = &crate::interaction::BEFORE_BLOCK_BREAK;
+    /// Stub: the SDK does not expose a confirmed successful player break phase.
+    pub const AFTER: &'static Event<crate::interaction::BlockBreakNotification> = &crate::interaction::AFTER_BLOCK_BREAK;
+    /// Stub: the SDK does not expose Fabric's cancelled-break phase.
+    pub const CANCELED: &'static Event<crate::interaction::BlockBreakNotification> = &crate::interaction::CANCELED_BLOCK_BREAK;
+}

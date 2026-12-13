@@ -66,6 +66,35 @@ impl Hooks for HorizonCoreApi {
         }
     }
 
+    fn entity_interact(&self, mut host: mod_api::HostSide, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+        for callback in interaction::USE_ENTITY.listeners() {
+            if let Some(result) = callback(&mut host, event) {
+                if result != mod_api::InteractionResult::Pass { return Some(result); }
+            }
+        }
+        use forge::event::entity::player::{EntityInteractArgs, PlayerInteractEvent};
+        let mut args = EntityInteractArgs { host: host.reborrow(), dimension: event.dimension, hand: event.hand, entity: event.entity, kind: event.kind, stack: event.stack, cancelled: false, cancellation_result: mod_api::InteractionResult::Pass };
+        NeoForge::EVENT_BUS.post::<PlayerInteractEvent::EntityInteract>(&mut args);
+        if args.cancelled { Some(args.cancellation_result) } else { None }
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut mod_api::LeftClickBlockEvent) -> mod_api::Flow {
+        let cancelled = interaction::ATTACK_BLOCK.any_listener(|callback| matches!(callback(&mut *host, event), mod_api::Flow::Cancel) || event.cancelled);
+        event.cancelled = cancelled;
+        use forge::event::entity::player::{LeftClickBlockArgs, PlayerInteractEvent};
+        NeoForge::EVENT_BUS.post::<PlayerInteractEvent::LeftClickBlock>(&mut LeftClickBlockArgs { host, event });
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow {
+        let cancelled = interaction::BEFORE_BLOCK_BREAK.any_listener(|callback| !callback(&mut *host, event) || event.cancelled);
+        use forge::event::block::{BlockEvent, BreakArgs};
+        let mut args = BreakArgs { host, pos: event.pos, state: &event.state, exp_to_drop: event.exp_to_drop, cancelled };
+        NeoForge::EVENT_BUS.post::<BlockEvent::BreakEvent>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
     }

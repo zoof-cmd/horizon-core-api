@@ -108,6 +108,35 @@ pub mod entity {
             fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
         }
 
+        /// Server-side block attack. The SDK does not expose the client prediction phase.
+        pub struct LeftClickBlockArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mut mod_api::LeftClickBlockEvent,
+        }
+        pub struct EntityInteractArgs<'a> {
+            pub host: mod_api::HostSide<'a>,
+            pub dimension: &'a str,
+            pub hand: mod_api::Hand,
+            pub entity: i32,
+            pub kind: &'a str,
+            pub stack: Option<&'a mod_api::ItemStack>,
+            pub cancelled: bool,
+            pub cancellation_result: mod_api::InteractionResult,
+        }
+        #[allow(non_snake_case)]
+        pub mod PlayerInteractEvent {
+            pub struct LeftClickBlock;
+            impl crate::forge::BusEvent for LeftClickBlock {
+                type Args<'a> = super::LeftClickBlockArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.event.cancelled }
+            }
+            pub struct EntityInteract;
+            impl crate::forge::BusEvent for EntityInteract {
+                type Args<'a> = super::EntityInteractArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        }
+
         /// What a login or logout listener gets.
         pub struct PlayerArgs<'a> {
             /// The server.
@@ -164,5 +193,24 @@ pub mod level {
     pub mod LevelEvent {
         pub struct Save;
         impl crate::forge::BusEvent for Save { type Args<'a> = super::SaveArgs<'a>; }
+    }
+}
+
+/// Block destruction, on the server immediately before destruction.
+pub mod block {
+    pub struct BreakArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub pos: [i32; 3],
+        pub state: &'a mod_api::BlockState,
+        pub exp_to_drop: &'a mut Option<u32>,
+        pub cancelled: bool,
+    }
+    #[allow(non_snake_case)]
+    pub mod BlockEvent {
+        pub struct BreakEvent;
+        impl crate::forge::BusEvent for BreakEvent {
+            type Args<'a> = super::BreakArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
     }
 }

@@ -175,3 +175,16 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `client` | game-verified: diamond tooltip and registered GUI-layer drawing via `tools/client-test.sh`; render-post remains builds only, with no game scenario. |
 | `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |
+
+### Interaction phase limitations
+
+`fabric::UseEntityCallback::EVENT` and `forge::PlayerInteractEvent::EntityInteract` use
+`entity_interact`. On this SDK's entity path `Fail` falls through instead of reliably
+stopping vanilla interaction; do not use it as an access-control boundary. `Pass` lets
+other Fabric listeners run. `AttackBlockCallback` and `LeftClickBlock` only observe the
+server's dig start, after reach/protection checks, not Fabric's client phase. `BEFORE`
+and NeoForge `BlockEvent::BreakEvent` use the server's pre-destruction `break_block`
+phase. `PlayerBlockBreakEvents::AFTER` and `CANCELED` are **stubs**: registration is
+accepted but no notification fires. A pre-destruction hook cannot prove success or see
+all earlier cancellations. See `SUPPORT` for the precise gaps; none of these new
+adapters has yet been game-verified.
