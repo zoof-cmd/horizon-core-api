@@ -50,6 +50,10 @@ pub struct ParticleFactoryRegistry;
 impl ParticleFactoryRegistry {
     pub const EVENT: &'static Event<crate::particles::RegisterCallback> = &crate::particles::REGISTER;
 }
+pub struct ColorProviderRegistry;
+impl ColorProviderRegistry {
+    pub const BLOCK: &'static Event<crate::colors::RegisterBlockCallback> = &crate::colors::REGISTER_BLOCK;
+}
 
 /// Register using the consuming mod's own registrar, not the library's registrar.
 pub struct KeyBindingHelper;

@@ -20,6 +20,7 @@ pub mod screen_input;
 pub mod menu_screens;
 pub mod world_render;
 pub mod particles;
+pub mod colors;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -57,6 +58,11 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn register_block_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterBlockTintSourcesEvent<'_>) {
+        for callback in colors::REGISTER_BLOCK.listeners() { callback(context, event); }
+        post::<colors::RegisterBlockTintSources>(colors::BlockArgs { context, sources: event.sources });
+    }
+
     fn register_particle_providers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterParticleProvidersEvent<'_>) {
         for callback in particles::REGISTER.listeners() { callback(context, event); }
         post::<particles::RegisterParticleProviders>(particles::RegisterArgs { context, providers: event.providers });

@@ -2,6 +2,10 @@
 pub use crate::key_mapping::KeyMapping;
 pub use crate::world_render::RenderLevelStageEventBus as RenderLevelStageEvent;
 pub use crate::particles::RegisterParticleProviders as RegisterParticleProvidersEvent;
+#[allow(non_snake_case)]
+pub mod RegisterColorHandlersEvent {
+    pub use crate::colors::RegisterBlockTintSources as BlockTintSources;
+}
 
 /// NeoForge-shaped key registration context. Construct inside the consumer's `Hooks::register`.
 pub struct RegisterKeyMappingsEvent<'a> {

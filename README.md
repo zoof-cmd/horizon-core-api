@@ -57,6 +57,10 @@ Particle provider registration is exposed as `fabric::ParticleFactoryRegistry::E
 and `forge::client::RegisterParticleProvidersEvent` on the event bus. These register
 SDK tick providers with declarative spawn/sprite data, not Java particle factories;
 callbacks receive the Core API's registration context, not the consumer's context.
+`fabric::ColorProviderRegistry::BLOCK` and NeoForge
+`RegisterColorHandlersEvent::BlockTintSources` register SDK block tint layers.
+They are not Java block-color callbacks: world tint sources run on mesher threads,
+without a Host, and the registration context belongs to Core API.
 
 ## What exists (0.1.0)
 

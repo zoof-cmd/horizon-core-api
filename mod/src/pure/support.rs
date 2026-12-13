@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ColorProviderRegistry::BLOCK / forge::RegisterColorHandlersEvent::BlockTintSources", support: Support::Partial,
+        behaviour: "Registers per-block SDK tint layers, not Java's block color callback API. SDK queries a world source on mesher threads with no Host; Core API's registration context is supplied.",
+        unblocked_by: "A Java-compatible color provider context and per-consumer registration context.",
+    },
+    SupportEntry {
         api: "fabric::ParticleFactoryRegistry / forge::RegisterParticleProvidersEvent", support: Support::Partial,
         behaviour: "Registers SDK tick providers on the Core API registration context, not Java particle factories. Particles use declarative sprite/spawn data, and providers have no world host.",
         unblocked_by: "SDK support for Java-style particle construction and per-consumer registration context.",
