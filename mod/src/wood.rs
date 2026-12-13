@@ -1,5 +1,11 @@
 //! SDK content declarations for standing/wall and hanging sign pairs.
-pub use crate::pure::wood::SignPlan;
+pub use crate::pure::wood::{SignPlan, WoodBlockKind};
+
+/// Copy a vanilla wooden block's behavior. This does not register a
+/// `BlockSetType`; register the declaration in the consumer's `blocks` hook.
+pub fn wood_block(id: &str, kind: WoodBlockKind) -> mod_api::Block {
+    mod_api::Block::new(id, kind.template())
+}
 
 /// Construct SDK declarations for a sign pair. Submit them from the consumer's
 /// own `blocks` hook; the SDK validates ownership and cross-references.

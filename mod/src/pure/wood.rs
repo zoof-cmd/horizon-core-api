@@ -1,4 +1,24 @@
 //! The four vanilla sign templates used by SDK content declarations.
+/// Vanilla wooden behavior to copy; this is not a registered block set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WoodBlockKind {
+    Door,
+    Trapdoor,
+    Button,
+    PressurePlate,
+}
+
+impl WoodBlockKind {
+    pub fn template(self) -> &'static str {
+        match self {
+            Self::Door => "minecraft:oak_door",
+            Self::Trapdoor => "minecraft:oak_trapdoor",
+            Self::Button => "minecraft:oak_button",
+            Self::PressurePlate => "minecraft:oak_pressure_plate",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignPlan {
     pub standing_id: String,

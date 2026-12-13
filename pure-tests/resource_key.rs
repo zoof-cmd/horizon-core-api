@@ -1,4 +1,26 @@
-use horizon_core_api_pure::resource_key::{PaintingVariant, ResourceKey, TrimPattern};
+use horizon_core_api_pure::resource_key::{
+    BannerPattern, CatVariant, JukeboxSong, PaintingVariant, ResourceKey, TrimMaterial,
+    TrimPattern, WolfVariant,
+};
+
+#[test]
+fn each_data_registry_has_its_conventional_path() {
+    macro_rules! check {
+        ($kind:ty, $folder:literal) => {
+            assert_eq!(
+                ResourceKey::<$kind>::new("example:group/name").unwrap().data_path(),
+                concat!("data/example/", $folder, "/group/name.json")
+            );
+        };
+    }
+    check!(PaintingVariant, "painting_variant");
+    check!(JukeboxSong, "jukebox_song");
+    check!(BannerPattern, "banner_pattern");
+    check!(TrimMaterial, "trim_material");
+    check!(TrimPattern, "trim_pattern");
+    check!(WolfVariant, "wolf_variant");
+    check!(CatVariant, "cat_variant");
+}
 
 #[test]
 fn typed_keys_preserve_namespace_and_nested_path() {

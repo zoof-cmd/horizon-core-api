@@ -1,4 +1,16 @@
-use horizon_core_api_pure::wood::SignPlan;
+use horizon_core_api_pure::wood::{SignPlan, WoodBlockKind};
+
+#[test]
+fn block_kinds_select_matching_wooden_templates() {
+    for (kind, expected) in [
+        (WoodBlockKind::Door, "minecraft:oak_door"),
+        (WoodBlockKind::Trapdoor, "minecraft:oak_trapdoor"),
+        (WoodBlockKind::Button, "minecraft:oak_button"),
+        (WoodBlockKind::PressurePlate, "minecraft:oak_pressure_plate"),
+    ] {
+        assert_eq!(kind.template(), expected);
+    }
+}
 
 #[test]
 fn selects_paired_templates_and_retains_ids() {

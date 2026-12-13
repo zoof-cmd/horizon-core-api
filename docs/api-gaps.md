@@ -85,13 +85,22 @@ declarations from vanilla templates; an equivalent content file is
 `data/<namespace>/horizon/block/<name>.json` with `template`, `wood_type`
 and `wall_block` (the wall block has `item: false`). Backgrounds live at
 `assets/<namespace>/textures/gui/signs/<wood>.png` and
-`assets/<namespace>/textures/gui/hanging_signs/<wood>.png`. Doors, trapdoors,
-buttons and pressure plates can copy vanilla block templates, retaining the
-template's behavior and sounds, but the pinned SDK has not been shown to
-register arbitrary Java `WoodType`/`BlockSetType` sound or behavior sets.
-Independent registries and attachment to those blocks need SDK support.
-`Boat.Type`/`TerraformBoatType` require an engine boat-type registration,
-entity behavior and rendering boundary; sign `wood_type` is not one.
+`assets/<namespace>/textures/gui/hanging_signs/<wood>.png`. `wood::wood_block`
+builds SDK declarations with oak door, trapdoor, button and pressure plate
+templates. It is a convenience for `Block::new`, not a Java block-set
+registration; it does not override block-set interaction sounds or implement
+different button timings or pressure-plate sensitivities. The SDK documents
+separate `open_sound`/`close_sound` overrides for fence gates, not a general
+block-set registry.
+
+**Fork hooks needed:** a `BlockSetType` registry and per-block assignment at
+block construction and interaction (door/trapdoor opening, button and plate
+activation and their sounds); a `WoodType` registry used by sign and gate
+construction and rendering. Fabric `WoodTypeBuilder`/`BlockSetTypeBuilder` and
+Java `WoodType.register` cannot have their registration semantics emulated by
+declaring blocks. `Boat.Type`/`TerraformBoatType` need boat-type registration
+at entity/item creation, persistence, network identity and client rendering;
+sign `wood_type` is not that registry.
 
 Profession registration is owner-sensitive: SDK
 `register_villager_professions` records the active mod, so the consumer must
@@ -123,6 +132,16 @@ registration. The conventional data locations are
 explicitly supports trim materials and patterns; support for loading and using
 every other listed registry has not yet been verified. Assets and any client
 registry synchronization are separate requirements.
+
+For trims the SDK specifically documents server datapack replacement and
+registry IDs on join; clients additionally need the palette and equipment
+layer textures, and item icons need atlas and item-definition entries.
+For jukebox songs, the inspected playback path consumes a song definition
+and the remote client resolves server registry IDs, but that alone does not
+establish mod-namespace data loading. Wolf and cat custom variant loading,
+spawn selection, persistence and client synchronization remain unverified;
+fork loader/registry and selection hooks are needed wherever those boundaries
+do not admit mod entries. No key here supplies those hooks.
 
 The pinned engine's painting loader reads only
 `data/minecraft/painting_variant` and the vanilla placeable tag, and its

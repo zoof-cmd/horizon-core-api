@@ -34,6 +34,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK wood and block-set registries with independent sounds and boat types.",
     },
     SupportEntry {
+        api: "wood::wood_block / WoodType / BlockSetType / Boat.Type", support: Support::Partial,
+        behaviour: "wood_block constructs SDK declarations using oak door, trapdoor, button or pressure-plate templates; it does not register a wood or block set, alter their type-specific sounds, or create boats. Not game-verified.",
+        unblocked_by: "Engine-owned wood and block-set registries and block attachment semantics; boat type registration, entity behavior and client rendering.",
+    },
+    SupportEntry {
         api: "villagers::VillagerProfession / fabric::PointOfInterestHelper / forge::PoiTypes", support: Support::Partial,
         behaviour: "Profession registration uses the consumer's own SDK load-scoped registrar, with workstation selectors and work sound. PointOfInterestHelper constructs a workstation within a profession, not an independently registered POI. PoiTypes is an identity alias; vanilla POIs can be extended through the SDK separately.",
         unblocked_by: "SDK standalone POI registration with Java ticket/range semantics and cross-mod registration phases.",

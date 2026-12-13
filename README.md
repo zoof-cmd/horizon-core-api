@@ -43,6 +43,12 @@ two SDK `Block` declarations for the consumer's own `blocks` hook. It links
 wall placement and selects the sign editor's `wood_type` texture; the caller
 still supplies models, textures, tags and loot. It does not register a Java
 `WoodType` or `BlockSetType`. This adapter has not been game-verified.
+`wood::wood_block(id, WoodBlockKind::Door)` similarly constructs a declaration
+from the vanilla oak door template; `Trapdoor`, `Button` and `PressurePlate`
+select their corresponding oak templates. The SDK validates declarations at
+registration. These helpers do not create per-wood behavior or sound sets;
+models, tags, recipes and loot remain the caller's responsibility. Boats and
+independent `WoodType` / `BlockSetType` registration require engine support.
 
 `villagers::VillagerProfession::register` takes the SDK's borrowed
 `VillagerProfessions` registrar in the **consumer's own**
@@ -61,6 +67,18 @@ A key does not register, load or resolve the entry; loader support and
 client resources must be checked separately. Parsing rejects empty and dot
 path segments conservatively. The key logic is covered by pure tests, not
 game verification.
+
+| Marker | Conventional path under `data/<namespace>/` | Pinned Horizon support |
+| --- | --- | --- |
+| `PaintingVariant` | `painting_variant/<path>.json` | Inspected loader reads `minecraft` only. |
+| `JukeboxSong` | `jukebox_song/<path>.json` | Custom-namespace loading not established. |
+| `BannerPattern` | `banner_pattern/<path>.json` | Inspected loader reads `minecraft` only. |
+| `TrimMaterial`, `TrimPattern` | `trim_material/<path>.json`, `trim_pattern/<path>.json` | SDK documents mod namespaces and server registry IDs; client assets required. |
+| `WolfVariant`, `CatVariant` | `wolf_variant/<path>.json`, `cat_variant/<path>.json` | Custom-namespace loading and selection not established. |
+
+These are Java-style paths, not a promise that the engine loads them.
+For armor trim rendering the SDK documents material palettes and equipment
+layer textures; item icons also need atlas and item-definition entries.
 
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
