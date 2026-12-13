@@ -6,6 +6,7 @@
 //! `pure::bedrock::bake`; animation values use the same axes as the bones they move.
 pub use crate::pure::bedrock::{animation, bake, geo, molang};
 use animation::Animation;
+use crate::pure::geckolib::{BonePose, Pose};
 use mod_api::{ModelPart, ModelPolygon, ModelVertex, PartPose};
 use molang::MolangContext;
 
@@ -43,18 +44,21 @@ fn find<'a>(part: &'a mut ModelPart, name: &str) -> Option<&'a mut ModelPart> {
 pub fn apply_animation(root: &mut ModelPart, animation: &Animation, t: f32, ctx: &mut dyn MolangContext) {
     for (name, bone) in &animation.bones {
         let Some(part) = find(root, name) else { continue };
-        if let Some(c) = &bone.rotation {
-            part.offset_rotation(c.sample_with(t, ctx).map(f32::to_radians));
-        }
-        if let Some(c) = &bone.position {
-            let [x, y, z] = c.sample_with(t, ctx);
-            part.offset_pos([x, -y, z]);
-        }
-        if let Some(c) = &bone.scale {
-            let [x, y, z] = c.sample_with(t, ctx);
-            part.x_scale *= x;
-            part.y_scale *= y;
-            part.z_scale *= z;
-        }
+        apply_bone(part, BonePose::sample(bone, t, ctx));
     }
+}
+
+/// Apply a controller's sampled (possibly blended) animation.
+pub fn apply_pose(root: &mut ModelPart, pose: &Pose) {
+    for (name, bone) in pose {
+        if let Some(part) = find(root, name) { apply_bone(part, *bone); }
+    }
+}
+fn apply_bone(part: &mut ModelPart, pose: BonePose) {
+    part.offset_rotation(pose.rotation.map(f32::to_radians));
+    let [x, y, z] = pose.position;
+    part.offset_pos([x, -y, z]);
+    part.x_scale *= pose.scale[0];
+    part.y_scale *= pose.scale[1];
+    part.z_scale *= pose.scale[2];
 }

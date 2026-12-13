@@ -64,6 +64,39 @@ impl EntitySleepEvents {
     pub const STOP_SLEEPING: &'static Event<crate::entity_events::StopSleeping> = &crate::entity_events::STOP_SLEEPING;
 }
 
+/// Fabric-shaped registration callbacks; register listeners before the SDK client phase.
+pub struct EntityRendererRegistry;
+impl EntityRendererRegistry {
+    pub const EVENT: &'static Event<crate::client::EntityRenderersCallback> = &crate::client::ENTITY_RENDERERS;
+
+    /// Queue a renderer factory for the client registration phase.
+    /// Horizon does not expose Java's renderer-provider context.
+    pub fn register(
+        entity_type: impl Into<String>,
+        factory: impl Fn() -> std::sync::Arc<dyn mod_api::EntityRenderer> + Send + Sync + 'static,
+    ) {
+        let entity_type = entity_type.into();
+        Self::EVENT.register(move |_, event| event.renderers.register(entity_type.clone(), factory()));
+    }
+}
+pub struct EntityModelLayerRegistry;
+impl EntityModelLayerRegistry {
+    pub const EVENT: &'static Event<crate::client::LayerDefinitionsCallback> = &crate::client::LAYER_DEFINITIONS;
+
+    /// Queue a model-layer provider for the client registration phase.
+    pub fn register_model_layer(
+        layer: impl Into<String>,
+        provider: impl Fn() -> mod_api::LayerDefinition + Send + Sync + 'static,
+    ) {
+        let layer = layer.into();
+        Self::EVENT.register(move |_, event| event.layers.push((layer.clone(), provider())));
+    }
+}
+pub struct LivingEntityFeatureRendererRegistrationCallback;
+impl LivingEntityFeatureRendererRegistrationCallback {
+    pub const EVENT: &'static Event<crate::client::EntityLayersCallback> = &crate::client::ENTITY_LAYERS;
+}
+
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;
 impl UseEntityCallback {

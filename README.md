@@ -139,6 +139,21 @@ Status (2026-12-13): game-verified with `tools/damage-test.sh` (damage pre/post,
 
 Register `interaction::RIGHT_CLICK_ITEM`, `RIGHT_CLICK_BLOCK` or `ATTACK_ENTITY` from the consumer's registration hook. The first listener to return `mod_api::Flow::Cancel` (or set `event.cancelled`) stops this callback list. Item and block use run on client and server; restrict authoritative side effects to the server. For block use, set `*event.cancellation_result = mod_api::InteractionResult::Fail` before cancelling to prevent fall-through. Attack is server-only. The example consumer protects armor stands.
 
+Client renderer registration callbacks are available as `fabric::EntityRendererRegistry::EVENT`,
+`fabric::EntityModelLayerRegistry::EVENT`, and
+`fabric::LivingEntityFeatureRendererRegistrationCallback::EVENT`. Register listeners during mod
+registration; their arguments are the Horizon registration context and SDK event. Entity layers
+are re-registered on every resource reload, after renderers resolve; they run after the vanilla
+layers and receive posed parts only when available, not a Java renderer object. Only SDK-supported
+living targets accept layers, and registered entity renderers only replace supported entity families.
+Model layer IDs must be mod-namespaced and unique. The direct methods
+`EntityRendererRegistry::register(id, factory)` and
+`EntityModelLayerRegistry::register_model_layer(id, provider)` queue providers for the startup
+hook; renderer factories take no Java context. NeoForge-shaped
+`forge::event::client::EntityRenderersEvent::{RegisterRenderers, RegisterLayerDefinitions, AddLayers}`
+are posted on `forge::ModBus::EVENT_BUS` after the Fabric callbacks. The bus is library-wide,
+not one bus per mod; see `SUPPORT` for further limitations.
+
 Status (2026-12-13): game-verified with `tools/attack-test.sh` (cancellation, ordinary damage, and receiving-cancelled override).
 
 For a quick build check without downloading or linking the game, use `RUSTC=<SDK's exact rustc> tools/check-sdk.sh <installed SDK directory>`.
@@ -179,6 +194,30 @@ Status (2026-12-13): **game-verified** with `tools/model-test.sh`: the consumer 
 own file; the screenshots show the expected orientation, a 45° cube, and Molang and keyframed motion between frames.
 The conversion rules come from Blockbench's Bedrock import and Java export and are documented in
 `mod/src/pure/bedrock/bake.rs`. Vanilla sprites are named without a namespace (`entity/pig/pig_temperate`).
+
+### GeckoLib controllers
+
+Implement `geckolib::GeoEntity` and give each type an `AnimatableInstanceCache`. In `register_controllers`:
+
+```rust
+use horizon_core_api::geckolib::{AnimationController, DefaultAnimations as D};
+manager.add(AnimationController::new("body", 4, |state| {
+    state.set_and_continue(if state.is_moving() { D::WALK } else { D::IDLE })
+}).triggerable_anim("hit", D::ATTACK_SWING));
+```
+
+`GeoEntityRenderer::new` bakes once. Call `submit` from the SDK renderer as in `examples/consumer/src/pig.rs`.
+Controllers add their poses in registration order. A new selection blends to its first pose over the specified
+ticks before playback. Sound, particle and custom instruction handlers receive `(entity_id, &KeyframeEvent)`
+on render updates; enqueue effects rather than re-entering the locked manager. The SDK `play`/`apply` path
+for native clips does not use these Bedrock features.
+
+Call `entity.trigger_anim(id, "body", "hit")` locally, or register `TriggerChannel::register_entity` on both
+sides with a mod-specific payload ID and the same client-side cache used for rendering. Retain the channel
+and call `channel.send(host, player, id, "body", "hit")` per recipient. Playback starts on the next render.
+Cache entries expire after 30 seconds of inactivity on subsequent accesses or on age rollback over one tick.
+Use `remove(id)` on despawn and `clear()` on world changes when available; IDs alone cannot detect every reuse.
+The renderer is limited to SDK-supported entity types (native-owned types: Horizon #21564).
 
 ### Menus bound to an entity
 
@@ -290,7 +329,7 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `resources` | game-verified: server listener via `reload-test.sh`; other resource operations are builds only: not exercised. |
 | `transfer` | game-verified: item simulation and exact chest transfer via `transfer-test.sh`; fluids and other storage providers are builds only: no game scenario yet. |
 | `bedrock` | game-verified: model/animation consumer via `model-test.sh`; unsupported and unexercised format features are not covered. |
-| `geckolib` | game-verified: `tools/geckolib-test.sh` checks a per-entity controller switching from spin to nod; transitions and other models are not covered. |
+| `geckolib` | Pure tests cover controllers, events, trigger routing and pig poses. The migrated `tools/geckolib-test.sh` fixture and network triggering need in-game verification. |
 | `client` | game-verified: diamond tooltip and registered GUI-layer drawing via `tools/client-test.sh`; render-post remains builds only, with no game scenario. |
 | `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |

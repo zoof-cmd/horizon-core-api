@@ -35,3 +35,29 @@ impl Event<RegisterGuiLayersEventCallback> {
         self.register_arc(Arc::new(listener));
     }
 }
+
+/// Client registration callbacks. Register during mod registration, before the corresponding
+/// SDK phase; entity layers are requested again on every resource reload.
+pub type EntityRenderersCallback = dyn Fn(&RegistrationContext, &mut RegisterEntityRenderersEvent<'_>) + Send + Sync;
+pub static ENTITY_RENDERERS: Event<EntityRenderersCallback> = Event::new();
+impl Event<EntityRenderersCallback> {
+    pub fn register(&self, listener: impl Fn(&RegistrationContext, &mut RegisterEntityRenderersEvent<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(listener));
+    }
+}
+
+pub type LayerDefinitionsCallback = dyn Fn(&RegistrationContext, &mut RegisterLayerDefinitionsEvent<'_>) + Send + Sync;
+pub static LAYER_DEFINITIONS: Event<LayerDefinitionsCallback> = Event::new();
+impl Event<LayerDefinitionsCallback> {
+    pub fn register(&self, listener: impl Fn(&RegistrationContext, &mut RegisterLayerDefinitionsEvent<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(listener));
+    }
+}
+
+pub type EntityLayersCallback = dyn Fn(&RegistrationContext, &mut RegisterEntityLayersEvent<'_>) + Send + Sync;
+pub static ENTITY_LAYERS: Event<EntityLayersCallback> = Event::new();
+impl Event<EntityLayersCallback> {
+    pub fn register(&self, listener: impl Fn(&RegistrationContext, &mut RegisterEntityLayersEvent<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(listener));
+    }
+}

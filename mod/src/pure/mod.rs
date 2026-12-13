@@ -11,3 +11,4 @@ pub mod auto_config;
 pub mod entity_menu;
 pub mod trinkets;
 pub mod command;
+pub mod geckolib;
