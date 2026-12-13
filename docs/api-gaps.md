@@ -648,3 +648,13 @@ registered through Core API; each consumer must use a unique id, and a collision
 with a separate mod is only detectable by the SDK. The SDK's global value
 callback does not report whether this library's registration was accepted:
 an evaluator can still run for a colliding id registered by another mod.
+# Model loading: fork hooks needed
+
+Fabric `ModelLoadingPlugin` runs when the client model manager loads/reloads:
+`add_models` adds model identifiers to its load set, while `modify_model_on_load`
+can alter a model as it loads. The pinned SDK's
+`crates/horizon-mod-vocab/src/hooks/register_model_loaders.rs` registers only
+named loaders, and `hooks/bake_model_loader.rs` runs only for a model whose
+JSON selects one of them; neither extends the model load set or intercepts
+arbitrary models. Add reload-phase discovery/enqueue and model-load mutation
+hooks to expose those APIs without pretending a loader is equivalent.

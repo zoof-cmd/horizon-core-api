@@ -66,6 +66,21 @@ impl EntitySleepEvents {
     pub const STOP_SLEEPING: &'static Event<crate::entity_events::StopSleeping> = &crate::entity_events::STOP_SLEEPING;
 }
 
+/// The SDK has no Java renderer-provider context; this marker carries no services.
+pub struct BlockEntityRendererFactoryContext;
+pub struct BlockEntityRendererFactories;
+impl BlockEntityRendererFactories {
+    /// Call during the consumer's own `Hooks::register`; the factory is lazy.
+    pub fn register<R: crate::block_render::BlockEntityRenderer>(
+        registrar: &mut dyn mod_api::Registrar,
+        kind: &mod_api::BlockEntityTypeKey,
+        factory: impl Fn(&BlockEntityRendererFactoryContext) -> R + Send + Sync + 'static,
+    ) -> Result<(), mod_api::BlockEntityPartError> {
+        crate::block_render::BlockEntityRenderers::new(registrar)
+            .register(kind, move || factory(&BlockEntityRendererFactoryContext))
+    }
+}
+
 /// Fabric-shaped registration callbacks; register listeners before the SDK client phase.
 pub struct EntityRendererRegistry;
 impl EntityRendererRegistry {
