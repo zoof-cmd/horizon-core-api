@@ -456,16 +456,19 @@ pub mod entity {
         pub struct LivingKnockBackEvent;
         pub struct KnockBackArgs<'a> {
             pub level: &'a mut dyn mod_api::LevelRandomHost,
-            pub event: &'a mut mod_api::LivingKnockbackEvent<'a>,
+            pub event: &'a mod_api::LivingKnockbackEvent<'a>,
+            pub strength: f64,
+            pub ratio_x: f64,
+            pub ratio_z: f64,
             pub cancelled: bool,
         }
         impl KnockBackArgs<'_> {
-            pub fn get_strength(&self) -> f64 { self.event.strength }
-            pub fn set_strength(&mut self, value: f64) { self.event.strength = value; }
-            pub fn get_ratio_x(&self) -> f64 { self.event.x }
-            pub fn get_ratio_z(&self) -> f64 { self.event.z }
-            pub fn set_ratio_x(&mut self, value: f64) { self.event.x = value; }
-            pub fn set_ratio_z(&mut self, value: f64) { self.event.z = value; }
+            pub fn get_strength(&self) -> f64 { self.strength }
+            pub fn set_strength(&mut self, value: f64) { self.strength = value; }
+            pub fn get_ratio_x(&self) -> f64 { self.ratio_x }
+            pub fn get_ratio_z(&self) -> f64 { self.ratio_z }
+            pub fn set_ratio_x(&mut self, value: f64) { self.ratio_x = value; }
+            pub fn set_ratio_z(&mut self, value: f64) { self.ratio_z = value; }
             pub fn set_cancelled(&mut self, cancelled: bool) { self.cancelled = cancelled; }
         }
         impl crate::forge::BusEvent for LivingKnockBackEvent {
