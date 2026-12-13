@@ -14,6 +14,10 @@ name = "pure"
 path = "tests.rs"
 
 [[test]]
+name = "world"
+path = "world.rs"
+
+[[test]]
 name = "bedrock_json"
 path = "bedrock_json.rs"
 
