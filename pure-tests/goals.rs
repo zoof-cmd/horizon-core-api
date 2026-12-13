@@ -34,3 +34,25 @@ fn disjoint_flags_locked_noninterruptible_disabled_and_tick_cadence() {
     out.clear(); s.set_disabled_flags(F::MOVE); s.tick(&mut out);
     assert_eq!(out,["stop move","tick look"]);
 }
+#[test]
+fn multiflag_admission_stops_both_conflicts_once_and_empty_flags_coexist() {
+    let yes = Arc::new(AtomicBool::new(true));
+    let high = Arc::new(AtomicBool::new(false));
+    let mut s = GoalSelector::new();
+    let mut out = vec![];
+    s.add_goal(5, goal("move", F::MOVE, yes.clone(), false, true));
+    s.add_goal(5, goal("look", F::LOOK, yes.clone(), false, true));
+    s.add_goal(1, goal("both", F::MOVE.union(F::LOOK), high.clone(), false, true));
+    s.add_goal(9, goal("free", F::NONE, yes.clone(), false, true));
+    s.tick(&mut out);
+    assert_eq!(s.is_running(3), Some(true));
+    out.clear();
+    high.store(true, Ordering::SeqCst);
+    s.tick(&mut out);
+    assert_eq!(out, ["stop move", "stop look", "start both", "tick both", "tick free"]);
+    out.clear();
+    s.stop_all(&mut out);
+    assert_eq!(out, ["stop both", "stop free"]);
+    s.stop_all(&mut out);
+    assert_eq!(out, ["stop both", "stop free"]);
+}
