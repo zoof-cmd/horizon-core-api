@@ -1,5 +1,5 @@
 //! Register rules on the owning mod's registrar; keep its typed key for level reads.
-use mod_api::{BoolGameRuleKey, IntGameRuleKey, GameRuleError, Host, LevelRef, Registrar};
+use mod_api::{BoolGameRuleKey, IntGameRuleKey, GameRuleError, ServerHost, LevelRef, Registrar};
 
 pub struct Category<'a>(pub &'a str);
 pub struct BooleanValue(bool);
@@ -41,12 +41,12 @@ impl GameRules {
     }
 }
 pub trait LevelRules {
-    fn get_game_rules(self, host: &dyn Host) -> Rules<'_>;
+    fn get_game_rules(self, host: &dyn ServerHost) -> Rules<'_>;
 }
 impl LevelRules for LevelRef {
-    fn get_game_rules(self, host: &dyn Host) -> Rules<'_> { Rules(host, self) }
+    fn get_game_rules(self, host: &dyn ServerHost) -> Rules<'_> { Rules(host, self) }
 }
-pub struct Rules<'a>(&'a dyn Host, LevelRef);
+pub struct Rules<'a>(&'a dyn ServerHost, LevelRef);
 impl Rules<'_> {
     pub fn get_boolean(&self, key: BoolGameRuleKey) -> Option<bool> { self.0.level_game_rule_bool(self.1, key) }
     pub fn get_int(&self, key: IntGameRuleKey) -> Option<i32> { self.0.level_game_rule_int(self.1, key) }
