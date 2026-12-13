@@ -93,6 +93,9 @@ Fall and heal support cancellation and amount changes. Not game-verified.
 melee damage to living target kinds, but not the target handle.
 `CanPlayerSleepEvent` can inspect or replace the first sleep problem. Both
 adapters are not game-verified.
+`MobEffectEvent::{Added,Remove,Expired}` use the corresponding server hooks;
+Added only covers content-mod effects and Expired has a read-only host.
+Not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

@@ -52,6 +52,22 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
+        use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
+        post::<MobEffectEvent::Added>(EffectAddedArgs { host, effect: event.effect, entity: event.entity, amplifier: event.amplifier });
+    }
+    fn mob_effect_remove(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectRemoveEvent) -> mod_api::Flow {
+        use forge::event::entity::living::{EffectRemoveArgs, MobEffectEvent};
+        let mut args = EffectRemoveArgs { host, entity: event.entity, effect: event.effect, amplifier: event.amplifier, cancelled: false };
+        NeoForge::EVENT_BUS.post::<MobEffectEvent::Remove>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn mob_effect_expired(&self, host: &dyn mod_api::Host, event: &mut mod_api::MobEffectExpiredEvent) -> mod_api::Flow {
+        use forge::event::entity::living::{EffectExpiredArgs, MobEffectEvent};
+        let mut args = EffectExpiredArgs { host, entity: event.entity, effect: event.effect, amplifier: event.amplifier, cancelled: false };
+        NeoForge::EVENT_BUS.post::<MobEffectEvent::Expired>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut mod_api::CriticalHitEvent<'_>) {
         use forge::event::entity::player::{CriticalHitArgs, CriticalHitEvent};
         post::<CriticalHitEvent>(CriticalHitArgs { host, target_kind: event.target_kind, vanilla_critical: event.vanilla_critical, critical: event.critical, damage_multiplier: event.damage_multiplier });

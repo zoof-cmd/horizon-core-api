@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::MobEffectEvent::{Added,Remove,Expired}", support: Support::Partial,
+        behaviour: "Server-side; Added only reports content-mod effects and may lack an entity ID. Expired has a read-only host.",
+        unblocked_by: "General effect-added hook and richer expiration host.",
+    },
+    SupportEntry {
         api: "forge::CriticalHitEvent", support: Support::Partial,
         behaviour: "Server melee hits on living target kinds that deal damage; the SDK does not expose the target handle in this hook.",
         unblocked_by: "Critical-hit target and attacker handles in the SDK.",

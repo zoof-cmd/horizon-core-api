@@ -110,6 +110,41 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        pub struct EffectAddedArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub effect: mod_api::EffectKey,
+            pub entity: Option<i32>,
+            pub amplifier: i32,
+        }
+        pub struct EffectRemoveArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub entity: mod_api::LivingRef,
+            pub effect: mod_api::EffectKey,
+            pub amplifier: i32,
+            pub cancelled: bool,
+        }
+        pub struct EffectExpiredArgs<'a> {
+            pub host: &'a dyn mod_api::Host,
+            pub entity: mod_api::LivingRef,
+            pub effect: mod_api::EffectKey,
+            pub amplifier: i32,
+            pub cancelled: bool,
+        }
+        #[allow(non_snake_case)]
+        pub mod MobEffectEvent {
+            pub struct Added;
+            impl crate::forge::BusEvent for Added { type Args<'a> = super::EffectAddedArgs<'a>; }
+            pub struct Remove;
+            impl crate::forge::BusEvent for Remove {
+                type Args<'a> = super::EffectRemoveArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct Expired;
+            impl crate::forge::BusEvent for Expired {
+                type Args<'a> = super::EffectExpiredArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        }
         pub struct JumpArgs<'a> {
             pub context: &'a mod_api::LoopContext,
             pub entity: u32,
