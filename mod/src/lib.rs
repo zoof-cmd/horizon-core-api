@@ -23,6 +23,7 @@ pub mod transfer;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
+pub use pure::trinkets;
 
 pub use pure::support::{SUPPORT, Support, SupportEntry, support_of};
 

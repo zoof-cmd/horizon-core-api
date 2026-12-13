@@ -7,3 +7,4 @@ pub mod event;
 pub mod support;
 pub mod catalog;
 pub mod entity_menu;
+pub mod trinkets;
