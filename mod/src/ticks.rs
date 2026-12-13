@@ -16,6 +16,7 @@ impl Block {
         (self.0)(level, event)
     }
 }
+#[mod_api::__subscriptions]
 impl BlockPart for Block {
     fn tick_block(&self, level: &mut dyn LevelWriteHost, event: &mut TickBlockEvent) -> Flow {
         self.tick(level, event)
