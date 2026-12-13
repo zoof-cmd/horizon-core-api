@@ -131,3 +131,12 @@ are documented in the support matrix; an SDK hook alone is not an adapter.
 - Fabric play-connection `INIT` needs a pre-join client play-handler creation
   phase with handler/connection context. The SDK login notification fires after
   player and level identity have been initialized; it cannot substitute for INIT.
+- Fabric `ScreenKeyboardEvents.AFTER_KEY_PRESS`, `AFTER_KEY_RELEASE` and
+  `AFTER_CHAR_TYPED` need a post-handler hook for both handled and unhandled
+  input, retaining the original screen even if it closes. The SDK's matching
+  post hooks only run for input no screen handled; those are exposed as the
+  narrower NeoForge-shaped post events instead.
+- NeoForge `ViewportEvent.ComputeCameraAngles` needs a single hook carrying
+  mutable yaw, pitch and roll together after vanilla camera positioning. The SDK
+  exposes `camera_pose` and then `camera_roll` as separate phases, exposed
+  separately in Core API rather than pretending they are one event.
