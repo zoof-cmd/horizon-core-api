@@ -23,6 +23,13 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 
 ## What exists (0.1.0)
 
+`blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
+.light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
+Light is constant; sound copies a vanilla block. Add new properties with
+`StateDefinition::add(property, default)` then `apply_to(&mut block)` before content admission.
+Integer ranges and directions become ordered enum strings. For registered blocks use
+`BlockExt::default_block_state` and `BlockStateExt::set_value` with SDK `BlockMetadata`.
+
 Use `tags::{TagKey, Registries, BuiltInRegistries, IsTag}`:
 `TagKey::create(Registries::ITEM, id)` takes an SDK `Identifier`. Call
 `stack.is(host, &tag)` or `BuiltInRegistries::ITEM.get_tag(host, &tag)`.
