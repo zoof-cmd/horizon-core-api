@@ -92,3 +92,19 @@ Order combines measured marker frequency with engineering impact and dependencie
 10. **Targeted event adapters and reload — M, library where hooks match.** Ticks 11, reload 8; exact particle registration 4 and several sleep/loot/clone events 2 each. Prioritize client reload and concrete sleep/loot/particle use cases; inspect each SDK phase and add a fork hook only for a demonstrated missing semantic.
 
 GeckoLib animation blending and event keyframes remain legitimate gaps, but their rank needs a separate open-license GeckoLib-dependent sample: this corpus contains no recognized GeckoLib markers. Similarly, a Mixin count of 14 motivates case-by-case phase analysis, not a blanket hook or generic injection facility.
+
+## Client input and screen phases requiring a fork hook
+
+- Fabric `ScreenEvents.BEFORE_INIT` and NeoForge `ScreenEvent.Init.Pre` need a
+  pre-initialization hook at the screen's init call, before its widgets are built;
+  the pinned SDK's `screen_init_post` observes opening or rectangle changes at most
+  once per frame and cannot provide this phase.
+- `Screens.getButtons` / screen initialization widget editing needs a host boundary
+  exposing the current screen's widget collection with insertion and removal at
+  initialization. `ScreenView` supplies identity and bounds, not the widget list.
+- Fabric `ClientLifecycleEvents.CLIENT_STOPPING` needs a hook before the integrated
+  server stops. SDK `client_stopping` instead runs after the world is left and saved.
+
+Other client hooks including keyboard, mouse, screen pre-input, world render stages,
+particle providers and fog exist in the pinned SDK; an SDK hook is not itself a
+Core API adapter, and their remaining adapters are not implemented here.

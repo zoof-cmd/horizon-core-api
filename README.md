@@ -21,6 +21,13 @@ NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.wor
 
 Register listeners once, from your mod's `register` hook (see `examples/consumer`).
 
+`fabric::KeyBindingHelper::register_key_binding` uses the consuming mod's registrar and
+mod id with an SDK `KeyRegistration`; its returned `key_mapping::KeyMapping` exposes
+`is_pressed`, `was_pressed` and `consume_click` through a client host. The supplied owner
+must match the registering mod. Horizon queues repeats as clicks only with no screen open,
+and drops queued clicks on screen opening; the conflict context and modifiers also apply.
+This wrapper has not yet been verified in game.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |

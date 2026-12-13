@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::KeyBindingHelper::register_key_binding", support: Support::Partial,
+        behaviour: "The consumer supplies its own registrar and mod id; the host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
+        unblocked_by: "An owner-bound key handle and Java-equivalent GUI click semantics in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

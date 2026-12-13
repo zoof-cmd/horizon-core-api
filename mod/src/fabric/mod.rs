@@ -12,6 +12,14 @@ pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
 
+/// Register using the consuming mod's own registrar, not the library's registrar.
+pub struct KeyBindingHelper;
+impl KeyBindingHelper {
+    pub fn register_key_binding(registrar: &mut dyn mod_api::Registrar, owner: &str, mapping: mod_api::KeyRegistration) -> crate::key_mapping::KeyMapping {
+        crate::key_mapping::KeyMapping::register(registrar, owner, mapping)
+    }
+}
+
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;
 impl UseEntityCallback {
