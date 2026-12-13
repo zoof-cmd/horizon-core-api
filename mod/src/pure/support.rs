@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "render_primitives::{MultiBufferSource,VertexConsumer,RenderType}", support: Support::Partial,
+        behaviour: "Only untextured world-space line pairs with uniform endpoint colour are submitted; UV, normals, light, overlay, gradients and entity materials are rejected. Captured attributes do not imply the SDK can render them.",
+        unblocked_by: "SDK general material and per-vertex rendering with overlay, normals and light.",
+    },
+    SupportEntry {
         api: "render_primitives::{PoseStack,LevelRenderer,ItemRenderer,BlockRenderDispatcher}", support: Support::Partial,
         behaviour: "PoseStack is independent pure math and does not modify SDK draw poses. Line boxes submit world-space untextured lines, not Java buffers. Item/block use the SDK's current draw pose and its narrower model/context API. Java light packing differs from SDK draw-light packing.",
         unblocked_by: "SDK general matrix/vertex buffer bridge, complete Java render state and material support.",

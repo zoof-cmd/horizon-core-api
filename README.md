@@ -74,6 +74,11 @@ provide Java's general vertex buffers or all render-state semantics.
 `LightTexture` uses Java bit placement; SDK draw light uses a different layout,
 so do not pass the Java packed value directly to `draw.set_light`.
 Pure math is tested; the draw adapters are build-only.
+`MultiBufferSource` / `VertexConsumer` capture Java-shaped vertex attributes.
+`submit_lines` supports only untextured line pairs with matching endpoint
+colours; it refuses UV, normal, light, overlay, gradients and non-line
+`RenderType`s rather than silently dropping them. Positions are transformed by
+the supplied pure pose; submission uses world coordinates.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

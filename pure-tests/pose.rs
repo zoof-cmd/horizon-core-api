@@ -1,5 +1,5 @@
 use horizon_core_api_pure::pose::{Axis, PoseStack};
-use horizon_core_api_pure::render_primitives::{LightTexture, OverlayTexture, line_box};
+use horizon_core_api_pure::render_primitives::{BufferError, LightTexture, MultiBufferSource, OverlayTexture, RenderType, line_box};
 fn close(a:[f32;3],b:[f32;3]) { for i in 0..3 { assert!((a[i]-b[i]).abs()<1e-5, "{a:?} != {b:?}"); } }
 #[test]
 fn post_multiplication_and_stack_restore() {
@@ -19,6 +19,18 @@ fn lighting_constants_and_twelve_edges() {
     let lines = line_box([0.,0.,0.],[1.,2.,3.]);
     assert_eq!(lines.len(),12);
     for (a,b) in lines { assert_eq!((0..3).filter(|&i| a[i] != b[i]).count(),1); }
+}
+#[test]
+fn vertex_lines_transform_and_refuse_unrepresentable_attributes() {
+    let mut pose=PoseStack::new(); pose.translate(2.,3.,4.);
+    let mut b=MultiBufferSource::new(RenderType::lines());
+    b.get_buffer().add_vertex(&pose.last().pose(),0.,0.,0.).set_color(0xff123456);
+    assert_eq!(b.lines(),Err(BufferError::IncompleteLine));
+    b.get_buffer().add_vertex(&pose.last().pose(),1.,0.,0.).set_color(0xff123456);
+    assert_eq!(b.lines().unwrap(), vec![([2.,3.,4.],[3.,3.,4.],0xff123456)]);
+    b.get_buffer().set_uv(0.,0.);
+    assert_eq!(b.lines(),Err(BufferError::UnsupportedAttributes));
+    assert!(MultiBufferSource::new(RenderType::entity_solid()).lines().is_err());
 }
 #[test]
 fn normals_use_inverse_transpose_and_singular_is_explicit() {
