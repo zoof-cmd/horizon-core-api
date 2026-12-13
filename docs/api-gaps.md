@@ -698,11 +698,9 @@ callback does not report whether this library's registration was accepted:
 an evaluator can still run for a colliding id registered by another mod.
 # Fabric names: remaining boundaries
 
-- `BlockEntityRendererFactories.register`: the block-entity renderer adapter is
-  not in this integration snapshot; expose its alias after api-geo-block merges.
 - Fabric attachments: SDK attachments use an explicit host/holder and one codec
-  for storage/sync; recipient predicates, an independent network codec and
-  Java entity methods need further adaptation or SDK support.
+  for storage/sync; recipient predicates and an independent network codec
+  need further adaptation or SDK support.
 - `HudElementRegistry.replace_element/remove_element` cancel through
   `gui_layer_pre`; the SDK retains the ordering slot, and replacement draws in
   pre rather than substituting the original registry callback.
@@ -711,3 +709,14 @@ an evaluator can still run for a colliding id registered by another mod.
   SDK extension.
 - `ModelLoadingPlugin.register`: Java model loading/rewriting callbacks need
   an SDK model-load extension point; specialised model loaders are not equivalent.
+
+# Model loading: fork hooks needed
+
+Fabric `ModelLoadingPlugin` runs when the client model manager loads/reloads:
+`add_models` adds model identifiers to its load set, while `modify_model_on_load`
+can alter a model as it loads. The pinned SDK's
+`crates/horizon-mod-vocab/src/hooks/register_model_loaders.rs` registers only
+named loaders, and `hooks/bake_model_loader.rs` runs only for a model whose
+JSON selects one of them; neither extends the model load set or intercepts
+arbitrary models. Add reload-phase discovery/enqueue and model-load mutation
+hooks to expose those APIs without pretending a loader is equivalent.

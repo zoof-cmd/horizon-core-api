@@ -159,6 +159,18 @@ pub mod client {
         impl crate::forge::BusEvent for RegisterRenderers {
             type Args<'a> = super::RegisterRenderersArgs<'a>;
         }
+        impl RegisterRenderers {
+            /// Use the consumer's own registrar during `Hooks::register`.
+            /// The later SDK entity-renderer event does not carry a registrar.
+            pub fn register_block_entity_renderer<R: crate::block_render::BlockEntityRenderer>(
+                registrar: &mut dyn mod_api::Registrar,
+                kind: &mod_api::BlockEntityTypeKey,
+                provider: impl Fn() -> R + Send + Sync + 'static,
+            ) -> Result<(), mod_api::BlockEntityPartError> {
+                crate::block_render::BlockEntityRenderers::new(registrar)
+                    .register_block_entity_renderer(kind, provider)
+            }
+        }
         pub struct RegisterLayerDefinitions;
         impl crate::forge::BusEvent for RegisterLayerDefinitions {
             type Args<'a> = super::RegisterLayerDefinitionsArgs<'a>;

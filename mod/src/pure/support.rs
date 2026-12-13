@@ -29,6 +29,12 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::BlockEntityRendererFactories / forge::EntityRenderersEvent::RegisterRenderers::register_block_entity_renderer",
+        support: Support::Partial,
+        behaviour: "Both names delegate to the existing block-entity Part registration using the consumer's registrar during Hooks::register; Fabric's factory context is an empty marker, and SDK client renderer events have no registrar.",
+        unblocked_by: "SDK client-phase block-entity renderer registration and Java renderer-provider context.",
+    },
+    SupportEntry {
         api: "geckolib::GeoBlockEntity", support: Support::Partial,
         behaviour: "Cache eviction on client chunk unload, clock rewind and idle expiry. A quick replacement at the same position may reuse animation state.",
         unblocked_by: "Per-copy removal hook covering client replacements and world teardown.",

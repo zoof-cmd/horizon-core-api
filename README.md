@@ -214,6 +214,13 @@ There is no direct per-item buffer callback.
 `block_render::BlockEntityRenderers::new(r).register(&kind, provider)` attaches a
 renderer during native registration. NeoForge spelling: `EntityRenderersEvent::RegisterRenderers::new(r)`
 and `.register_block_entity_renderer(...)`. The provider runs lazily on client use.
+Fabric `BlockEntityRendererFactories::register(r, &kind, |ctx| renderer)` and
+the client `EntityRenderersEvent::RegisterRenderers::register_block_entity_renderer(r, ...)`
+are names over the same registration. Both require the consumer's registrar in
+`Hooks::register`, not the later entity-renderer event; `ctx` is an empty marker
+because the SDK exposes no Java provider context.
+`ModelLoadingPlugin` cannot enqueue or rewrite arbitrary models in this SDK;
+its named model-loader hooks only bake JSON that explicitly selects the loader.
 `BlockEntityRenderer::render` gets synced NBT, partial tick, the combined pose/draw
 context and packed light. No overlay is exposed. Off-screen rendering bypasses
 frustum culling only; chunk visibility and cached view distance still apply.
