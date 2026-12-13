@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ServerWorldEvents::{LOAD,UNLOAD} / forge::LevelEvent::{Load,Unload}", support: Support::Partial,
+        behaviour: "Server levels only; callbacks receive a dimension key and server host, not a Java level object. Fabric listeners run before the NeoForge bus.",
+        unblocked_by: "SDK client level event adapters for NeoForge and richer level context.",
+    },
+    SupportEntry {
         api: "fabric::ServerPlayerEvents::COPY_FROM / forge::PlayerEvent::Clone", support: Support::Partial,
         behaviour: "Server only, before placement; the old player is a hook-scoped snapshot, and the replacement is represented by UUID, not a live player object. Fabric callbacks run before the NeoForge bus.",
         unblocked_by: "SDK live old/new player handles during clone.",

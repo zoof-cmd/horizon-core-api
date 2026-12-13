@@ -20,6 +20,28 @@ pub mod tick {
         /// The client.
         pub host: &'a mut dyn ClientHost,
     }
+    pub struct PlayerTickArgs<'a> {
+        pub host: mod_api::HostSide<'a>,
+        pub player: mod_api::PlayerRef,
+    }
+    pub struct LevelTickArgs<'a> {
+        pub host: mod_api::HostSide<'a>,
+        pub level: mod_api::LevelRef,
+    }
+    #[allow(non_snake_case)]
+    pub mod PlayerTickEvent {
+        pub struct Pre;
+        impl crate::forge::BusEvent for Pre { type Args<'a> = super::PlayerTickArgs<'a>; }
+        pub struct Post;
+        impl crate::forge::BusEvent for Post { type Args<'a> = super::PlayerTickArgs<'a>; }
+    }
+    #[allow(non_snake_case)]
+    pub mod LevelTickEvent {
+        pub struct Pre;
+        impl crate::forge::BusEvent for Pre { type Args<'a> = super::LevelTickArgs<'a>; }
+        pub struct Post;
+        impl crate::forge::BusEvent for Post { type Args<'a> = super::LevelTickArgs<'a>; }
+    }
 
     /// NeoForge's `ServerTickEvent`.
     #[allow(non_snake_case)]
@@ -263,6 +285,10 @@ pub mod level {
     pub mod LevelEvent {
         pub struct Save;
         impl crate::forge::BusEvent for Save { type Args<'a> = super::SaveArgs<'a>; }
+        pub struct Load;
+        impl crate::forge::BusEvent for Load { type Args<'a> = super::SaveArgs<'a>; }
+        pub struct Unload;
+        impl crate::forge::BusEvent for Unload { type Args<'a> = super::SaveArgs<'a>; }
     }
 }
 

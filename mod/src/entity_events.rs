@@ -3,6 +3,14 @@ use crate::pure::event::Event;
 use mod_api::{LivingDeathEvent, LivingDeathPostEvent, ServerHost};
 use std::sync::Arc;
 
+pub type WorldLifecycle = dyn Fn(&mut dyn ServerHost, &str) + Send + Sync;
+pub static WORLD_LOAD: Event<WorldLifecycle> = Event::new();
+pub static WORLD_UNLOAD: Event<WorldLifecycle> = Event::new();
+impl Event<WorldLifecycle> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &str) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
 /// Old player snapshot and replacement UUID, before placement.
 pub type CopyPlayer = dyn Fn(&mut dyn ServerHost, &mut mod_api::PlayerCloneEvent<'_>) + Send + Sync;
 pub static COPY_FROM: Event<CopyPlayer> = Event::new();

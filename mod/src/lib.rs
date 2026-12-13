@@ -52,6 +52,33 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn player_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPreEvent) {
+        use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
+        post::<PlayerTickEvent::Pre>(PlayerTickArgs { host, player: event.player });
+    }
+    fn player_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPostEvent) {
+        use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
+        post::<PlayerTickEvent::Post>(PlayerTickArgs { host, player: event.player });
+    }
+    fn level_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPreEvent) {
+        use forge::event::tick::{LevelTickArgs, LevelTickEvent};
+        post::<LevelTickEvent::Pre>(LevelTickArgs { host, level: event.level });
+    }
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        use forge::event::tick::{LevelTickArgs, LevelTickEvent};
+        post::<LevelTickEvent::Post>(LevelTickArgs { host, level: event.level });
+    }
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
+        use forge::event::level::{LevelEvent, SaveArgs};
+        for listener in entity_events::WORLD_LOAD.listeners() { listener(&mut *host, event.dimension); }
+        post::<LevelEvent::Load>(SaveArgs { host, dimension: event.dimension });
+    }
+
+    fn level_unload(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
+        use forge::event::level::{LevelEvent, SaveArgs};
+        for listener in entity_events::WORLD_UNLOAD.listeners() { listener(&mut *host, event.dimension); }
+        post::<LevelEvent::Unload>(SaveArgs { host, dimension: event.dimension });
+    }
     fn player_clone(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerCloneEvent<'_>) {
         use forge::event::entity::player::CloneArgs;
         for listener in entity_events::COPY_FROM.listeners() { listener(&mut *host, event); }

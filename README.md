@@ -80,6 +80,12 @@ hooks. They are server-only; unsimulated displays, markers and interactions are
 omitted. Some notifications are deferred to tick phases or transaction commit.
 The load callback follows this library's join bus but can precede a veto from
 another SDK mod; it does not prove the join ultimately succeeded. Not game-verified.
+`ServerWorldEvents::{LOAD,UNLOAD}` and `LevelEvent::{Load,Unload}` expose the
+SDK's server level lifecycle with a dimension key. Client level lifecycle is
+not covered. Not game-verified.
+`PlayerTickEvent::{Pre,Post}` and `LevelTickEvent::{Pre,Post}` carry a
+side-specific host and the SDK player or level handle; they run on both sides.
+They are not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
