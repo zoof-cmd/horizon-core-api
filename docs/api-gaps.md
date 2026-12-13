@@ -115,3 +115,10 @@ GeckoLib animation blending and event keyframes remain legitimate gaps, but thei
   item color registration need equivalent per-item bindings in the model resolver.
   The SDK instead has resource-defined named range/select/condition properties
   and item tint source types, which Core API exposes.
+
+The pinned SDK's `horizon-assets/src/item_model/mod_properties.rs` checks that
+registered range/select/tint ids are valid namespaced ids outside `minecraft:`
+and unique; it does **not** associate the id with the registering mod. Its
+callbacks are global. Therefore consumer-namespaced tint sources can be
+registered through Core API; each consumer must use a unique id, and a collision
+with a separate mod is only detectable by the SDK.

@@ -27,6 +27,11 @@ impl Component {
         }
         self
     }
+    /// Replace the component's complete SDK style, retaining children and translation arguments.
+    pub fn with_text_style(mut self, style: TextStyle) -> Self {
+        self.0.style = style;
+        self
+    }
     pub fn append(mut self, child: Component) -> Self { self.0.children.push(child.0); self }
     pub fn into_text(self) -> Text { self.0 }
     pub fn as_text(&self) -> &Text { &self.0 }

@@ -7,8 +7,11 @@ pub struct GuiGraphics<'a> {
 }
 impl<'a> GuiGraphics<'a> {
     pub fn new(draw: &'a mut dyn DrawContext) -> Self { Self { draw } }
-    pub fn draw_string(&mut self, text: &str, x: f32, y: f32, argb: u32, shadow: bool) {
+    /// Draw text and return the right edge measured by the SDK font.
+    pub fn draw_string(&mut self, text: &str, x: f32, y: f32, argb: u32, shadow: bool) -> f32 {
+        let end = x + self.draw.text_width(text);
         self.draw.text(text, [x, y], argb, shadow);
+        end
     }
     pub fn draw_centered_string(&mut self, text: &str, center_x: f32, y: f32, argb: u32, shadow: bool) {
         let x = center_x - self.draw.text_width(text) / 2.0;
