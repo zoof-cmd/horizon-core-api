@@ -28,7 +28,7 @@ echo 'PASS: creative-tab fixture item is registered and giveable'
 "$ctl" command 'item replace block 169 150 165 container.1 with hca_consumer:probe' >/dev/null
 "$ctl" wait 40 >/dev/null
 furnace="$("$ctl" command 'data get block 169 150 165')"
-grep -Eq 'BurnTime: *[1-9][0-9]*' <<< "$furnace" || fail "expected positive furnace BurnTime from probe fuel, got: $furnace"
+grep -Eq 'lit_time_remaining: *[1-9][0-9]*' <<< "$furnace" || fail "expected positive furnace lit_time_remaining from probe fuel, got: $furnace"
 echo 'PASS: probe burns as fuel'
 "$ctl" command 'setblock 169 150 166 minecraft:composter[level=1]' >/dev/null
 "$ctl" command 'item replace entity @p weapon.mainhand with hca_consumer:probe' >/dev/null

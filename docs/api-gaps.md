@@ -14,6 +14,21 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Client visibility of native mod content in integrated game tests
+
+On SDK `83fb8bb`, an integrated-server test saw `hca_consumer:probe` in the
+server inventory while `horizon-ctl inventory` reported an empty slot, and
+`execute if block` confirmed `hca_consumer:test_fluid` while `horizon-ctl block`
+reported air. A vanilla diamond was visible in both server and client inventory.
+These observations suggest a client-state synchronization or conversion issue,
+but timing and the precise failing boundary remain unverified: request an engine
+investigation with controlled waits and packet/registry diagnostics. Do not
+claim ctl filters custom identifiers: `crates/horizon-client/src/game/runtime/agent/mod.rs`
+at SDK `83fb8bb`, lines 392–398, 419–443 and 843–857, reads `self.world` and
+`self.inventory` and serializes the stored block name or item ID; it does not
+apply a vanilla-only ID filter. Server-side test checks avoid treating a client
+snapshot as authoritative, but do not prove client rendering or synchronization.
+
 ### Capability providers: needed from the fork
 
 NeoForge posts `RegisterCapabilitiesEvent` on the mod bus during loading.

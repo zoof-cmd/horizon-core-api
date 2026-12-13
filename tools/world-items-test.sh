@@ -26,6 +26,6 @@ bucket="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
 grep -Fq 'hca_consumer:test_fluid_bucket' <<< "$bucket" || fail "expected custom fluid bucket in inventory, got: $bucket"
 echo 'PASS: custom bucket registered'
 recipe="$("$ctl" command 'recipe give @p hca_consumer:probe' 2>&1 || true)"
-grep -Eiq 'gave 1 recipe' <<< "$recipe" || fail "expected recipe-give success for one recipe, got: $recipe"
+grep -Eiq 'Unlocked [1-9][0-9]* recipe' <<< "$recipe" || fail "expected recipe unlock success, got: $recipe"
 echo 'PASS: custom recipe granted'
 echo "PASS: world-items test ($version)"
