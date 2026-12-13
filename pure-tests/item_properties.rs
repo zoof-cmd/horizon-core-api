@@ -16,3 +16,15 @@ fn optional_food_rarity_and_fire_resistance_are_retained() {
     assert_eq!(p.rarity, Some(Rarity::Rare));
     assert!(p.fire_resistant);
 }
+
+#[test]
+fn invalid_component_values_and_stackable_durability_are_refused() {
+    assert!(Properties::new().stacks_to(0).validate().is_err());
+    assert!(Properties::new().stacks_to(100).validate().is_err());
+    assert!(Properties::new().durability(0).validate().is_err());
+    assert!(Properties::new().durability(u32::MAX).validate().is_err());
+    assert!(Properties::new().durability(3).stacks_to(2).validate().is_err());
+    assert!(Properties::new().food(2, f32::NAN, false).validate().is_err());
+    assert!(Properties::new().food(u32::MAX, 1.0, false).validate().is_err());
+    assert!(Properties::new().durability(3).food(2, 0.3, false).validate().is_ok());
+}

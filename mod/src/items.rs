@@ -93,18 +93,7 @@ impl ArmorMaterial {
 impl Properties {
     /// Apply to an SDK declaration; SDK admission validates the resulting values.
     pub fn apply(&self, item: &mut mod_api::Item) -> Result<(), &'static str> {
-        if self.durability.is_some_and(|n| n == 0 || n > i32::MAX as u32) {
-            return Err("durability must fit a positive signed integer");
-        }
-        if self.max_stack_size.is_some_and(|n| n == 0 || n > 99) {
-            return Err("stack size must be between 1 and 99");
-        }
-        if self.durability.is_some() && self.max_stack_size != Some(1) {
-            return Err("durable items must have stack size 1");
-        }
-        if self.food.is_some_and(|(n, s, _)| n > i32::MAX as u32 || !s.is_finite()) {
-            return Err("food nutrition must fit a signed integer and saturation must be finite");
-        }
+        self.validate()?;
         if let Some(size) = self.max_stack_size { item.max_stack_size = Some(size); }
         if let Some(rarity) = self.rarity {
             item.rarity = Some(match rarity {
