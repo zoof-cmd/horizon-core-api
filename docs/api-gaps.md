@@ -80,8 +80,9 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ### Item, entity and recipe ports: pinned SDK 83fb8bb
 
-`items::Item` is the SDK `ItemPart` trait, not an independent Java class.
-The SDK `horizon_part` macro requires `impl ItemPart`, not `impl Item`.
+`items::Item` delegates use and use-on to an SDK ItemPart. Other callbacks
+can be implemented directly on `items::ItemPart`; the SDK `horizon_part`
+macro requires `impl ItemPart`.
 Scoped `use_item`, `use_on`, `inventory_tick`, `hurt_enemy`, `use_duration`
 and `tooltip` exist; each has SDK-specific arguments and sides. The global
 `living_entity_use_item_finish` occurs after vanilla completion and may replace

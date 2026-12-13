@@ -1,11 +1,32 @@
 //! Item behavior and item declaration helpers over the SDK.
-/// SDK's item-scoped behavior trait. The macro requires spelling the trait `ItemPart`.
-pub use mod_api::ItemPart as Item;
+/// SDK's native item-scoped trait, for ports that need the full SDK surface.
 pub use mod_api::ItemPart;
 pub use crate::pure::item_properties::{Properties, Rarity};
 
-/// Attach an item behavior in the consumer's own registration hook.
+/// Java-shaped item behavior. `None` delegates to the next Part or vanilla.
+pub trait Item: Send + Sync + 'static {
+    fn r#use(&self, _host: mod_api::HostSide<'_>, _event: &mut mod_api::UseItemEvent<'_>) -> Option<mod_api::InteractionResult> { None }
+    fn use_on(&self, _host: mod_api::HostSide<'_>, _event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> { None }
+}
+
+struct ItemAdapter<P>(P);
+#[mod_api::horizon_part]
+impl<P: Item> ItemPart for ItemAdapter<P> {
+    fn use_item(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::UseItemEvent<'_>) -> Option<mod_api::InteractionResult> {
+        self.0.r#use(host, event)
+    }
+    fn use_on(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> {
+        self.0.use_on(host, event)
+    }
+}
+
+/// Attach a Java-shaped item behavior in the consumer's registration hook.
 pub fn register<P: Item>(registrar: &mut dyn mod_api::Registrar, id: &str, item: P) {
+    register_part(registrar, id, ItemAdapter(item));
+}
+
+/// Attach an SDK ItemPart without the Java-shaped adapter.
+pub fn register_part<P: ItemPart>(registrar: &mut dyn mod_api::Registrar, id: &str, item: P) {
     let key = registrar.item_key(id);
     registrar.item_part(key, item);
 }

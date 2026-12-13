@@ -60,11 +60,12 @@ limited builder. Only the SDK's `Misc` category is available; there is no
 Java factory, living-mob construction or implicit spawn egg. It has not been
 game-verified.
 
-`items::Item` reexports the SDK's `ItemPart` trait, and `items::register`
-attaches a Part through the consumer's registrar. For the `horizon_part`
-macro, spell the implementation `impl ItemPart for ...` (the macro does not
-recognize the `Item` alias). Methods use SDK names and
-event types, not Java signatures. `items::Properties` applies stack size and
+`items::Item` is a Java-shaped trait whose `r#use` and `use_on` delegate to
+the SDK's scoped item hooks; `items::register` attaches the adapter through the
+consumer's registrar. `items::ItemPart` and `items::register_part` expose the
+SDK directly for its other callbacks; implement `ItemPart` using the SDK's
+`horizon_part` macro. Arguments are SDK host and event types.
+`items::Properties` applies stack size and
 durability, rarity, fire resistance and food components to an SDK item
 declaration; invalid or stackable durable items are refused. Food alone does
 not add `minecraft:consumable`; use an appropriate template or component.
