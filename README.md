@@ -33,6 +33,11 @@ damage override access and repair-material checks over SDK item resources.
 `get_damage_value` reads the stack override, not an inherited damage default;
 the game validates written damage when it accepts the stack.
 
+`abilities::register` attaches an item-scoped `can_perform_action` part;
+`ItemAbilities` and its `ToolActions` alias name the currently queried
+shield and shears actions. Horizon does not yet query these rules at every
+vanilla action site, nor expose a general host-side ability query.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |
