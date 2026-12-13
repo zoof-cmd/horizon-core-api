@@ -78,6 +78,8 @@ pub struct Faces {
 pub struct Face {
     pub uv: [f32; 2],
     pub uv_size: [f32; 2],
+    /// Clockwise quarter turns in degrees, as in GeckoLib's `UvFaceRotation`.
+    pub uv_rotation: u16,
     pub material_instance: Option<String>,
 }
 /// An error at a JSON path, or a syntax error at a source position.
@@ -166,9 +168,14 @@ fn optional<T>(
 }
 fn face(v: &Value, p: &str, default: [f32; 2]) -> Result<Face, GeoError> {
     object(v, p)?;
+    let rotation = optional(v, "uv_rotation", p, number)?.unwrap_or(0.);
+    if ![0., 90., 180., 270.].contains(&rotation) {
+        return Err(err(&format!("{p}.uv_rotation"), "expected 0, 90, 180 or 270"));
+    }
     Ok(Face {
         uv: vecn(required(v, "uv", p)?, &format!("{p}.uv"))?,
         uv_size: optional(v, "uv_size", p, vecn)?.unwrap_or(default),
+        uv_rotation: rotation as u16,
         material_instance: optional(v, "material_instance", p, text)?,
     })
 }

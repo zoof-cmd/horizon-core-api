@@ -42,8 +42,24 @@ fn face(x: f32, y: f32, w: f32, h: f32) -> Option<Face> {
     Some(Face {
         uv: [x, y],
         uv_size: [w, h],
+        uv_rotation: 0,
         material_instance: None,
     })
+}
+
+#[test]
+fn per_face_uv_rotations() {
+    for (angle, expected) in [
+        (0, [[3., 2.], [1., 2.], [1., 6.], [3., 6.]]),
+        (90, [[1., 2.], [1., 6.], [3., 6.], [3., 2.]]),
+        (180, [[1., 6.], [3., 6.], [3., 2.], [1., 2.]]),
+        (270, [[3., 6.], [3., 2.], [1., 2.], [1., 6.]]),
+    ] {
+        let json = format!(r#"{{"format_version":"1.12.0","minecraft:geometry":[{{"description":{{"identifier":"g","texture_width":1,"texture_height":1}},"bones":[{{"name":"b","cubes":[{{"size":[1,1,1],"uv":{{"north":{{"uv":[1,2],"uv_size":[2,4],"uv_rotation":{angle}}}}}}}]}}]}}]}}"#);
+        let g = horizon_core_api_pure::bedrock::geo::parse_geo(&json).unwrap();
+        let baked = bake(&g[0]).unwrap();
+        assert_eq!(baked.children[0].quads[0].vertices.each_ref().map(|v| [v.u, v.v]), expected);
+    }
 }
 
 #[test]

@@ -225,9 +225,16 @@ fn bake_cube(geo: &Geometry, bone: &Bone, cube: &Cube, pivot: [f32; 3]) -> Vec<Q
         [0., 0., 1.],
     ];
     let mut quads = Vec::new();
+    let rotations = match &cube.uv {
+        Uv::Box { .. } => [0; 6],
+        Uv::PerFace(f) => [&f.up, &f.down, &f.east, &f.north, &f.west, &f.south]
+            .map(|face| face.as_ref().map_or(0, |f| f.uv_rotation)),
+    };
     for i in 0..6 {
         if let Some([ua, va, ub, vb]) = rectangles[i] {
-            let uv = [[ub, va], [ua, va], [ua, vb], [ub, vb]];
+            // GeckoLib `UvFaceRotation::createRotatedUvs`: rotate the four UV corners, not positions.
+            let mut uv = [[ub, va], [ua, va], [ua, vb], [ub, vb]];
+            uv.rotate_left(((rotations[i] / 90) % 4) as usize);
             let mut vertices = std::array::from_fn(|k| Vertex {
                 pos: corners[indices[i][k]],
                 u: uv[k][0] / geo.texture_width,
