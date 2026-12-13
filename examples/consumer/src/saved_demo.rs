@@ -34,9 +34,9 @@ impl mod_api::CriterionTest for Always {
 struct ScheduleProbe;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for ScheduleProbe {
-    fn neighbor_changed(&self, level: &mut dyn mod_api::LevelTicksHost, event: &mut mod_api::NeighborChangedEvent<'_>) {
+    fn neighbor_changed(&self, level: &mut dyn mod_api::LevelTicksHost, event: &mut mod_api::NeighborChangedEvent) {
         use horizon_core_api::ticks::ScheduledTicks;
-        level.schedule_tick(event.pos, event.state.block(), 2);
+        level.schedule_tick([event.pos.x, event.pos.y, event.pos.z], event.state.block(), 2);
     }
 }
 
