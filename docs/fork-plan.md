@@ -1,0 +1,57 @@
+# План хуков форка для Horizon Core API
+
+Источник: `docs/api-gaps.md` всех веток `feature/api-*` (сводка 63 потребностей), частоты из
+`docs/api-usage.md` (число файлов на GitHub, приблизительно). Приоритет учитывает частоту, сколько
+Java-API разблокирует хук, размер работы и наличие уже начатых веток форка. Размер: S — часы,
+M — день-два, L — больше.
+
+## Волна 1: дешёвые и частые (S/M)
+
+| # | Хук / изменение SDK | Разблокирует | Частота | Размер |
+|---|---|---|---:|:---:|
+| 1 | Список установленных модов, флаг dev-среды, пути экземпляра/конфигов во время регистрации | `FabricLoader.isModLoaded/getConfigDir/isDevelopmentEnvironment`, `ModList`, `FMLPaths` | 44 480 | S–M |
+| 2 | `ItemStack.has/get` с учётом defaults прототипа, не только patch | `DataComponentType`, `ItemStack.has` | 42 048 | M |
+| 3 | Синхронизируемая регистрация `SoundEvent` и простых типов частиц | звуки и частицы модов | высокая | M |
+| 4 | `level_play_sound` с исключаемым игроком; `send_particles` возвращает число получателей | `Level.playSound(except)`, `sendParticles` | — | S |
+| 5 | Пост-фаза `start_sleeping`; смерть дракона в `living_death[_post]` | `START_SLEEPING`, `PlayerSleepInBedEvent`, `LivingDeathEvent` | 14 000 | M |
+| 6 | Знаковый XP, износ detached-стека, полные флаги `set_block`, живая вставка в инвентарь с остатком | фасад `Player`/`ItemStack`/`Level` | — | M |
+
+## Волна 2: рендер (ветки форка уже начаты)
+
+| # | Хук / изменение SDK | Разблокирует | Частота | Размер |
+|---|---|---|---:|:---:|
+| 7 | Довести и влить `feature/native-entity-render` (общие сущности, LAN) | `EntityRendererRegistry`, `GeoEntityRenderer` для своих типов | 14 944 | L (WIP на ПК) |
+| 8 | Влить `feature/render-state-data` | `RegisterRenderStateModifiersEvent` | 371 | готово, проверить |
+| 9 | Хук отрисовки надетой брони со стеком, слотом, моделью, текстурой и draw-контекстом, с подавлением ванили | `ArmorRenderer`, `IClientItemExtensions`, `GeoArmorRenderer` | 6 464 | L |
+| 10 | Регистрация рендерера блок-сущностей модов и подача модели предмета со стеком и display-контекстом | `BlockEntityRenderers`, `BuiltinItemRendererRegistry`, `GeoItem`, `GeoBlockRenderer` | 10 384+ | L |
+| 11 | Клиентские уведомления об удалении сущности и смене мира | очистка кэша GeckoLib | 28 512 (неоднозн.) | M |
+
+## Волна 3: клиентские фазы (M)
+
+`ScreenEvent.Init.Pre`, владение заменяющим экраном в `ScreenEvent.Opening`, доступ к виджетам экрана,
+стадия `AFTER_ENTITIES`, фаза HUD до экрана (`HudRenderCallback`), `CLIENT_STOPPING` до остановки
+встроенного сервера, единое событие углов камеры, `BlockRenderLayerMap`, оттенки предметов от имени
+владельца, клиентский play `INIT`, post-хуки клавиатуры экрана.
+
+## Волна 4: контент и механики
+
+| # | Хук | Разблокирует | Размер |
+|---|---|---|:---:|
+| 12 | `EntityType` с произвольной фабрикой, `MobCategory`, natural spawning; `add_fresh_entity` | мобы модов, яйца призыва, `addFreshEntity` | L |
+| 13 | Регистрация и поиск провайдеров capabilities (item/fluid/energy для BE/entity/item) | `RegisterCapabilitiesEvent`, `ItemStorage` | L |
+| 14 | Влить `feature/mod-inventory-slots` (доделать death-тест на ПК) | Curios/Trinkets | L (WIP на ПК) |
+| 15 | Полное дерево Brigadier: литералы после аргументов, требования узлов, подсказки | `RegisterCommandsEvent` целиком | L |
+| 16 | Зелья, рецепты варки, модификаторы атрибутов эффектов | `Potion`, `RegisterBrewingRecipesEvent`, `MobEffect.addAttributeModifier` | M |
+| 17 | Полный изменяемый список вкладки творческого режима; конструирование торговых предложений; runtime loot modifier; клиентская синхронизация data maps | `BuildCreativeModeTabContentsEvent`, `VillagerTradesEvent`, `IGlobalLootModifier`, `DataMapType` | M |
+| 18 | Меню: отменяемый клик до перемещения в любом окне, синхронизируемые int для standalone-меню | `AbstractContainerMenu.clicked/addDataSlot` | M |
+| 19 | Блок-сущности: раздельные load/save с диска, свой update-пакет | `loadAdditional/saveAdditional`, `getUpdatePacket` | M |
+| 20 | Предметы: scoped `finishUsingItem`, `isFoil`, `mineBlock`; отбор machine-рецептов | `Item`, `RecipeManager.getRecipeFor` | M–L |
+| 21 | Конфиги: STARTUP до регистрации, world SERVER config до старта сервера, экран настроек из списка модов | `ModConfigSpec`, `IConfigScreenFactory`, Mod Menu | L |
+| 22 | Остальное: полный `LivingEquipmentChangeEvent`, пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
+
+## Не форк: работа библиотеки
+
+`DeferredRegister`/`RegistryObject`/`DeferredHolder` для поддержанных реестров, координатор регистрации
+сетевых типов и кодеков (идёт в `feature/api-network-java`), `FoodProperties.Builder`, Java-builders
+вкладок/топлива/компоста, фазы `@SubscribeEvent`. Проверить без форка: `ALL_LOADED` лут-таблиц, фазы
+`EntityJoinLevelEvent`, `PlayerTickEvent`/`LevelTickEvent`.
