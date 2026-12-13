@@ -22,7 +22,7 @@ impl FoodProperties {
             };
             for (instance, probability) in self.effects() {
                 let effect = Tag::compound([
-                    ("id", Tag::String(instance.id.clone())),
+                    ("id", Tag::String(instance.id.as_str().into())),
                     ("duration", Tag::Int(instance.duration)),
                     ("amplifier", Tag::Int(instance.amplifier.into())),
                 ]);
