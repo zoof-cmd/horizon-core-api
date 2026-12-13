@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::LivingKnockBackEvent", support: Support::Partial,
+        behaviour: "SDK knockback callback runs before resistance and supports cancellation and mutable strength and ratios. Source and held items describe the current push, not necessarily Java's last damage source. Runtime parity is unverified.",
+        unblocked_by: "Java-equivalent damage-source context and in-game parity verification.",
+    },
+    SupportEntry {
         api: "forge::BabyEntitySpawnEvent", support: Support::Partial,
         behaviour: "Animal breeding on the server, before construction: parent IDs, responsible player UUID and child type only. Cancellation prevents offspring and rewards after parents enter cooldown. Child entity and replacement are unavailable; turtles, frogs, sniffers and armadillos are excluded.",
         unblocked_by: "An unspawned child handle and replacement operation, plus equivalent missing breeding paths.",

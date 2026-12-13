@@ -452,6 +452,26 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        /// Before knockback resistance is applied.
+        pub struct LivingKnockBackEvent;
+        pub struct KnockBackArgs<'a> {
+            pub level: &'a mut dyn mod_api::LevelRandomHost,
+            pub event: &'a mut mod_api::LivingKnockbackEvent<'a>,
+            pub cancelled: bool,
+        }
+        impl KnockBackArgs<'_> {
+            pub fn get_strength(&self) -> f64 { self.event.strength }
+            pub fn set_strength(&mut self, value: f64) { self.event.strength = value; }
+            pub fn get_ratio_x(&self) -> f64 { self.event.x }
+            pub fn get_ratio_z(&self) -> f64 { self.event.z }
+            pub fn set_ratio_x(&mut self, value: f64) { self.event.x = value; }
+            pub fn set_ratio_z(&mut self, value: f64) { self.event.z = value; }
+            pub fn set_cancelled(&mut self, cancelled: bool) { self.cancelled = cancelled; }
+        }
+        impl crate::forge::BusEvent for LivingKnockBackEvent {
+            type Args<'a> = KnockBackArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         pub use crate::forge::event::LivingEntityUseItemEvent;
         pub struct LivingEquipmentChangeEvent;
         pub struct EquipmentArgs<'a> {

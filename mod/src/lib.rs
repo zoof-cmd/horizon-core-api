@@ -119,6 +119,12 @@ static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn living_knockback(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingKnockbackEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{KnockBackArgs, LivingKnockBackEvent};
+        let mut args = KnockBackArgs { level, event, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingKnockBackEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn baby_entity_spawn(&self, host: &mut dyn ServerHost, event: &mut mod_api::BabyEntitySpawnEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::{BabyEntitySpawnArgs, BabyEntitySpawnEvent};
         let mut args = BabyEntitySpawnArgs { host, event, cancelled: false };

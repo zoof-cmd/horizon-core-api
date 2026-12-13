@@ -238,6 +238,11 @@ before construction. Parent IDs, player UUID and child type are available;
 the baby and rewards, but parents still enter cooldown. Egg-laying and some
 other breeding paths are not covered; this adapter has not been game-verified.
 
+`forge::event::entity::living::LivingKnockBackEvent` can change strength and
+ratios or cancel before knockback resistance. The SDK supplies the current
+push source and held-item snapshots, not necessarily the victim's last damage
+source; this adapter has not been game-verified.
+
 In one-time setup call `fabric::BuiltinItemRendererRegistry::INSTANCE.register("example:dial", renderer)`
 with an `Arc` implementing `item_render::BlockEntityWithoutLevelRenderer` (SDK `SpecialModelRenderer`).
 `extract` returns pack model parts. Select the **model type** in `assets/example/items/dial.json`:
