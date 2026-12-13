@@ -87,6 +87,19 @@ and `tooltip` exist; each has SDK-specific arguments and sides. The global
 the result; it is not a per-item `finishUsingItem` override. A fork-scoped
 finish hook is needed for equivalent item overrides; item foil and mining
 behavior need their own matching scoped decisions if no equivalent exists.
+`ItemResource::foil` reads effective stack components; a fixed glint can use
+the `minecraft:enchantment_glint_override` item component. A dynamically
+computed `Item.isFoil` override still needs a matching scoped client decision.
+`player_destroyed_block` observes a successful block removal before drops,
+but is not the item-scoped `Item.mineBlock` call and cannot establish its
+return/wear semantics; a fork item hook at that call is needed.
+Tool and armor materials are not Java `Tier`/`ArmorMaterial` objects in the
+SDK. `items::set_component` can set the SDK item's raw NBT component patch,
+and `data/<namespace>/horizon/item/<name>.json` can declare `components` such
+as `minecraft:tool`, `minecraft:equippable` and
+`minecraft:attribute_modifiers`. These are lower-level declarations, not a
+validated material builder; custom material behavior needs corresponding SDK
+item/equipment hooks.
 
 The SDK general entity declaration exposes only `Misc`, not a Java entity
 factory or arbitrary mob categories. A full `EntityType.Builder.of(factory,

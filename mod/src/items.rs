@@ -9,6 +9,14 @@ pub fn register<P: Item>(registrar: &mut dyn mod_api::Registrar, id: &str, item:
     registrar.item_part(key, item);
 }
 
+/// Replace one declaration component with an SDK NBT value.
+/// This is a low-level route for tool/armor components, not a material codec.
+pub fn set_component(item: &mut mod_api::Item, id: impl Into<String>, value: mod_api::Tag) {
+    let id = id.into();
+    item.components.retain(|(existing, _)| existing != &id);
+    item.components.push((id, Some(value)));
+}
+
 impl Properties {
     /// Apply to an SDK declaration; SDK admission validates the resulting values.
     pub fn apply(&self, item: &mut mod_api::Item) -> Result<(), &'static str> {
