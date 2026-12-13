@@ -48,3 +48,7 @@ path = "trinkets.rs"
 [[test]]
 name = "abilities"
 path = "abilities.rs"
+
+[[test]]
+name = "enchantments"
+path = "enchantments.rs"

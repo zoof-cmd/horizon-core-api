@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "enchantments::EnchantmentHelper / ItemStackEnchantmentsExt", support: Support::Partial,
+        behaviour: "Reads levels from the stack's stored component patch without other mods' get_enchantment_level modifiers or inherited item defaults. Stored-enchantments takes precedence if both patches exist. Writes require client-only SDK support checks and are validated by the game at write-back.",
+        unblocked_by: "SDK effective gameplay-enchantment reads and server-side enchantment support checks.",
+    },
+    SupportEntry {
         api: "abilities::ItemAbilities / ToolActions", support: Support::Partial,
         behaviour: "Item-scoped rules are called at shield and shears action sites; no general host-side can-perform query. Other action sites retain vanilla answers.",
         unblocked_by: "SDK host query and engine action-site coverage.",

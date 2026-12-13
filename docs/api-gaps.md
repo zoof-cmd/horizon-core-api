@@ -2,9 +2,12 @@
 
 ## Enchantments, items and rewards: SDK boundaries
 
-- `EnchantmentHelper.getItemEnchantmentLevel`, entity equipment level, and
-  `ItemStack.enchant` need public host operations for the engine's effective
-  gameplay enchantment read and validated stored-component update. The SDK
+- `EnchantmentHelper.getItemEnchantmentLevel` now reads the stack's saved
+  component patch, without inherited defaults or gameplay modifiers. Entity
+  equipment level and effective gameplay reads need public host operations.
+  `ItemStack.enchant` writes a component patch after compatibility checks, but
+  `enchantment_supports` is client-only; a server-side check and immediate
+  authoritative validation need SDK support. The SDK
   `get_enchantment_level` hook only edits a read already in progress; the
   owner-aware `enchantment_level_for` asks a distinct hook on a caller-supplied
   list and cannot substitute for the regular gameplay read.

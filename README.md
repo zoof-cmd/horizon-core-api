@@ -31,8 +31,15 @@ event write-back, including cancellation and rod damage.
 Enchantments are data-driven: define `data/<namespace>/enchantment/<name>.json`
 in a data pack, and enchantment tags in
 `data/<namespace>/tags/enchantment/<name>.json`. `enchantments::ResourceKey<Enchantment>`
-stores a stable identifier; it is not a resolved holder. The gameplay-level and stored-enchantment
-operations missing from the public SDK are documented in `docs/api-gaps.md`.
+stores a stable identifier; it is not a resolved holder. Import
+`enchantments::ItemStackEnchantmentsExt` for `get_enchantments()` and `enchant`.
+`EnchantmentHelper::get_item_enchantment_level` and `get_enchantments` read the
+stack's component patch only, not inherited defaults or other mods' gameplay
+level modifiers. If both components are present, `stored_enchantments` wins.
+Malformed components return an error. `enchant` checks support and compatibility
+before merging a component patch, and requires a client host because the SDK's
+support check is client-only. The game validates writes at its stack boundary.
+Other gameplay-level operations missing from the SDK are in `docs/api-gaps.md`.
 
 `items::ItemStackExt` provides damageability, effective maximum damage,
 damage override access and repair-material checks over SDK item resources.
