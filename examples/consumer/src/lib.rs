@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod damage_demo;
 mod reload_demo;
 mod network_demo;
 mod attachment_demo;
@@ -41,6 +42,7 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    damage_demo::register();
     reload_demo::register();
     attack_demo::register();
     // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
@@ -48,6 +50,7 @@ fn listen() {
     NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Pre>(|e| {
         if e.kind == "minecraft:pig" {
             e.container.set_new_damage(e.container.new_damage().min(1.0));
+            println!("hca_damage: pig pre capped={}", e.container.new_damage());
         }
     });
     // This example mod protects armor stands without cancelling attacks on other entities.
