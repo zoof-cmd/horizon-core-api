@@ -146,7 +146,7 @@ pub mod entity {
             }
         }
         pub struct JumpArgs<'a> {
-            pub context: &'a mod_api::LoopContext,
+            pub context: &'a dyn mod_api::LoopContext,
             pub entity: u32,
             pub kind: &'a str,
         }
@@ -156,7 +156,7 @@ pub mod entity {
             impl crate::forge::BusEvent for LivingJumpEvent { type Args<'a> = super::JumpArgs<'a>; }
         }
         pub struct FallArgs<'a> {
-            pub context: &'a mod_api::LoopContext,
+            pub context: &'a dyn mod_api::LoopContext,
             pub entity: u32,
             pub kind: &'a str,
             pub distance: &'a mut f64,
@@ -169,7 +169,7 @@ pub mod entity {
             fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
         }
         pub struct HealArgs<'a> {
-            pub context: &'a mod_api::LoopContext,
+            pub context: &'a dyn mod_api::LoopContext,
             pub entity: u32,
             pub amount: &'a mut f32,
             pub cancelled: bool,
