@@ -18,6 +18,10 @@ name = "setup"
 path = "setup.rs"
 
 [[test]]
+name = "cca"
+path = "cca.rs"
+
+[[test]]
 name = "bedrock_json"
 path = "bedrock_json.rs"
 

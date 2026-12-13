@@ -4,6 +4,12 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Player components: needed from the fork
+
+Expose the actual inventory retention decision at `ServerPlayer.restoreFrom`
+for CCA `RespawnCopyStrategy.INVENTORY` (including spectators). `player_clone`
+only distinguishes death from a lossless clone; `copy_on_death` is static.
+
 ### Loader metadata: needed from the fork
 
 The SDK's `Host::on(id)` reports the player's toggle, not whether an id was

@@ -156,6 +156,15 @@ mod may carry.
 
 ### Persistent attachments
 
+`cca::ComponentRegistry::get_or_create::<T>("mod:key")` is server-only.
+Use `get_or_create_synced` for `AutoSyncedComponent` to send full NBT to
+tracking clients. In `register`, call `EntityComponentInitializer::register_entity_component_factories`
+with `|r| r.register_for_players(&key, T::default, policy)`. `key.get((host, uuid))`
+returns a snapshot; commit with `set`, resend with `sync`. Factories take no player.
+`INVENTORY` falls back to `LOSSLESS_ONLY` even with keepInventory; `NEVER_COPY`
+also removes the component on a lossless `player_clone`.
+
+
 `attachments::saved` constructs a persistent typed attachment; `Audience::ServerOnly` keeps private player data server-side.
 
 Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).

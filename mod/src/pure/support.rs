@@ -34,6 +34,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Separate SDK loader phases before resource loading.",
     },
     SupportEntry {
+        api: "cca::ComponentKey / cca::RespawnCopyStrategy", support: Support::Partial,
+        behaviour: "Server player snapshots, zero-argument factories, full tracking sync by opt-in. INVENTORY falls back to LOSSLESS_ONLY.",
+        unblocked_by: "SDK player clone inventory retention decision.",
+    },
+    SupportEntry {
         api: "fabric::FabricLoader::is_mod_loaded / forge::ModList::is_loaded", support: Support::Stub,
         behaviour: "Always false. Host::on is a user preference, not evidence that a mod is installed.",
         unblocked_by: "A public installed-mod query from the SDK.",

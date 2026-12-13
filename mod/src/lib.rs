@@ -20,6 +20,7 @@ pub mod bedrock;
 pub mod network;
 pub mod resources;
 pub mod attachments;
+pub mod cca;
 pub mod transfer;
 pub mod loader;
 pub mod fabric;
@@ -54,6 +55,16 @@ static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn player_clone(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerCloneEvent<'_>) {
+        if !event.was_death {
+            for reset in cca::RESET_ON_LOSSLESS.listeners() {
+                if let Err(error) = reset(host, event.player) {
+                    eprintln!("CCA lossless clone reset failed: {error:?}");
+                }
+            }
+        }
+    }
+
     fn client_setup(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientSetupEvent) {
         STARTUP.start(&forge::MOD_BUS, false);
     }

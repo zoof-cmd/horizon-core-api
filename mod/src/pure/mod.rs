@@ -4,6 +4,7 @@
 pub mod bedrock;
 pub mod bus;
 pub mod setup;
+pub mod cca;
 pub mod event;
 pub mod support;
 pub mod catalog;
