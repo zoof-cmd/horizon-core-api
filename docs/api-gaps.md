@@ -110,6 +110,8 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 * `FlammableBlockRegistry` uses an SDK `fire_odds` block Part attached through
   the consumer's registrar. The SDK's Part ordering and duplicate-kind rules
   differ from a global mutable registry; its own fixture attaches to vanilla glass.
+  A data pack can instead use `data/neoforge/data_maps/block/flammable.json`
+  with `{"values":{"example:block":{"ignite_odds":5,"burn_odds":20}}}`.
 * `StrippableBlockRegistry` uses `tool_modified_state` as a scoped Part; it
   preserves axis only. `TillableBlockRegistry` uses the same SDK Part with a
   consumer-supplied predicate and fixed destination; additional Java actions
@@ -120,7 +122,8 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   `OxidizableBlocksRegistry`: the engine reads NeoForge's
   `neoforge:oxidizables` block data map
   (`data/neoforge/data_maps/block/oxidizables.json`) including its inverse for
-  scraping. Verify packaging and map-value format before relying on it.
+  scraping. A value has the form `{"next_oxidation_stage":"example:next"}`.
+  This is a data-pack alternative, not a Core API registration adapter.
 * `TradeOfferHelper`, `VillagerTradesEvent` and `WandererTradesEvent` need
   the offer-list construction phase, not the SDK's `player_trade` or
   `trade_select` notifications. The engine loads data-pack
