@@ -13,6 +13,7 @@
 pub mod interaction;
 pub mod loot;
 pub mod flammable;
+pub mod strippable;
 pub use pure::fuel;
 pub mod components;
 pub mod entity_menu;

@@ -93,3 +93,10 @@ impl FlammableBlockRegistry {
         crate::flammable::add(registrar, id, ignite, burn);
     }
 }
+
+pub struct StrippableBlockRegistry;
+impl StrippableBlockRegistry {
+    pub fn register(registrar: &mut dyn mod_api::Registrar, source: &str, destination: impl Into<String>) {
+        crate::strippable::add(registrar, source, destination);
+    }
+}

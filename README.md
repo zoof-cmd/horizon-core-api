@@ -68,6 +68,11 @@ attaches an SDK `fire_odds` block Part on all faces. It requires the consumer's
 registrar; SDK Part ordering and conflicts apply, as do its clamping and
 waterlogged-block rules. Not game-verified.
 
+`fabric::StrippableBlockRegistry::register(registrar, source, destination)`
+attaches a block Part for axe stripping and carries the source axis when
+present. Other properties are not copied; invalid destination states leave the
+existing SDK result unchanged. Part ordering applies; not game-verified.
+
 `fabric::LootTableEvents::{REPLACE, MODIFY}` and
 `forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
 load or reload. A replacement listener returns true to claim the table; false

@@ -110,10 +110,12 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 * `FlammableBlockRegistry` uses an SDK `fire_odds` block Part attached through
   the consumer's registrar. The SDK's Part ordering and duplicate-kind rules
   differ from a global mutable registry; its own fixture attaches to vanilla glass.
-* `StrippableBlockRegistry` / `TillableBlockRegistry`: the engine reads
+* `StrippableBlockRegistry` uses `tool_modified_state` as a scoped Part; it
+  preserves axis only. `TillableBlockRegistry` remains unmapped: the engine reads
   `data/minecraft/block_transformer/axe.json` and `hoe.json`; these are whole
-  transformer rule lists, not an additive registry. No Core API adapter yet;
-  preserving other packs' rules needs an additive transformer hook.
+  transformer rule lists, not an additive registry. The global
+  `block_tool_modification` and scoped `tool_modified_state` hooks also exist;
+  an adapter still needs to preserve till predicates and effects.
   `OxidizableBlocksRegistry`: the engine reads NeoForge's
   `neoforge:oxidizables` block data map
   (`data/neoforge/data_maps/block/oxidizables.json`) including its inverse for

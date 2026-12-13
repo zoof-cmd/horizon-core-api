@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::StrippableBlockRegistry", support: Support::Partial,
+        behaviour: "A scoped tool_modified_state Part, registered through the consumer's registrar; preserves axis when present. Other state properties and Fabric's mutable global registry semantics are not reproduced. SDK Part ordering applies.",
+        unblocked_by: "A state-property-copying global transformer registry with explicit ordering.",
+    },
+    SupportEntry {
         api: "fabric::FlammableBlockRegistry", support: Support::Partial,
         behaviour: "Requires the consumer's registrar; attaches a fire_odds block Part, subject to SDK Part ordering and conflicts. Server only; waterlogged blocks are not queried, and the SDK clamps odds.",
         unblocked_by: "An SDK global fire registry with Fabric's replacement semantics.",
