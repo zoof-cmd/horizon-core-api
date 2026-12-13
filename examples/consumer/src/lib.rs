@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod reload_demo;
 mod network_demo;
 mod attachment_demo;
 mod attack_demo;
@@ -40,6 +41,7 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    reload_demo::register();
     attack_demo::register();
     // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
     use horizon_core_api::forge::event::entity::living::LivingDamageEvent;
@@ -61,6 +63,7 @@ fn listen() {
         FABRIC_CLIENT.fetch_add(1, Relaxed);
     });
     ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
+        reload_demo::join();
         if let Err(error) = attachment_demo::join(host, player) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
         }
@@ -74,6 +77,7 @@ fn listen() {
     // The library runs the Fabric listeners first, so by now both counts include this tick.
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
         attachment_demo::report(&mut *e.host);
+        reload_demo::tick(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);

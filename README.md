@@ -138,3 +138,9 @@ Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login cou
 `network::register` declares typed payload handlers during registration; retain their tokens to send or reply.
 
 Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and server pong 42).
+
+### Server resource reload
+
+Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and publish data-pack resources on server reload.
+
+Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greeting loaded on join and read again on `/reload`).
