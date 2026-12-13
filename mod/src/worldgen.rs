@@ -1,6 +1,6 @@
 //! Register in the consuming mod's `Hooks::register`, so the SDK owns IDs in its namespace.
 pub use crate::pure::worldgen::*;
-use mod_api::{DatapackEntry, DatapackField, FeatureContext, FeatureError, FeatureType, RandomSource, Registrar};
+use mod_api::{DatapackEntry, DatapackField, FeatureContext, FeatureError, FeatureType, feature::RandomSource, Registrar};
 use std::marker::PhantomData;
 
 impl crate::fabric::BiomeModifications {
