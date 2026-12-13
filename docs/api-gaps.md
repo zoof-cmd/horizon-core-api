@@ -105,10 +105,12 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   composter, fire, axe, hoe and oxidation decisions before claiming parity.
 * `TradeOfferHelper`, `VillagerTradesEvent` and `WandererTradesEvent` need
   the offer-list construction phase, not the SDK's `player_trade` or
-  `trade_select` notifications. `BiomeModifications` / `BiomeModifier`
-  require a mutable biome generation/spawn-settings phase, not `biome_colors`.
-  The relevant construction phases need fork hooks if no data-driven route
-  exists.
+  `trade_select` notifications. The relevant construction phases need fork
+  hooks if no data-driven route exists.
+* `BiomeModifications` / `BiomeModifier` can use SDK
+  `Registrar::declare_biome_modifier` or
+  `data/<namespace>/neoforge/biome_modifier/<name>.json`. Built-in operations
+  are available, not arbitrary Java selector callbacks or custom modifiers.
 * `FabricDefaultAttributeRegistry` and NeoForge attribute creation/modification
   use the consumer's registrar during its own registration, not a shared
   event phase. The initial set starts from a required vanilla template;

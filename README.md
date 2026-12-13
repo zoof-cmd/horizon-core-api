@@ -67,6 +67,14 @@ requires a vanilla template; modifications affect future instances, not live
 entities. These are registrar helpers, not posted NeoForge bus events, and
 have not been game-verified.
 
+Biome modifications can be declared through
+`fabric::BiomeModifications::register` or `forge::register_biome_modifier`
+with the consumer's registrar and an SDK `BiomeModifier`. Alternatively ship
+`data/<namespace>/neoforge/biome_modifier/<name>.json`. The SDK applies
+additions, removals, then modify operations when world biome data builds;
+arbitrary Java selector callbacks and custom modifier implementations are not
+provided. This wrapper has not been game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

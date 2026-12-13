@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::BiomeModifications / forge::BiomeModifier", support: Support::Partial,
+        behaviour: "SDK declarative biome operations on named biomes and tags, registered through the consumer's registrar or JSON; no arbitrary Java selectors or custom modifier implementations.",
+        unblocked_by: "SDK extensible biome modifier callbacks and selector context.",
+    },
+    SupportEntry {
         api: "fabric::FabricDefaultAttributeRegistry / forge::EntityAttributeCreationEvent / forge::EntityAttributeModificationEvent", support: Support::Partial,
         behaviour: "Helpers require the consumer's own registrar during registration; no posted Java event. Creation starts from a required vanilla template; modifications affect defaults, not live entities.",
         unblocked_by: "SDK-owned per-mod attribute event phases and arbitrary initial attribute sets.",

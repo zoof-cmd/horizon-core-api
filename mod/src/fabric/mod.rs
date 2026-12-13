@@ -66,3 +66,11 @@ impl FabricDefaultAttributeRegistry {
         registrar.declare_entity_attributes(id, template, attributes)
     }
 }
+
+/// Declare a data-driven biome modification during the consumer's registration.
+pub struct BiomeModifications;
+impl BiomeModifications {
+    pub fn register(registrar: &mut dyn mod_api::Registrar, id: &str, modifier: mod_api::BiomeModifier) -> Result<(), mod_api::BiomeModifierError> {
+        registrar.declare_biome_modifier(id, modifier)
+    }
+}

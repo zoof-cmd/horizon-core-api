@@ -24,6 +24,11 @@ pub use crate::components::DataComponentType;
 
 /// SDK's typed data-map contract and its server-side read helpers.
 pub use mod_api::{DataMap, DataMapEntry, DataMapError, DataMapType, data_map_entries, data_map_value};
+pub use mod_api::{BiomeModifier, BiomeModifierError, BiomeModifierOperation, BiomeModifierSpawner};
+
+pub fn register_biome_modifier(registrar: &mut dyn mod_api::Registrar, id: &str, modifier: BiomeModifier) -> Result<(), BiomeModifierError> {
+    registrar.declare_biome_modifier(id, modifier)
+}
 
 /// Entity attribute registration via the consumer's own SDK registrar.
 pub struct EntityAttributeCreationEvent;
