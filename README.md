@@ -82,3 +82,32 @@ In Horizon it precedes death processing. Its level host is narrower than a world
 Register `interaction::RIGHT_CLICK_ITEM`, `RIGHT_CLICK_BLOCK` or `ATTACK_ENTITY` from the consumer's registration hook. The first listener to return `mod_api::Flow::Cancel` (or set `event.cancelled`) stops this callback list. Item and block use run on client and server; restrict authoritative side effects to the server. For block use, set `*event.cancellation_result = mod_api::InteractionResult::Fail` before cancelling to prevent fall-through. Attack is server-only. The example consumer protects armor stands.
 
 For a quick build check without downloading or linking the game, use `RUSTC=<SDK's exact rustc> tools/check-sdk.sh <installed SDK directory>`.
+
+### Blockbench and GeckoLib models
+
+`bedrock` reads the files Blockbench exports for Bedrock and GeckoLib (`.geo.json`, `.animation.json`) and
+draws them with Horizon's own `ModelPart`, so a port keeps its artists' files instead of rewriting models in code.
+
+```rust
+use horizon_core_api::bedrock;
+let geometry = bedrock::geo::parse_geo(GEO)?;              // errors name the JSON path: bones[3].cubes[1].size
+let mut model = bedrock::bake_model(&geometry[0])?;        // once; clone or reset_all_poses() each frame
+let clips = bedrock::animation::parse(ANIMATION)?;         // Molang is compiled here, not per frame
+let (_, walk) = &clips.animations[0];
+if let Some(t) = bedrock::animation::play_time(walk.loop_mode.clone(), walk.animation_length, age / 20.0) {
+    bedrock::apply_animation(&mut model, walk, t, &mut my_molang_context);
+}
+draw.model_part(&model, "mymod:entity/thing", 0xFFFFFF);
+```
+
+Supported: nested bones, cubes with their own pivot and rotation (baked into `<bone>_r<n>` parts as Blockbench's
+Java export does), box and per-face UV, inflate, mirror, negative sizes; keyframes with `pre`/`post`, Bedrock
+`lerp_mode` and GeckoLib's `vector`/`easing`/`easingArgs` (every GeckoLib easing; unknown names fall back to linear
+as GeckoLib does); `loop` true, false and `hold_on_last_frame`; Molang with `math.*`, queries and variables through a
+`MolangContext` you fill (GeckoLib sets `query.anim_time`). Not supported: `poly_mesh`, texture meshes, `uv_rotation`,
+the 1.8.0 geometry format; sound, particle and timeline events are parsed but not played.
+
+Status (2026-12-13): **game-verified** with `tools/model-test.sh`: the consumer replaces the pig's model with its
+own file; the screenshots show the expected orientation, a 45° cube, and Molang and keyframed motion between frames.
+The conversion rules come from Blockbench's Bedrock import and Java export and are documented in
+`mod/src/pure/bedrock/bake.rs`. Vanilla sprites are named without a namespace (`entity/pig/pig_temperate`).

@@ -22,3 +22,19 @@ Further reading: [Fabric callbacks](https://docs.fabricmc.net/develop/events),
 [Forge events](https://docs.minecraftforge.net/en/latest/concepts/events/),
 [NeoForge events](https://docs.neoforged.net/docs/concepts/events/), and
 [Mixin callback injectors](https://github.com/SpongePowered/Mixin/wiki/Advanced-Mixin-Usage---Callback-Injectors).
+
+## GeckoLib entities
+
+A GeckoLib entity's `GeoModel` names three files: geometry, texture and animations. Keep the files and port the
+Java around them:
+
+| GeckoLib (Java) | Horizon Core API |
+| --- | --- |
+| `GeoModel.getModelResource` / `getAnimationResource` | `bedrock::geo::parse_geo`, `bedrock::animation::parse` (from `include_str!` or a client reload listener) |
+| `GeoEntityRenderer` | an `EntityRenderer` registered in `register_entity_renderers` that calls `bedrock::bake_model` once and `draw.model_part` per frame |
+| `AnimationController` + `RawAnimation.thenLoop` | `geckolib::AnimationController` to pick the clip, `bedrock::animation::play_time` and `bedrock::apply_animation` to pose it |
+| Molang queries (`query.anim_time`, `query.ground_speed`) | your `MolangContext`; the entity render state carries age, walk position and speed |
+
+The renderer is drawn from the entity's feet without rotation: turn by `180 - body_rot` about Y, scale by
+`(-1, -1, 1)` and move down 1.501 blocks, as `LivingEntityRenderer` does. Horizon draws registered renderers for
+vanilla mobs and content mods' types; a native mod's own entity types are not drawn yet (horizon-rust/horizon#21564).
