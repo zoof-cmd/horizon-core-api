@@ -48,6 +48,6 @@ impl LevelRules for LevelRef {
 }
 pub struct Rules<'a>(&'a dyn ServerHost, LevelRef);
 impl Rules<'_> {
-    pub fn get_boolean(&self, key: BoolGameRuleKey) -> Option<bool> { self.0.level_game_rule_bool(self.1, key) }
-    pub fn get_int(&self, key: IntGameRuleKey) -> Option<i32> { self.0.level_game_rule_int(self.1, key) }
+    pub fn get_boolean(&self, key: BoolGameRuleKey) -> Option<bool> { self.1.game_rule_bool(self.0, key) }
+    pub fn get_int(&self, key: IntGameRuleKey) -> Option<i32> { self.1.game_rule_int(self.0, key) }
 }
