@@ -95,9 +95,8 @@ entities. These are registrar helpers, not posted NeoForge bus events, and
 have not been game-verified.
 
 `forge::DeferredRegister<T>` collects namespaced declaration factories in
-order. In the consumer's own `blocks` or `items` SDK hook, extend
-`event.blocks` or `event.items` with `register.apply_blocks(event)` or
-`register.apply_items(event)`; each factory
+order. In the consumer's own `blocks` or `items` SDK hook, call
+`register.apply_blocks(event)` or `register.apply_items(event)`; each factory
 receives its full id and must construct an SDK `Block` or `Item`. The SDK
 validates namespace ownership and content. This is not a Java deferred holder
 or automatic event subscription.
