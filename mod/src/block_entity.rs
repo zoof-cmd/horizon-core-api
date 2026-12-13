@@ -57,7 +57,7 @@ impl<'a> FabricBlockEntityTypeBuilder<'a> {
         self.part.update = Some(update);
         self
     }
-    pub fn build(self, r: &mut Registrar, id: &str) -> Result<BlockEntityTypeKey, BlockEntityPartError> {
+    pub fn build(self, r: &mut dyn Registrar, id: &str) -> Result<BlockEntityTypeKey, BlockEntityPartError> {
         let kind = r.block_entity_type(id).blocks(self.blocks).build();
         r.block_entity_part(&kind, self.part)?;
         Ok(kind)
@@ -73,8 +73,8 @@ struct Part {
 impl BlockPart for Part {}
 #[mod_api::horizon_part]
 impl BlockEntityPart for Part {
-    fn block_entity(&self, _: LevelSide<'_>, event: &mut BlockEntityEvent<'_>) {
-        event.entity = (self.factory)(event);
+    fn block_entity(&self, _: LevelSide<'_>, event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        (self.factory)(event)
     }
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
         event.ticks |= self.tickers.get_ticker().is_some();
@@ -93,7 +93,7 @@ impl BlockEntityPart for Part {
     fn block_entity_client_tick(&self, host: &mut dyn ClientHost, event: &mut BlockEntityClientTickEvent<'_>) {
         if let Some(tick) = self.tickers.get_client_ticker() { tick(host, event); }
     }
-    fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) {
-        if let Some(update) = self.update { event.tag = update(&event.entity.nbt); }
+    fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        (self.update?)(&event.entity.nbt)
     }
 }
