@@ -208,9 +208,9 @@ scripts are not run in CI. `HCA_KEEP=1` preserves the run directory.
 | `tools/commands-test.sh` | Ping reply and non-integer command rejection. |
 | `tools/config-test.sh` | Integrated client's server-config value and file reload; **not remote network synchronization**. |
 | `tools/entity-events-test.sh` | Cow join, death and drops; player jump, fall, death clone and respawn. |
-| `tools/gameplay-test.sh` | Custom gamerule default and SavedData across an isolated world restart. |
+| `tools/gameplay-test.sh` | Custom advancement trigger predicate, gamerule, scheduled block tick and SavedData across an isolated world restart. |
 | `tools/content-test.sh` | Loot load callback, data map value, custom-item fuel and compost, axe stripping. |
-| `tools/world-items-test.sh` | Item inventory tick, fluid block and bucket, recipe grant. |
+| `tools/world-items-test.sh` | Level/player/stack reads, item inventory tick, fluid block and bucket, recipe grant. |
 
 These are new, unverified game scenarios: a green build or shell syntax check
 does not mean they passed in-game. See the other `tools/*-test.sh` scripts for

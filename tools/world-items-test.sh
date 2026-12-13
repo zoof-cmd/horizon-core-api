@@ -6,11 +6,13 @@ hca_setup "${1:-}"
 hca_build
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 
-"$ctl" command 'give @p hca_consumer:probe 1' >/dev/null
+"$ctl" command 'item replace entity @p weapon.mainhand with hca_consumer:probe 3' >/dev/null
 "$ctl" wait 30 >/dev/null
 out="$("$ctl" messages 100)"
 grep -Fq 'hca_consumer: world-items probe inventory_tick' <<< "$out" || fail "expected probe inventory tick, got: $out"
 echo 'PASS: custom item behavior ticked in inventory'
+grep -Fq 'hca_consumer: world-items facade level=ok creative=true count=3' <<< "$out" || fail "expected level, player and stack facade reads, got: $out"
+echo 'PASS: level, player and item stack facade reads'
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
 "$ctl" command 'setblock 169 150 165 hca_consumer:test_fluid' >/dev/null

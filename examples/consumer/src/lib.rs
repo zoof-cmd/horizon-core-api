@@ -92,7 +92,7 @@ fn listen() {
         if let Err(error) = attachment_demo::join(host, player) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
         }
-        if let Err(error) = saved_demo::join(host) {
+        if let Err(error) = saved_demo::join(host, player) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: saveddata error {error:?}")));
         }
     });
@@ -110,6 +110,7 @@ fn listen() {
         entity_events_demo::tick(&mut *e.host);
         saved_demo::tick(&mut *e.host);
         world_items_demo::tick(&mut *e.host);
+        world_demo::tick(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);
