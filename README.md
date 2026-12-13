@@ -154,3 +154,24 @@ Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greetin
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 
 Status (2026-12-13): game-verified with `tools/transfer-test.sh` (two chest slots, simulation, insufficient-source rollback and exact move).
+
+### Module verification coverage
+
+Status (2026-12-13): the table scopes the game evidence; unlisted operations are **builds only**
+unless otherwise stated. A passing scenario does not verify every API in its module.
+
+| Module | Status and reason |
+|---|---|
+| `fabric` | game-verified: tick/join via `game-test.sh`; lifecycle via `lifecycle-test.sh`. Start ticks and disconnect are builds only: no game assertions yet. |
+| `forge` | game-verified: tick/join via `game-test.sh`, attack via `attack-test.sh`, damage via `damage-test.sh`. Other event adapters are builds only: no game assertions yet. |
+| `interaction` | game-verified: attack cancellation via `attack-test.sh`. Item/block interactions are builds only: no game scenarios yet. |
+| `entity_menu` | game-verified: `menu-test.sh`; custom validity rules and dimension changes are builds only: not exercised by that scenario. |
+| `attachments` | game-verified: server-side player persistence via `attach-test.sh`; other holders, death copy and tracking sync are builds only: no game scenario yet. |
+| `network` | game-verified: one typed play ping/pong via `net-test.sh`; other protocols and reconnects are builds only: not exercised. |
+| `resources` | game-verified: server listener via `reload-test.sh`; other resource operations are builds only: not exercised. |
+| `transfer` | game-verified: item simulation and exact chest transfer via `transfer-test.sh`; fluids and other storage providers are builds only: no game scenario yet. |
+| `bedrock` | game-verified: model/animation consumer via `model-test.sh`; unsupported and unexercised format features are not covered. |
+| `geckolib` | builds only: the model test uses `bedrock`, not the separate `AnimationController`; no controller game scenario yet. |
+| `client` | builds only: tooltip, render-post and GUI-layer callbacks have no game scenario yet. |
+| `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
+| `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |
