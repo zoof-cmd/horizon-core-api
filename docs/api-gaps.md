@@ -504,3 +504,20 @@ registered through Core API; each consumer must use a unique id, and a collision
 with a separate mod is only detectable by the SDK. The SDK's global value
 callback does not report whether this library's registration was accepted:
 an evaluator can still run for a colliding id registered by another mod.
+# Fabric names: remaining boundaries
+
+- `BlockEntityRendererFactories.register`: the block-entity renderer adapter is
+  not in this integration snapshot; expose its alias after api-geo-block merges.
+- Fabric attachments: SDK attachments use an explicit host/holder and one codec
+  for storage/sync; recipient predicates, an independent network codec and
+  Java entity methods need further adaptation or SDK support.
+- `HudElementRegistry.replace_element/remove_element`: insertion is available;
+  vanilla cancellation via `gui_layer_pre` is not equivalent to registry
+  replacement/removal and has not been exposed under those names.
+- `TagsUpdatedEvent`, tracking events, `LivingEntityUseItemEvent` and
+  `ItemStackedOnOtherEvent`: the pinned SDK **does have** corresponding hooks;
+  these names still need adapters to dispatch them, they are not missing hooks.
+- `DynamicRegistries.register/register_synced`: arbitrary dynamic registry
+  declaration and synchronization need SDK registry lifecycle support.
+- `ModelLoadingPlugin.register`: Java model loading/rewriting callbacks need
+  an SDK model-load extension point; specialised model loaders are not equivalent.

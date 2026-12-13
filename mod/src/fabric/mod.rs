@@ -201,6 +201,40 @@ pub struct HudLayerRegistrationCallback;
 impl HudLayerRegistrationCallback {
     pub const EVENT: &'static Event<crate::client::RegisterGuiLayersEventCallback> = &crate::client::REGISTER_GUI_LAYERS;
 }
+pub use crate::hud::VanillaGuiLayers as VanillaHudElements;
+
+/// Register SDK HUD layers before the client registration phase.
+pub struct HudElementRegistry;
+impl HudElementRegistry {
+    fn attach(
+        id: impl Into<String>, placement: mod_api::GuiLayerPlacement,
+        element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static,
+    ) {
+        let id = id.into();
+        let callback = std::sync::Arc::new(element);
+        crate::client::REGISTER_GUI_LAYERS.register(move |_, event| {
+            if event.layers.iter().any(|layer| layer.id == id) { return; }
+            event.layers.push(mod_api::GuiLayer { id: id.clone(), placement: placement.clone() });
+            let id = id.clone();
+            let callback = callback.clone();
+            crate::client::GUI_LAYER_DRAW.register(move |host, event| {
+                if event.layer == id { callback(host, event); }
+            });
+        });
+    }
+    pub fn attach_element_before(target: &str, id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::Below(target.to_owned()), element);
+    }
+    pub fn attach_element_after(target: &str, id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::Above(target.to_owned()), element);
+    }
+    pub fn add_first(id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::BelowAll, element);
+    }
+    pub fn add_last(id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::AboveAll, element);
+    }
+}
 pub use crate::fluids::{FluidRenderHandler, FluidRenderHandlerRegistry};
 pub use crate::fluids::{FluidVariant, FluidConstants, SingleFluidStorage};
 
@@ -224,6 +258,7 @@ impl PlayerBlockBreakEvents {
 
 /// Fabric-shaped component descriptor and registration callback.
 pub use crate::components::DataComponentType;
+pub use crate::attachments::{AttachmentRegistry, AttachmentBuilder, AttachmentType};
 pub use crate::sound::SoundEvent;
 pub use crate::particles::FabricParticleTypes;
 pub struct DataComponentRegistry;

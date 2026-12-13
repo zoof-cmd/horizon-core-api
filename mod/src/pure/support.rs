@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::AttachmentRegistry", support: Support::Partial,
+        behaviour: "Builds SDK attachments with a static id, initializer, optional persistent codec, copy-on-death flag and tracking-client sync. Access uses SDK descriptors and explicit host/holder.",
+        unblocked_by: "SDK distinct network codecs, recipient predicates and entity attachment presence API.",
+    },
+    SupportEntry {
+        api: "fabric::HudElementRegistry", support: Support::Partial,
+        behaviour: "Queues before/after/first/last SDK HUD layers, with SDK validation and draw callbacks. No replacement or removal facade.",
+        unblocked_by: "Layer replacement/removal adapter with ordering and lifecycle semantics.",
+    },
+    SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,
         behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",
