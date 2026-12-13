@@ -72,7 +72,7 @@ jobs:
           if [ -z "$tag" ]; then
             tag=$(gh api --paginate "repos/$HORIZON_REPO/releases?per_page=100" \
               --jq '.[] | select(.tag_name | startswith("nightly-")) | select(any(.assets[]; .name == "horizon-sdk-linux-x86_64.tar.gz")) | .tag_name' \
-              | head -1)
+              | sed -n '1p')
           fi
           test -n "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -129,7 +129,7 @@ jobs:
           # compiles it) and writes its path to the step output OUTPUT.
           package() {
             local dir="$1" id="$2" key="$3" version out
-            version=$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/horizon-mod.toml" | head -1)
+            version=$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/horizon-mod.toml" | sed -n '1p')
             test -n "$version"
             sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$dir/horizon-mod.toml"
             grep -n '^horizon = ' "$dir/horizon-mod.toml"
