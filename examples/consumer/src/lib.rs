@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod transfer_demo;
 mod lifecycle_demo;
 mod damage_demo;
 mod reload_demo;
@@ -83,6 +84,7 @@ fn listen() {
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
         attachment_demo::report(&mut *e.host);
         reload_demo::tick(&mut *e.host);
+        transfer_demo::tick(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);

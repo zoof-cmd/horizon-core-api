@@ -148,3 +148,9 @@ Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and 
 Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and publish data-pack resources on server reload.
 
 Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greeting loaded on join and read again on `/reload`).
+
+### Transactional transfers
+
+`transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
+
+Status (2026-12-13): game-verified with `tools/transfer-test.sh` (two chest slots, simulation, insufficient-source rollback and exact move).
