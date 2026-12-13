@@ -21,6 +21,7 @@ mod world_demo;
 mod ore_demo;
 mod entity_events_demo;
 mod saved_demo;
+mod config_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -80,6 +81,7 @@ fn listen() {
     });
     ClientTickEvents::END_CLIENT_TICK.register(|host| {
         network_demo::tick(host);
+        config_demo::tick(host);
         FABRIC_CLIENT.fetch_add(1, Relaxed);
     });
     ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
@@ -122,6 +124,10 @@ struct Consumer;
 
 #[mod_api::horizon_mod]
 impl Hooks for Consumer {
+    fn register_configs(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::RegisterConfigsEvent<'_>) {
+        config_demo::SERVER.0.register(event);
+    }
+
     fn register_entity_renderers(&self, _cx: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
         event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
     }
