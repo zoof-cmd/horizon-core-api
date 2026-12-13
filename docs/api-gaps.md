@@ -55,6 +55,21 @@ Numbers are distinct repositories out of 15 containing at least one listed marke
 
 The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `feature/camera-detached` branches of `zoof-cmd/horizon` are **not** capabilities of the pinned SDK. Recheck merge and version before relying on them.
 
+### Entity event gaps requiring fork hooks
+
+The following are gaps in the pinned SDK's documented coverage, not claims that
+the corresponding event is entirely absent. None of these adapters is currently
+implemented in Core API.
+
+| Java event and call site | Existing Horizon boundary | Fork work needed for parity |
+| --- | --- | --- |
+| Fabric `ServerLivingEntityEvents.ALLOW_DEATH` / `AFTER_DEATH`, NeoForge `LivingDeathEvent` in `LivingEntity.die` | `living_death` and `living_death_post` cover ordinary server mobs and players, but explicitly exclude the ender dragon. | Invoke the respective pre-death and post-death phases for the dragon's separate death sequence, with the killing source and cancellation semantics. |
+| Fabric `ServerEntityEvents.EQUIPMENT_CHANGE`, NeoForge `LivingEquipmentChangeEvent` in `LivingEntity.collectEquipmentChanges` | `living_equipment_change` covers mobs and connected players, but excludes the integrated-server host and the player's body and saddle slots. | Notify changes for the host player and all applicable equipment slots in the same observation phase, with old and new stacks. |
+
+Other requested entity, player and world events still need individual adapter
+and phase analysis; the presence of a similarly named SDK hook alone does not
+establish Java parity.
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.
