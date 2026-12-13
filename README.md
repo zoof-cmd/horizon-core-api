@@ -21,6 +21,13 @@ NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.wor
 
 Register listeners once, from your mod's `register` hook (see `examples/consumer`).
 
+`forge::event::GetEnchantmentLevelEvent` observes gameplay enchantment reads on
+both sides. Edits affect the current read, not the stack's saved enchantments,
+anvil, grindstone or tooltip. `forge::event::ItemFishedEvent` runs server-side
+before rewards; cancellation still damages the rod. Unlike NeoForge, the SDK
+allows changing the drop list itself. Invalid stack writes discard the entire
+event write-back, including cancellation and rod damage.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |

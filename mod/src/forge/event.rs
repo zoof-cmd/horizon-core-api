@@ -8,6 +8,13 @@ impl crate::forge::BusEvent for GetEnchantmentLevelEvent {
     type Args<'a> = mod_api::GetEnchantmentLevelEvent<'a>;
 }
 
+/// Fishing loot before it is awarded. The SDK accepts list changes as well as
+/// stack changes, unlike NeoForge's fixed-size drop list.
+pub struct ItemFishedEvent;
+impl crate::forge::BusEvent for ItemFishedEvent {
+    type Args<'a> = mod_api::ItemFishedEvent<'a>;
+}
+
 pub mod tick {
     //! `event.tick`.
 

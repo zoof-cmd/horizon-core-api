@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::event::GetEnchantmentLevelEvent", support: Support::Partial,
+        behaviour: "Changes affect gameplay reads on both sides, not saved enchantments, tooltips, the anvil or grindstone.",
+        unblocked_by: "A separate SDK boundary for modifying stored enchantments and non-gameplay reads.",
+    },
+    SupportEntry {
+        api: "forge::event::ItemFishedEvent", support: Support::Partial,
+        behaviour: "Server-side fishing rewards hook allows changing the drop list; invalid stack writes discard the entire event write-back, including cancellation and rod damage.",
+        unblocked_by: "SDK write-back semantics matching NeoForge's fixed-size list and cancellation.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

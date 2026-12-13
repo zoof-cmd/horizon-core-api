@@ -55,6 +55,11 @@ impl Hooks for HorizonCoreApi {
         NeoForge::EVENT_BUS.post::<forge::event::GetEnchantmentLevelEvent>(event);
     }
 
+    fn item_fished(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ItemFishedEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::ItemFishedEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
