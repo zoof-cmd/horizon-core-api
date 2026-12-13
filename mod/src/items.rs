@@ -1,7 +1,7 @@
 //! Item behavior and item declaration helpers over the SDK.
 /// SDK's item-scoped behavior trait; implement it with `#[mod_api::horizon_part]`.
 pub use mod_api::ItemPart as Item;
-pub use crate::pure::item_properties::Properties;
+pub use crate::pure::item_properties::{Properties, Rarity};
 
 /// Attach an item behavior in the consumer's own registration hook.
 pub fn register<P: Item>(registrar: &mut dyn mod_api::Registrar, id: &str, item: P) {
@@ -21,10 +21,35 @@ impl Properties {
         if self.durability.is_some() && self.max_stack_size != Some(1) {
             return Err("durable items must have stack size 1");
         }
-        item.max_stack_size = self.max_stack_size;
+        if self.food.is_some_and(|(n, s, _)| n > i32::MAX as u32 || !s.is_finite()) {
+            return Err("food nutrition must fit a signed integer and saturation must be finite");
+        }
+        if let Some(size) = self.max_stack_size { item.max_stack_size = Some(size); }
+        if let Some(rarity) = self.rarity {
+            item.rarity = Some(match rarity {
+                Rarity::Common => mod_api::Rarity::Common,
+                Rarity::Uncommon => mod_api::Rarity::Uncommon,
+                Rarity::Rare => mod_api::Rarity::Rare,
+                Rarity::Epic => mod_api::Rarity::Epic,
+            });
+        }
         if let Some(damage) = self.durability {
             item.components.retain(|(id, _)| id != "minecraft:max_damage");
             item.components.push(("minecraft:max_damage".into(), Some(mod_api::Tag::Int(damage as i32))));
+        }
+        if self.fire_resistant {
+            item.components.retain(|(id, _)| id != "minecraft:damage_resistant");
+            item.components.push(("minecraft:damage_resistant".into(), Some(mod_api::Tag::compound([
+                ("types", mod_api::Tag::String("#minecraft:is_fire".into())),
+            ]))));
+        }
+        if let Some((nutrition, saturation, always_eat)) = self.food {
+            item.components.retain(|(id, _)| id != "minecraft:food");
+            item.components.push(("minecraft:food".into(), Some(mod_api::Tag::compound([
+                ("nutrition", mod_api::Tag::Int(nutrition as i32)),
+                ("saturation", mod_api::Tag::Float(saturation.to_bits())),
+                ("can_always_eat", mod_api::Tag::Byte(i8::from(always_eat))),
+            ]))));
         }
         Ok(())
     }

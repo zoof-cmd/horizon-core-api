@@ -61,9 +61,11 @@ game-verified.
 `items::Item` reexports the SDK's `ItemPart` trait, and `items::register`
 attaches a Part through the consumer's registrar. Methods use SDK names and
 event types, not Java signatures. `items::Properties` applies stack size and
-durability to an SDK item declaration; invalid or stackable durable items are
-refused. Food, rarity, fire resistance and full tool/armor materials are not
-wrapped. This interface has not been game-verified.
+durability, rarity, fire resistance and food components to an SDK item
+declaration; invalid or stackable durable items are refused. Food alone does
+not add `minecraft:consumable`; use an appropriate template or component.
+Full tool/armor materials are not wrapped. This interface has not been
+game-verified.
 
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the

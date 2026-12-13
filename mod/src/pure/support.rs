@@ -30,7 +30,7 @@ pub struct SupportEntry {
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "items::{Item,Properties}", support: Support::Partial,
-        behaviour: "Item is the SDK ItemPart trait, not a Java class: use_item, use_on, inventory_tick, hurt_enemy, use_duration and tooltip have SDK signatures and phases. Properties applies stack size and max damage to an SDK declaration; food, fire resistance, rarity and armor/tool materials are not wrapped.",
+        behaviour: "Item is the SDK ItemPart trait, not a Java class: use_item, use_on, inventory_tick, hurt_enemy, use_duration and tooltip have SDK signatures and phases. Properties applies stack size, durability, rarity, fire resistance and food components; food alone does not add a consumable component. Armor/tool materials are not wrapped.",
         unblocked_by: "Additional wrappers and SDK hooks for Java methods and per-item completion, foil and mining behavior.",
     },
     SupportEntry {
