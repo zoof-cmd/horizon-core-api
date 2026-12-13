@@ -25,6 +25,12 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 items, text tooltips, clipping and 2D translation. Its pose has no scale/rotation,
 has an eight-entry limit and is shared across listeners; balance pushes and clips.
 Text drawing takes plain strings, and `render_item` omits count decorations.
+`forge::RegisterGuiLayersEvent` on the event bus provides `register_above`,
+including `VanillaGuiLayers::HOTBAR`; `RenderGuiLayerEvent::Pre` can hide a
+vanilla or mod layer. Horizon still fires Post after cancellation and groups
+some vanilla layers. Fabric's `HudRenderCallback` currently runs at
+`gui_render_post`, after screens and even with F1; `HudLayerRegistrationCallback`
+uses the existing SDK layer-registration callback.
 
 ## What exists (0.1.0)
 

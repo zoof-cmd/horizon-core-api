@@ -11,6 +11,14 @@ mod networking;
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
+pub struct HudRenderCallback;
+impl HudRenderCallback {
+    pub const EVENT: &'static Event<crate::hud::HudCallback> = &crate::hud::HUD_RENDER;
+}
+pub struct HudLayerRegistrationCallback;
+impl HudLayerRegistrationCallback {
+    pub const EVENT: &'static Event<crate::client::RegisterGuiLayersEventCallback> = &crate::client::REGISTER_GUI_LAYERS;
+}
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

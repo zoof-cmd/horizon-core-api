@@ -99,3 +99,6 @@ GeckoLib animation blending and event keyframes remain legitimate gaps, but thei
   GUI pose stack shared by text, items, sprites, clipping and tooltips. The pinned
   `DrawContext` has a shared translation stack; `GuiDraw::Push` can scale a
   single `gui_paint` command buffer but does not scale subsequent direct calls.
+- Fabric `HudRenderCallback` needs a post-HUD, pre-screen callback respecting HUD
+  visibility; SDK `gui_render_post` fires after the entire GUI, including screens,
+  and still fires with F1. The adapter exposes that later phase explicitly.

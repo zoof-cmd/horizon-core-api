@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::HudRenderCallback / forge::RenderGuiLayerEvent", support: Support::Partial,
+        behaviour: "HudRenderCallback uses gui_render_post after screens and even with F1; GUI layer post also fires after a cancelled layer, and SDK groups some vanilla layers. Registration callbacks run under Core API's context.",
+        unblocked_by: "A matching post-HUD pre-screen callback and complete vanilla layer granularity in the SDK.",
+    },
+    SupportEntry {
         api: "gui::GuiGraphics", support: Support::Partial,
         behaviour: "Text drawing accepts strings; pose supports 2D translation only, with an eight-entry stack. Sprite drawing uses the GUI atlas. Tooltip draws text lines only; item_stack omits count decorations.",
         unblocked_by: "A shared GUI pose scale/rotation stack, styled-text measurement and image tooltip drawing in the SDK.",

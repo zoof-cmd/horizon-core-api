@@ -15,6 +15,7 @@ pub mod components;
 pub mod entity_menu;
 pub mod client;
 pub mod gui;
+pub mod hud;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -52,6 +53,18 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn gui_layer_pre(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerPreEvent<'_>) -> mod_api::Flow {
+        let mut args = hud::LayerArgs { host, layer: event.layer, draw: event.draw, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<hud::RenderGuiLayerEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn gui_layer_post(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerPostEvent<'_>) {
+        post::<hud::RenderGuiLayerEvent::Post>(hud::LayerArgs { host, layer: event.layer, draw: event.draw, cancelled: false });
+    }
+    fn gui_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::GuiRenderPostEvent<'_>) {
+        for callback in hud::HUD_RENDER.listeners() { callback(host, event); }
+    }
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
@@ -127,6 +140,7 @@ impl Hooks for HorizonCoreApi {
 
     fn register_gui_layers(&self, host: &mod_api::RegistrationContext, event: &mut mod_api::RegisterGuiLayersEvent<'_>) {
         for callback in client::REGISTER_GUI_LAYERS.listeners() { callback(host, event); }
+        post::<hud::RegisterGuiLayersEvent>(hud::RegisterArgs { context: host, layers: event.layers });
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
