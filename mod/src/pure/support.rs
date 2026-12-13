@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::FlammableBlockRegistry", support: Support::Partial,
+        behaviour: "Requires the consumer's registrar; attaches a fire_odds block Part, subject to SDK Part ordering and conflicts. Server only; waterlogged blocks are not queried, and the SDK clamps odds.",
+        unblocked_by: "An SDK global fire registry with Fabric's replacement semantics.",
+    },
+    SupportEntry {
         api: "fabric::CompostingChanceRegistry", support: Support::Partial,
         behaviour: "Item ids only; writes a compostable layers provider at item-default load. Registration is not reloadable and tags are not supported; finite chances from 0 to 1 only. Provider behavior has not been game-verified.",
         unblocked_by: "SDK tag-aware reloadable compost registry and in-game parity tests.",

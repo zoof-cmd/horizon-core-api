@@ -63,6 +63,11 @@ item's default `minecraft:compostable` component, and returns an error for
 invalid chances. Register before item defaults load. Tags and late registration
 are not supported; first-layer and random behavior remain unverified in game.
 
+`fabric::FlammableBlockRegistry::add(registrar, block_id, ignite, burn)`
+attaches an SDK `fire_odds` block Part on all faces. It requires the consumer's
+registrar; SDK Part ordering and conflicts apply, as do its clamping and
+waterlogged-block rules. Not game-verified.
+
 `fabric::LootTableEvents::{REPLACE, MODIFY}` and
 `forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
 load or reload. A replacement listener returns true to claim the table; false

@@ -107,9 +107,9 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   editing an existing item's defaults requires `modify_default_components`.
   `compost_item` is a notification and cannot register the chance. The
   conditional/binomial provider wrapper still needs in-game parity validation.
-* `FlammableBlockRegistry`: SDK `fire_odds` is a scoped block-Part callback,
-  not a global registry. It can answer for a consumer's own block; a global
-  block lookup hook is needed for registration against arbitrary existing blocks.
+* `FlammableBlockRegistry` uses an SDK `fire_odds` block Part attached through
+  the consumer's registrar. The SDK's Part ordering and duplicate-kind rules
+  differ from a global mutable registry; its own fixture attaches to vanilla glass.
 * `StrippableBlockRegistry` / `TillableBlockRegistry`: the engine reads
   `data/minecraft/block_transformer/axe.json` and `hoe.json`; these are whole
   transformer rule lists, not an additive registry. No Core API adapter yet;

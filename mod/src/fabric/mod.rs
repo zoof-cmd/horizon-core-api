@@ -86,3 +86,10 @@ impl CompostingChanceRegistry {
         crate::fuel::register_compost(item, chance)
     }
 }
+
+pub struct FlammableBlockRegistry;
+impl FlammableBlockRegistry {
+    pub fn add(registrar: &mut dyn mod_api::Registrar, id: &str, ignite: i32, burn: i32) {
+        crate::flammable::add(registrar, id, ignite, burn);
+    }
+}
