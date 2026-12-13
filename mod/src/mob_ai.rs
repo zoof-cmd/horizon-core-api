@@ -40,6 +40,10 @@ static TAME: AttachmentType<TameState> = attachments::saved(
 fn tame_state(host: &dyn Host, entity: EntityRef) -> Result<Option<TameState>, AttachmentError> {
     host.attachment_query(TAME.namespace, TAME.name).query(&TAME)?
         .get(AttachmentHolder::Entity(entity))
+        .map_err(|err| match err {
+            mod_api::AttachmentRowError::Value(error) => error,
+            _ => AttachmentError::Decode,
+        })
 }
 
 /// Navigation and controls on an existing, available server mob.
