@@ -21,3 +21,4 @@ impl NeoForge {
 
 /// NeoForge-shaped typed NBT component descriptor.
 pub use crate::components::DataComponentType;
+pub use crate::villagers::PoiType as PoiTypes;

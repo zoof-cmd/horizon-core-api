@@ -38,6 +38,24 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
+`villagers::VillagerProfession::register` takes the SDK's borrowed
+`VillagerProfessions` registrar in the **consumer's own**
+`register_villager_professions` hook. Its `ProfessionDefinition` includes
+workstations, POI keys, work sound and trade sets. Fabric's
+`PointOfInterestHelper::register` here constructs a workstation entry for that
+definition, not an independent Java POI; `forge::PoiTypes` is only a key alias.
+The engine validates the whole candidate registry and records the dispatching
+mod as owner, so do not proxy this callback through Core API's own hook.
+These adapters are not game-verified.
+
+`resource_key::ResourceKey<T>` names a typed data entry and provides its
+conventional `data_path()`. Markers cover painting variants, jukebox songs,
+banner patterns, trim materials and patterns, and wolf and cat variants.
+A key does not register, load or resolve the entry; loader support and
+client resources must be checked separately. Parsing rejects empty and dot
+path segments conservatively. The key logic is covered by pure tests, not
+game verification.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

@@ -32,6 +32,7 @@ impl PlayerBlockBreakEvents {
 
 /// Fabric-shaped component descriptor and registration callback.
 pub use crate::components::DataComponentType;
+pub use crate::villagers::PointOfInterestHelper;
 pub struct DataComponentRegistry;
 impl DataComponentRegistry {
     pub const EVENT: &'static Event<crate::components::RegisterComponentTypes> = &crate::components::COMPONENT_TYPES;

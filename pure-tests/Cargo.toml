@@ -44,3 +44,7 @@ path = "entity_menu.rs"
 [[test]]
 name = "trinkets"
 path = "trinkets.rs"
+
+[[test]]
+name = "resource_key"
+path = "resource_key.rs"

@@ -78,6 +78,32 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ## Recommended next ten tasks
 
+### Villager and content data: SDK 83fb8bb
+
+Profession registration is owner-sensitive: SDK
+`register_villager_professions` records the active mod, so the consumer must
+invoke `villagers::VillagerProfession::register` from its own hook. A
+`ProfessionDefinition` can declare workstation blocks and properties, POI
+references, work sound and trade sets. `PointOfInterestHelper::register`
+constructs a workstation belonging to a profession; the SDK does not expose an
+independent POI registration matching Fabric's ticket and search distance.
+`extend_poi_types` separately extends vanilla POIs after block resolution and
+at reload; it does not create an independent POI. The Core API does not proxy
+either owner-sensitive hook.
+
+`resource_key::ResourceKey<T>` represents a resource identity, not an engine
+registration. The conventional data locations are
+`data/<namespace>/painting_variant/<path>.json`,
+`data/<namespace>/jukebox_song/<path>.json`,
+`data/<namespace>/banner_pattern/<path>.json`,
+`data/<namespace>/trim_material/<path>.json`,
+`data/<namespace>/trim_pattern/<path>.json`,
+`data/<namespace>/wolf_variant/<path>.json` and
+`data/<namespace>/cat_variant/<path>.json`. Horizon's content documentation
+explicitly supports trim materials and patterns; support for loading and using
+every other listed registry has not yet been verified. Assets and any client
+registry synchronization are separate requirements.
+
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
 1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.

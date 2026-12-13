@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod villagers;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
@@ -25,6 +26,7 @@ pub mod fabric;
 pub mod forge;
 pub mod pure;
 pub use pure::trinkets;
+pub use pure::resource_key;
 
 pub use pure::support::{SUPPORT, Support, SupportEntry, support_of};
 
