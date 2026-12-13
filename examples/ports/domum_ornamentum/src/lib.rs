@@ -1,6 +1,9 @@
 //! Horizon port entry point. Content is added group by group; see
 //! `docs/port-trial-minecolonies.md`.
 
+pub use domum_ornamentum;
+pub use structurize_blueprint;
+
 #[derive(Default)]
 struct DomumOrnamentum;
 

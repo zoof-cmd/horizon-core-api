@@ -7,3 +7,6 @@ publish = false
 
 [dependencies]
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+structurize-blueprint = { path = "src/structurize-blueprint" }
+structurize-placement = { path = "src/structurize-placement" }
+structurize-packs = { path = "src/structurize-packs" }

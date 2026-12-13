@@ -1,0 +1,11 @@
+[package]
+name = "blockui"
+description = "BlockUI windows without a game: XML loading, attribute parsers and the pane tree"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+roxmltree = "=0.21.1"
+thiserror = "=1.0.69"
+walkdir = "=2.5.0"

@@ -1,0 +1,13 @@
+[package]
+name = "domum-ornamentum"
+description = "Domum Ornamentum without a game: materially textured blocks, textureData, block tags and the architect's cutter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+structurize-blueprint = { path = "./../structurize-blueprint" }
+fastnbt = "=2.6.3"
+serde_json = "=1.0.151"
+thiserror = "=1.0.69"
+walkdir = "=2.5.0"

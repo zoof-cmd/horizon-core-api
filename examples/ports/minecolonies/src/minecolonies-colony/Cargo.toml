@@ -1,0 +1,13 @@
+[package]
+name = "minecolonies-colony"
+description = "MineColonies colony core: citizens, buildings, jobs, requests, work orders"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.151"
+minecolonies-data = { path = "./../minecolonies-data" }
+minecolonies-research = { path = "./../minecolonies-research" }
+minecolonies-quests = { path = "./../minecolonies-quests" }

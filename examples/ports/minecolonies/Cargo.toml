@@ -7,3 +7,7 @@ publish = false
 
 [dependencies]
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+minecolonies-colony = { path = "src/minecolonies-colony" }
+minecolonies-data = { path = "src/minecolonies-data" }
+minecolonies-quests = { path = "src/minecolonies-quests" }
+minecolonies-research = { path = "src/minecolonies-research" }

@@ -1,0 +1,9 @@
+[package]
+name = "minecolonies-data"
+description = "MineColonies datapack data: citizen names, crafter recipes, diseases, tags, visitors"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+serde_json = "=1.0.151"
