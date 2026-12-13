@@ -21,6 +21,7 @@ pub mod network;
 pub mod resources;
 pub mod attachments;
 pub mod saved;
+pub mod rules;
 pub mod transfer;
 pub mod fabric;
 pub mod forge;

@@ -139,6 +139,14 @@ menu on right-click, and the menu closes when the cow dies and when the player m
 ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
 mod may carry.
 
+### Game rules
+
+In `register`, use `r.game_rule_category("machines")?` and
+`GameRules::register(r, "enabled", Category("example:machines"), BooleanValue::create(true))?`
+for mod `example`. Fabric uses `GameRuleRegistry` and `GameRuleFactory::create_boolean_rule`.
+Import `LevelRules` for `level.get_game_rules(host).get_boolean(key)` or `get_int(key)`.
+The SDK returns `None` if the level or key cannot be resolved.
+
 ### Persistent attachments
 
 Import `forge::LevelData` and use `host.get_data_storage().compute_if_absent(Factory(new, load), "mod:name")?`
