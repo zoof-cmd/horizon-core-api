@@ -52,7 +52,7 @@ impl Hooks for NeoTeleport {
     }
 
     fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {
-        let Some(id) = event.entity.known_uuid(host) else { return };
+        let Some(id) = host.entity(event.entity).and_then(|entity| entity.known_uuid(host)) else { return };
         if let Some(loc) = host.player(id).and_then(|p| location(host, p)) {
             self.helper.lock().unwrap().last.insert(id, loc);
         }
