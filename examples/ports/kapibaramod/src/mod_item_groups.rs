@@ -12,7 +12,7 @@ pub fn register_item_groups(r: &mut dyn Registrar) {
     ] {
         let keys: Vec<_> = names.iter().map(|name| r.item_key(name)).collect();
         ItemGroupEvents::modify_entries_event(tab).register(move |_host, event| {
-            for &key in &keys { event.items.push(ItemStack::new(key, 1)); }
+            event.items.extend(keys.iter().filter_map(|&key| ItemStack::new(key, 1)));
         });
     }
 }
