@@ -13,6 +13,7 @@
 pub mod interaction;
 pub mod items;
 pub mod abilities;
+pub mod enchantments;
 pub mod components;
 pub mod entity_menu;
 pub mod client;

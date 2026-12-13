@@ -29,6 +29,21 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "abilities::ItemAbilities / ToolActions", support: Support::Partial,
+        behaviour: "Item-scoped rules are called at shield and shears action sites; no general host-side can-perform query. Other action sites retain vanilla answers.",
+        unblocked_by: "SDK host query and engine action-site coverage.",
+    },
+    SupportEntry {
+        api: "forge::event::GrindstoneEvent", support: Support::Partial,
+        behaviour: "Place and take hooks are server-side; cancelling take does not undo the already-taken result.",
+        unblocked_by: "Client-side grindstone lifecycle hooks where required.",
+    },
+    SupportEntry {
+        api: "forge::event::entity::player::PlayerEvent::ItemSmeltedEvent", support: Support::Partial,
+        behaviour: "Server-side SDK result-slot notification can include zero-count callbacks on shift-click and hotbar swaps.",
+        unblocked_by: "SDK event semantics matching the intended consumer's slot-take cases.",
+    },
+    SupportEntry {
         api: "items::ItemStackExt", support: Support::Partial,
         behaviour: "Damageability, effective maximum and repairability use SDK resources. Damage reads the numeric override, not an inherited prototype; writes are validated at the game boundary.",
         unblocked_by: "SDK effective damage read and immediate stack validation.",

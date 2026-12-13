@@ -28,6 +28,12 @@ before rewards; cancellation still damages the rod. Unlike NeoForge, the SDK
 allows changing the drop list itself. Invalid stack writes discard the entire
 event write-back, including cancellation and rod damage.
 
+Enchantments are data-driven: define `data/<namespace>/enchantment/<name>.json`
+in a data pack, and enchantment tags in
+`data/<namespace>/tags/enchantment/<name>.json`. `enchantments::ResourceKey<Enchantment>`
+stores a stable identifier; it is not a resolved holder. The gameplay-level and stored-enchantment
+operations missing from the public SDK are documented in `docs/api-gaps.md`.
+
 `items::ItemStackExt` provides damageability, effective maximum damage,
 damage override access and repair-material checks over SDK item resources.
 `get_damage_value` reads the stack override, not an inherited damage default;
@@ -37,6 +43,14 @@ the game validates written damage when it accepts the stack.
 `ItemAbilities` and its `ToolActions` alias name the currently queried
 shield and shears actions. Horizon does not yet query these rules at every
 vanilla action site, nor expose a general host-side ability query.
+
+The event bus also exposes `BlockEvent::BlockToolModificationEvent` after the
+block's own part (including simulated queries), `LivingExperienceDropEvent`,
+`AnvilUpdateEvent`, `GrindstoneEvent::{OnPlaceItem,OnTakeItem}`, and
+`PlayerEvent::{ItemCraftedEvent,ItemSmeltedEvent}`. Grindstone take cancellation
+does not undo taking the result; it skips XP, sound and input consumption.
+Crafting is a server-side notification after a grid result is taken. Smelting
+follows the SDK's result-slot notification, including its zero-count cases.
 
 ## What exists (0.1.0)
 
