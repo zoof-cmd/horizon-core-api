@@ -142,6 +142,10 @@ name = "gui"
 path = "gui.rs"
 
 [[test]]
+name = "message_phase"
+path = "message_phase.rs"
+
+[[test]]
 name = "slider"
 path = "slider.rs"
 

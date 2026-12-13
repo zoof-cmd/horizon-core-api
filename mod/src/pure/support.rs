@@ -85,8 +85,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents", support: Support::Partial,
-        behaviour: "The SDK chat hooks observe pre-delivery phases; notification callbacks are not confirmation of delivery and client command sends are not covered.",
-        unblocked_by: "SDK hooks for matching post-delivery and outgoing command phases.",
+        behaviour: "Receive CHAT and GAME route non-system and system messages separately; GAME can cancel or modify text. The SDK hooks are pre-delivery, so notifications do not confirm delivery; outgoing commands are not covered. Disguised messages are routed as chat.",
+        unblocked_by: "SDK hooks for matching post-delivery and outgoing command phases, and distinct disguised-message routing.",
     },
     SupportEntry {
         api: "forge::ProjectileImpactEvent", support: Support::Partial,

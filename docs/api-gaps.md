@@ -208,9 +208,12 @@ full `CommandRegistrationCallback` / `RegisterCommandsEvent` parity.
 For messages, `server_chat` is a cancellable, mutable player-chat hook before
 broadcast; it explicitly excludes command messages. `client_chat` intercepts
 outgoing chat and `client_chat_received` intercepts server-delivered chat and
-system messages before display, after chat delay. These hooks are candidates
-for the corresponding NeoForge events, but their presence alone does not
-establish Fabric's complete event ordering or every notification phase.
+system messages before display, after chat delay (`hooks/server_chat.rs`,
+`hooks/client_chat.rs`, `hooks/client_chat_received.rs`). Fabric receive
+`ALLOW_GAME`, `MODIFY_GAME`, and `GAME` run in that order for system messages,
+including overlays; non-system messages route to CHAT, including disguised
+messages. Notifications precede the NeoForge bus and are not proof of delivery;
+modifying the displayed text does not change the SDK narrator's original.
 **Fork hooks needed:** server-side command-message and general game-message
 delivery phases, including recipients and signed-message context, at the
 corresponding message send/broadcast sites; client outgoing-command and

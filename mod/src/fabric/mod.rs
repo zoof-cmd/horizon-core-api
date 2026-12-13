@@ -36,6 +36,9 @@ pub struct ClientReceiveMessageEvents;
 impl ClientReceiveMessageEvents {
     pub const ALLOW_CHAT: &'static Event<crate::messages::AllowClientReceive> = &crate::messages::ALLOW_RECEIVE;
     pub const CHAT: &'static Event<crate::messages::ClientReceive> = &crate::messages::RECEIVE;
+    pub const ALLOW_GAME: &'static Event<crate::messages::AllowClientReceive> = &crate::messages::ALLOW_GAME;
+    pub const MODIFY_GAME: &'static Event<crate::messages::ModifyClientGame> = &crate::messages::MODIFY_GAME;
+    pub const GAME: &'static Event<crate::messages::ClientReceive> = &crate::messages::GAME;
 }
 
 static AFTER_RESPAWN: Event<networking::ConnectionCallback> = Event::new();

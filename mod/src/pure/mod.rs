@@ -35,6 +35,7 @@ pub mod bytebuf;
 pub mod stream_codec;
 pub mod payload;
 pub mod gui;
+pub mod message_phase;
 pub mod chat_formatting;
 pub mod slider;
 pub mod goal;

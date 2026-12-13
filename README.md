@@ -1102,6 +1102,8 @@ The command and message adapters are partial: SDK command registrations use flat
 integer limits are checked only at execution, and entity/player arguments are not yet
 dispatched by the adapter. Chat callbacks see SDK pre-delivery phases, not a confirmed
 post-delivery notification; client send callbacks do not cover command sends.
+Client receive GAME callbacks cover server system/overlay messages before display;
+disguised messages are routed as CHAT.
 
 `fabric::UseEntityCallback::EVENT` and `forge::PlayerInteractEvent::EntityInteract` use
 `entity_interact`. On this SDK's entity path `Fail` falls through instead of reliably

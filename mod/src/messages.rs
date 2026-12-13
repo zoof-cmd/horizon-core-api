@@ -8,12 +8,16 @@ pub type AllowClientChat = dyn Fn(&mod_api::ClientChatEvent<'_>) -> bool + Send 
 pub type ClientChat = dyn Fn(&mod_api::ClientChatEvent<'_>) + Send + Sync;
 pub type AllowClientReceive = dyn Fn(&mod_api::ClientChatReceivedEvent<'_>) -> bool + Send + Sync;
 pub type ClientReceive = dyn Fn(&mod_api::ClientChatReceivedEvent<'_>) + Send + Sync;
+pub type ModifyClientGame = dyn Fn(&mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Text + Send + Sync;
 pub static ALLOW_SERVER: Event<AllowServerChat> = Event::new();
 pub static SERVER: Event<ServerChat> = Event::new();
 pub static ALLOW_SEND: Event<AllowClientChat> = Event::new();
 pub static SEND: Event<ClientChat> = Event::new();
 pub static ALLOW_RECEIVE: Event<AllowClientReceive> = Event::new();
 pub static RECEIVE: Event<ClientReceive> = Event::new();
+pub static ALLOW_GAME: Event<AllowClientReceive> = Event::new();
+pub static MODIFY_GAME: Event<ModifyClientGame> = Event::new();
+pub static GAME: Event<ClientReceive> = Event::new();
 
 macro_rules! event {
     ($t:ty, $arg:ty, $out:ty) => {
@@ -28,6 +32,7 @@ event!(AllowClientChat, mod_api::ClientChatEvent<'_>, bool);
 event!(ClientChat, mod_api::ClientChatEvent<'_>, ());
 event!(AllowClientReceive, mod_api::ClientChatReceivedEvent<'_>, bool);
 event!(ClientReceive, mod_api::ClientChatReceivedEvent<'_>, ());
+event!(ModifyClientGame, mod_api::ClientChatReceivedEvent<'_>, mod_api::Text);
 
 pub(crate) fn server(event: &mut mod_api::ServerChatEvent<'_>) -> mod_api::Flow {
     if ALLOW_SERVER.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
@@ -51,8 +56,20 @@ pub(crate) fn send(event: &mut mod_api::ClientChatEvent<'_>) -> mod_api::Flow {
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
 }
 pub(crate) fn receive(event: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Flow {
-    if ALLOW_RECEIVE.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
-    for f in RECEIVE.listeners() { f(event); }
+    match crate::pure::message_phase::receive_kind(event.system) {
+        crate::pure::message_phase::ReceiveKind::Chat => {
+            if ALLOW_RECEIVE.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
+            for f in RECEIVE.listeners() { f(event); }
+        }
+        crate::pure::message_phase::ReceiveKind::Game => {
+            if ALLOW_GAME.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
+            for f in MODIFY_GAME.listeners() {
+                let message = f(event);
+                *event.message = message;
+            }
+            for f in GAME.listeners() { f(event); }
+        }
+    }
     let mut args = crate::forge::event::ClientChatReceivedArgs {
         system: event.system, overlay: event.overlay, sender: event.sender,
         message: event.message, cancelled: event.cancelled,
