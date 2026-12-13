@@ -47,3 +47,15 @@ fn ids_are_claimed_once_and_registries_are_independent() {
     assert!(!range.claim("demo:value"));
     assert!(tint.claim("demo:value"));
 }
+#[test]
+fn item_decoration_forwards_count_override_and_position_once() {
+    use horizon_core_api_pure::gui::item_decorations;
+    for expected in [None, Some(""), Some("99")] {
+        let mut calls = 0;
+        item_decorations(&42, [1.5, -2.0], expected, |stack, at, text| {
+            calls += 1;
+            assert_eq!((*stack, at, text), (42, [1.5, -2.0], expected));
+        });
+        assert_eq!(calls, 1);
+    }
+}

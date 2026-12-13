@@ -43,6 +43,13 @@ impl<'a> GuiGraphics<'a> {
     pub fn render_item(&mut self, stack: &ItemStack, x: f32, y: f32) -> bool {
         self.draw.item_stack(stack, [x, y], 16.0)
     }
+    /// Draw only slot decorations. `None` uses the stack count; `Some("")`
+    /// suppresses the count. Does not draw the item a second time.
+    pub fn render_item_decorations(&mut self, stack: &ItemStack, x: f32, y: f32, text: Option<&str>) {
+        crate::pure::gui::item_decorations(stack, [x, y], text, |stack, at, text| {
+            self.draw.gui_draw_item_decorations_with(stack, at, text);
+        });
+    }
     pub fn render_tooltip(&mut self, lines: &[Text], x: f32, y: f32) -> Result<(), TextFormError> {
         self.draw.gui_tooltip(lines, [x, y])
     }

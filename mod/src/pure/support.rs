@@ -76,8 +76,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::HudElementRegistry", support: Support::Partial,
-        behaviour: "Queues before/after/first/last SDK HUD layers. Replacement and removal cancel the original at pre-draw; its ordering slot remains and replacements receive the pre-draw context.",
-        unblocked_by: "Native registry-level replacement/removal with Java callback and lifecycle semantics.",
+        behaviour: "Queues before/after/first/last SDK HUD layers under Core API's registration context; SDK ownership validation can reject consumer-namespaced ids. Replacement and removal cancel the original at pre-draw; its ordering slot remains and replacements receive the pre-draw context.",
+        unblocked_by: "Consumer-owned registration delegation and native registry-level replacement/removal with Java callback and lifecycle semantics.",
     },
     SupportEntry {
         api: "curios::CuriosApi / trinkets::TrinketsApi", support: Support::Partial,
@@ -96,8 +96,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents", support: Support::Partial,
-        behaviour: "The SDK chat hooks observe pre-delivery phases; notification callbacks are not confirmation of delivery and client command sends are not covered.",
-        unblocked_by: "SDK hooks for matching post-delivery and outgoing command phases.",
+        behaviour: "Receive CHAT and GAME route non-system and system messages separately; GAME can cancel or modify text. The SDK hooks are pre-delivery, so notifications do not confirm delivery; outgoing commands are not covered. Disguised messages are routed as chat.",
+        unblocked_by: "SDK hooks for matching post-delivery and outgoing command phases, and distinct disguised-message routing.",
     },
     SupportEntry {
         api: "forge::ProjectileImpactEvent", support: Support::Partial,
@@ -336,8 +336,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::KeyBindingHelper::register_key_binding", support: Support::Partial,
-        behaviour: "The consumer supplies its own registrar and mod id; the host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
-        unblocked_by: "An owner-bound key handle and Java-equivalent GUI click semantics in the SDK.",
+        behaviour: "The consumer supplies its own registrar and mod id; is_down/is_pressed and consume_click/was_pressed use the owner-bound SDK mapping. The host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
+        unblocked_by: "Registration under the consuming mod's own identity without an explicit registrar and Java-equivalent GUI click semantics.",
     },
     SupportEntry {
         api: "fabric::ClientModInitializer / fabric::DedicatedServerModInitializer / forge::FMLCommonSetupEvent / forge::FMLClientSetupEvent / forge::FMLDedicatedServerSetupEvent / forge::FMLLoadCompleteEvent", support: Support::Partial,
@@ -466,8 +466,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "screens::Screen / screens::ButtonBuilder / screens::EditBox", support: Support::Partial,
-        behaviour: "SDK mod-screen shell only, opened in supported gameplay contexts. Init is observed at most once per frame; render is post-screen. Widget groups report outcomes instead of Button callbacks. Screen state persists across openings.",
-        unblocked_by: "Full screen lifecycle and widget callback registration in the SDK.",
+        behaviour: "SDK mod-screen shell only, opened in supported gameplay contexts. Init is observed at most once per frame; render is post-screen. WidgetActions can invoke button callbacks when the caller routes widget outcomes; screen state persists across openings.",
+        unblocked_by: "Full screen lifecycle and automatic screen-owned widget registration, focus and input dispatch.",
     },
     SupportEntry {
         api: "screens::AbstractSliderButton", support: Support::Partial,
@@ -496,7 +496,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "gui::GuiGraphics", support: Support::Partial,
-        behaviour: "draw_string accepts plain strings; styled components use separate methods and client-host measurement. Pose supports 2D translation only, with an eight-entry stack. Sprite drawing uses the GUI atlas. Tooltip draws text lines only; item_stack omits count decorations.",
+        behaviour: "draw_string accepts plain strings; styled components use separate methods and client-host measurement. Pose supports 2D translation only, with an eight-entry stack. Sprite drawing uses the GUI atlas. Tooltip draws text lines only; render_item omits count, available separately via render_item_decorations.",
         unblocked_by: "A shared GUI pose scale/rotation stack and image tooltip drawing in the SDK.",
     },
     SupportEntry {

@@ -265,9 +265,12 @@ full `CommandRegistrationCallback` / `RegisterCommandsEvent` parity.
 For messages, `server_chat` is a cancellable, mutable player-chat hook before
 broadcast; it explicitly excludes command messages. `client_chat` intercepts
 outgoing chat and `client_chat_received` intercepts server-delivered chat and
-system messages before display, after chat delay. These hooks are candidates
-for the corresponding NeoForge events, but their presence alone does not
-establish Fabric's complete event ordering or every notification phase.
+system messages before display, after chat delay (`hooks/server_chat.rs`,
+`hooks/client_chat.rs`, `hooks/client_chat_received.rs`). Fabric receive
+`ALLOW_GAME`, `MODIFY_GAME`, and `GAME` run in that order for system messages,
+including overlays; non-system messages route to CHAT, including disguised
+messages. Notifications precede the NeoForge bus and are not proof of delivery;
+modifying the displayed text does not change the SDK narrator's original.
 **Fork hooks needed:** server-side command-message and general game-message
 delivery phases, including recipients and signed-message context, at the
 corresponding message send/broadcast sites; client outgoing-command and
@@ -674,6 +677,61 @@ not a blanket hook or generic injection facility.
 
 ## Client input and screen phases requiring a fork hook
 
+### Pinned SDK audit (83fb8bb): messages and screen phases
+
+Each row below corresponds to one Partial/Stub support-matrix row. Paths are
+relative to `crates/horizon-mod-vocab/src/` at the pinned SDK commit.
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents` | `hooks/server_chat.rs`, `client_chat.rs`, `client_chat_received.rs`, `broadcast_message.rs`: mutable/vetoable pre-delivery hooks, not accepted/delivered notification. Server command and per-recipient game-message paths and client outgoing commands need separate matching hooks; disguised-message classification also needs an explicit discriminator. |
+| `ScreenEvent input Post` | `hooks/screen_input_post.rs`: key/character post excludes handled input; mouse post lacks handled and double-click fields and reports the screen after processing. Need the original screen and result at each Java input return, including the closed-screen case. |
+| `ScreenEvent::{Opening,Render}` | `hooks/screen_opening.rs` has `answered_by = "mod"`; the library cannot redirect on behalf of another owner. `hooks/screen_render_stages.rs` and `screen_render_post.rs` fire Post even after cancelled Pre. Need delegated screen ownership and Java-equivalent render phase context/order. |
+| `ScreenEvents::{AFTER_INIT,REMOVE,AFTER_RENDER}` | `hooks/screen_init_post.rs` is a frame observation, `screen_closing.rs` precedes replacement, and `screen_render_post.rs` runs after tooltips. Need actual init/remove sites and stable per-instance identity for Fabric's per-screen event lifecycle. |
+
+### Pinned SDK audit: input and standalone widgets
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `ScreenKeyboardEvents / ScreenMouseEvents` | `hooks/screen_*_pre.rs` and `screen_input_post.rs` use global screen snapshots and omit some screens and handled post events. Need original per-instance screen and complete Java input-phase coverage. |
+| `KeyBindingHelper::register_key_binding` | `host/client_input.rs` supplies owner-bound `is_down` and `consume_click`; presses/repeats queue only without a screen and opening one clears them. Need equivalent GUI click semantics and implicit consumer-owned registration. `host/keys.rs` addresses registry keys, not controls. |
+| `screens::Screen / ButtonBuilder / EditBox` | `host/screens.rs::mod_screen_open` and `client/widgets.rs::{Widgets,Button,TextField}` provide a shell and separately routed widget group. `WidgetActions` adds button actions for an explicitly routed group; arbitrary existing screen widget insertion and automatic callbacks still need screen-owned widget access and input routing at initialization. |
+| `screens::AbstractSliderButton` | `client/widgets.rs::Widget` admits only Button and TextField; `host/draw.rs` offers drawing, not insertion of a custom widget into focus/navigation/narration. Need an SDK extensible widget/slider boundary. |
+
+### Pinned SDK audit: tooltips and drawing
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `RenderTooltipEvent::{GatherComponents,Pre}` | `hooks/render_tooltip_gather_components.rs` orders all text before images, and `render_tooltip_pre.rs::place` is an anchor before the positioner offsets it. Need arbitrary interleaved component rendering and the final positioned box at the renderer's draw boundary. |
+| `ItemTooltipCallback / ItemTooltipEvent / register_image` | `hooks/item_tooltip.rs` skips hidden tooltips and crossbow loaded-projectile sub-tooltips; `tooltip_component.rs` and `tooltip_component_draw.rs` are item-scoped. Need invocation at the missing tooltip construction sites and an independent payload-to-component registry. |
+| `HudRenderCallback / RenderGuiLayerEvent` | `hooks/gui_render_post.rs` follows the full GUI, even with F1; `gui_layer_post.rs` also fires after a hidden layer. Need the post-HUD, pre-screen boundary and Java-equivalent individual layer coverage/cancellation. |
+| `gui::GuiGraphics` | `host/draw.rs::{gui_paint,gui_tooltip,push_translation,gui_draw_item_decorations_with}` and `host/text.rs`: styled text and count decorations are available separately; normal draw/clip/tooltip calls share only a translation stack and `gui_tooltip` accepts text only. Need a shared scale/rotation pose and arbitrary image components for ordinary calls. |
+
+### Pinned SDK audit: menu screens and HUD registry
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `forge::MenuScreens / fabric::HandledScreens` | `hooks/menu_screen.rs` lays out a content-owned blockless menu and requires every server slot; `hooks/screen_draw.rs` is block-scoped. Need an independent client screen factory and layout, without imposing server slot registration or exposing additional slots. |
+| `HandledScreens::register / RegisterMenuScreensEvent` | `hooks/menu_screen.rs` is a menu-scoped Part registered by its owner; `host/screens.rs` opens only the SDK's mod-screen shell. Need a client-side factory registration event with consumer ownership and Java screen construction context for both block and blockless menus. |
+| `fabric::HudElementRegistry` | `hooks/register_gui_layers.rs` collects namespaced layers with owner validation and ordering, while `gui_layer_pre.rs` supplies cancellation and drawing, not registry removal. Need delegated registration under the consumer's identity, and registry-level replace/remove preserving exact Java ordering and callbacks. |
+
+- SDK evidence: `hooks/screen_init_post.rs` observes opening or rectangle changes;
+  `hooks/screen_closing.rs` runs before replacement; `hooks/screen_render_stages.rs`
+  and `screen_render_post.rs` provide render phases but Post still fires after
+  cancelled Pre. They are not exact per-instance Fabric init/remove phases.
+- `host/screens.rs` offers snapshots and a mod-screen shell, not a mutable
+  current-screen widget collection. `client/widgets.rs` implements standalone
+  `Widgets`, `Button`, and `TextField` with explicit input routing and outcomes;
+  it has no general `AbstractWidget` or arbitrary screen `addRenderableWidget`
+  boundary. A fork must expose that screen-owned collection during init, plus
+  callback/focus/narration integration for arbitrary widgets.
+- `host/client_input.rs` provides owner-bound `is_down` and `consume_click`:
+  the latter queues repeats only while no screen is open, and opening a screen
+  clears the queue. `host/keys.rs` is for registry keys, not key mappings.
+- `hooks/item_tooltip.rs`, `render_tooltip_gather_components.rs`,
+  `render_tooltip_pre.rs`, `tooltip_component*.rs`, and `host/draw.rs`
+  expose the narrower tooltip boundaries described below; arbitrary component
+  factories and full crossbow/hidden tooltip coverage require fork support.
 - Fabric `ScreenEvents.BEFORE_INIT` and NeoForge `ScreenEvent.Init.Pre` need a
   pre-initialization hook at the screen's init call, before its widgets are built;
   the pinned SDK's `screen_init_post` observes opening or rectangle changes at most

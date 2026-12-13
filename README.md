@@ -59,13 +59,20 @@ background and foreground, but post still runs.
 
 `fabric::KeyBindingHelper::register_key_binding` uses the consuming mod's registrar and
 mod id with an SDK `KeyRegistration`; its returned `key_mapping::KeyMapping` exposes
-`is_pressed`, `was_pressed` and `consume_click` through a client host. The supplied owner
+`is_pressed`, `is_down`, `was_pressed` and `consume_click` through a client host. The supplied owner
 must match the registering mod. Horizon queues repeats as clicks only with no screen open,
 and drops queued clicks on screen opening; the conflict context and modifiers also apply.
 This wrapper has not yet been verified in game.
 For NeoForge-shaped setup, construct `forge::client::RegisterKeyMappingsEvent::new`
 inside the consumer's own registration hook and call `register`. It is an explicit
 registration context, not an automatically dispatched mod-bus event.
+
+For a mod-owned screen, `screens::WidgetActions::add_renderable_widget` adds an SDK
+button and its callback to one `Widgets` group. Route each group's input `Outcome`
+through the matching `WidgetActions::handle`; neither adding nor dispatching occurs
+automatically, and this does not edit a vanilla screen's widget collection.
+`GuiGraphics::render_item` omits count text; call `render_item_decorations`
+separately for the count and slot decorations, without drawing the icon again.
 `forge::input::InputEvent` exposes the SDK's noncancellable key event, cancellable
 mouse-button pre, mouse-button post, and cancellable gameplay scrolling on
 `NeoForge::EVENT_BUS`. Raw key events include repeats and consumed shortcuts;
@@ -1173,6 +1180,8 @@ in the owning mod, then use `argument("mode", custom("demo:mode"))` and `get_str
 Dynamic providers implement `CommandArgumentType::suggest`.
 Chat callbacks see SDK pre-delivery phases, not a confirmed
 post-delivery notification; client send callbacks do not cover command sends.
+Client receive GAME callbacks cover server system/overlay messages before display;
+disguised messages are routed as CHAT.
 
 `fabric::UseEntityCallback::EVENT` and `forge::PlayerInteractEvent::EntityInteract` use
 `entity_interact`. On this SDK's entity path `Fail` falls through instead of reliably
