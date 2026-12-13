@@ -56,13 +56,23 @@ check_block 169 152 163 kapibaramod:stripped_orangewood_log '[axis=z]'
 check_block 172 150 163 kapibaramod:orangewood_planks
 check_block 175 150 163 kapibaramod:orangewood_leaves
 
-check_loot() {
-    local x="$1" y="$2" z="$3" id="$4" out
+check_loot_value() {
+    local x="$1" y="$2" z="$3" id="$4" out loot_out
     "$ctl" command 'clear @p' >/dev/null
-    "$ctl" command "loot give @p mine $x $y $z mainhand" >/dev/null
+    loot_out="$("$ctl" command "loot give @p mine $x $y $z mainhand")" ||
+        fail "loot give @p mine $x $y $z mainhand завершилась с ошибкой; ответ: $loot_out"
     out="$("$ctl" command 'data get entity @p Inventory')"
-    grep -Fq "$id" <<< "$out" || fail "ожидалось $id из loot table блока $x $y $z; получено: $out"
+    grep -Fq "$id" <<< "$out" || fail "ожидалось $id из loot table блока $x $y $z; loot: $loot_out; Inventory: $out"
     echo "PASS: loot $id"
+}
+
+check_loot() {
+    if [[ "${loot_control_checked:-0}" == 0 ]]; then
+        "$ctl" command 'setblock 157 151 163 minecraft:oak_log' >/dev/null
+        check_loot_value 157 151 163 minecraft:oak_log
+        loot_control_checked=1
+    fi
+    check_loot_value "$@"
 }
 
 # 5 проверок: детерминированные loot tables; у leaves отдельной таблицы в порте нет.
@@ -76,4 +86,4 @@ check_loot 172 150 163 kapibaramod:orangewood_planks
 # для craft — размещение ингредиентов в crafting grid, а для orange_fruit — удержание right
 # click до завершения еды и последующая проверка четырёх effects через data get entity @p.
 
-echo "PASS: kapibara test (26 checks; $version)"
+echo "PASS: kapibara test (27 checks; $version)"
