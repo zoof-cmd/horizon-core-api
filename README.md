@@ -157,6 +157,17 @@ Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and 
 
 Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greeting loaded on join and read again on `/reload`).
 
+### World fluids
+
+In the owning mod's `register` hook, use `let mut oil = fluids::FlowingFluid::new("demo", "oil");`
+then `oil.drop_off = 2; oil.register(r)?;` (use your own manifest namespace).
+Horizon creates the liquid block, source, flowing form and, unless `bucket = false`,
+the filled bucket. `fabric::FluidRenderHandlerRegistry::register(&oil, handler)`
+supplies still, flowing and overlay sprites on client resource loads. Set world
+tint in `data/demo/horizon/fluid/oil.json`. `fluid_type.0.can_swim` controls player
+swimming. Other properties and handler tint are metadata; `can_be_replaced_with`
+is a local predicate, not an override of world spread.
+
 ### Transactional transfers
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.

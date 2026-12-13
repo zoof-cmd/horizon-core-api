@@ -21,6 +21,7 @@ pub mod network;
 pub mod resources;
 pub mod attachments;
 pub mod transfer;
+pub mod fluids;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -51,6 +52,14 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn register_fluid_models(&self, _: &mod_api::RegistrationContext, event: &mut mod_api::RegisterFluidModelsEvent<'_>) {
+        fluids::models(event.models);
+    }
+
+    fn can_swim_in_fluid(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::CanSwimInFluidEvent<'_>) {
+        if let Some(allowed) = fluids::swim(event.fluid) { event.can_swim = allowed; }
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel

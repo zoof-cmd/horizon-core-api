@@ -76,6 +76,14 @@ Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.r
 
 SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_player_sleep`, `can_continue_sleeping`, `player_clone` and `player_start_tracking`; these names are starting points for contract inspection, **not** evidence that their arguments, timing and cancellation match the Java events. For examples in source, see [Artifacts' Curios provider](https://github.com/ochotonida/artifacts/blob/4b67278df94e4d3669119f1abb24a1c3a758afe1/neoforge/src/main/java/artifacts/neoforge/integration/curios/CuriosSlotProvider.java) and [Farmer's Delight tooltip events](https://github.com/vectorwing/FarmersDelight/blob/dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259/src/main/java/vectorwing/farmersdelight/client/event/TooltipEvents.java).
 
+## Fluid hooks needed in the fork
+
+Expose a writable fluid-type declaration for density, viscosity, temperature,
+light and drowning; `HostFluidStates::type_properties` is read-only. The player
+swim check does not control breathing. Add a replacement callback at
+`FluidState.canBeReplacedWith` during spread and a model tint callback at
+`IClientFluidTypeExtensions.getTintColor`; `register_fluid_models` supplies sprites only.
+
 ## Recommended next ten tasks
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
