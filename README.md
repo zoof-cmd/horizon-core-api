@@ -42,7 +42,8 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 consumer's own registration hook; `register_type` registers a read-only custom
 type and serializer. Data-pack recipes live at
 `data/<namespace>/recipe/<name>.json`. Query `recipes_of_type` again after
-reload. For engine-matchable recipes use SDK `LevelRef::recipe_for`; custom
+reload. `recipes::RecipeManager::get_recipe_for` delegates to SDK
+`LevelRef::recipe_for` for engine-matchable recipes; custom
 non-crafting types must be matched by the consumer. These adapters have not
 been game-verified.
 

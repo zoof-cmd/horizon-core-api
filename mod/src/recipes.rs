@@ -28,3 +28,16 @@ pub fn get_recipe_for(
 ) -> Result<Option<mod_api::RecipeMatch>, mod_api::RecipeLookupError> {
     level.recipe_for(host, recipe_type, input)
 }
+
+/// Java-shaped access to the engine's matchable recipe types.
+pub struct RecipeManager;
+impl RecipeManager {
+    pub fn get_recipe_for(
+        host: &dyn mod_api::Host,
+        level: mod_api::LevelRef,
+        recipe_type: &mod_api::Identifier,
+        input: &mod_api::RecipeInput,
+    ) -> Result<Option<mod_api::RecipeMatch>, mod_api::RecipeLookupError> {
+        get_recipe_for(host, level, recipe_type, input)
+    }
+}
