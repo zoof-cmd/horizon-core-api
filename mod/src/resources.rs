@@ -1,5 +1,6 @@
 //! Two-phase server data and client asset reloads. The SDK resolves pack overrides.
 pub use crate::pure::catalog::Catalog;
+pub use crate::pure::codec::{Codec, RecordCodecBuilder};
 use crate::pure::event::Event;
 use mod_api::{AddServerReloadListenersEvent, Host};
 use std::sync::Arc;
@@ -61,12 +62,14 @@ impl PreparableReloadListener for SimpleJsonResourceReloadListener {
 
 pub struct IdentifiableResourceReloadListener {
     id: Identifier,
-    converter: FileToIdConverter,
+    converter: Box<dyn Fn() -> FileToIdConverter + Send + Sync>,
     listener: Arc<dyn PreparableReloadListener>,
 }
 impl IdentifiableResourceReloadListener {
-    pub fn new(id: Identifier, converter: FileToIdConverter, listener: impl PreparableReloadListener) -> Self {
-        Self { id, converter, listener: Arc::new(listener) }
+    /// The SDK consumes its converter on each registration, including later reloads.
+    pub fn new(id: Identifier, converter: impl Fn() -> FileToIdConverter + Send + Sync + 'static,
+        listener: impl PreparableReloadListener) -> Self {
+        Self { id, converter: Box::new(converter), listener: Arc::new(listener) }
     }
 }
 impl ServerReloadListener for IdentifiableResourceReloadListener {
@@ -91,12 +94,12 @@ impl ResourceManagerHelper {
         let listener = Arc::new(listener);
         match self.0 {
             ResourceType::ServerData => SERVER_RELOAD_LISTENERS.register(move |_, event| {
-                if let Err(e) = event.listeners.add_listener(listener.id.clone(), listener.converter.clone(), listener.clone()) {
+                if let Err(e) = event.listeners.add_listener(listener.id.clone(), (listener.converter)(), listener.clone()) {
                     eprintln!("Cannot register {}: {e:?}", listener.id);
                 }
             }),
             ResourceType::ClientResources => CLIENT_RELOAD_LISTENERS.register(move |event| {
-                if let Err(e) = event.listeners.add_listener(listener.id.clone(), listener.converter.clone(), listener.clone()) {
+                if let Err(e) = event.listeners.add_listener(listener.id.clone(), (listener.converter)(), listener.clone()) {
                     eprintln!("Cannot register {}: {e:?}", listener.id);
                 }
             }),

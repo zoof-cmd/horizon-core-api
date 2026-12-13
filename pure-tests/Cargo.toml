@@ -47,3 +47,7 @@ path = "entity_menu.rs"
 [[test]]
 name = "trinkets"
 path = "trinkets.rs"
+
+[[test]]
+name = "codec"
+path = "codec.rs"
