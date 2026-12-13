@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::DeferredRegister", support: Support::Partial,
+        behaviour: "Ordered factories produce declarations for the consumer's own SDK registration hook; no automatic subscription, registry holders or arbitrary Java object registration.",
+        unblocked_by: "Per-consumer registration integration and typed deferred SDK handles.",
+    },
+    SupportEntry {
         api: "fabric::TillableBlockRegistry", support: Support::Partial,
         behaviour: "A scoped tool_modified_state Part uses the caller's predicate and a fixed destination state. The predicate must be side-effect-free and handle simulated calls; Java till actions and extra drops are not provided. SDK Part ordering applies.",
         unblocked_by: "A tool transformation API exposing Fabric's complete predicate and action contract.",

@@ -3,6 +3,7 @@
 
 pub mod bedrock;
 pub mod block_transform;
+pub mod deferred_register;
 pub mod bus;
 pub mod event;
 pub mod fuel;

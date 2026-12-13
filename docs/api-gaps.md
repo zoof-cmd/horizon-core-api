@@ -138,7 +138,9 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   use the consumer's registrar during its own registration, not a shared
   event phase. The initial set starts from a required vanilla template;
   existing live entities are not updated. Generic `DeferredRegister` /
-  `Registry.register` cannot be backed by the pure catalog alone. SDK
+  `Registry.register` cannot be backed by the pure catalog alone. The
+  `forge::DeferredRegister` helper creates ordered declarations, which the
+  consumer must add to its own SDK event. SDK
   `BlocksEvent` / `ItemsEvent` collect each mod's own declarations, and
   files at `data/<namespace>/horizon/block/<name>.json` and
   `data/<namespace>/horizon/item/<name>.json` provide an alternative.

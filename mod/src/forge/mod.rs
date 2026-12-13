@@ -8,6 +8,21 @@
 pub mod event;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
+pub use crate::pure::deferred_register::DeferredRegister;
+
+impl DeferredRegister<mod_api::Item> {
+    /// Apply during the declaring consumer mod's own `Hooks::items` callback.
+    pub fn apply_items(&self, event: &mut mod_api::ItemsEvent<'_>) {
+        event.items.extend(self.declarations());
+    }
+}
+
+impl DeferredRegister<mod_api::Block> {
+    /// Apply during the declaring consumer mod's own `Hooks::blocks` callback.
+    pub fn apply_blocks(&self, event: &mut mod_api::BlocksEvent<'_>) {
+        event.blocks.extend(self.declarations());
+    }
+}
 
 static EVENT_BUS: EventBus = EventBus::new();
 
