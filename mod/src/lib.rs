@@ -52,6 +52,30 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
+        use forge::input::{InputEvent, KeyArgs};
+        post::<InputEvent::Key>(KeyArgs { host, event });
+    }
+
+    fn mouse_button_pre(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPreEvent) -> mod_api::Flow {
+        use forge::input::{InputEvent, MouseButtonPreArgs};
+        let mut args = MouseButtonPreArgs { host, event, cancelled: false };
+        NeoForge::EVENT_BUS.post::<InputEvent::MouseButton::Pre>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn mouse_button_post(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPostEvent) {
+        use forge::input::{InputEvent, MouseButtonPostArgs};
+        post::<InputEvent::MouseButton::Post>(MouseButtonPostArgs { host, event });
+    }
+
+    fn mouse_scrolling(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseScrollingEvent) -> mod_api::Flow {
+        use forge::input::{InputEvent, MouseScrollingArgs};
+        let mut args = MouseScrollingArgs { host, event, cancelled: false };
+        NeoForge::EVENT_BUS.post::<InputEvent::MouseScrollingEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel

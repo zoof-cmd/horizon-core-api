@@ -7,6 +7,7 @@
 
 pub mod event;
 pub mod client;
+pub mod input;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 

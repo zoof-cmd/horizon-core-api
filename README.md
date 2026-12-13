@@ -30,6 +30,10 @@ This wrapper has not yet been verified in game.
 For NeoForge-shaped setup, construct `forge::client::RegisterKeyMappingsEvent::new`
 inside the consumer's own registration hook and call `register`. It is an explicit
 registration context, not an automatically dispatched mod-bus event.
+`forge::input::InputEvent` exposes the SDK's noncancellable key event, cancellable
+mouse-button pre, mouse-button post, and cancellable gameplay scrolling on
+`NeoForge::EVENT_BUS`. Raw key events include repeats and consumed shortcuts;
+scrolling is after accumulation and only on the gameplay path, not screen scroll.
 
 ## What exists (0.1.0)
 
