@@ -22,6 +22,10 @@ name = "pure"
 path = "tests.rs"
 
 [[test]]
+name = "entity_data"
+path = "entity_data.rs"
+
+[[test]]
 name = "world"
 path = "world.rs"
 

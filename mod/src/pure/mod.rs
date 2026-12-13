@@ -12,6 +12,7 @@ pub mod saved;
 pub mod event;
 pub mod fuel;
 pub mod support;
+pub mod entity_data;
 pub mod catalog;
 pub mod config;
 pub mod auto_config;

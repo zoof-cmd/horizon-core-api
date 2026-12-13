@@ -34,6 +34,21 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Per-copy removal hook covering client replacements and world teardown.",
     },
     SupportEntry {
+        api: "entity_types::register_tick / hurt_server", support: Support::Partial,
+        behaviour: "General types tick on the server after common bookkeeping. Damage submission only.",
+        unblocked_by: "Client tick, baseTick and per-type damage callbacks.",
+    },
+    SupportEntry {
+        api: "projectiles::ProjectileBehavior", support: Support::Partial,
+        behaviour: "Server pre-impact event for a matching type, with SDK cancellation.",
+        unblocked_by: "Per-type projectile methods with full hit lifecycle.",
+    },
+    SupportEntry {
+        api: "entity_data::SynchedEntityData / entity_nbt::AdditionalSaveData", support: Support::Partial,
+        behaviour: "Saved attachments, class-local IDs, tracking Horizon clients, server write callback only. Codec owns just its compound.",
+        unblocked_by: "Custom entity metadata slots, client sync notification and root entity save/load hooks.",
+    },
+    SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,
         behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",

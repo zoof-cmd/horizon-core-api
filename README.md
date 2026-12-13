@@ -159,6 +159,24 @@ Horizontal `facing` rotates the model around the block center. Register `BlockTr
 on both sides and keep the returned handle to call `send(host, player, at, "head", "spin")`
 on the server, with `at = BlockInstance::new(dimension, pos)`. Client chunk unload clears
 the entry; quick replacements without unload may reuse it until clock rewind or idle expiry.
+`entity_types::register_tick(r, kind, tick)` attaches the general entity server tick after
+common bookkeeping. `EntityDimensions::current` reads live dimensions; `for_pose` queries
+a living handle. `hurt_server` submits damage, with no per-type override.
+
+`projectiles::register(kind, behavior)` dispatches server `ProjectileBehavior` callbacks before
+impact handling. Set `impact.cancelled` to veto it. `ThrowableItemProjectile::shoot_from_rotation`
+spawns supported thrown types with the supplied stack. `AbstractArrow` wraps an existing
+projectile. `Block::pop_resource`, `ItemEntity::spawn` and `ExperienceOrb::award` take a server host and level.
+
+`entity_data::SynchedEntityData::define_synched_data(namespace, name, |builder| ...)`
+allocates typed keys in declaration order (0–254). Call `define_id(builder, EntityDataSerializers::INT)`
+and `builder.define(host, &key, 0)` and return `Ok(key)`. Keep the resulting `(data, key)`
+and use `data.get(host, holder, &key)` / `data.set(host, holder, &key, value)`.
+Use one unique attachment name per schema, identical defaults on both sides, and stable field
+order across saves. Values persist; Horizon batches updates for tracking clients. The callback
+observes successful changed writes on the server only. Keep private state in a separate
+`entity_nbt::saved::<T>` attachment implementing `AdditionalSaveData`. Its codec receives
+only the mod's NBT. `snapshot` and `merge` explicitly access engine entity NBT.
 
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.

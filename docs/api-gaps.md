@@ -14,6 +14,21 @@ display contexts), with display transform, pose, buffers, packed light and overl
 `register_special_model_renderer` only extracts posed/tinted pack models for a
 JSON-selected type. `block_entity_submit` offers a combined drawing context for
 placed entities but no separate overlay.
+### Entity fields — fork hooks needed
+
+`Entity.baseTick` runs inside engine bookkeeping before `general_entity_tick`.
+General types need per-type `isPickable`, `isPushable` and `hurtServer` override
+hooks during picking, collision and damage resolution. `entity_hurt` submits
+damage; it cannot implement the receiving method.
+
+`ThrowableItemProjectile.getDefaultItem` has no per-instance override on the spawn host;
+pass a stack to `spawn_projectile_from_rotation`. `AbstractArrow` has no arbitrary custom
+arrow constructor there. `projectile_impact` is a server veto before vanilla handling.
+
+`SynchedEntityData.defineId` needs custom metadata registration to participate in vanilla
+inheritance and packets. `onSyncedDataUpdated` needs a client attachment-received hook.
+`Entity.addAdditionalSaveData/readAdditionalSaveData` require callbacks inside entity
+serialization for root fields; attachment codecs only control a namespaced subtree.
 
 ### Block entities — fork hooks needed
 
