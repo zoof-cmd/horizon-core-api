@@ -10,6 +10,6 @@ pub fn register(item: impl Into<String>, ticks: u32) {
         .insert(item.into(), ticks);
 }
 
-pub(crate) fn ticks(item: &str) -> Option<u32> {
+pub fn ticks(item: &str) -> Option<u32> {
     FUELS.get()?.lock().unwrap_or_else(|e| e.into_inner()).get(item).copied()
 }

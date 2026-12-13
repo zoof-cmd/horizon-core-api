@@ -12,7 +12,7 @@
 
 pub mod interaction;
 pub mod loot;
-pub mod fuel;
+pub use pure::fuel;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
