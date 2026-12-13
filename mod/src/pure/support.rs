@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "entity_data::SynchedEntityData / entity_nbt::AdditionalSaveData", support: Support::Partial,
+        behaviour: "Saved attachments, class-local IDs, tracking Horizon clients, server write callback only. Codec owns just its compound.",
+        unblocked_by: "Custom entity metadata slots, client sync notification and root entity save/load hooks.",
+    },
+    SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,
         behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",

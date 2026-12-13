@@ -1,5 +1,12 @@
 # Java mod API gaps: survey and priorities
 
+### Entity fields — fork hooks needed
+
+`SynchedEntityData.defineId` needs custom metadata registration to participate in vanilla
+inheritance and packets. `onSyncedDataUpdated` needs a client attachment-received hook.
+`Entity.addAdditionalSaveData/readAdditionalSaveData` require callbacks inside entity
+serialization for root fields; attachment codecs only control a namespaced subtree.
+
 ### Block entities — fork hooks needed
 
 `PlayerBlockBreakEvents.AFTER` needs a confirmed player break, not `break_block`

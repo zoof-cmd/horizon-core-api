@@ -140,6 +140,16 @@ not integrated into SDK `Widgets` focus or narration.
 
 ## What exists (0.1.0)
 
+`entity_data::SynchedEntityData::define_synched_data(namespace, name, |builder| ...)`
+allocates typed keys in declaration order (0–254). Call `define_id(builder, EntityDataSerializers::INT)`
+and `builder.define(host, &key, 0)` and return `Ok(key)`. Keep the resulting `(data, key)`
+and use `data.get(host, holder, &key)` / `data.set(host, holder, &key, value)`.
+Use one unique attachment name per schema, identical defaults on both sides, and stable field
+order across saves. Values persist; Horizon batches updates for tracking clients. The callback
+observes successful changed writes on the server only. Keep private state in a separate
+`entity_nbt::saved::<T>` attachment implementing `AdditionalSaveData`. Its codec receives
+only the mod's NBT. `snapshot` and `merge` explicitly access engine entity NBT.
+
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
 Light is constant; sound copies a vanilla block. Add new properties with
