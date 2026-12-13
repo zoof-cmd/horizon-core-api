@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod loot;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
@@ -103,6 +104,16 @@ impl Hooks for HorizonCoreApi {
 
     fn data_map_types(&self, _host: &mut dyn ServerHost, event: &mut mod_api::DataMapTypesEvent<'_>) {
         NeoForge::EVENT_BUS.post::<forge::event::RegisterDataMapTypesEvent>(event);
+    }
+
+    fn loot_table_load(&self, _context: &mod_api::DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
+        for callback in loot::REPLACE.listeners() {
+            let original = event.table.clone();
+            if callback(event) { break; }
+            *event.table = original;
+        }
+        for callback in loot::MODIFY.listeners() { callback(event); }
+        NeoForge::EVENT_BUS.post::<forge::event::LootTableLoadEvent>(event);
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {

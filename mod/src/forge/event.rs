@@ -236,3 +236,8 @@ pub struct RegisterDataMapTypesEvent;
 impl crate::forge::BusEvent for RegisterDataMapTypesEvent {
     type Args<'a> = mod_api::DataMapTypesEvent<'a>;
 }
+
+pub struct LootTableLoadEvent;
+impl crate::forge::BusEvent for LootTableLoadEvent {
+    type Args<'a> = mod_api::LootTableLoadEvent<'a>;
+}

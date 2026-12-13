@@ -52,3 +52,9 @@ impl ModifyEntriesEvent {
         });
     }
 }
+
+pub struct LootTableEvents;
+impl LootTableEvents {
+    pub const REPLACE: &'static Event<crate::loot::Replace> = &crate::loot::REPLACE;
+    pub const MODIFY: &'static Event<crate::loot::Modify> = &crate::loot::MODIFY;
+}

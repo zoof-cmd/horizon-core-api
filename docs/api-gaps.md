@@ -87,8 +87,8 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   `FabricItemGroup.builder` and custom tab registration have not been mapped.
 * `LootTableEvents.MODIFY` / NeoForge `LootTableLoadEvent`: SDK
   `loot_table_load` already exposes mutable JSON on server data load/reload.
-  A Core API adapter remains to be implemented. Fabric `REPLACE` and
-  `ALL_LOADED` need their distinct replacement and complete-registry phases
+  Core API wraps replacement, modification and the NeoForge event, with
+  JSON rather than Java builders. Fabric `ALL_LOADED` needs a complete-registry phase
   checked; do not infer them from a per-table callback. `IGlobalLootModifier`
   needs a post-roll mutable generated-loot hook with loot context, not a
   table-load callback.

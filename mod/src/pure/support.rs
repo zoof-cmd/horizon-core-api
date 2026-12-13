@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::LootTableEvents::{REPLACE,MODIFY} / forge::event::LootTableLoadEvent", support: Support::Partial,
+        behaviour: "Callbacks mutate server-side loot-table JSON at load or reload; replacement listeners return true to claim a table, false discards their edits. Fabric replacements run before modifiers, then NeoForge listeners. Java source metadata and registries are not provided.",
+        unblocked_by: "SDK data-load context exposing Java-equivalent source metadata and registries.",
+    },
+    SupportEntry {
         api: "fabric::ItemGroupEvents::modify_entries_event", support: Support::Partial,
         behaviour: "Client-side append-only additions; cannot inspect, remove or position relative to existing entries, control visibility or run for search/inventory tabs. Fabric listeners run in registration order.",
         unblocked_by: "A creative tab build hook exposing the mutable complete entries and visibility/ordering controls.",

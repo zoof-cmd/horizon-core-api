@@ -52,6 +52,14 @@ registry folders omit `minecraft/`, other registries include their namespace.
 Maps reload with server data and are not synchronized to clients. This adapter
 has not been game-verified.
 
+`fabric::LootTableEvents::{REPLACE, MODIFY}` and
+`forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
+load or reload. A replacement listener returns true to claim the table; false
+discards its changes. Replacement runs before modification, then the NeoForge
+bus. Keep the original `random_sequence` when replacing a table. Java source
+metadata and registry access are not exposed by these wrappers; these
+callbacks are not game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.
