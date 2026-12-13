@@ -34,6 +34,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Full screen lifecycle and widget callback registration in the SDK.",
     },
     SupportEntry {
+        api: "screens::AbstractSliderButton", support: Support::Partial,
+        behaviour: "Library-managed slider uses SDK drawing and explicit input routing; it is not integrated with Widgets focus, narration, callbacks or Java subclass update methods. Caller updates the displayed label and reacts to value changes.",
+        unblocked_by: "SDK slider widget with Widgets focus/narration integration.",
+    },
+    SupportEntry {
         api: "fabric::ItemProperties / fabric::ColorProviderRegistry::register_item_source", support: Support::Partial,
         behaviour: "The SDK registers namespaced resource-defined range/select properties and item tint source types; it does not reproduce legacy per-item ItemProperties or direct Java item-color callbacks. Model JSON must name the source.",
         unblocked_by: "Legacy per-item predicate and Java-style direct item-color registration in the SDK.",

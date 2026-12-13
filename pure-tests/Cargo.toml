@@ -48,3 +48,7 @@ path = "trinkets.rs"
 [[test]]
 name = "gui"
 path = "gui.rs"
+
+[[test]]
+name = "slider"
+path = "slider.rs"

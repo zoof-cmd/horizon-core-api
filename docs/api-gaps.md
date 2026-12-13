@@ -110,7 +110,8 @@ GeckoLib animation blending and event keyframes remain legitimate gaps, but thei
   screen handles need SDK support at the screen's initialization call. The SDK
   `screen_init_post` observes an open or rectangle change at most once per frame.
   The SDK supplies buttons and text fields, but no `AbstractSliderButton`;
-  a slider could be implemented in the library over existing draw/input hooks.
+  Core API's slider uses existing draw/input hooks but cannot join `Widgets`
+  focus and narration without an SDK slider/widget-extension boundary.
 - Legacy `ItemProperties.register(item, property, getter)` and direct per-item
   item color registration need equivalent per-item bindings in the model resolver.
   The SDK instead has resource-defined named range/select/condition properties

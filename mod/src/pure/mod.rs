@@ -10,3 +10,4 @@ pub mod entity_menu;
 pub mod trinkets;
 pub mod gui;
 pub mod chat_formatting;
+pub mod slider;

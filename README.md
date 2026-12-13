@@ -33,6 +33,8 @@ vanilla or mod layer. Horizon still fires Post after cancellation and groups
 some vanilla layers. Fabric's `HudRenderCallback` currently runs at
 `gui_render_post`, after screens and even with F1; `HudLayerRegistrationCallback`
 uses the existing SDK layer-registration callback.
+`register_above` rejects duplicate ids already collected by Core API, but its
+return value cannot report later SDK rejection or a collision from another mod.
 `fabric::ItemTooltipCallback::EVENT` and `forge::ItemTooltipEvent` share the
 existing item-tooltip hook; Fabric callbacks run before the event bus.
 `tooltips::register_image` attaches an image provider to an item via its own
@@ -58,7 +60,9 @@ or collisions with separately registered mods are not reflected in that result.
 mod-screen shell opened by `screens::open`. Init is an observed post-init phase
 and rendering is post-screen; state survives reopening. `ButtonBuilder` builds
 an SDK button, `EditBox` aliases its text field, and `Widgets` reports outcomes
-rather than invoking a Java button callback. The SDK does not supply a slider.
+rather than invoking a Java button callback. `AbstractSliderButton` is a
+library-managed slider: route input and react to value changes yourself; it is
+not integrated into SDK `Widgets` focus or narration.
 
 ## What exists (0.1.0)
 

@@ -21,6 +21,49 @@ impl ButtonBuilder {
     }
 }
 
+/// A slider built from SDK GUI drawing and ordinary screen input.
+///
+/// Route mouse/keyboard input from the owning screen and react to value changes
+/// yourself; this is not part of the SDK `Widgets` focus/narration group.
+pub struct AbstractSliderButton {
+    pub state: crate::pure::slider::Slider,
+    pub label: mod_api::Text,
+}
+impl AbstractSliderButton {
+    pub fn new(rect: [f32; 4], value: f64, label: mod_api::Text) -> Self {
+        Self { state: crate::pure::slider::Slider::new(rect, value), label }
+    }
+    pub fn mouse_clicked(&mut self, pos: [f32; 2], button: i32) -> bool {
+        button == 0 && self.state.press(pos)
+    }
+    pub fn mouse_dragged(&mut self, x: f32, button: i32) -> bool {
+        button == 0 && self.state.drag(x)
+    }
+    pub fn mouse_released(&mut self, button: i32) -> bool {
+        button == 0 && self.state.release()
+    }
+    pub fn key_pressed(&mut self, key: &str) -> bool {
+        match key {
+            "key.keyboard.left" => self.state.key_left(),
+            "key.keyboard.right" => self.state.key_right(),
+            _ => false,
+        }
+    }
+    /// Draw the background, handle and current caller-supplied label.
+    pub fn render(&self, draw: &mut dyn mod_api::DrawContext, host: &dyn ClientHost) -> Result<(), mod_api::TextFormError> {
+        let rect = self.state.rect();
+        let width = host.text_width(&self.label)?;
+        draw.gui_nine_slice("widget/slider", rect, u32::MAX);
+        let track = (rect[2] - 8.0).max(0.0);
+        let handle_x = rect[0] + (track * self.state.value() as f32).round();
+        draw.gui_nine_slice("widget/slider_handle", [handle_x, rect[1], 8.0, rect[3]], u32::MAX);
+        draw.gui_paint(&[mod_api::GuiDraw::Text {
+            text: self.label.clone(), x: (rect[0] + rect[2] / 2.0 - width as f32 / 2.0) as i32,
+            y: (rect[1] + (rect[3] - 8.0) / 2.0) as i32, color: u32::MAX, shadow: true,
+        }])
+    }
+}
+
 /// Implement a screen's handlers. Input returns `Cancel` when handled.
 pub trait Screen: Send + 'static {
     fn init(&mut self, _host: &dyn ClientHost, _event: &mut mod_api::ScreenInitPostEvent<'_>) {}
