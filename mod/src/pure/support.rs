@@ -80,8 +80,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "forge::MobEffectEvent::{Added,Remove,Expired}", support: Support::Partial,
-        behaviour: "Server-side; Added only reports content-mod effects and may lack an entity ID. Expired has a read-only host.",
-        unblocked_by: "General effect-added hook and richer expiration host.",
+        behaviour: "Server-side; Added uses the SDK detail hook for vanilla and content effects on a changed effect, resolving its name to a key; entity ID may be absent and an unresolved key is skipped. Expired has a read-only host.",
+        unblocked_by: "SDK detail hook with a resolved key and a living handle for every holder; richer expiration host.",
     },
     SupportEntry {
         api: "forge::CriticalHitEvent", support: Support::Partial,
@@ -330,8 +330,13 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_effect::{SHOULD_APPLY_EFFECT_TICK_THIS_TICK,APPLY_EFFECT_TICK,ON_EFFECT_STARTED}", support: Support::Partial,
-        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. Registration and attribute modifiers are not supplied by these callbacks.",
-        unblocked_by: "SDK effect declarations with attribute modifiers and richer ticking access.",
+        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. MobEffect exposes manual transient attribute-modifier application and removal, not automatic effect lifecycle binding or instant effects.",
+        unblocked_by: "SDK effect declarations with lifecycle-managed attribute modifiers, instant effects and richer ticking access.",
+    },
+    SupportEntry {
+        api: "brewing::BrewingRecipeRegistry / fabric::FabricBrewingRecipeRegistryBuilder / forge::RegisterBrewingRecipesEvent", support: Support::Partial,
+        behaviour: "Fixed potion mixes become data-pack recipes on server load and reload. Three bottle kinds are preserved, but custom input components are not; engine recipe-ID order and world-pack overrides apply. No dynamic predicates or outputs.",
+        unblocked_by: "SDK brewing recipe callbacks with dynamic inputs, outputs and Java ordering.",
     },
     SupportEntry {
         api: "fabric::FabricParticleTypes::simple", support: Support::Partial,

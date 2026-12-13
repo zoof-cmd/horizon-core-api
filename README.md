@@ -543,6 +543,14 @@ Sitting stops navigation but does not change the pose. Following uses the goal
 context's navigation; distant teleports are deferred to the level tick's end, use the
 SDK's collision-checked random teleport and are not vanilla's exact search.
 
+`FabricBrewingRecipeRegistryBuilder::BUILD` and
+`forge::event::RegisterBrewingRecipesEvent` add fixed potion mixes through the
+server data-pack overlay on load and reload. The engine orders recipes by ID,
+lets world packs override them and replaces input stack components. Dynamic
+brewing predicates/outputs and registration of new potion IDs are not exposed.
+`mob_effect::MobEffect` can explicitly apply/remove transient scaled attribute
+modifiers; it does not attach them automatically to the effect lifecycle.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

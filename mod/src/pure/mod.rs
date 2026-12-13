@@ -36,5 +36,7 @@ pub mod chat_formatting;
 pub mod slider;
 pub mod goal;
 pub mod mob_ai;
+pub mod brewing;
+pub mod effect_modifiers;
 pub mod resource_key;
 pub mod wood;

@@ -15,6 +15,11 @@ pub use networking::{ServerPlayConnectionEvents, ServerPlayNetworking, ClientPla
 pub mod config;
 pub use config::{AutoConfig, MidnightConfig};
 
+pub struct FabricBrewingRecipeRegistryBuilder;
+impl FabricBrewingRecipeRegistryBuilder {
+    pub const BUILD: &'static Event<crate::brewing::Build> = &crate::brewing::BUILD;
+}
+
 pub struct CommandRegistrationCallback;
 impl CommandRegistrationCallback {
     pub const EVENT: &'static Event<crate::commands::Registration> = &crate::commands::REGISTRATION;

@@ -66,6 +66,7 @@ pub mod transfer;
 pub mod loader;
 pub mod sound;
 pub mod mob_effect;
+pub mod brewing;
 pub mod content_effects;
 pub mod fluids;
 pub mod mob_ai;
@@ -104,6 +105,10 @@ static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
 impl Hooks for HorizonCoreApi {
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         config::sync::register(r);
+    }
+
+    fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
+        brewing::contribute(event.files);
     }
 
     fn config_loading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigLoadingEvent<'_>) {
@@ -195,9 +200,16 @@ impl Hooks for HorizonCoreApi {
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
     fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
-        use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
         for callback in mob_effect::ON_EFFECT_STARTED.listeners() { callback(&mut *host, event); }
-        post::<MobEffectEvent::Added>(EffectAddedArgs { host, effect: event.effect, entity: event.entity, amplifier: event.amplifier });
+    }
+    fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedDetailEvent<'_>) {
+        use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
+        if let Some(effect) = host.effect_key(event.effect) {
+            post::<MobEffectEvent::Added>(EffectAddedArgs {
+                host, effect, entity: event.entity, amplifier: event.amplifier,
+                duration: event.duration, new: event.new, cause: event.cause,
+            });
+        }
     }
     fn mob_effect_remove(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectRemoveEvent) -> mod_api::Flow {
         use forge::event::entity::living::{EffectRemoveArgs, MobEffectEvent};

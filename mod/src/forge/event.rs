@@ -3,6 +3,10 @@
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
 pub struct RegisterCommandsEvent;
+pub struct RegisterBrewingRecipesEvent;
+impl crate::forge::BusEvent for RegisterBrewingRecipesEvent {
+    type Args<'a> = crate::brewing::BrewingRecipeRegistry;
+}
 impl crate::forge::BusEvent for RegisterCommandsEvent {
     type Args<'a> = crate::commands::Dispatcher;
 }
@@ -291,6 +295,9 @@ pub mod entity {
             pub effect: mod_api::EffectKey,
             pub entity: Option<i32>,
             pub amplifier: i32,
+            pub duration: i32,
+            pub new: bool,
+            pub cause: &'a str,
         }
         pub struct EffectApplicableArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
