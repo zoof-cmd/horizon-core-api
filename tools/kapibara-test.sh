@@ -70,6 +70,11 @@ check_loot() {
     if [[ "${loot_control_checked:-0}" == 0 ]]; then
         "$ctl" command 'setblock 157 151 163 minecraft:oak_log' >/dev/null
         check_loot_value 157 151 163 minecraft:oak_log
+        "$ctl" command 'clear @p' >/dev/null
+        local direct direct_status=0 direct_inventory
+        direct="$("$ctl" command 'loot give @p loot kapibaramod:blocks/orangewood_wood')" || direct_status=$?
+        direct_inventory="$("$ctl" command 'data get entity @p Inventory')"
+        echo "DIAG: direct loot kapibaramod:blocks/orangewood_wood: exit=$direct_status; loot: $direct; Inventory: $direct_inventory"
         loot_control_checked=1
     fi
     check_loot_value "$@"
