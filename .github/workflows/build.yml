@@ -26,6 +26,8 @@ env:
   MIXINS_SHA256: 4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81
   MOD_ID: horizon_core_api
   CONSUMER_ID: hca_consumer
+  PORT_ID: kapibaramod
+  SERVER_PORT_ID: neoteleport
 
 jobs:
   checks:
@@ -97,7 +99,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/work
-          key: native-work-${{ runner.os }}-${{ steps.release.outputs.tag }}-${{ hashFiles('mod/**', 'examples/consumer/**') }}
+          key: native-work-${{ runner.os }}-${{ steps.release.outputs.tag }}-${{ hashFiles('mod/**', 'examples/consumer/**', 'examples/ports/**') }}
           restore-keys: |
             native-work-${{ runner.os }}-${{ steps.release.outputs.tag }}-
             native-work-${{ runner.os }}-
@@ -121,7 +123,7 @@ jobs:
         id: package
         run: |
           set -euo pipefail
-          # Pin both mods to the release they are checked against (its prebuilt game's commit).
+          # Pin all mods to the release they are checked against (its prebuilt game's commit).
           commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' \
             "$RUNNER_TEMP/rel/prebuilt/horizon-prebuilt.json")
           echo "$commit" | grep -Eq '^[0-9a-f]{40}$'
@@ -141,6 +143,8 @@ jobs:
           }
           package mod "$MOD_ID" library
           package examples/consumer "$CONSUMER_ID" consumer
+          package examples/ports/kapibaramod "$PORT_ID" port
+          package examples/ports/neoteleport "$SERVER_PORT_ID" server_port
       - name: Minecraft 26.3 from Mojang (pinned by research-lock.json)
         working-directory: horizon
         run: python3 tools/zoof/fetch_minecraft.py "$RUNNER_TEMP/minecraft"
@@ -151,14 +155,15 @@ jobs:
             --minecraft-dir "$RUNNER_TEMP/minecraft" --server-jar "$RUNNER_TEMP/minecraft/server.jar" \
             --output "$RUNNER_TEMP/resources" --complete
           find "$RUNNER_TEMP/resources" -maxdepth 1 | head
-      - name: A game folder with both mods enabled
+      - name: A game folder with all four mods enabled
         run: |
           set -euo pipefail
           home="$RUNNER_TEMP/home"
           rm -rf "$home"
           mkdir -p "$home/horizon-native-mods"
-          cp "${{ steps.package.outputs.library }}" "${{ steps.package.outputs.consumer }}" "$home/horizon-native-mods/"
-          printf 'mod.%s:true\nmod.%s:true\n' "$MOD_ID" "$CONSUMER_ID" > "$home/horizon-mods.txt"
+          cp "${{ steps.package.outputs.library }}" "${{ steps.package.outputs.consumer }}" "${{ steps.package.outputs.port }}" "$home/horizon-native-mods/"
+          cp "${{ steps.package.outputs.server_port }}" "$home/horizon-native-mods/"
+          printf 'mod.%s:true\n' "$MOD_ID" "$CONSUMER_ID" "$PORT_ID" "$SERVER_PORT_ID" > "$home/horizon-mods.txt"
       - name: horizon-mixins from the mod mirror, where the launcher puts it
         run: |
           set -euo pipefail
@@ -177,15 +182,15 @@ jobs:
           last=$(tail -1 "$RUNNER_TEMP/build.jsonl")
           echo "last: $last"
           echo "$last" | grep -q '"built"'
-      - name: The build kept both mods
+      - name: The build kept all four mods
         run: |
           set -euo pipefail
           built=$(tail -1 "$RUNNER_TEMP/build.jsonl" | sed -E 's/.*"built" *: *"([^"]*)".*/\1/')
           find "$built" -maxdepth 1 | head -20
           test -x "$built/horizon-client"
           test -f "$built/.installed"
-          # The build's receipt lists the mods it switched off; neither may be there.
-          python3 - "$built/native-mods.json" "$MOD_ID" "$CONSUMER_ID" <<'PY'
+          # The receipt must not list any of these mods as switched off.
+          python3 - "$built/native-mods.json" "$MOD_ID" "$CONSUMER_ID" "$PORT_ID" "$SERVER_PORT_ID" <<'PY'
           import json, sys
           left = json.load(open(sys.argv[1])).get("left_out", [])
           out = [m.get("id") for m in left if m.get("id") in sys.argv[2:]]
@@ -195,7 +200,7 @@ jobs:
           # A mod that was left out, or judged to fit but didn't compile, is announced in the log.
           log=$(find "$RUNNER_TEMP/work" -maxdepth 4 -name build.log -print -quit)
           test -n "$log"
-          if grep -E "($MOD_ID|$CONSUMER_ID) (was left out|looked compatible with this game but didn.t build|couldn.t be built)" \
+          if grep -E "($MOD_ID|$CONSUMER_ID|$PORT_ID|$SERVER_PORT_ID) (was left out|looked compatible with this game but didn.t build|couldn.t be built)" \
               "$log" "$RUNNER_TEMP/build.jsonl"; then
             echo "::error::a mod was left out or did not build"
             exit 1
@@ -214,6 +219,18 @@ jobs:
         with:
           name: hca_consumer-hmod
           path: ${{ steps.package.outputs.consumer }}
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kapibaramod-hmod
+          path: ${{ steps.package.outputs.port }}
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: neoteleport-hmod
+          path: ${{ steps.package.outputs.server_port }}
           if-no-files-found: error
           retention-days: 7
 

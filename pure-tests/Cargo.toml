@@ -46,6 +46,14 @@ name = "accessories"
 path = "accessories.rs"
 
 [[test]]
+name = "neoteleport"
+path = "neoteleport.rs"
+
+[[test]]
+name = "kapibara_loot"
+path = "kapibara_loot.rs"
+
+[[test]]
 name = "world"
 path = "world.rs"
 

@@ -1,0 +1,17 @@
+id = "kapibaramod"
+name = "Kapibara Mod (Horizon port)"
+version = "0.1.0"
+description = "Orange fruit and orange wood from Mechalina's Fabric mod."
+authors = ["Mechalina", "Horizon Core API contributors (port)"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "83fb8bb8165b996689d031a7b962da7b6cabf180"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[dependencies]
+horizon_core_api = "^0.1"

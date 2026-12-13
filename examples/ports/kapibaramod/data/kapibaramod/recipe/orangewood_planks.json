@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "#kapibaramod:orangewood_logs"
+  ],
+  "result": {
+    "count": 4,
+    "id": "kapibaramod:orangewood_planks"
+  }
+}

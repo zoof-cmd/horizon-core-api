@@ -38,14 +38,16 @@ hca_setup() {
 }
 
 hca_build() {
-    local p dir id b
-    for p in mod:horizon_core_api examples/consumer:hca_consumer; do
-        dir="${p%%:*}" id="${p##*:}"
+    local dir id b mod_dir="${HCA_MOD_DIR:-examples/consumer}" mod_id
+    mod_id="$(sed -nE 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"([a-z0-9_]+)"[[:space:]]*(#.*)?$/\1/p' "$root/$mod_dir/horizon-mod.toml")"
+    [[ "$mod_id" =~ ^[a-z0-9_]+$ && "$mod_id" != horizon_core_api ]] || fail "invalid mod id in $mod_dir/horizon-mod.toml"
+    for dir in mod "$mod_dir"; do
+        if [[ "$dir" == mod ]]; then id=horizon_core_api; else id="$mod_id"; fi
         cp -r "$root/$dir" "$t/pkg/$id"
         sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
         (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
     done
-    printf 'mod.horizon_core_api:true\nmod.hca_consumer:true\n' > "$t/home/horizon-mods.txt"
+    printf 'mod.horizon_core_api:true\nmod.%s:true\n' "$mod_id" > "$t/home/horizon-mods.txt"
     curl -fsSL --retry 3 -o "$t/mixins.tar.gz" https://horizon-mirror.nikitagrimm.de/Horizon-Mixins-Linux-x64.tar.gz
     echo "4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81  $t/mixins.tar.gz" | sha256sum -c -
     nix shell nixpkgs#gnutar nixpkgs#gzip -c tar -xzf "$t/mixins.tar.gz" -C "$t/work"
@@ -63,6 +65,19 @@ hca_build() {
 hca_launch() {
     cd "$t"
     "$ctl" launch "$@" --resources "$launcher/resources/$version" > "$t/launch.json"
+}
+
+# Poll the recent message history for a literal marker. Timeout is whole seconds.
+hca_wait_message() {
+    local marker="$1" timeout="${2:-5}" out i
+    [[ "$timeout" =~ ^[0-9]+$ ]] || { echo "invalid message timeout: $timeout" >&2; return 1; }
+    for ((i=0; i<=timeout*4; i++)); do
+        out="$("$ctl" messages 200)" || return 1
+        grep -Fq -- "$marker" <<< "$out" && return 0
+        (( i == timeout*4 )) || sleep 0.25
+    done
+    echo "message not found: $marker; last messages: $out" >&2
+    return 1
 }
 
 # Preserve failed runs, or all runs with HCA_KEEP=1. Quit and wait for this

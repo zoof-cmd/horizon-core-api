@@ -2,6 +2,7 @@
 //! (`pure-tests/`). The `fabric` and `forge` layers are thin names over it.
 
 pub mod bedrock;
+pub use bedrock::json;
 pub mod block_transform;
 pub mod deferred_register;
 pub mod worldgen;
@@ -25,6 +26,7 @@ pub mod menu;
 pub mod inventory;
 pub mod entity_type;
 pub mod item_properties;
+pub mod item_group;
 pub mod recipe_type;
 pub mod trinkets;
 pub mod inventory_count;

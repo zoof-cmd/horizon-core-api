@@ -1,0 +1,9 @@
+{
+  "title": "itemgroup.kapibaramod.orangewood_blocks",
+  "icon": "kapibaramod:orangewood_wood",
+  "items": [
+    "kapibaramod:orangewood_wood", "kapibaramod:orangewood_log",
+    "kapibaramod:orangewood_planks", "kapibaramod:stripped_orangewood_log",
+    "kapibaramod:stripped_orangewood_wood", "kapibaramod:orangewood_leaves"
+  ]
+}
