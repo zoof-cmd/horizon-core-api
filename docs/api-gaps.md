@@ -80,11 +80,14 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ### Content registry follow-up (pinned SDK 83fb8bb)
 
-* `ItemGroupEvents.modifyEntriesEvent`: the SDK
+* `FabricItemGroup.builder`: new tabs can instead be declared at
+  `data/<namespace>/horizon/creative_tab/<name>.json` with `title`, `icon`
+  and ordered `items`. This does not expose Java's builder.
+  `ItemGroupEvents.modifyEntriesEvent`: the SDK
   `build_creative_mode_tab_contents` hook supplies only additions, not the
   original entries. For Fabric insertion/removal and visibility parity, the
   fork needs a mutable full tab-entry view during `CreativeModeTabs.buildAllTabContents`.
-  `FabricItemGroup.builder` and custom tab registration have not been mapped.
+  `FabricItemGroup.builder` itself has no wrapper.
 * `LootTableEvents.MODIFY` / NeoForge `LootTableLoadEvent`: SDK
   `loot_table_load` already exposes mutable JSON on server data load/reload.
   Core API wraps replacement, modification and the NeoForge event, with
@@ -96,13 +99,23 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   `data/<namespace>/data_maps/<registry folder>/<name>.json` during server
   reload; values are not client-synchronized. The Core API exposes the SDK
   contract and a NeoForge registration event, not client synchronization.
-* `FuelRegistry`, `CompostingChanceRegistry`, `FlammableBlockRegistry`,
-  `StrippableBlockRegistry`, `TillableBlockRegistry` and
-  `OxidizableBlocksRegistry`: no adapter has been established. The SDK's
-  `compost_item` observes a successful insertion, not registration; likewise
-  `brewing_fuel` is not furnace fuel registration. Investigate applicable
-  data files or require mutable lookups at the corresponding furnace,
-  composter, fire, axe, hoe and oxidation decisions before claiming parity.
+* `FuelRegistry` uses `modify_default_components` to set
+  `minecraft:cooking_fuel` on existing item defaults. `CompostingChanceRegistry`
+  has no wrapper yet: the engine reads item default component
+  `minecraft:compostable.layers`, a value provider. `compost_item` is a
+  notification and cannot register the chance; the provider shape and
+  Fabric's empty-composter semantics need validation before adapting it.
+* `FlammableBlockRegistry`: SDK `fire_odds` is a scoped block-Part callback,
+  not a global registry. It can answer for a consumer's own block; a global
+  block lookup hook is needed for registration against arbitrary existing blocks.
+* `StrippableBlockRegistry` / `TillableBlockRegistry`: the engine reads
+  `data/minecraft/block_transformer/axe.json` and `hoe.json`; these are whole
+  transformer rule lists, not an additive registry. No Core API adapter yet;
+  preserving other packs' rules needs an additive transformer hook.
+  `OxidizableBlocksRegistry`: the engine reads NeoForge's
+  `neoforge:oxidizables` block data map
+  (`data/neoforge/data_maps/block/oxidizables.json`) including its inverse for
+  scraping. Verify packaging and map-value format before relying on it.
 * `TradeOfferHelper`, `VillagerTradesEvent` and `WandererTradesEvent` need
   the offer-list construction phase, not the SDK's `player_trade` or
   `trade_select` notifications. The relevant construction phases need fork
@@ -115,8 +128,13 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   use the consumer's registrar during its own registration, not a shared
   event phase. The initial set starts from a required vanilla template;
   existing live entities are not updated. Generic `DeferredRegister` /
-  `Registry.register` cannot be backed by the pure catalog alone: each
-  registry needs an actual SDK registration method and its own phase.
+  `Registry.register` cannot be backed by the pure catalog alone. SDK
+  `BlocksEvent` / `ItemsEvent` collect each mod's own declarations, and
+  files at `data/<namespace>/horizon/block/<name>.json` and
+  `data/<namespace>/horizon/item/<name>.json` provide an alternative.
+  These declaration batches are mod-owned: Core API's batch cannot safely
+  impersonate a consumer's namespace. Use the consumer's own hooks or
+  content files; arbitrary registry suppliers and holders remain unsupported.
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
