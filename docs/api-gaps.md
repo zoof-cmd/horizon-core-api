@@ -2,6 +2,10 @@
 
 ### Entity fields — fork hooks needed
 
+`ThrowableItemProjectile.getDefaultItem` has no per-instance override on the spawn host;
+pass a stack to `spawn_projectile_from_rotation`. `AbstractArrow` has no arbitrary custom
+arrow constructor there. `projectile_impact` is a server veto before vanilla handling.
+
 `SynchedEntityData.defineId` needs custom metadata registration to participate in vanilla
 inheritance and packets. `onSyncedDataUpdated` needs a client attachment-received hook.
 `Entity.addAdditionalSaveData/readAdditionalSaveData` require callbacks inside entity

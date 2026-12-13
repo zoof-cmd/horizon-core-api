@@ -53,6 +53,7 @@ pub mod resources;
 pub mod attachments;
 pub mod entity_data;
 pub mod entity_nbt;
+pub mod projectiles;
 pub mod cca;
 pub mod transfer;
 pub mod loader;

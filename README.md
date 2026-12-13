@@ -140,6 +140,11 @@ not integrated into SDK `Widgets` focus or narration.
 
 ## What exists (0.1.0)
 
+`projectiles::register(kind, behavior)` dispatches server `ProjectileBehavior` callbacks before
+impact handling. Set `impact.cancelled` to veto it. `ThrowableItemProjectile::shoot_from_rotation`
+spawns supported thrown types with the supplied stack. `AbstractArrow` wraps an existing
+projectile. `Block::pop_resource`, `ItemEntity::spawn` and `ExperienceOrb::award` take a server host and level.
+
 `entity_data::SynchedEntityData::define_synched_data(namespace, name, |builder| ...)`
 allocates typed keys in declaration order (0–254). Call `define_id(builder, EntityDataSerializers::INT)`
 and `builder.define(host, &key, 0)` and return `Ok(key)`. Keep the resulting `(data, key)`

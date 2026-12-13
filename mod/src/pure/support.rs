@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "projectiles::ProjectileBehavior", support: Support::Partial,
+        behaviour: "Server pre-impact event for a matching type, with SDK cancellation.",
+        unblocked_by: "Per-type projectile methods with full hit lifecycle.",
+    },
+    SupportEntry {
         api: "entity_data::SynchedEntityData / entity_nbt::AdditionalSaveData", support: Support::Partial,
         behaviour: "Saved attachments, class-local IDs, tracking Horizon clients, server write callback only. Codec owns just its compound.",
         unblocked_by: "Custom entity metadata slots, client sync notification and root entity save/load hooks.",
