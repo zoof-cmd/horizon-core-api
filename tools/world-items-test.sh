@@ -21,6 +21,11 @@ placed="$("$ctl" command 'setblock 169 150 165 hca_consumer:test_fluid' 2>&1 || 
 block="$("$ctl" messages 100)"
 grep -Fq 'hca_consumer: fluid server_present' <<< "$block" || fail "expected server fluid at 169 150 165; setblock: $placed; messages: $block; client: $("$ctl" block 169 150 165)"
 echo 'PASS: custom fluid block placed'
+if hca_wait_client 5 block 169 150 165 'hca_consumer:test_fluid'; then
+    echo 'PASS: client sees modded fluid block'
+else
+    echo 'DIAG: client does not see modded fluid block after 5s'
+fi
 "$ctl" command 'give @p hca_consumer:test_fluid_bucket 1' >/dev/null
 bucket="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
 grep -Fq 'hca_consumer:test_fluid_bucket' <<< "$bucket" || fail "expected custom fluid bucket in inventory, got: $bucket"

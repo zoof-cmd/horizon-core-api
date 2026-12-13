@@ -31,6 +31,10 @@ apply a vanilla-only ID filter: [`block_json`](https://github.com/zoof-cmd/horiz
 and [`inventory_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L843-L857).
 Server-side test checks avoid treating a client snapshot as authoritative, but
 do not prove client rendering or synchronization.
+The original client reads followed the writes immediately, so propagation delay
+is an alternative explanation. `content-test.sh` and `world-items-test.sh` now
+poll client visibility for five seconds and report a non-failing diagnostic;
+update this assessment after those tests run on the game-test machine.
 
 ### Capability providers: needed from the fork
 

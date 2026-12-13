@@ -3,6 +3,26 @@
 
 fail() { echo "FAIL: $*"; exit 1; }
 
+# Poll a ctl command until its output matches the final extended grep pattern.
+# An optional leading timeout is in seconds (default 5); failed reads retry.
+hca_wait_client() {
+    local timeout=5 pattern output end
+    if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
+        timeout="$1"
+        shift
+    fi
+    (( $# >= 2 )) || return 2
+    pattern="${!#}"
+    set -- "${@:1:$(($# - 1))}"
+    end=$(( ${EPOCHREALTIME/./} + 10#$timeout * 1000000 ))
+    while :; do
+        output="$("$ctl" "$@" 2>&1)" || true
+        grep -Eq -- "$pattern" <<< "$output" && return 0
+        (( ${EPOCHREALTIME/./} >= end )) && return 1
+        sleep 0.25
+    done
+}
+
 hca_setup() {
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
     launcher="${HORIZON_LAUNCHER_DATA:-$HOME/.local/share/ElyHorizon/horizon}"

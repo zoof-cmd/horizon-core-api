@@ -21,6 +21,11 @@ echo "DIAG: client inventory after vanilla give: $("$ctl" inventory)"
 inventory="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
 grep -Fq 'hca_consumer:probe' <<< "$inventory" || fail "expected probe in server inventory, got: $inventory; client: $("$ctl" inventory)"
 echo 'PASS: creative-tab fixture item is registered and giveable'
+if hca_wait_client 5 inventory 'hca_consumer:probe'; then
+    echo 'PASS: client sees modded item'
+else
+    echo 'DIAG: client does not see modded item after 5s'
+fi
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
 "$ctl" command 'setblock 169 150 165 minecraft:furnace' >/dev/null
