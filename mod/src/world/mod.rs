@@ -31,8 +31,8 @@ macro_rules! attachment_methods {
         pub fn modify_attached<T: Clone + Send + Sync + 'static>(&mut self, kind: &AttachmentType<T>, modify: impl FnOnce(T) -> T) -> Result<T, AttachmentError> {
             let holder = $holder(self);
             let value = kind.get(self.host, holder)?;
-            let updated = modify(value);
-            kind.set(self.host, holder, updated.clone())?;
+            let (to_store, updated) = crate::pure::world::prepare_attachment_update(value, modify);
+            kind.set(self.host, holder, to_store)?;
             Ok(updated)
         }
     }
