@@ -169,6 +169,14 @@ pub mod entity {
 }
 
 pub struct OnDatapackSyncEvent;
+pub struct AddReloadListenerEvent;
+impl crate::forge::BusEvent for AddReloadListenerEvent {
+    type Args<'a> = &'a mut dyn mod_api::ServerReloadListeners;
+}
+pub struct RegisterClientReloadListenersEvent;
+impl crate::forge::BusEvent for RegisterClientReloadListenersEvent {
+    type Args<'a> = &'a mut dyn mod_api::ClientReloadListeners;
+}
 pub struct SyncArgs<'a> {
     pub host: &'a mut dyn mod_api::ServerHost,
     pub player: mod_api::PlayerRef,

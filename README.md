@@ -159,6 +159,14 @@ reports successful applies on the next tick only; failed prepares never apply.
 
 ### Server resource reload
 
+Register `IdentifiableResourceReloadListener` via `ResourceManagerHelper::get(SERVER_DATA)`
+or `CLIENT_RESOURCES`. During prepare, `ResourceManager` lists and reads converted IDs
+in the selected directory. Use `published` for a full resource ID outside reload.
+`SimpleJsonResourceReloadListener` skips malformed files unless `.strict()` is set.
+`SyncedJson::register` opts a public directory into per-player play snapshots at
+`datapack_sync` (256 KiB maximum, optional channel, cleared at disconnect). Use
+its `listener()` for server registration. Validate remote data before using it.
+
 Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and publish data-pack resources on server reload.
 
 Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greeting loaded on join and read again on `/reload`).

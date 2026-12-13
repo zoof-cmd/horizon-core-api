@@ -105,6 +105,12 @@ impl Hooks for HorizonCoreApi {
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
         server::track(event);
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
+        post::<forge::event::AddReloadListenerEvent>(event.listeners);
+    }
+
+    fn add_client_reload_listeners(&self, _: &dyn ClientHost, event: &mut mod_api::AddClientReloadListenersEvent<'_>) {
+        for callback in resources::CLIENT_RELOAD_LISTENERS.listeners() { callback(event); }
+        post::<forge::event::RegisterClientReloadListenersEvent>(event.listeners);
     }
 
     fn mod_slot_will_change(&self, host: &dyn mod_api::Host, event: &mut mod_api::ModSlotWillChangeEvent<'_>) -> mod_api::Flow {
@@ -172,6 +178,7 @@ impl Hooks for HorizonCoreApi {
 
     fn server_stopped(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         server::stop();
+        resources::sync::clear(false);
         fabric::ServerLifecycleEvents::SERVER_STOPPED.invoke(&mut *host);
         post::<forge::event::server::ServerStoppedEvent>(host);
     }
@@ -210,6 +217,10 @@ impl Hooks for HorizonCoreApi {
             }
             _ => {}
         }
+    }
+
+    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientPlayerLoggingOutEvent) {
+        resources::sync::clear(true);
     }
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent) {
