@@ -14,6 +14,7 @@ pub mod interaction;
 pub mod commands;
 pub mod messages;
 pub mod entity_events;
+pub mod world;
 pub mod components;
 pub mod config;
 pub mod entity_menu;

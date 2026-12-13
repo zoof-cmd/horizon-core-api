@@ -124,6 +124,21 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK renderer context and additional entity render routes; per-mod bus ownership.",
     },
     SupportEntry {
+        api: "world::Level::{play_sound,get_entities,send_particles,set_block}", support: Support::Partial,
+        behaviour: "Server only. No excluded sound listener; limited entity walk; particle success rather than recipient count; unsupported flags rejected.",
+        unblocked_by: "Host audience controls, full spatial queries, recipient counts and additional block flags.",
+    },
+    SupportEntry {
+        api: "world::Player::{get_inventory,add_item,drop,give_experience_points}", support: Support::Partial,
+        behaviour: "Server snapshots; give drops overflow; toss returns a refused stack, not an entity; unsigned points.",
+        unblocked_by: "Live inventory insertion with remainder, toss entity handle and signed XP delta.",
+    },
+    SupportEntry {
+        api: "world::ItemStackExt::{has,hurt_and_break}", support: Support::Partial,
+        behaviour: "Checks decodable typed data; durability applies only to a live equipped slot.",
+        unblocked_by: "Resolved component presence and detached stack durability processing.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",
