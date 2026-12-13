@@ -140,6 +140,10 @@ not integrated into SDK `Widgets` focus or narration.
 
 ## What exists (0.1.0)
 
+`entity_types::register_tick(r, kind, tick)` attaches the general entity server tick after
+common bookkeeping. `EntityDimensions::current` reads live dimensions; `for_pose` queries
+a living handle. `hurt_server` submits damage, with no per-type override.
+
 `projectiles::register(kind, behavior)` dispatches server `ProjectileBehavior` callbacks before
 impact handling. Set `impact.cancelled` to veto it. `ThrowableItemProjectile::shoot_from_rotation`
 spawns supported thrown types with the supplied stack. `AbstractArrow` wraps an existing

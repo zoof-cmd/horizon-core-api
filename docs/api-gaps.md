@@ -2,6 +2,11 @@
 
 ### Entity fields — fork hooks needed
 
+`Entity.baseTick` runs inside engine bookkeeping before `general_entity_tick`.
+General types need per-type `isPickable`, `isPushable` and `hurtServer` override
+hooks during picking, collision and damage resolution. `entity_hurt` submits
+damage; it cannot implement the receiving method.
+
 `ThrowableItemProjectile.getDefaultItem` has no per-instance override on the spawn host;
 pass a stack to `spawn_projectile_from_rotation`. `AbstractArrow` has no arbitrary custom
 arrow constructor there. `projectile_impact` is a server veto before vanilla handling.

@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "entity_types::register_tick / hurt_server", support: Support::Partial,
+        behaviour: "General types tick on the server after common bookkeeping. Damage submission only.",
+        unblocked_by: "Client tick, baseTick and per-type damage callbacks.",
+    },
+    SupportEntry {
         api: "projectiles::ProjectileBehavior", support: Support::Partial,
         behaviour: "Server pre-impact event for a matching type, with SDK cancellation.",
         unblocked_by: "Per-type projectile methods with full hit lifecycle.",
