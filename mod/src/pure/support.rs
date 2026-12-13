@@ -44,6 +44,71 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK hooks for matching post-delivery and outgoing command phases.",
     },
     SupportEntry {
+        api: "forge::ProjectileImpactEvent", support: Support::Partial,
+        behaviour: "Server-only SDK impact families; water is not an impact and bobbers and rockets differ in the precise effect cancelled. The SDK listener gate is enabled only while this bus has a listener.",
+        unblocked_by: "Additional projectile-family and client impact phases in the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::EntitySleepEvents::{ALLOW_SLEEPING,STOP_SLEEPING} / forge::CanPlayerSleepEvent", support: Support::Partial,
+        behaviour: "Server players only. Sleep checks run after vanilla finds a problem; a denial uses other_problem. Wake notification precedes clearing sleep state. Fabric callbacks run before the NeoForge bus.",
+        unblocked_by: "Generic living-entity sleep phases and Fabric-equivalent check timing and results.",
+    },
+    SupportEntry {
+        api: "forge::BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}", support: Support::Partial,
+        behaviour: "Server-side only. Placement includes the multi-block descriptor; trampling receives a loop context and numeric block state, not a writable world.",
+        unblocked_by: "Client phases and a synchronous writable host for the landing phase.",
+    },
+    SupportEntry {
+        api: "forge::ExplosionEvent::{Start,Detonate}", support: Support::Partial,
+        behaviour: "Server only. Detonate exposes mutable block and entity lists but entity processing uses separate passes, so list order is not global damage order.",
+        unblocked_by: "Client explosion notification and a unified ordered entity pass.",
+    },
+    SupportEntry {
+        api: "forge::PlayerXpEvent::{XpChange,LevelChange}", support: Support::Partial,
+        behaviour: "Server-side SDK XP change hooks expose UUID and name rather than the Java player object; the SDK additionally permits cancellation.",
+        unblocked_by: "Client-side XP event phases and complete player context.",
+    },
+    SupportEntry {
+        api: "forge::MobEffectEvent::{Added,Remove,Expired}", support: Support::Partial,
+        behaviour: "Server-side; Added only reports content-mod effects and may lack an entity ID. Expired has a read-only host.",
+        unblocked_by: "General effect-added hook and richer expiration host.",
+    },
+    SupportEntry {
+        api: "forge::CriticalHitEvent", support: Support::Partial,
+        behaviour: "Server melee hits on living target kinds that deal damage; the SDK does not expose the target handle in this hook.",
+        unblocked_by: "Critical-hit target and attacker handles in the SDK.",
+    },
+    SupportEntry {
+        api: "forge::LivingEvent::LivingJumpEvent / forge::LivingFallEvent / forge::LivingHealEvent", support: Support::Partial,
+        behaviour: "The SDK supplies a loop context and entity ID, not a writable world host or Java entity object; callbacks run inside the tick.",
+        unblocked_by: "A safe synchronous world host and richer entity handles at these phases.",
+    },
+    SupportEntry {
+        api: "fabric::ServerWorldEvents::{LOAD,UNLOAD} / forge::LevelEvent::{Load,Unload}", support: Support::Partial,
+        behaviour: "Server levels only; callbacks receive a dimension key and server host, not a Java level object. Fabric listeners run before the NeoForge bus.",
+        unblocked_by: "SDK client level event adapters for NeoForge and richer level context.",
+    },
+    SupportEntry {
+        api: "fabric::ServerPlayerEvents::COPY_FROM / forge::PlayerEvent::Clone", support: Support::Partial,
+        behaviour: "Server only, before placement; the old player is a hook-scoped snapshot, and the replacement is represented by UUID, not a live player object. Fabric callbacks run before the NeoForge bus.",
+        unblocked_by: "SDK live old/new player handles during clone.",
+    },
+    SupportEntry {
+        api: "fabric::ServerEntityEvents::{ENTITY_LOAD,ENTITY_UNLOAD} / forge::EntityJoinLevelEvent,EntityLeaveLevelEvent", support: Support::Partial,
+        behaviour: "Server-side only. SDK omits unsimulated displays, markers and interactions; some joins and removals are deferred to tick phases or transaction commit. ENTITY_LOAD runs after this library's join bus, but before other mods may veto the SDK join, so it is not a guaranteed successful load.",
+        unblocked_by: "Complete server entity coverage and a post-commit successful join notification.",
+    },
+    SupportEntry {
+        api: "fabric::ServerPlayerEvents::AFTER_RESPAWN / forge::PlayerEvent::PlayerRespawnEvent", support: Support::Partial,
+        behaviour: "The SDK reports death respawns only, not End-exit replacement; the callback has UUID and name, not the old player or alive flag.",
+        unblocked_by: "Completed End-exit replacement hook and old/new player context.",
+    },
+    SupportEntry {
+        api: "fabric::ServerLivingEntityEvents::{ALLOW_DEATH,AFTER_DEATH} / forge::LivingDeathEvent", support: Support::Partial,
+        behaviour: "Server mobs and players only; the ender dragon is not reported. AFTER_DEATH exposes a damage type and attacker rather than the complete damage source. Fabric vetoes run before the NeoForge bus; cancellation does not restore health.",
+        unblocked_by: "Dragon death phases and complete post-death damage source in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

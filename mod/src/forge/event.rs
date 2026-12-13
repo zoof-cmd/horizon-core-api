@@ -60,6 +60,28 @@ pub mod tick {
         /// The client.
         pub host: &'a mut dyn ClientHost,
     }
+    pub struct PlayerTickArgs<'a> {
+        pub host: mod_api::HostSide<'a>,
+        pub player: mod_api::PlayerRef,
+    }
+    pub struct LevelTickArgs<'a> {
+        pub host: mod_api::HostSide<'a>,
+        pub level: mod_api::LevelRef,
+    }
+    #[allow(non_snake_case)]
+    pub mod PlayerTickEvent {
+        pub struct Pre;
+        impl crate::forge::BusEvent for Pre { type Args<'a> = super::PlayerTickArgs<'a>; }
+        pub struct Post;
+        impl crate::forge::BusEvent for Post { type Args<'a> = super::PlayerTickArgs<'a>; }
+    }
+    #[allow(non_snake_case)]
+    pub mod LevelTickEvent {
+        pub struct Pre;
+        impl crate::forge::BusEvent for Pre { type Args<'a> = super::LevelTickArgs<'a>; }
+        pub struct Post;
+        impl crate::forge::BusEvent for Post { type Args<'a> = super::LevelTickArgs<'a>; }
+    }
 
     /// NeoForge's `ServerTickEvent`.
     #[allow(non_snake_case)]
@@ -103,7 +125,156 @@ pub mod tick {
 pub mod entity {
     //! `event.entity`.
 
+    pub struct ProjectileImpactArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub projectile: u32,
+        pub kind: &'a str,
+        pub owner: u32,
+        pub dimension: &'a str,
+        pub entity: Option<u32>,
+        pub entity_kind: &'a str,
+        pub block: [i32; 3],
+        pub face: [i32; 3],
+        pub at: [f64; 3],
+        pub cancelled: bool,
+    }
+    pub struct ProjectileImpactEvent;
+    impl crate::forge::BusEvent for ProjectileImpactEvent {
+        type Args<'a> = ProjectileImpactArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
+    pub struct JoinLevelArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub dimension: &'a str,
+        pub entity: u32,
+        pub kind: &'a str,
+        pub pos: [f64; 3],
+        pub loaded_from_disk: bool,
+        pub cancelled: bool,
+    }
+    pub struct EntityJoinLevelEvent;
+    impl crate::forge::BusEvent for EntityJoinLevelEvent {
+        type Args<'a> = JoinLevelArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
+    pub struct LeaveLevelArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub dimension: &'a str,
+        pub entity: u32,
+        pub kind: &'a str,
+    }
+    pub struct EntityLeaveLevelEvent;
+    impl crate::forge::BusEvent for EntityLeaveLevelEvent {
+        type Args<'a> = LeaveLevelArgs<'a>;
+    }
     pub mod living {
+        pub struct EffectAddedArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub effect: mod_api::EffectKey,
+            pub entity: Option<i32>,
+            pub amplifier: i32,
+        }
+        pub struct EffectApplicableArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub entity: mod_api::LivingRef,
+            pub effect: mod_api::EffectKey,
+            pub result: Option<mod_api::EffectApplicable>,
+        }
+        pub struct EffectRemoveArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub entity: mod_api::LivingRef,
+            pub effect: mod_api::EffectKey,
+            pub amplifier: i32,
+            pub cancelled: bool,
+        }
+        pub struct EffectExpiredArgs<'a> {
+            pub host: &'a dyn mod_api::Host,
+            pub entity: mod_api::LivingRef,
+            pub effect: mod_api::EffectKey,
+            pub amplifier: i32,
+            pub cancelled: bool,
+        }
+        #[allow(non_snake_case)]
+        pub mod MobEffectEvent {
+            pub struct Applicable;
+            impl crate::forge::BusEvent for Applicable { type Args<'a> = super::EffectApplicableArgs<'a>; }
+            pub struct Added;
+            impl crate::forge::BusEvent for Added { type Args<'a> = super::EffectAddedArgs<'a>; }
+            pub struct Remove;
+            impl crate::forge::BusEvent for Remove {
+                type Args<'a> = super::EffectRemoveArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct Expired;
+            impl crate::forge::BusEvent for Expired {
+                type Args<'a> = super::EffectExpiredArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        }
+        pub struct JumpArgs<'a> {
+            pub context: &'a dyn mod_api::LoopContext,
+            pub entity: u32,
+            pub kind: &'a str,
+        }
+        #[allow(non_snake_case)]
+        pub mod LivingEvent {
+            pub struct LivingJumpEvent;
+            impl crate::forge::BusEvent for LivingJumpEvent { type Args<'a> = super::JumpArgs<'a>; }
+        }
+        pub struct FallArgs<'a> {
+            pub context: &'a dyn mod_api::LoopContext,
+            pub entity: u32,
+            pub kind: &'a str,
+            pub distance: &'a mut f64,
+            pub multiplier: &'a mut f32,
+            pub cancelled: bool,
+        }
+        pub struct LivingFallEvent;
+        impl crate::forge::BusEvent for LivingFallEvent {
+            type Args<'a> = FallArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        pub struct HealArgs<'a> {
+            pub context: &'a dyn mod_api::LoopContext,
+            pub entity: u32,
+            pub amount: &'a mut f32,
+            pub cancelled: bool,
+        }
+        pub struct LivingHealEvent;
+        impl crate::forge::BusEvent for LivingHealEvent {
+            type Args<'a> = HealArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        /// Server-side pre-death decision. Cancellation does not heal the entity.
+        pub struct DeathArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub entity: u32,
+            pub kind: &'a str,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub weapon: Option<&'a mod_api::ItemStack>,
+            pub cancelled: bool,
+        }
+        pub struct LivingDeathEvent;
+        impl crate::forge::BusEvent for LivingDeathEvent {
+            type Args<'a> = DeathArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        /// Editable whole death-drop list, before item entities are spawned.
+        pub struct DropsArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub entity: u32,
+            pub kind: &'a str,
+            pub player: Option<u128>,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub recently_hit: bool,
+            pub drops: &'a mut Vec<mod_api::ItemDrop>,
+            pub cancelled: bool,
+        }
+        pub struct LivingDropsEvent;
+        impl crate::forge::BusEvent for LivingDropsEvent {
+            type Args<'a> = DropsArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         /// After armor and magic, before absorption. Listeners may adjust new damage and cooldown.
         pub struct DamagePreArgs<'a> {
             pub entity: i32,
@@ -133,6 +304,52 @@ pub mod entity {
     pub mod player {
         use mod_api::ServerHost;
 
+        pub struct CriticalHitArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub target_kind: &'a str,
+            pub vanilla_critical: bool,
+            pub critical: &'a mut bool,
+            pub damage_multiplier: &'a mut f32,
+        }
+        pub struct CriticalHitEvent;
+        impl crate::forge::BusEvent for CriticalHitEvent { type Args<'a> = CriticalHitArgs<'a>; }
+        pub struct CanPlayerSleepArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub name: &'a str,
+            pub pos: [i32; 3],
+            pub problem: &'a mut Option<String>,
+        }
+        pub struct CanPlayerSleepEvent;
+        impl crate::forge::BusEvent for CanPlayerSleepEvent { type Args<'a> = CanPlayerSleepArgs<'a>; }
+        pub struct XpChangeArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub player_entity_id: i32,
+            pub name: &'a str,
+            pub amount: &'a mut i32,
+            pub cancelled: bool,
+        }
+        pub struct XpLevelArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub name: &'a str,
+            pub levels: &'a mut i32,
+            pub cancelled: bool,
+        }
+        #[allow(non_snake_case)]
+        pub mod PlayerXpEvent {
+            pub struct XpChange;
+            impl crate::forge::BusEvent for XpChange {
+                type Args<'a> = super::XpChangeArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct LevelChange;
+            impl crate::forge::BusEvent for LevelChange {
+                type Args<'a> = super::XpLevelArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        }
         /// An attack that reached the server; the acting player is available from the host.
         pub struct AttackArgs<'a> {
             pub host: &'a mut dyn ServerHost,
@@ -186,12 +403,23 @@ pub mod entity {
             /// The player's name.
             pub name: &'a str,
         }
+        pub struct CloneArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub name: &'a str,
+            pub was_death: bool,
+            pub original: mod_api::OriginalPlayerRef,
+        }
 
         /// NeoForge's `PlayerEvent`.
         #[allow(non_snake_case)]
         pub mod PlayerEvent {
-            use super::PlayerArgs;
+            use super::{PlayerArgs, CloneArgs};
             use crate::forge::BusEvent;
+            pub struct Clone;
+            impl BusEvent for Clone {
+                type Args<'a> = CloneArgs<'a>;
+            }
 
             /// `PlayerEvent.PlayerLoggedInEvent`.
             pub struct PlayerLoggedInEvent;
@@ -202,6 +430,11 @@ pub mod entity {
             /// `PlayerEvent.PlayerLoggedOutEvent`.
             pub struct PlayerLoggedOutEvent;
             impl BusEvent for PlayerLoggedOutEvent {
+                type Args<'a> = PlayerArgs<'a>;
+            }
+            /// Death respawn, after the replacement has been placed.
+            pub struct PlayerRespawnEvent;
+            impl BusEvent for PlayerRespawnEvent {
                 type Args<'a> = PlayerArgs<'a>;
             }
         }
@@ -233,11 +466,57 @@ pub mod level {
     pub mod LevelEvent {
         pub struct Save;
         impl crate::forge::BusEvent for Save { type Args<'a> = super::SaveArgs<'a>; }
+        pub struct Load;
+        impl crate::forge::BusEvent for Load { type Args<'a> = super::SaveArgs<'a>; }
+        pub struct Unload;
+        impl crate::forge::BusEvent for Unload { type Args<'a> = super::SaveArgs<'a>; }
+    }
+}
+
+pub mod explosion {
+    pub struct StartArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub explosion: &'a mod_api::ExplosionStart<'a>,
+        pub cancelled: bool,
+    }
+    pub struct DetonateArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub dimension: &'a str,
+        pub center: [f64; 3],
+        pub blocks: &'a mut Vec<[i32; 3]>,
+        pub entities: &'a mut Vec<mod_api::EntityRef>,
+    }
+    #[allow(non_snake_case)]
+    pub mod ExplosionEvent {
+        pub struct Start;
+        impl crate::forge::BusEvent for Start {
+            type Args<'a> = super::StartArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        pub struct Detonate;
+        impl crate::forge::BusEvent for Detonate { type Args<'a> = super::DetonateArgs<'a>; }
     }
 }
 
 /// Block destruction, on the server immediately before destruction.
 pub mod block {
+    pub struct EntityPlaceArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub placer: Option<mod_api::EntityRef>,
+        pub pos: mod_api::BlockPos,
+        pub state: &'a mod_api::BlockState,
+        pub placed_against: &'a mod_api::BlockState,
+        pub placement: &'a mod_api::Placement,
+        pub cancelled: bool,
+    }
+    pub struct FarmlandTrampleArgs<'a> {
+        pub context: &'a dyn mod_api::LoopContext,
+        pub entity: u32,
+        pub pos: [i32; 3],
+        pub state: u32,
+        pub distance: f64,
+        pub cancelled: bool,
+    }
     pub struct BreakArgs<'a> {
         pub host: &'a mut dyn mod_api::ServerHost,
         pub pos: [i32; 3],
@@ -247,6 +526,16 @@ pub mod block {
     }
     #[allow(non_snake_case)]
     pub mod BlockEvent {
+        pub struct EntityPlaceEvent;
+        impl crate::forge::BusEvent for EntityPlaceEvent {
+            type Args<'a> = super::EntityPlaceArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        pub struct FarmlandTrampleEvent;
+        impl crate::forge::BusEvent for FarmlandTrampleEvent {
+            type Args<'a> = super::FarmlandTrampleArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         pub struct BreakEvent;
         impl crate::forge::BusEvent for BreakEvent {
             type Args<'a> = super::BreakArgs<'a>;

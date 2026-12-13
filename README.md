@@ -61,6 +61,60 @@ library may have any licence; changes to the library itself stay open.
 
 ### Server, worlds and combat
 
+`fabric::ServerLivingEntityEvents::{ALLOW_DEATH, AFTER_DEATH}` and
+`forge::event::entity::living::LivingDeathEvent` use `living_death` and
+`living_death_post`. Fabric vetoes run first. The SDK excludes the dragon;
+post-death reports only damage type and attacker, and cancelling does not heal.
+These adapters are not yet game-verified.
+`forge::event::entity::living::LivingDropsEvent` exposes the SDK's editable
+collected drop list and cancellation before spawn, not experience drops.
+`ServerPlayerEvents::AFTER_RESPAWN` and `PlayerEvent::PlayerRespawnEvent` use
+`player_respawned`: death respawns only, with UUID and name, no old player.
+End-exit replacements are not reported. Not yet game-verified.
+`ServerPlayerEvents::COPY_FROM` and `PlayerEvent::Clone` use `player_clone` for
+death and End-exit replacements; the old player is a hook-scoped snapshot and
+the replacement is a UUID. Fabric callbacks run first. Not game-verified.
+`ServerEntityEvents::{ENTITY_LOAD,ENTITY_UNLOAD}` and NeoForge
+`EntityJoinLevelEvent` / `EntityLeaveLevelEvent` use the SDK entity join/leave
+hooks. They are server-only; unsimulated displays, markers and interactions are
+omitted. Some notifications are deferred to tick phases or transaction commit.
+The load callback follows this library's join bus but can precede a veto from
+another SDK mod; it does not prove the join ultimately succeeded. Not game-verified.
+`ServerWorldEvents::{LOAD,UNLOAD}` and `LevelEvent::{Load,Unload}` expose the
+SDK's server level lifecycle with a dimension key. Client level lifecycle is
+not covered. Not game-verified.
+`PlayerTickEvent::{Pre,Post}` and `LevelTickEvent::{Pre,Post}` carry a
+side-specific host and the SDK player or level handle; they run on both sides.
+They are not game-verified.
+`LivingEvent::LivingJumpEvent`, `LivingFallEvent`, and `LivingHealEvent` run
+inside the entity tick with a loop context rather than a writable world host.
+Fall and heal support cancellation and amount changes. Not game-verified.
+`CriticalHitEvent` exposes the critical decision and multiplier for server
+melee damage to living target kinds, but not the target handle.
+`CanPlayerSleepEvent` can inspect or replace the first sleep problem. Both
+adapters are not game-verified.
+`MobEffectEvent::{Added,Remove,Expired}` use the corresponding server hooks;
+Added only covers content-mod effects and Expired has a read-only host.
+Not game-verified.
+`MobEffectEvent::Applicable` can override the server's effect-applicability
+decision. Not game-verified.
+`PlayerXpEvent::{XpChange,LevelChange}` use server XP hooks; their amount or
+level delta can be changed or cancelled. The SDK identifies players by UUID and
+name. Not game-verified.
+`ExplosionEvent::{Start,Detonate}` use server explosion hooks: Start cancels
+the explosion; Detonate edits candidate block and entity lists before effects.
+List order is not global entity-damage order. Not game-verified.
+`BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}` are server-side
+cancellable SDK hooks. Trampling runs with a loop context, not a writable world
+host. Not game-verified.
+`EntitySleepEvents::{ALLOW_SLEEPING,STOP_SLEEPING}` cover server players only.
+The sleep check follows vanilla's checks and wake is notified before clearing
+the sleeping state. `ALLOW_SLEEPING` returns `None` to pass or `Some(bool)` to
+allow or deny; denial uses the SDK's `other_problem`. Not game-verified.
+`ProjectileImpactEvent` uses the SDK's opt-in impact gate and server hook.
+Water is not an impact; bobbers and rockets have family-specific cancellation
+effects. Not game-verified.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

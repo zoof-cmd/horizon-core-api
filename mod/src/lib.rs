@@ -13,6 +13,7 @@
 pub mod interaction;
 pub mod commands;
 pub mod messages;
+pub mod entity_events;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -95,6 +96,179 @@ impl Hooks for HorizonCoreApi {
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
         commands::run(host, event)
+    }
+
+    fn hears_projectile_impacts(&self, _: &dyn mod_api::Host, event: &mut mod_api::HearsProjectileImpactsEvent) {
+        if NeoForge::EVENT_BUS.has_listener::<forge::event::entity::ProjectileImpactEvent>() { event.hears = true; }
+    }
+    fn projectile_impact(&self, host: &mut dyn ServerHost, event: &mut mod_api::ProjectileImpactEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::{ProjectileImpactArgs, ProjectileImpactEvent};
+        let mut args = ProjectileImpactArgs {
+            host, projectile: event.projectile, kind: event.kind, owner: event.owner,
+            dimension: event.dimension, entity: event.entity, entity_kind: event.entity_kind,
+            block: event.block, face: event.face, at: event.at, cancelled: false,
+        };
+        NeoForge::EVENT_BUS.post::<ProjectileImpactEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn mob_effect_applicable(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectApplicableEvent) -> Option<mod_api::EffectApplicable> {
+        use forge::event::entity::living::{EffectApplicableArgs, MobEffectEvent};
+        let mut args = EffectApplicableArgs { host, entity: event.entity, effect: event.effect, result: None };
+        NeoForge::EVENT_BUS.post::<MobEffectEvent::Applicable>(&mut args);
+        args.result
+    }
+    fn entity_place(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
+        use forge::event::block::{BlockEvent, EntityPlaceArgs};
+        let mut args = EntityPlaceArgs { host, placer: event.placer, pos: event.pos, state: &event.state, placed_against: &event.placed_against, placement: &event.placement, cancelled: false };
+        NeoForge::EVENT_BUS.post::<BlockEvent::EntityPlaceEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn farmland_trample(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::FarmlandTrampleEvent) -> mod_api::Flow {
+        use forge::event::block::{BlockEvent, FarmlandTrampleArgs};
+        let mut args = FarmlandTrampleArgs { context, entity: event.entity, pos: event.pos, state: event.state, distance: event.distance, cancelled: false };
+        NeoForge::EVENT_BUS.post::<BlockEvent::FarmlandTrampleEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn explosion_start(&self, host: &mut dyn ServerHost, event: &mut mod_api::ExplosionStartEvent<'_>) -> mod_api::Flow {
+        use forge::event::explosion::{ExplosionEvent, StartArgs};
+        let mut args = StartArgs { host, explosion: event.explosion, cancelled: false };
+        NeoForge::EVENT_BUS.post::<ExplosionEvent::Start>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut mod_api::ExplosionDetonateEvent<'_>) {
+        use forge::event::explosion::{DetonateArgs, ExplosionEvent};
+        post::<ExplosionEvent::Detonate>(DetonateArgs { host, dimension: event.dimension, center: event.center, blocks: event.blocks, entities: event.entities });
+    }
+    fn player_xp_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerXpChangeEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::player::{PlayerXpEvent, XpChangeArgs};
+        let mut args = XpChangeArgs { host, player: event.player, player_entity_id: event.player_entity_id, name: event.name, amount: &mut event.amount, cancelled: false };
+        NeoForge::EVENT_BUS.post::<PlayerXpEvent::XpChange>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn player_xp_level_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerXpLevelChangeEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::player::{PlayerXpEvent, XpLevelArgs};
+        let mut args = XpLevelArgs { host, player: event.player, name: event.name, levels: &mut event.levels, cancelled: false };
+        NeoForge::EVENT_BUS.post::<PlayerXpEvent::LevelChange>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
+        use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
+        post::<MobEffectEvent::Added>(EffectAddedArgs { host, effect: event.effect, entity: event.entity, amplifier: event.amplifier });
+    }
+    fn mob_effect_remove(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectRemoveEvent) -> mod_api::Flow {
+        use forge::event::entity::living::{EffectRemoveArgs, MobEffectEvent};
+        let mut args = EffectRemoveArgs { host, entity: event.entity, effect: event.effect, amplifier: event.amplifier, cancelled: false };
+        NeoForge::EVENT_BUS.post::<MobEffectEvent::Remove>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn mob_effect_expired(&self, host: &dyn mod_api::Host, event: &mut mod_api::MobEffectExpiredEvent) -> mod_api::Flow {
+        use forge::event::entity::living::{EffectExpiredArgs, MobEffectEvent};
+        let mut args = EffectExpiredArgs { host, entity: event.entity, effect: event.effect, amplifier: event.amplifier, cancelled: false };
+        NeoForge::EVENT_BUS.post::<MobEffectEvent::Expired>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut mod_api::CriticalHitEvent<'_>) {
+        use forge::event::entity::player::{CriticalHitArgs, CriticalHitEvent};
+        post::<CriticalHitEvent>(CriticalHitArgs { host, target_kind: event.target_kind, vanilla_critical: event.vanilla_critical, critical: &mut event.critical, damage_multiplier: &mut event.damage_multiplier });
+    }
+    fn can_player_sleep(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanPlayerSleepEvent<'_>) {
+        use forge::event::entity::player::{CanPlayerSleepArgs, CanPlayerSleepEvent};
+        for listener in entity_events::ALLOW_SLEEPING.listeners() {
+            if let Some(allow) = listener(&mut *host, event) {
+                *event.problem = if allow { None } else { Some("other_problem".to_string()) };
+                break;
+            }
+        }
+        post::<CanPlayerSleepEvent>(CanPlayerSleepArgs { host, player: event.player, name: event.name, pos: event.pos, problem: &mut event.problem });
+    }
+    fn player_bed_leave(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerBedLeaveEvent<'_>) {
+        for listener in entity_events::STOP_SLEEPING.listeners() {
+            listener(&mut *host, event.player, event.name, event.pos);
+        }
+    }
+    fn living_jump(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingJumpEvent<'_>) {
+        use forge::event::entity::living::{JumpArgs, LivingEvent};
+        post::<LivingEvent::LivingJumpEvent>(JumpArgs { context, entity: event.entity, kind: event.kind });
+    }
+    fn living_fall(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingFallEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{FallArgs, LivingFallEvent};
+        let mut args = FallArgs { context, entity: event.entity, kind: event.kind, distance: &mut event.distance, multiplier: &mut event.multiplier, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingFallEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn living_heal(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingHealEvent) -> mod_api::Flow {
+        use forge::event::entity::living::{HealArgs, LivingHealEvent};
+        let mut args = HealArgs { context, entity: event.entity, amount: &mut event.amount, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingHealEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn player_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPreEvent) {
+        use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
+        post::<PlayerTickEvent::Pre>(PlayerTickArgs { host, player: event.player });
+    }
+    fn player_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPostEvent) {
+        use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
+        post::<PlayerTickEvent::Post>(PlayerTickArgs { host, player: event.player });
+    }
+    fn level_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPreEvent) {
+        use forge::event::tick::{LevelTickArgs, LevelTickEvent};
+        post::<LevelTickEvent::Pre>(LevelTickArgs { host, level: event.level });
+    }
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        use forge::event::tick::{LevelTickArgs, LevelTickEvent};
+        post::<LevelTickEvent::Post>(LevelTickArgs { host, level: event.level });
+    }
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
+        use forge::event::level::{LevelEvent, SaveArgs};
+        for listener in entity_events::WORLD_LOAD.listeners() { listener(&mut *host, event.dimension); }
+        post::<LevelEvent::Load>(SaveArgs { host, dimension: event.dimension });
+    }
+
+    fn level_unload(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
+        use forge::event::level::{LevelEvent, SaveArgs};
+        for listener in entity_events::WORLD_UNLOAD.listeners() { listener(&mut *host, event.dimension); }
+        post::<LevelEvent::Unload>(SaveArgs { host, dimension: event.dimension });
+    }
+    fn player_clone(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerCloneEvent<'_>) {
+        use forge::event::entity::player::CloneArgs;
+        for listener in entity_events::COPY_FROM.listeners() { listener(&mut *host, event); }
+        post::<PlayerEvent::Clone>(CloneArgs { host, player: event.player, name: event.name, was_death: event.was_death, original: event.original });
+    }
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::{EntityJoinLevelEvent, JoinLevelArgs};
+        let mut args = JoinLevelArgs { host, dimension: event.dimension, entity: event.entity, kind: event.kind, pos: event.pos, loaded_from_disk: event.loaded_from_disk, cancelled: false };
+        NeoForge::EVENT_BUS.post::<EntityJoinLevelEvent>(&mut args);
+        if args.cancelled { return mod_api::Flow::Cancel; }
+        for listener in entity_events::ENTITY_LOAD.listeners() {
+            listener(&mut *args.host, args.dimension, args.entity, args.kind);
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
+        use forge::event::entity::{EntityLeaveLevelEvent, LeaveLevelArgs};
+        for listener in entity_events::ENTITY_UNLOAD.listeners() {
+            listener(&mut *host, event.dimension, event.entity, event.kind);
+        }
+        post::<EntityLeaveLevelEvent>(LeaveLevelArgs { host, dimension: event.dimension, entity: event.entity, kind: event.kind });
+    }
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{DeathArgs, LivingDeathEvent};
+        let cancelled = entity_events::ALLOW_DEATH.any_listener(|listener| !listener(&mut *host, event));
+        let mut args = DeathArgs { host, entity: event.entity, kind: event.kind, source: event.source, weapon: event.weapon, cancelled };
+        NeoForge::EVENT_BUS.post::<LivingDeathEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathPostEvent<'_>) {
+        for listener in entity_events::AFTER_DEATH.listeners() { listener(&mut *host, event); }
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{DropsArgs, LivingDropsEvent};
+        let mut args = DropsArgs { host, entity: event.entity, kind: event.kind, player: event.player, source: event.source, recently_hit: event.recently_hit, drops: event.drops, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingDropsEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
@@ -261,5 +435,10 @@ impl Hooks for HorizonCoreApi {
     fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         fabric::ServerPlayConnectionEvents::DISCONNECT.invoke(&mut *host, event.player, event.name);
         post::<PlayerEvent::PlayerLoggedOutEvent>(PlayerArgs { host, player: event.player, name: event.name });
+    }
+
+    fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerRespawnedEvent<'_>) {
+        fabric::ServerPlayerEvents::AFTER_RESPAWN.invoke(&mut *host, event.player, event.name);
+        post::<PlayerEvent::PlayerRespawnEvent>(PlayerArgs { host, player: event.player, name: event.name });
     }
 }
