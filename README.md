@@ -548,8 +548,10 @@ SDK's collision-checked random teleport and are not vanilla's exact search.
 server data-pack overlay on load and reload. The engine orders recipes by ID,
 lets world packs override them and replaces input stack components. Dynamic
 brewing predicates/outputs and registration of new potion IDs are not exposed.
-`mob_effect::MobEffect` can explicitly apply/remove transient scaled attribute
-modifiers; it does not attach them automatically to the effect lifecycle.
+`mob_effect::MobEffect::register` binds a definition to an effect key; transient
+scaled attribute modifiers are reconciled after effect changes and entity loads
+at level tick end. A cancelled removal keeps the modifier. This is deferred,
+and depends on the SDK reporting the change and exposing a live effect list.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

@@ -330,8 +330,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_effect::{SHOULD_APPLY_EFFECT_TICK_THIS_TICK,APPLY_EFFECT_TICK,ON_EFFECT_STARTED}", support: Support::Partial,
-        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. MobEffect exposes manual transient attribute-modifier application and removal, not automatic effect lifecycle binding or instant effects.",
-        unblocked_by: "SDK effect declarations with lifecycle-managed attribute modifiers, instant effects and richer ticking access.",
+        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. Registered MobEffect modifiers are reconciled on effect events and entity load at level tick end, not synchronously; instant effects remain unsupported.",
+        unblocked_by: "SDK instant effects and richer ticking access.",
     },
     SupportEntry {
         api: "brewing::BrewingRecipeRegistry / fabric::FabricBrewingRecipeRegistryBuilder / forge::RegisterBrewingRecipesEvent", support: Support::Partial,
