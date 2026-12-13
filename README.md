@@ -96,6 +96,12 @@ adapters are not game-verified.
 `MobEffectEvent::{Added,Remove,Expired}` use the corresponding server hooks;
 Added only covers content-mod effects and Expired has a read-only host.
 Not game-verified.
+`PlayerXpEvent::{XpChange,LevelChange}` use server XP hooks; their amount or
+level delta can be changed or cancelled. The SDK identifies players by UUID and
+name. Not game-verified.
+`ExplosionEvent::{Start,Detonate}` use server explosion hooks: Start cancels
+the explosion; Detonate edits candidate block and entity lists before effects.
+List order is not global entity-damage order. Not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

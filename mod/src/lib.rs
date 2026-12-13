@@ -52,6 +52,28 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn explosion_start(&self, host: &mut dyn ServerHost, event: &mut mod_api::ExplosionStartEvent<'_>) -> mod_api::Flow {
+        use forge::event::explosion::{ExplosionEvent, StartArgs};
+        let mut args = StartArgs { host, explosion: event.explosion, cancelled: false };
+        NeoForge::EVENT_BUS.post::<ExplosionEvent::Start>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut mod_api::ExplosionDetonateEvent<'_>) {
+        use forge::event::explosion::{DetonateArgs, ExplosionEvent};
+        post::<ExplosionEvent::Detonate>(DetonateArgs { host, dimension: event.dimension, center: event.center, blocks: event.blocks, entities: event.entities });
+    }
+    fn player_xp_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerXpChangeEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::player::{PlayerXpEvent, XpChangeArgs};
+        let mut args = XpChangeArgs { host, player: event.player, player_entity_id: event.player_entity_id, name: event.name, amount: &mut event.amount, cancelled: false };
+        NeoForge::EVENT_BUS.post::<PlayerXpEvent::XpChange>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn player_xp_level_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerXpLevelChangeEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::player::{PlayerXpEvent, XpLevelArgs};
+        let mut args = XpLevelArgs { host, player: event.player, name: event.name, levels: &mut event.levels, cancelled: false };
+        NeoForge::EVENT_BUS.post::<PlayerXpEvent::LevelChange>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
         use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
         post::<MobEffectEvent::Added>(EffectAddedArgs { host, effect: event.effect, entity: event.entity, amplifier: event.amplifier });

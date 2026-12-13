@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::ExplosionEvent::{Start,Detonate}", support: Support::Partial,
+        behaviour: "Server only. Detonate exposes mutable block and entity lists but entity processing uses separate passes, so list order is not global damage order.",
+        unblocked_by: "Client explosion notification and a unified ordered entity pass.",
+    },
+    SupportEntry {
+        api: "forge::PlayerXpEvent::{XpChange,LevelChange}", support: Support::Partial,
+        behaviour: "Server-side SDK XP change hooks expose UUID and name rather than the Java player object; the SDK additionally permits cancellation.",
+        unblocked_by: "Client-side XP event phases and complete player context.",
+    },
+    SupportEntry {
         api: "forge::MobEffectEvent::{Added,Remove,Expired}", support: Support::Partial,
         behaviour: "Server-side; Added only reports content-mod effects and may lack an entity ID. Expired has a read-only host.",
         unblocked_by: "General effect-added hook and richer expiration host.",

@@ -256,6 +256,34 @@ pub mod entity {
         }
         pub struct CanPlayerSleepEvent;
         impl crate::forge::BusEvent for CanPlayerSleepEvent { type Args<'a> = CanPlayerSleepArgs<'a>; }
+        pub struct XpChangeArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub player_entity_id: i32,
+            pub name: &'a str,
+            pub amount: &'a mut i32,
+            pub cancelled: bool,
+        }
+        pub struct XpLevelArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub name: &'a str,
+            pub levels: &'a mut i32,
+            pub cancelled: bool,
+        }
+        #[allow(non_snake_case)]
+        pub mod PlayerXpEvent {
+            pub struct XpChange;
+            impl crate::forge::BusEvent for XpChange {
+                type Args<'a> = super::XpChangeArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct LevelChange;
+            impl crate::forge::BusEvent for LevelChange {
+                type Args<'a> = super::XpLevelArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        }
         /// An attack that reached the server; the acting player is available from the host.
         pub struct AttackArgs<'a> {
             pub host: &'a mut dyn ServerHost,
@@ -376,6 +404,31 @@ pub mod level {
         impl crate::forge::BusEvent for Load { type Args<'a> = super::SaveArgs<'a>; }
         pub struct Unload;
         impl crate::forge::BusEvent for Unload { type Args<'a> = super::SaveArgs<'a>; }
+    }
+}
+
+pub mod explosion {
+    pub struct StartArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub explosion: &'a mod_api::ExplosionStart<'a>,
+        pub cancelled: bool,
+    }
+    pub struct DetonateArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub dimension: &'a str,
+        pub center: [f64; 3],
+        pub blocks: &'a mut Vec<[i32; 3]>,
+        pub entities: &'a mut Vec<mod_api::EntityRef>,
+    }
+    #[allow(non_snake_case)]
+    pub mod ExplosionEvent {
+        pub struct Start;
+        impl crate::forge::BusEvent for Start {
+            type Args<'a> = super::StartArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        pub struct Detonate;
+        impl crate::forge::BusEvent for Detonate { type Args<'a> = super::DetonateArgs<'a>; }
     }
 }
 
