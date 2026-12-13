@@ -11,6 +11,7 @@ mod lifecycle_demo;
 mod damage_demo;
 mod reload_demo;
 mod network_demo;
+mod registry_demo;
 mod attachment_demo;
 mod attack_demo;
 mod entity_menu_demo;
@@ -113,6 +114,13 @@ struct Consumer;
 
 #[mod_api::horizon_mod]
 impl Hooks for Consumer {
+    fn blocks(&self, _: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
+        registry_demo::blocks(event);
+    }
+    fn items(&self, _: &RegistrationContext, event: &mut mod_api::ItemsEvent<'_>) {
+        registry_demo::items(event);
+    }
+
     fn register_entity_renderers(&self, _cx: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
         event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
     }
