@@ -7,11 +7,13 @@ name: build
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Horizon release tag (nightly-...); empty picks the newest one with the SDK'
+        description: 'Horizon release tag (nightly-...); empty uses the tested nightly'
         required: false
         type: string
   schedule:
@@ -40,6 +42,8 @@ jobs:
           persist-credentials: false
       - name: Check mixins count
         run: bash tools/check-mixins.sh
+      - name: Check release tag and changelog validation
+        run: python3 tools/test-release-notes.py
       - name: Run pure-tests
         run: |
           rustup default stable
@@ -58,13 +62,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: zoof-cmd/horizon
+          ref: 83fb8bb8165b996689d031a7b962da7b6cabf180
           path: horizon
           sparse-checkout: |
             tools/zoof/
             research-lock.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Pick the newest release that has the SDK
+      - name: Pick the tested release (or newest for scheduled drift checks)
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,11 +77,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="${INPUT_RELEASE:-}"
-          if [ -z "$tag" ]; then
+          if [ -z "$tag" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
             tag=$(gh api --paginate "repos/$HORIZON_REPO/releases?per_page=100" \
               --jq '.[] | select(.tag_name | startswith("nightly-")) | select(any(.assets[]; .name == "horizon-sdk-linux-x86_64.tar.gz")) | .tag_name' \
               | sed -n '1p')
           fi
+          if [ -z "$tag" ]; then tag="nightly-2026-12-13-83fb8bb"; fi
           test -n "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Horizon release: $tag"
@@ -128,6 +134,9 @@ jobs:
           commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' \
             "$RUNNER_TEMP/rel/prebuilt/horizon-prebuilt.json")
           echo "$commit" | grep -Eq '^[0-9a-f]{40}$'
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            test "$commit" = "83fb8bb8165b996689d031a7b962da7b6cabf180"
+          fi
           # package DIR ID OUTPUT: zips DIR (a .hmod is the project, source included; the launcher
           # compiles it) and writes its path to the step output OUTPUT.
           package() {
@@ -246,32 +255,32 @@ jobs:
   release:
     name: publish the .hmod
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'schedule'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate tag and select changelog section
+        run: |
+          set -euo pipefail
+          python3 tools/release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ env.MOD_ID }}-hmod
           path: dist
-      - name: Attach the .hmod to the tag's release
+      - name: Publish the library and checksum
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          find dist -maxdepth 1 -type f -printf '%p %s bytes\n'
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.hmod --clobber
-          else
-            # A tag with a suffix (v0.1.0-test.1) is a test build: a pre-release.
-            pre=()
-            case "$TAG" in *-*) pre=(--prerelease) ;; esac
-            notes="Horizon Core API $TAG, built by CI from ${GITHUB_SHA::7}.
-          A library: install it beside the mods that need it (Mods > Add from GitHub > https://github.com/$GH_REPO/releases/tag/$TAG).
-          The Horizon commit it builds against is [native] horizon in its horizon-mod.toml.
-          License: LGPL-3.0-or-later."
-            gh release create "$TAG" dist/*.hmod --verify-tag "${pre[@]}" --title "Horizon Core API $TAG" --notes "$notes"
-          fi
+          artifact="horizon_core_api-${GITHUB_REF_NAME#v}.hmod"
+          test -f "dist/$artifact"
+          (cd dist && sha256sum "$artifact" > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "Horizon Core API $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "dist/$artifact" dist/SHA256SUMS

@@ -12,6 +12,6 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-# The zoof-cmd/horizon nightly CI builds against; CI rewrites this line to the release it checks.
-horizon = "c5a34fdce3a98df3532c821c7923afac16ecb190"
+# Tested on nightly-2026-12-13-83fb8bb: 22 game tests, 2026-12-13.
+horizon = "83fb8bb8165b996689d031a7b962da7b6cabf180"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
