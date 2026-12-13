@@ -25,6 +25,10 @@ mod accessories_demo;
 mod world_demo;
 mod ore_demo;
 mod boss_demo;
+mod entity_events_demo;
+mod saved_demo;
+mod config_demo;
+mod world_items_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -68,6 +72,8 @@ fn listen() {
     command_demo::register();
     accessories_demo::register();
     world_demo::register();
+    world_items_demo::register_content();
+    entity_events_demo::register();
     // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
     use horizon_core_api::forge::event::entity::living::LivingDamageEvent;
     NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Pre>(|e| {
@@ -86,12 +92,18 @@ fn listen() {
     });
     ClientTickEvents::END_CLIENT_TICK.register(|host| {
         network_demo::tick(host);
+        config_demo::tick(host);
         FABRIC_CLIENT.fetch_add(1, Relaxed);
     });
     ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
         reload_demo::join();
+        config_demo::join();
+        world_items_demo::join();
         if let Err(error) = attachment_demo::join(host, player) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
+        }
+        if let Err(error) = saved_demo::join(host, player) {
+            let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: saveddata error {error:?}")));
         }
     });
     ServerPlayConnectionEvents::JOIN.register(|_, _, _| {
@@ -106,6 +118,11 @@ fn listen() {
         attachment_demo::report(&mut *e.host);
         reload_demo::tick(&mut *e.host);
         transfer_demo::tick(&mut *e.host);
+        entity_events_demo::tick(&mut *e.host);
+        saved_demo::tick(&mut *e.host);
+        world_items_demo::tick(&mut *e.host);
+        world_demo::tick(&mut *e.host);
+        config_demo::tick_server(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);
@@ -137,6 +154,9 @@ impl Hooks for Consumer {
     fn items(&self, _: &RegistrationContext, event: &mut mod_api::ItemsEvent<'_>) {
         registry_demo::items(event);
     }
+    fn register_configs(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::RegisterConfigsEvent<'_>) {
+        config_demo::SERVER.0.register(event);
+    }
 
     fn register_entity_renderers(&self, _cx: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
         event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
@@ -151,6 +171,8 @@ impl Hooks for Consumer {
         block_render_demo::register(r);
         network_demo::register(r);
         ore_demo::register(r);
+        world_items_demo::register(r);
+        saved_demo::register(r);
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();
         LISTEN.call_once(listen);

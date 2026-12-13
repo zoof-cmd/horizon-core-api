@@ -138,6 +138,20 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Client visibility of native mod content in integrated game tests
+
+On SDK `83fb8bb`, an immediate client inventory read raced the server update:
+the next game-test run saw `hca_consumer:probe` after polling. Client reads of
+mod content should use `hca_wait_client` rather than assume synchronous
+propagation; server-side checks do not establish client visibility.
+The fluid block needs its own recheck: the previous polling run hit a
+locale-dependent timer error and did not actually assert client visibility.
+Both client visibility checks now fail on timeout.
+The ctl serializers read client state without a vanilla-only filter:
+[`block_json`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L392-L398),
+[`stack_value`/`slot_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L419-L444),
+and [`inventory_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L843-L857).
+
 ### Capability providers: needed from the fork
 
 NeoForge posts `RegisterCapabilitiesEvent` on the mod bus during loading.
