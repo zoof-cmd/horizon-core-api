@@ -66,6 +66,10 @@ the initial resource load. `ClientPlayConnectionEvents::JOIN` and `DISCONNECT`
 use client-player login/logout; logout's player identity can be absent. Callbacks
 receive SDK hosts/events, not Java network handlers. `CLIENT_STOPPING` is not
 exposed: the SDK's stopping phase is later than Fabric's.
+`forge::viewport` exposes `ComputeFovModifierEvent` and `ViewportEvent` fog,
+camera pose and roll phases. Horizon asks pose and roll separately, not as one
+NeoForge camera-angles event; fog changes RGB only, and invalid FOV modifiers
+are rejected by the SDK. Camera edits do not move the hand or player aim.
 
 ## What exists (0.1.0)
 

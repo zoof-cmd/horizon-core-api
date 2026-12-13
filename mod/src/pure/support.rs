@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::viewport::ViewportEvent::{CameraPose,CameraRoll,ComputeFogColor} / forge::viewport::ComputeFovModifierEvent", support: Support::Partial,
+        behaviour: "Camera yaw/pitch and roll are separate SDK phases rather than one NeoForge event; fog changes RGB only, and FOV modifiers outside 0.01..=10 are rejected by the SDK. Camera changes do not move the hand or player aim.",
+        unblocked_by: "A unified camera-angles hook and full NeoForge viewport context in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::ClientLifecycleEvents::CLIENT_STARTED / fabric::ClientPlayConnectionEvents", support: Support::Partial,
         behaviour: "Started uses client_setup after resources apply; join/logout use SDK player login/logout and provide host plus SDK events rather than Java handler/sender. Logout player identity may be absent.",
         unblocked_by: "Full Fabric client lifecycle and networking context in the SDK.",

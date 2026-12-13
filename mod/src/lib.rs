@@ -59,6 +59,23 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn compute_fov_modifier(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeFovModifierEvent<'_>) {
+        use forge::viewport::{ComputeFovModifierEvent, FovArgs};
+        post::<ComputeFovModifierEvent>(FovArgs { host, player: event.player, base: event.base, modifier: &mut event.modifier });
+    }
+    fn compute_fog_color(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeFogColorEvent<'_>) {
+        use forge::viewport::{ComputeFogColor, FogColorArgs};
+        post::<ComputeFogColor>(FogColorArgs { host, partial: event.partial, camera: event.camera, fog_type: event.fog_type, rgb: event.rgb });
+    }
+    fn camera_pose(&self, host: &dyn ClientHost, event: &mut mod_api::CameraPoseEvent<'_>) {
+        use forge::viewport::{CameraPose, CameraPoseArgs};
+        post::<CameraPose>(CameraPoseArgs { host, partial: event.partial, position: event.position, yaw: &mut event.yaw, pitch: &mut event.pitch });
+    }
+    fn camera_roll(&self, host: &dyn ClientHost, event: &mut mod_api::CameraRollEvent) {
+        use forge::viewport::{CameraRoll, CameraRollArgs};
+        post::<CameraRoll>(CameraRollArgs { host, partial: event.partial, roll: &mut event.roll });
+    }
+
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientSetupEvent) {
         for callback in client_lifecycle::STARTED.listeners() { callback(&mut *host); }
     }
