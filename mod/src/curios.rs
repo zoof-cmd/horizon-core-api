@@ -3,6 +3,7 @@
 use crate::pure::event::Event;
 use mod_api::{Host, ModSlotChangedEvent, ModSlotWillChangeEvent};
 use std::sync::Arc;
+pub use crate::accessories::{CuriosApi, ICurio, ICurioItem, ICuriosItemHandler, SlotContext, StacksHandler};
 type Rule = dyn Fn(&dyn Host, &ModSlotWillChangeEvent<'_>) -> bool + Send + Sync;
 type Notice = dyn Fn(&dyn Host, &ModSlotChangedEvent<'_>) + Send + Sync;
 pub(crate) static RULES: Event<Rule> = Event::new();

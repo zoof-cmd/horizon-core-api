@@ -74,7 +74,7 @@ impl Inventory {
     }
     fn layout(&self, host: &dyn Host) -> Result<Vec<Slot>, Error> {
         let kind = self.entity.entity().kind(host).ok_or(Error::Stale)?;
-        Ok(slots(host, kind.id(host)))
+        Ok(slots(host, &kind.id(host)))
     }
     fn context(&self, slot: &Slot, index: usize) -> SlotContext {
         SlotContext { entity: self.entity, slot: slot.id.clone(), index }
@@ -131,6 +131,67 @@ pub(crate) fn tick(host: &mut dyn ServerHost, entity: EntityRef) {
     if ITEMS.read().unwrap_or_else(|e| e.into_inner()).is_empty() { return; }
     if let Some(living) = host.living(entity) {
         if let Ok(inventory) = Inventory::of(host, living) { inventory.tick(host); }
+    }
+}
+
+pub struct CuriosApi;
+pub struct TrinketsApi;
+pub struct ICuriosItemHandler(Inventory, Format);
+pub type TrinketComponent = ICuriosItemHandler;
+pub use ICurioItem as ICurio;
+pub use ICurioItem as Trinket;
+pub use ICurioItem as TrinketItem;
+impl CuriosApi {
+    pub fn register_curio(item: ItemKey, curio: impl ICurio) { register(Format::Curios, item, curio); }
+    pub fn get_curios_inventory(host: &dyn Host, entity: LivingRef) -> Result<ICuriosItemHandler, Error> {
+        Ok(ICuriosItemHandler(Inventory::of(host, entity)?, Format::Curios))
+    }
+}
+impl TrinketsApi {
+    pub fn register_trinket(item: ItemKey, trinket: impl Trinket) { register(Format::Trinkets, item, trinket); }
+    pub fn get_trinket_component(host: &dyn Host, entity: LivingRef) -> Result<TrinketComponent, Error> {
+        Ok(ICuriosItemHandler(Inventory::of(host, entity)?, Format::Trinkets))
+    }
+}
+pub struct StacksHandler {
+    inventory: Inventory,
+    pub slot: Slot,
+}
+impl StacksHandler {
+    pub fn get_stack_in_slot(&self, host: &mut dyn Host, index: usize) -> Result<Option<ItemStack>, Error> {
+        if index >= self.slot.count as usize { return Err(Error::InvalidSlot); }
+        stack(host, self.inventory.holder, &self.slot.id, index)
+    }
+    pub fn replace(&self, host: &mut dyn ServerHost, index: usize, item: Option<ItemStack>) -> Result<Option<ItemStack>, Error> {
+        self.inventory.replace(host, &self.slot.id, index, item)
+    }
+}
+impl ICuriosItemHandler {
+    pub fn get_stacks_handler(&self, host: &dyn Host, id: &str) -> Result<StacksHandler, Error> {
+        let slot = self.0.layout(host)?.into_iter().find(|s| s.format == self.1 &&
+            (s.id == id || (self.1 == Format::Curios && s.id.strip_prefix("curios/") == Some(id))))
+            .ok_or(Error::InvalidSlot)?;
+        Ok(StacksHandler { inventory: self.0, slot })
+    }
+    pub fn for_each(&self, host: &mut dyn Host, mut visit: impl FnMut(SlotContext, ItemStack)) -> Result<(), Error> {
+        let data = DATA.get(host, self.0.holder)?;
+        for slot in self.0.layout(host)?.into_iter().filter(|s| s.format == self.1) {
+            for i in 0..slot.count.min(1024) as usize {
+                if let Some(item) = read(host, &data, &slot.id, i)? { visit(self.0.context(&slot, i), item); }
+            }
+        }
+        Ok(())
+    }
+    pub fn get_equipped(&self, host: &mut dyn Host, item: ItemKey) -> Result<Vec<(SlotContext, ItemStack)>, Error> {
+        let mut found = Vec::new();
+        self.for_each(host, |ctx, s| if s.item() == item { found.push((ctx, s)); })?;
+        Ok(found)
+    }
+    pub fn find_first_curio(&self, host: &mut dyn Host, item: ItemKey) -> Result<Option<(SlotContext, ItemStack)>, Error> {
+        Ok(self.get_equipped(host, item)?.into_iter().next())
+    }
+    pub fn is_equipped(&self, host: &mut dyn Host, item: ItemKey) -> Result<bool, Error> {
+        Ok(self.find_first_curio(host, item)?.is_some())
     }
 }
 

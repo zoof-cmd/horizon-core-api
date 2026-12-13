@@ -71,7 +71,10 @@ pub mod mob_ai;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
-pub use pure::trinkets;
+pub mod trinkets {
+    pub use crate::pure::trinkets::*;
+    pub use crate::accessories::{TrinketsApi, TrinketComponent, TrinketItem, Trinket, SlotContext};
+}
 pub use pure::resource_key;
 
 pub use pure::support::{SUPPORT, Support, SupportEntry, support_of};
