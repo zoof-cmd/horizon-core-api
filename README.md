@@ -126,3 +126,9 @@ Status (2026-12-13): **game-verified** with `tools/menu-test.sh` on `nightly-202
 menu on right-click, and the menu closes when the cow dies and when the player moves away, and stays open for 40
 ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
 mod may carry.
+
+### Persistent attachments
+
+`attachments::saved` constructs a persistent typed attachment; `Audience::ServerOnly` keeps private player data server-side.
+
+Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).

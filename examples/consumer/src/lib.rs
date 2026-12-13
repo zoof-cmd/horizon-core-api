@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod attachment_demo;
 mod attack_demo;
 mod entity_menu_demo;
 
@@ -57,6 +58,11 @@ fn listen() {
     ClientTickEvents::END_CLIENT_TICK.register(|_| {
         FABRIC_CLIENT.fetch_add(1, Relaxed);
     });
+    ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
+        if let Err(error) = attachment_demo::join(host, player) {
+            let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
+        }
+    });
     ServerPlayConnectionEvents::JOIN.register(|_, _, _| {
         FABRIC_JOINS.fetch_add(1, Relaxed);
         REPORT.store(true, Relaxed);
@@ -65,6 +71,7 @@ fn listen() {
     // NeoForge layer.
     // The library runs the Fabric listeners first, so by now both counts include this tick.
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
+        attachment_demo::report(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);
