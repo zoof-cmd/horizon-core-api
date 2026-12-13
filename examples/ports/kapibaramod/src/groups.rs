@@ -1,4 +1,4 @@
-// Pure pack generator. `pure-tests/item_properties.rs` checks the shipped resources against it.
+// Pure pack generator compiled by `pure-tests/item_properties.rs`, not by the runtime.
 pub fn groups() -> [String; 2] {
     use horizon_core_api_pure::item_group::FabricItemGroup;
     let fruit = FabricItemGroup::builder().icon("kapibaramod:orange_fruit")

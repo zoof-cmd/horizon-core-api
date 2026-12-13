@@ -1,5 +1,5 @@
 use horizon_core_api_pure::item_properties::Properties;
-#[path = "../examples/ports/kapibaramod/groups.rs"]
+#[path = "../examples/ports/kapibaramod/src/groups.rs"]
 mod kapibara;
 
 #[test]
