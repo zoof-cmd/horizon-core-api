@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::WorldRenderEvents::LAST", support: Support::Partial,
+        behaviour: "Runs while the world view is extracted, not at draw time; submitted geometry is drawn at AfterLevel before the hand and obeys shared SDK geometry limits.",
+        unblocked_by: "A matching draw-time world render callback with Fabric's render context.",
+    },
+    SupportEntry {
         api: "fabric::HandledScreens::register / forge::RegisterMenuScreensEvent", support: Support::Partial,
         behaviour: "Registers an SDK MenuPart for the consumer's content-owned, blockless menu layout, not a Java Screen factory. Every container slot must be laid out. Block-owned menus use their block screen hooks.",
         unblocked_by: "A broader screen factory and block-owned menu screen registration boundary in the SDK.",

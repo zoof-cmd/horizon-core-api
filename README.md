@@ -49,6 +49,10 @@ attach a `MenuPart` through the consuming mod's registrar. The SDK asks for a
 `Screen` layout for a content-owned, blockless menu; it is not a general screen
 factory. All declared container slots must be positioned. Block-owned menus use
 their block screen hooks, and recipe-book menus may use frozen layouts.
+`world_render::STAGE` receives Horizon's five `render_level_stage` phases;
+`fabric::WorldRenderEvents::LAST` selects `AfterLevel`. Both run during view
+extraction rather than at draw time. Submitted geometry is subject to the SDK's
+shared limits and shader/transparency stage fallbacks.
 
 ## What exists (0.1.0)
 

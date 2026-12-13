@@ -42,6 +42,11 @@ impl HandledScreens {
     }
 }
 
+pub struct WorldRenderEvents;
+impl WorldRenderEvents {
+    pub const LAST: &'static Event<crate::world_render::RenderCallback> = &crate::world_render::LAST;
+}
+
 /// Register using the consuming mod's own registrar, not the library's registrar.
 pub struct KeyBindingHelper;
 impl KeyBindingHelper {

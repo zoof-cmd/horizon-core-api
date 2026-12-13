@@ -18,6 +18,7 @@ pub mod key_mapping;
 pub mod screens;
 pub mod screen_input;
 pub mod menu_screens;
+pub mod world_render;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -55,6 +56,16 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn render_level_stage(&self, host: &dyn ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
+        for callback in world_render::STAGE.listeners() { callback(host, event); }
+        if event.stage == mod_api::RenderLevelStage::AfterLevel {
+            for callback in world_render::LAST.listeners() { callback(host, event); }
+        }
+        post::<world_render::RenderLevelStageEventBus>(world_render::RenderLevelStageArgs {
+            host, stage: event.stage, view: event.view, draw: event.draw,
+        });
+    }
+
     fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> mod_api::Flow { screen_input::key_pressed(host, event) }
     fn screen_key_released_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyReleasedPreEvent<'_>) -> mod_api::Flow { screen_input::key_released(host, event) }
     fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenCharTypedPreEvent<'_>) -> mod_api::Flow { screen_input::char_typed(host, event) }
