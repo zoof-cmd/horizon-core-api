@@ -5,9 +5,13 @@ struct Till { destination: String, predicate: Box<Predicate> }
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Till {
     fn tool_modified_state(&self, host: &dyn mod_api::Host, event: &mut mod_api::ToolModifiedStateEvent<'_>) -> mod_api::Flow {
-        if event.tool.ability == mod_api::ToolAbility::HoeTill && (self.predicate)(host, event) {
-            if let Some(state) = host.block_state_id(&self.destination) {
-                *event.final_state = Some(state);
+        if event.tool.ability == mod_api::ToolAbility::HoeTill {
+            if (self.predicate)(host, event) {
+                if let Some(state) = host.block_state_id(&self.destination) {
+                    *event.final_state = Some(state);
+                }
+            } else {
+                *event.final_state = None;
             }
         }
         mod_api::Flow::Continue
