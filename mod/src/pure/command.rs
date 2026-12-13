@@ -67,6 +67,11 @@ impl Context {
     pub fn get_integer(&self, name: &str) -> Option<i32> { match self.get(name) { Some(Value::Integer(n)) => Some(*n), _ => None } }
     pub fn get_float(&self, name: &str) -> Option<f64> { match self.get(name) { Some(Value::Float(n)) => Some(*n), _ => None } }
     pub fn get_boolean(&self, name: &str) -> Option<bool> { match self.get(name) { Some(Value::Boolean(n)) => Some(*n), _ => None } }
+    pub fn get_word(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Word(v)) => Some(v), _ => None } }
+    pub fn get_string(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::String(v) | Value::Greedy(v)) => Some(v), _ => None } }
+    pub fn get_entity(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Entity(v)) => Some(v), _ => None } }
+    pub fn get_player(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Player(v)) => Some(v), _ => None } }
+    pub fn get_block_pos(&self, name: &str) -> Option<[i32; 3]> { match self.get(name) { Some(Value::BlockPos(v)) => Some(*v), _ => None } }
 }
 
 enum Kind { Literal(String), Argument(String, ArgumentType) }

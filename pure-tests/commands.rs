@@ -25,3 +25,20 @@ fn invalid_sdk_shapes_are_rejected() {
     assert!(boolean().parse("yes").is_err());
     assert!(float().parse("NaN").is_err());
 }
+
+#[test]
+fn typed_getters_retain_values() {
+    let tree = literal("x").then(argument("word", word()).then(
+        argument("number", float()).then(argument("flag", boolean()).then(
+            argument("pos", block_pos()).executes(|ctx| {
+                assert_eq!(ctx.get_word("word"), Some("hi"));
+                assert_eq!(ctx.get_float("number"), Some(1.5));
+                assert_eq!(ctx.get_boolean("flag"), Some(true));
+                assert_eq!(ctx.get_block_pos("pos"), Some([1, 2, 3]));
+                assert_eq!(ctx.get_integer("word"), None);
+                42
+            })
+        ))
+    ));
+    assert_eq!(tree.execute(&["x"], &[("word", Value::Word("hi".into())), ("number", Value::Float(1.5)), ("flag", Value::Boolean(true)), ("pos", Value::BlockPos([1, 2, 3]))], 0), Ok(42));
+}
