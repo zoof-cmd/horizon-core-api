@@ -101,7 +101,7 @@ pub mod entity {
         /// Death experience after vanilla eligibility checks, server-side.
         pub struct LivingExperienceDropEvent;
         impl crate::forge::BusEvent for LivingExperienceDropEvent {
-            type Args<'a> = mod_api::LivingExperienceDropEvent;
+            type Args<'a> = mod_api::LivingExperienceDropEvent<'a>;
             fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
         }
 
