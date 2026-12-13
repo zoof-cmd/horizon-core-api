@@ -62,12 +62,16 @@ pub(crate) fn receive(event: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_a
             for f in RECEIVE.listeners() { f(event); }
         }
         crate::pure::message_phase::ReceiveKind::Game => {
-            if ALLOW_GAME.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
-            for f in MODIFY_GAME.listeners() {
-                let message = f(event);
-                *event.message = message;
-            }
-            for f in GAME.listeners() { f(event); }
+            let allowed = crate::pure::message_phase::dispatch_game(
+                event,
+                |event| !ALLOW_GAME.any_listener(|f| !f(event)),
+                |event| for f in MODIFY_GAME.listeners() {
+                    let message = f(event);
+                    *event.message = message;
+                },
+                |event| for f in GAME.listeners() { f(event); },
+            );
+            if !allowed { return mod_api::Flow::Cancel; }
         }
     }
     let mut args = crate::forge::event::ClientChatReceivedArgs {

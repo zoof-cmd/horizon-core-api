@@ -620,6 +620,18 @@ not a blanket hook or generic injection facility.
 
 ## Client input and screen phases requiring a fork hook
 
+### Pinned SDK audit (83fb8bb): messages and screen phases
+
+Each row below corresponds to one Partial/Stub support-matrix row. Paths are
+relative to `crates/horizon-mod-vocab/src/` at the pinned SDK commit.
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents` | `hooks/server_chat.rs`, `client_chat.rs`, `client_chat_received.rs`, `broadcast_message.rs`: mutable/vetoable pre-delivery hooks, not accepted/delivered notification. Server command and per-recipient game-message paths and client outgoing commands need separate matching hooks; disguised-message classification also needs an explicit discriminator. |
+| `ScreenEvent input Post` | `hooks/screen_input_post.rs`: key/character post excludes handled input; mouse post lacks handled and double-click fields and reports the screen after processing. Need the original screen and result at each Java input return, including the closed-screen case. |
+| `ScreenEvent::{Opening,Render}` | `hooks/screen_opening.rs` has `answered_by = "mod"`; the library cannot redirect on behalf of another owner. `hooks/screen_render_stages.rs` and `screen_render_post.rs` fire Post even after cancelled Pre. Need delegated screen ownership and Java-equivalent render phase context/order. |
+| `ScreenEvents::{AFTER_INIT,REMOVE,AFTER_RENDER}` | `hooks/screen_init_post.rs` is a frame observation, `screen_closing.rs` precedes replacement, and `screen_render_post.rs` runs after tooltips. Need actual init/remove sites and stable per-instance identity for Fabric's per-screen event lifecycle. |
+
 - SDK evidence: `hooks/screen_init_post.rs` observes opening or rectangle changes;
   `hooks/screen_closing.rs` runs before replacement; `hooks/screen_render_stages.rs`
   and `screen_render_post.rs` provide render phases but Post still fires after
