@@ -29,6 +29,21 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::FabricLoader::is_mod_loaded / forge::ModList::is_loaded", support: Support::Stub,
+        behaviour: "Always false. Host::on is a user preference, not evidence that a mod is installed.",
+        unblocked_by: "A public installed-mod query from the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::FabricLoader::is_development_environment", support: Support::Stub,
+        behaviour: "Always false: the SDK does not expose a development-environment flag.",
+        unblocked_by: "An SDK development-environment flag.",
+    },
+    SupportEntry {
+        api: "fabric::FabricLoader::get_game_dir / fabric::FabricLoader::get_environment_type / forge::FMLEnvironment::dist", support: Support::Partial,
+        behaviour: "Requires an explicit Horizon host; instance_dir is only accessible in the World phase.",
+        unblocked_by: "An appropriate process-wide SDK metadata API.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

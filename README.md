@@ -1,5 +1,10 @@
 # Horizon Core API
 
+Loader metadata adapters are partial: `is_mod_loaded`/`is_loaded` and
+`is_development_environment` always return false, not a reliable negative
+lookup. `get_game_dir` needs a World-phase Horizon host; environment type and
+dist use the host's physical process. See `docs/api-gaps.md`.
+
 A Fabric-API- and NeoForge-shaped library for [Horizon](https://github.com/zoof-cmd/horizon) native mods.
 It is a mod of its own: install it beside the mods that need it. Built against the `zoof-cmd/horizon` fork.
 

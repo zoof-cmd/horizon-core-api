@@ -4,6 +4,20 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Loader metadata: needed from the fork
+
+The SDK's `Host::on(id)` reports the player's toggle, not whether an id was
+installed; the runtime's installed list is private. Expose a public installed
+mod lookup for Fabric `FabricLoader.isModLoaded` and NeoForge `ModList.isLoaded`,
+which Java mods query during initialization. Expose a development-environment
+flag for `FabricLoader.isDevelopmentEnvironment`. The public wrappers currently
+return false for these queries and must not be used to infer absence.
+
+`Host::instance_dir` is World-only. Expose the actual configuration directory
+and process paths during registration for `FabricLoader.getConfigDir`,
+`getGameDir`, and `FMLPaths.CONFIGDIR`; do not assume the config path equals
+`instance_dir/config` when the player directory can be relocated.
+
 We selected 15 recognizable content mods, including accessory users, with permitted root `LICENSE` terms. Selection is purposive, not random or weighted by downloads; some smaller projects are included to cover Fabric and accessories. The table below fixes each repository and revision. We inspected the root license, not a legal clearance for all assets, dependencies or subdirectories: **check those rights separately before porting**. Supplementaries and Team Abnormals candidates had custom restrictions; Aether and Create had separately restricted assets and were excluded.
 
 For each revision we enumerated the complete GitHub tree and fetched Java files through `raw.githubusercontent.com`. Excluded test, generated, disabled and separate `src/data` source sets, not ordinary Java packages named `data`. All 7,060 selected files were fetched successfully; no tree was truncated. Common, Fabric and NeoForge source sets are pooled per repository: a mod counts **once per row**, regardless of matches or number of loaders. Versions differ, so comparisons are approximate. Comments and imports were stripped before regex matching. This is lexical detection, not an AST, dependency resolution or proof of runtime use; strings, similarly named symbols and imperfect comment stripping can cause false positives. Kotlin, static-import forms and alternative registrations can be missed. Categories overlap and cannot be added together. Counts do not measure implementation effort or functional coverage.
