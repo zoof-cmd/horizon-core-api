@@ -159,6 +159,13 @@ Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greetin
 
 ### Transactional transfers
 
+`fabric::ItemStorage::SIDED.find(host, level, pos, side)` resolves SDK `ITEMS`.
+`InventoryStorage::of(host, (level, pos), side)` accepts block containers only.
+Use `ItemVariant::of(&stack)` and `StorageUtil::r#move(&from, &to, filter, max, &mut tx)?`
+with `Transaction::open_outer(host)`. Call `tx.commit()` on success; dropping
+rolls back. Inside an existing SDK transaction the journal nests.
+
+
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 
 Status (2026-12-13): game-verified with `tools/transfer-test.sh` (two chest slots, simulation, insufficient-source rollback and exact move).

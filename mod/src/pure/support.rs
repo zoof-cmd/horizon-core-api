@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::InventoryStorage::of / fabric::Transaction::open_outer", support: Support::Partial,
+        behaviour: "Block containers by level and position; SDK transactions nest in any existing host journal.",
+        unblocked_by: "A journalled arbitrary container adapter and top-level-only transaction open.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

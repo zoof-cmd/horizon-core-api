@@ -6,6 +6,8 @@
 //! ```
 
 mod lifecycle;
+pub mod transfer;
+pub use transfer::{InventoryStorage, ItemStorage, ItemVariant, Storage, StorageUtil, Transaction};
 mod networking;
 
 pub use crate::pure::event::Event;

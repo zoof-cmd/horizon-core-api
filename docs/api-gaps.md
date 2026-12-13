@@ -4,6 +4,12 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Container wrapping: needed from the fork
+
+Fabric `InventoryStorage.of(container, side)` can wrap a detached Java inventory.
+For non-block inventories the fork needs a sided journal adapter from a container
+handle to a resource handler. Block inventories use `LevelRef::capability`.
+
 We selected 15 recognizable content mods, including accessory users, with permitted root `LICENSE` terms. Selection is purposive, not random or weighted by downloads; some smaller projects are included to cover Fabric and accessories. The table below fixes each repository and revision. We inspected the root license, not a legal clearance for all assets, dependencies or subdirectories: **check those rights separately before porting**. Supplementaries and Team Abnormals candidates had custom restrictions; Aether and Create had separately restricted assets and were excluded.
 
 For each revision we enumerated the complete GitHub tree and fetched Java files through `raw.githubusercontent.com`. Excluded test, generated, disabled and separate `src/data` source sets, not ordinary Java packages named `data`. All 7,060 selected files were fetched successfully; no tree was truncated. Common, Fabric and NeoForge source sets are pooled per repository: a mod counts **once per row**, regardless of matches or number of loaders. Versions differ, so comparisons are approximate. Comments and imports were stripped before regex matching. This is lexical detection, not an AST, dependency resolution or proof of runtime use; strings, similarly named symbols and imperfect comment stripping can cause false positives. Kotlin, static-import forms and alternative registrations can be missed. Categories overlap and cannot be added together. Counts do not measure implementation effort or functional coverage.
