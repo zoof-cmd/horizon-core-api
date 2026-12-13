@@ -27,3 +27,16 @@ fn reject_unknown_update_bits() {
         assert!(!supported_flags(bits | UPDATE_ALL));
     }
 }
+#[test]
+fn attachment_update_runs_once_and_returns_separate_snapshot() {
+    let mut calls = 0;
+    let (mut stored, returned) = horizon_core_api_pure::world::prepare_attachment_update(vec![1], |mut value| {
+        calls += 1;
+        value.push(2);
+        value
+    });
+    stored.push(3);
+    assert_eq!(calls, 1);
+    assert_eq!(returned, vec![1, 2]);
+    assert_eq!(stored, vec![1, 2, 3]);
+}

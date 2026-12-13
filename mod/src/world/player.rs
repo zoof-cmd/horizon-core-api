@@ -8,6 +8,7 @@ pub type ServerPlayer<'a> = Player<'a>;
 
 impl<'a> Player<'a> {
     pub fn new(host: &'a mut dyn ServerHost, player: PlayerRef) -> Self { Self { host, player } }
+    attachment_methods!(|this: &Self| Holder::Player(this.player.uuid()));
     pub fn send_system_message(&mut self, text: Text) -> Result<bool, TextFormError> {
         self.player.tell(self.host, text)
     }

@@ -2,6 +2,103 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+/// Delivered after SDK tags become readable on either side.
+pub struct TagsUpdatedEvent;
+impl crate::forge::BusEvent for TagsUpdatedEvent {
+    type Args<'a> = mod_api::TagsUpdateCause;
+}
+pub struct ItemStackedOnOtherArgs<'a> {
+    pub context: &'a dyn mod_api::LoopContext,
+    pub event: &'a mut (dyn StackedAccess + 'a),
+    pub cancelled: bool,
+}
+/// Borrowed slot operations, without exposing the SDK's private slot trait.
+pub trait StackedAccess {
+    fn player(&self) -> Option<u128>;
+    fn player_entity_id(&self) -> Option<i32>;
+    fn slot(&self) -> usize;
+    fn container(&self) -> usize;
+    fn container_slot(&self) -> usize;
+    fn primary(&self) -> bool;
+    fn carried(&self) -> Option<&mod_api::ItemStack>;
+    fn set_carried(&mut self, stack: Option<mod_api::ItemStack>);
+    fn clicked_item(&self) -> Option<mod_api::ItemStack>;
+    fn may_place(&self, stack: &mod_api::ItemStack) -> bool;
+    fn may_pickup(&self) -> bool;
+    fn allow_modification(&self) -> bool;
+    fn safe_insert(&mut self, stack: Option<mod_api::ItemStack>, count: u32) -> Option<mod_api::ItemStack>;
+    fn safe_take(&mut self, count: u32, max: u32) -> Option<mod_api::ItemStack>;
+    fn cancellation_result(&self) -> bool;
+    fn set_cancellation_result(&mut self, result: bool);
+}
+impl StackedAccess for mod_api::StackedOnOther<'_> {
+    fn player(&self) -> Option<u128> { self.player }
+    fn player_entity_id(&self) -> Option<i32> { self.player_entity_id }
+    fn slot(&self) -> usize { self.slot }
+    fn container(&self) -> usize { self.container }
+    fn container_slot(&self) -> usize { self.container_slot }
+    fn primary(&self) -> bool { self.primary }
+    fn carried(&self) -> Option<&mod_api::ItemStack> { self.carried.get() }
+    fn set_carried(&mut self, stack: Option<mod_api::ItemStack>) { self.carried.set(stack); }
+    fn clicked_item(&self) -> Option<mod_api::ItemStack> { self.clicked.item() }
+    fn may_place(&self, stack: &mod_api::ItemStack) -> bool { self.clicked.may_place(stack) }
+    fn may_pickup(&self) -> bool { self.clicked.may_pickup() }
+    fn allow_modification(&self) -> bool { self.clicked.allow_modification() }
+    fn safe_insert(&mut self, stack: Option<mod_api::ItemStack>, count: u32) -> Option<mod_api::ItemStack> { self.clicked.safe_insert(stack, count) }
+    fn safe_take(&mut self, count: u32, max: u32) -> Option<mod_api::ItemStack> { self.clicked.safe_take(count, max) }
+    fn cancellation_result(&self) -> bool { self.cancellation_result }
+    fn set_cancellation_result(&mut self, result: bool) { self.cancellation_result = result; }
+}
+pub struct ItemStackedOnOtherEvent;
+impl crate::forge::BusEvent for ItemStackedOnOtherEvent {
+    type Args<'a> = ItemStackedOnOtherArgs<'a>;
+    fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+}
+
+#[allow(non_snake_case)]
+pub mod TrackingEvent {
+    pub struct StartTracking;
+    pub struct StopTracking;
+    impl crate::forge::BusEvent for StartTracking { type Args<'a> = crate::entity_events::TrackingArgs<'a>; }
+    impl crate::forge::BusEvent for StopTracking { type Args<'a> = crate::entity_events::TrackingArgs<'a>; }
+}
+
+pub struct UseItemArgs<'a> {
+    pub host: mod_api::HostSide<'a>,
+    pub stack: &'a mod_api::ItemStack,
+    pub entity: Option<i32>,
+    pub hand: mod_api::Hand,
+    pub duration: i32,
+    pub cancelled: bool,
+}
+pub struct UseItemFinishArgs<'a> {
+    pub host: mod_api::HostSide<'a>,
+    pub stack: &'a mod_api::ItemStack,
+    pub entity: Option<i32>,
+    pub hand: mod_api::Hand,
+    pub duration: i32,
+    pub result: &'a mut Option<mod_api::ItemStack>,
+}
+#[allow(non_snake_case)]
+pub mod LivingEntityUseItemEvent {
+    pub struct Start;
+    pub struct Tick;
+    pub struct Stop;
+    pub struct Finish;
+    macro_rules! cancel_event {
+        ($event:ty) => {
+            impl crate::forge::BusEvent for $event {
+                type Args<'a> = super::UseItemArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        };
+    }
+    cancel_event!(Start);
+    cancel_event!(Tick);
+    cancel_event!(Stop);
+    impl crate::forge::BusEvent for Finish { type Args<'a> = super::UseItemFinishArgs<'a>; }
+}
+
 pub struct RegisterCommandsEvent;
 impl crate::forge::BusEvent for RegisterCommandsEvent {
     type Args<'a> = crate::commands::Dispatcher;
@@ -303,6 +400,7 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        pub use crate::forge::event::LivingEntityUseItemEvent;
         pub struct EffectAddedArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
             pub effect: mod_api::EffectKey,
@@ -601,6 +699,7 @@ pub mod entity {
         pub mod PlayerEvent {
             use super::{PlayerArgs, CloneArgs};
             use crate::forge::BusEvent;
+            pub use crate::forge::event::TrackingEvent::{StartTracking, StopTracking};
             pub struct Clone;
             impl BusEvent for Clone {
                 type Args<'a> = CloneArgs<'a>;

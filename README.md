@@ -1,5 +1,31 @@
 # Horizon Core API
 
+Fabric naming adapters: `AttachmentRegistry::create` builds the existing SDK
+attachment descriptor with a static namespace/name and initializer.
+`persistent`, `copy_on_death` and `sync_to_tracking_clients` use SDK semantics;
+separate sync codecs and recipient predicates are not supported. The SDK
+descriptor's own get/set/remove methods take an explicit host and holder, not
+Java entity extension methods.
+`world::Player` and `world::LivingEntity` expose attachment access using their
+SDK holders; use `Player` for players, since `LivingEntity` uses an entity ID
+and SDK player attachments are keyed separately. Modification initializes an
+absent value and writes the returned replacement.
+
+`HudElementRegistry` queues before/after/first/last layers through
+`register_gui_layers`; placement and identifiers are validated by the SDK.
+Its rendering callback receives the SDK layer event. Removal and replacement
+cancel the original layer in its pre hook; its ordering slot remains, and a
+replacement uses the pre-draw context rather than Java's original callback.
+`BlockEntityRendererFactories` requires the
+block-renderer implementation from the later api-geo-block integration.
+`DynamicRegistries` delegates to SDK datapack registration: it accepts the
+SDK's declarative fields rather than arbitrary codecs; synced registries
+require clients to have the mod.
+Tracking notifications carry the SDK's last-tick snapshot and can name a
+departed entity or player. Item-use events follow SDK client prediction and mob
+limitations; a cancelled Tick runs the use out instead of simply stopping it.
+TagsUpdated reports the SDK cause; reload-phase host capabilities are limited.
+
 Loader metadata adapters are partial: `is_mod_loaded`/`is_loaded` and
 `is_development_environment` always return false, not a reliable negative
 lookup. `get_game_dir` needs a World-phase Horizon host; environment type and

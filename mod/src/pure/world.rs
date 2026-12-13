@@ -45,3 +45,9 @@ pub fn supported_flags(bits: i32) -> bool {
         | UPDATE_SKIP_BLOCK_ENTITY_SIDE_EFFECTS | UPDATE_SKIP_ON_PLACE;
     bits & !mask == 0
 }
+/// Apply an attachment update to a snapshot; the second copy is for the
+/// caller, while the first can be committed to storage.
+pub fn prepare_attachment_update<T: Clone>(value: T, update: impl FnOnce(T) -> T) -> (T, T) {
+    let value = update(value);
+    (value.clone(), value)
+}

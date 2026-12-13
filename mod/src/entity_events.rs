@@ -3,6 +3,24 @@ use crate::pure::event::Event;
 use mod_api::{LivingDeathEvent, LivingDeathPostEvent, ServerHost};
 use std::sync::Arc;
 
+/// SDK notices can describe entities or players that have already left.
+pub struct TrackingArgs<'a> {
+    pub host: &'a mut dyn ServerHost,
+    pub player: u128,
+    pub name: &'a str,
+    pub entity: u32,
+    pub uuid: u128,
+    pub kind: &'a str,
+}
+pub type Tracking = dyn Fn(&mut TrackingArgs<'_>) + Send + Sync;
+pub static START_TRACKING: Event<Tracking> = Event::new();
+pub static STOP_TRACKING: Event<Tracking> = Event::new();
+impl Event<Tracking> {
+    pub fn register(&self, callback: impl Fn(&mut TrackingArgs<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
+
 /// None passes to the next callback; Some(true/false) allows or denies sleep.
 pub type AllowSleeping = dyn Fn(&mut dyn ServerHost, &mut mod_api::CanPlayerSleepEvent<'_>) -> Option<bool> + Send + Sync;
 pub static ALLOW_SLEEPING: Event<AllowSleeping> = Event::new();

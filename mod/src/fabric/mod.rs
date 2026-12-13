@@ -58,6 +58,11 @@ impl ServerEntityEvents {
     pub const ENTITY_LOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_LOAD;
     pub const ENTITY_UNLOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_UNLOAD;
 }
+pub struct EntityTrackingEvents;
+impl EntityTrackingEvents {
+    pub const START_TRACKING: &'static Event<crate::entity_events::Tracking> = &crate::entity_events::START_TRACKING;
+    pub const STOP_TRACKING: &'static Event<crate::entity_events::Tracking> = &crate::entity_events::STOP_TRACKING;
+}
 pub struct ServerWorldEvents;
 impl ServerWorldEvents {
     pub const LOAD: &'static Event<crate::entity_events::WorldLifecycle> = &crate::entity_events::WORLD_LOAD;
@@ -208,6 +213,46 @@ pub struct HudLayerRegistrationCallback;
 impl HudLayerRegistrationCallback {
     pub const EVENT: &'static Event<crate::client::RegisterGuiLayersEventCallback> = &crate::client::REGISTER_GUI_LAYERS;
 }
+pub use crate::hud::VanillaGuiLayers as VanillaHudElements;
+
+/// Register SDK HUD layers before the client registration phase.
+pub struct HudElementRegistry;
+impl HudElementRegistry {
+    /// Hide the layer at its original location. The SDK keeps its ordering slot.
+    pub fn remove_element(id: &str) { crate::hud::remove_element(id); }
+    /// Draw at the original layer's pre phase, then cancel that layer.
+    pub fn replace_element(id: &str, element: impl Fn(&dyn mod_api::ClientHost, &mut dyn mod_api::DrawContext) + Send + Sync + 'static) {
+        crate::hud::replace_element(id, element);
+    }
+    fn attach(
+        id: impl Into<String>, placement: mod_api::GuiLayerPlacement,
+        element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static,
+    ) {
+        let id = id.into();
+        let callback = std::sync::Arc::new(element);
+        crate::client::REGISTER_GUI_LAYERS.register(move |_, event| {
+            if event.layers.iter().any(|layer| layer.id == id) { return; }
+            event.layers.push(mod_api::GuiLayer { id: id.clone(), placement: placement.clone() });
+            let id = id.clone();
+            let callback = callback.clone();
+            crate::client::GUI_LAYER_DRAW.register(move |host, event| {
+                if event.layer == id { callback(host, event); }
+            });
+        });
+    }
+    pub fn attach_element_before(target: &str, id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::Below(target.to_owned()), element);
+    }
+    pub fn attach_element_after(target: &str, id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::Above(target.to_owned()), element);
+    }
+    pub fn add_first(id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::BelowAll, element);
+    }
+    pub fn add_last(id: impl Into<String>, element: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::GuiLayerDrawEvent<'_>) + Send + Sync + 'static) {
+        Self::attach(id, mod_api::GuiLayerPlacement::AboveAll, element);
+    }
+}
 pub use crate::fluids::{FluidRenderHandler, FluidRenderHandlerRegistry};
 pub use crate::fluids::{FluidVariant, FluidConstants, SingleFluidStorage};
 pub use crate::resources::{ResourceManagerHelper, IdentifiableResourceReloadListener, SERVER_DATA, CLIENT_RESOURCES};
@@ -232,6 +277,17 @@ impl PlayerBlockBreakEvents {
 
 /// Fabric-shaped component descriptor and registration callback.
 pub use crate::components::DataComponentType;
+pub use crate::attachments::{AttachmentRegistry, AttachmentBuilder, AttachmentType};
+/// SDK datapack registries use declarative schemas, not arbitrary Java codecs.
+pub struct DynamicRegistries;
+impl DynamicRegistries {
+    pub fn register(registrar: &mut dyn mod_api::Registrar, path: &str, fields: Vec<mod_api::DatapackField>) -> Result<(), mod_api::DatapackRegistrationError> {
+        registrar.declare_datapack_registry(path, mod_api::DatapackRegistrySync::ServerOnly, fields)
+    }
+    pub fn register_synced(registrar: &mut dyn mod_api::Registrar, path: &str, fields: Vec<mod_api::DatapackField>) -> Result<(), mod_api::DatapackRegistrationError> {
+        registrar.declare_datapack_registry(path, mod_api::DatapackRegistrySync::Required, fields)
+    }
+}
 pub use crate::sound::SoundEvent;
 pub use crate::particles::FabricParticleTypes;
 pub use crate::villagers::PointOfInterestHelper;

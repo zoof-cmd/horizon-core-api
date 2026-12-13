@@ -1,6 +1,33 @@
 //! HUD layer registration and event-bus adapters.
 use mod_api::{ClientHost, DrawContext, GuiLayer, GuiLayerDrawEvent, GuiLayerPlacement, RegistrationContext};
 use crate::forge::BusEvent;
+use std::sync::{Arc, LazyLock, Mutex};
+
+type Replacement = dyn Fn(&dyn ClientHost, &mut dyn DrawContext) + Send + Sync;
+static EDITS: LazyLock<Mutex<crate::pure::gui::HudEdits<Arc<Replacement>>>> = LazyLock::new(Default::default);
+
+/// Last edit to an id wins. Applied at the original layer's pre-draw hook.
+pub fn remove_element(id: &str) {
+    edit(id, None);
+}
+pub fn replace_element(id: &str, draw: impl Fn(&dyn ClientHost, &mut dyn DrawContext) + Send + Sync + 'static) {
+    edit(id, Some(Arc::new(draw)));
+}
+fn edit(id: &str, replacement: Option<Arc<Replacement>>) {
+    let mut edits = EDITS.lock().unwrap_or_else(|e| e.into_inner());
+    edits.set(id, replacement);
+}
+pub(crate) fn apply_edit(host: &dyn ClientHost, id: &str, draw: &mut dyn DrawContext) -> bool {
+    let edit = EDITS.lock().unwrap_or_else(|e| e.into_inner())
+        .get(id).cloned();
+    match edit {
+        None => false,
+        Some(replacement) => {
+            if let Some(draw_replacement) = replacement { draw_replacement(host, draw); }
+            true
+        }
+    }
+}
 
 pub struct VanillaGuiLayers;
 impl VanillaGuiLayers { pub const HOTBAR: &'static str = "minecraft:hotbar"; }

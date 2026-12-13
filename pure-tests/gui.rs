@@ -3,6 +3,19 @@ use horizon_core_api_pure::chat_formatting::ChatFormatting;
 use horizon_core_api_pure::gui::IdClaims;
 
 #[test]
+fn hud_edits_are_per_id_and_last_edit_wins() {
+    let mut edits = horizon_core_api_pure::gui::HudEdits::default();
+    assert_eq!(edits.get("hotbar"), None);
+    edits.set("hotbar", Some(1));
+    edits.set("chat", Some(2));
+    edits.set("hotbar", None);
+    assert_eq!(edits.get("hotbar"), Some(&None));
+    assert_eq!(edits.get("chat"), Some(&Some(2)));
+    edits.set("hotbar", Some(3));
+    assert_eq!(edits.get("hotbar"), Some(&Some(3)));
+}
+
+#[test]
 fn fill_normalizes_both_corner_orders() {
     assert_eq!(fill_rect(2, 3, 9, 11), [2.0, 3.0, 7.0, 8.0]);
     assert_eq!(fill_rect(9, 11, 2, 3), [2.0, 3.0, 7.0, 8.0]);
