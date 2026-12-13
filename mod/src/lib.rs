@@ -19,6 +19,7 @@ pub mod screens;
 pub mod screen_input;
 pub mod menu_screens;
 pub mod world_render;
+pub mod particles;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -56,6 +57,11 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn register_particle_providers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterParticleProvidersEvent<'_>) {
+        for callback in particles::REGISTER.listeners() { callback(context, event); }
+        post::<particles::RegisterParticleProviders>(particles::RegisterArgs { context, providers: event.providers });
+    }
+
     fn render_level_stage(&self, host: &dyn ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
         for callback in world_render::STAGE.listeners() { callback(host, event); }
         if event.stage == mod_api::RenderLevelStage::AfterLevel {

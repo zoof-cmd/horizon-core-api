@@ -1,6 +1,7 @@
 //! Client setup helpers. A registration event is tied to the consuming mod's registrar.
 pub use crate::key_mapping::KeyMapping;
 pub use crate::world_render::RenderLevelStageEventBus as RenderLevelStageEvent;
+pub use crate::particles::RegisterParticleProviders as RegisterParticleProvidersEvent;
 
 /// NeoForge-shaped key registration context. Construct inside the consumer's `Hooks::register`.
 pub struct RegisterKeyMappingsEvent<'a> {

@@ -53,6 +53,10 @@ their block screen hooks, and recipe-book menus may use frozen layouts.
 `fabric::WorldRenderEvents::LAST` selects `AfterLevel`. Both run during view
 extraction rather than at draw time. Submitted geometry is subject to the SDK's
 shared limits and shader/transparency stage fallbacks.
+Particle provider registration is exposed as `fabric::ParticleFactoryRegistry::EVENT`
+and `forge::client::RegisterParticleProvidersEvent` on the event bus. These register
+SDK tick providers with declarative spawn/sprite data, not Java particle factories;
+callbacks receive the Core API's registration context, not the consumer's context.
 
 ## What exists (0.1.0)
 

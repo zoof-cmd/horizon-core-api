@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ParticleFactoryRegistry / forge::RegisterParticleProvidersEvent", support: Support::Partial,
+        behaviour: "Registers SDK tick providers on the Core API registration context, not Java particle factories. Particles use declarative sprite/spawn data, and providers have no world host.",
+        unblocked_by: "SDK support for Java-style particle construction and per-consumer registration context.",
+    },
+    SupportEntry {
         api: "fabric::WorldRenderEvents::LAST", support: Support::Partial,
         behaviour: "Runs while the world view is extracted, not at draw time; submitted geometry is drawn at AfterLevel before the hand and obeys shared SDK geometry limits.",
         unblocked_by: "A matching draw-time world render callback with Fabric's render context.",

@@ -46,6 +46,10 @@ pub struct WorldRenderEvents;
 impl WorldRenderEvents {
     pub const LAST: &'static Event<crate::world_render::RenderCallback> = &crate::world_render::LAST;
 }
+pub struct ParticleFactoryRegistry;
+impl ParticleFactoryRegistry {
+    pub const EVENT: &'static Event<crate::particles::RegisterCallback> = &crate::particles::REGISTER;
+}
 
 /// Register using the consuming mod's own registrar, not the library's registrar.
 pub struct KeyBindingHelper;
