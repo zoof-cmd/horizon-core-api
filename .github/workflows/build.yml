@@ -135,7 +135,7 @@ jobs:
             grep -n '^horizon = ' "$dir/horizon-mod.toml"
             out="$RUNNER_TEMP/$id-$version.hmod"
             ( cd "$dir" && zip -q -r -X "$out" . -x 'target/*' -x '.git/*' )
-            unzip -l "$out" | head -20
+            unzip -l "$out" | sed -n '1,20p'
             unzip -p "$out" horizon-mod.toml | grep -q "^id = \"$id\""
             echo "$key=$out" >> "$GITHUB_OUTPUT"
           }

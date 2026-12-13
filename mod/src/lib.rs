@@ -39,7 +39,9 @@ pub mod bedrock;
 pub mod network;
 pub mod resources;
 pub mod attachments;
+pub mod cca;
 pub mod transfer;
+pub mod loader;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -68,14 +70,12 @@ fn post<'a, E: BusEvent>(mut args: E::Args<'a>) {
 #[derive(Default)]
 struct HorizonCoreApi;
 
+static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
+
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         config::sync::register(r);
-    }
-
-    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientPlayerLoggingOutEvent) {
-        config::sync::logout();
     }
 
     fn config_loading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigLoadingEvent<'_>) {
@@ -246,6 +246,13 @@ impl Hooks for HorizonCoreApi {
     }
     fn player_clone(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerCloneEvent<'_>) {
         use forge::event::entity::player::CloneArgs;
+        if !event.was_death {
+            for reset in cca::RESET_ON_LOSSLESS.listeners() {
+                if let Err(error) = reset(host, event.player) {
+                    eprintln!("CCA lossless clone reset failed: {error:?}");
+                }
+            }
+        }
         for listener in entity_events::COPY_FROM.listeners() { listener(&mut *host, event); }
         post::<PlayerEvent::Clone>(CloneArgs { host, player: event.player, name: event.name, was_death: event.was_death, original: event.original });
     }
@@ -365,6 +372,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientSetupEvent) {
+        STARTUP.start(&forge::MOD_BUS, false);
         for callback in client_lifecycle::STARTED.listeners() { callback(&mut *host); }
     }
     fn client_player_logging_in(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingInEvent) {
@@ -372,6 +380,7 @@ impl Hooks for HorizonCoreApi {
     }
     fn client_player_logging_out(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingOutEvent) {
         for callback in client_lifecycle::DISCONNECT.listeners() { callback(&mut *host, event); }
+        config::sync::logout();
     }
 
     fn register_block_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterBlockTintSourcesEvent<'_>) {
@@ -440,6 +449,10 @@ impl Hooks for HorizonCoreApi {
         let cancelled = args.cancelled;
         event.cancelled = cancelled;
         if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn server_about_to_start(&self, _: &mut dyn ServerHost, event: &mut mod_api::ServerAboutToStartEvent) {
+        if event.dedicated { STARTUP.start(&forge::MOD_BUS, true); }
     }
 
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {

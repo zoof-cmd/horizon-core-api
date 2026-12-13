@@ -32,8 +32,12 @@ impl DeferredRegister<mod_api::Block> {
     }
 }
 
+pub use crate::pure::setup::{MOD_BUS, FMLCommonSetupEvent, FMLClientSetupEvent,
+    FMLDedicatedServerSetupEvent, FMLLoadCompleteEvent};
+
+pub use crate::loader::{FMLEnvironment, FMLPaths, ModList};
+
 static EVENT_BUS: EventBus = EventBus::new();
-static MOD_EVENT_BUS: EventBus = EventBus::new();
 
 /// NeoForge's `NeoForge` class: the game event bus.
 pub struct NeoForge;
@@ -43,10 +47,10 @@ impl NeoForge {
     pub const EVENT_BUS: &'static EventBus = &EVENT_BUS;
 }
 
-/// Library-wide client mod bus. Register listeners before the corresponding client phase.
+/// Alias for the library-wide mod bus used by setup and client registration events.
 pub struct ModBus;
 impl ModBus {
-    pub const EVENT_BUS: &'static EventBus = &MOD_EVENT_BUS;
+    pub const EVENT_BUS: &'static EventBus = &MOD_BUS;
 }
 
 /// NeoForge-shaped typed NBT component descriptor.

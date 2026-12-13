@@ -1,5 +1,10 @@
 # Horizon Core API
 
+Loader metadata adapters are partial: `is_mod_loaded`/`is_loaded` and
+`is_development_environment` always return false, not a reliable negative
+lookup. `get_game_dir` needs a World-phase Horizon host; environment type and
+dist use the host's physical process. See `docs/api-gaps.md`.
+
 A Fabric-API- and NeoForge-shaped library for [Horizon](https://github.com/zoof-cmd/horizon) native mods.
 It is a mod of its own: install it beside the mods that need it. Built against the `zoof-cmd/horizon` fork.
 
@@ -101,6 +106,16 @@ in a throwaway game home):
   (equal Fabric and NeoForge counts: 600 server ticks, 612 client ticks, one join);
 - **builds**: the `START`/`Pre` and `DISCONNECT`/`PlayerLoggedOutEvent` rows (wired the same way, not asserted yet).
 What a call does less than its namesake is listed in the support matrix, `mod/src/pure/support.rs`.
+
+`FabricLoader::get_instance().get_config_dir(host)` and `FMLPaths::CONFIGDIR.get(host)`
+return `<instance>/config` in the World phase. The SDK does not expose relocated config paths.
+
+Call `ModInitializer::on_initialize(|| ...)` directly in `register`. Register
+`ClientModInitializer::on_initialize_client` or `DedicatedServerModInitializer::on_initialize_server`
+there too. These run once before `forge::MOD_BUS` posts common setup, physical-side
+setup and load complete. `event.enqueue_work(f)` runs FIFO after each phase's
+listeners. All run serially at `client_setup` after initial resources (later
+than NeoForge), or dedicated `server_about_to_start`, too late for registration.
 
 ## Rules
 
@@ -410,6 +425,15 @@ mod may carry.
 
 ### Persistent attachments
 
+`cca::ComponentRegistry::get_or_create::<T>("mod:key")` is server-only.
+Use `get_or_create_synced` for `AutoSyncedComponent` to send full NBT to
+tracking clients. In `register`, call `EntityComponentInitializer::register_entity_component_factories`
+with `|r| r.register_for_players(&key, T::default, policy)`. `key.get((host, uuid))`
+returns a snapshot; commit with `set`, resend with `sync`. Factories take no player.
+`INVENTORY` falls back to `LOSSLESS_ONLY` even with keepInventory; `NEVER_COPY`
+also removes the component on a lossless `player_clone`.
+
+
 `attachments::saved` constructs a persistent typed attachment; `Audience::ServerOnly` keeps private player data server-side.
 
 Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).
@@ -495,6 +519,11 @@ are not part of Horizon's transaction journal. For live SDK capabilities use
 `transfer::HandlerStorage` or `transfer::move_exact`.
 
 ### Transactional transfers
+
+`transfer` operates on handlers supplied by the caller. The pinned SDK has no
+`RegisterCapabilitiesEvent` equivalent for publishing item, fluid or energy
+providers on block entities, entities or items. See [required fork hooks](docs/api-gaps.md#capability-providers-needed-from-the-fork).
+
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 

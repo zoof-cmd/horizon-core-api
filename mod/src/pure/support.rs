@@ -279,6 +279,41 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "An owner-bound key handle and Java-equivalent GUI click semantics in the SDK.",
     },
     SupportEntry {
+        api: "fabric::ClientModInitializer / fabric::DedicatedServerModInitializer / forge::FMLCommonSetupEvent / forge::FMLClientSetupEvent / forge::FMLDedicatedServerSetupEvent / forge::FMLLoadCompleteEvent", support: Support::Partial,
+        behaviour: "Serial phases at client_setup after initial resource loading (later than NeoForge), or dedicated server_about_to_start. Work drains on the hook thread.",
+        unblocked_by: "Separate SDK loader phases before resource loading.",
+    },
+    SupportEntry {
+        api: "cca::ComponentKey / cca::RespawnCopyStrategy", support: Support::Partial,
+        behaviour: "Server player snapshots, zero-argument factories, full tracking sync by opt-in. INVENTORY falls back to LOSSLESS_ONLY.",
+        unblocked_by: "SDK player clone inventory retention decision.",
+    },
+    SupportEntry {
+        api: "transfer::simulate_insert / transfer::move_exact", support: Support::Partial,
+        behaviour: "Transactions require supplied handlers. RegisterCapabilitiesEvent is unavailable for block entity, entity and item providers.",
+        unblocked_by: "SDK registration and engine lookup hooks for item, fluid and energy providers.",
+    },
+    SupportEntry {
+        api: "fabric::FabricLoader::is_mod_loaded / forge::ModList::is_loaded", support: Support::Stub,
+        behaviour: "Always false. Host::on is a user preference, not evidence that a mod is installed.",
+        unblocked_by: "A public installed-mod query from the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::FabricLoader::is_development_environment", support: Support::Stub,
+        behaviour: "Always false: the SDK does not expose a development-environment flag.",
+        unblocked_by: "An SDK development-environment flag.",
+    },
+    SupportEntry {
+        api: "fabric::FabricLoader::get_config_dir / forge::FMLPaths::CONFIGDIR", support: Support::Partial,
+        behaviour: "World phase only: instance_dir/config without relocation detection.",
+        unblocked_by: "SDK config path available during registration.",
+    },
+    SupportEntry {
+        api: "fabric::FabricLoader::get_game_dir / fabric::FabricLoader::get_environment_type / forge::FMLEnvironment::dist", support: Support::Partial,
+        behaviour: "Requires an explicit Horizon host; instance_dir is only accessible in the World phase.",
+        unblocked_by: "An appropriate process-wide SDK metadata API.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

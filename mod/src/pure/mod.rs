@@ -5,6 +5,8 @@ pub mod bedrock;
 pub mod block_transform;
 pub mod deferred_register;
 pub mod bus;
+pub mod setup;
+pub mod cca;
 pub mod event;
 pub mod fuel;
 pub mod support;
