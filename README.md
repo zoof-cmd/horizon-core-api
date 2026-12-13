@@ -21,6 +21,11 @@ NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.wor
 
 Register listeners once, from your mod's `register` hook (see `examples/consumer`).
 
+NeoForge `ScreenEvent::Opening` can cancel but cannot redirect to a consumer-owned
+screen: SDK replacement ownership belongs to Core API. `ScreenEvent::Render`
+exposes pre, background, foreground and post; cancelling pre skips stock drawing,
+background and foreground, but post still runs.
+
 `fabric::KeyBindingHelper::register_key_binding` uses the consuming mod's registrar and
 mod id with an SDK `KeyRegistration`; its returned `key_mapping::KeyMapping` exposes
 `is_pressed`, `was_pressed` and `consume_click` through a client host. The supplied owner

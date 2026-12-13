@@ -3,7 +3,19 @@
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
 pub mod screen {
-    use mod_api::{ClientHost, ScreenClosingEvent, ScreenInitPostEvent};
+    use mod_api::{ClientHost, DrawContext, ScreenClosingEvent, ScreenInitPostEvent, ScreenView};
+    pub struct OpeningArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub current: &'a ScreenView<'a>,
+        pub new: &'a ScreenView<'a>,
+        pub cancelled: bool,
+    }
+    pub struct RenderArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub screen: &'a ScreenView<'a>,
+        pub draw: &'a mut dyn DrawContext,
+        pub cancelled: bool,
+    }
     pub struct InitArgs<'a> {
         pub host: &'a dyn ClientHost,
         pub event: &'a ScreenInitPostEvent<'a>,
@@ -15,6 +27,25 @@ pub mod screen {
     #[allow(non_snake_case)]
     pub mod ScreenEvent {
         pub use crate::screen_input::{KeyPressedPre, KeyReleasedPre, CharTypedPre, MousePressedPre, MouseReleasedPre, MouseScrolledPre, MouseDraggedPre};
+        pub struct Opening;
+        impl crate::forge::BusEvent for Opening {
+            type Args<'a> = super::OpeningArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        #[allow(non_snake_case)]
+        pub mod Render {
+            pub struct Pre;
+            impl crate::forge::BusEvent for Pre {
+                type Args<'a> = super::super::RenderArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct Background;
+            impl crate::forge::BusEvent for Background { type Args<'a> = super::super::RenderArgs<'a>; }
+            pub struct Foreground;
+            impl crate::forge::BusEvent for Foreground { type Args<'a> = super::super::RenderArgs<'a>; }
+            pub struct Post;
+            impl crate::forge::BusEvent for Post { type Args<'a> = super::super::RenderArgs<'a>; }
+        }
         #[allow(non_snake_case)]
         pub mod Init {
             pub struct Post;

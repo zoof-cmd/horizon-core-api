@@ -59,6 +59,28 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn screen_opening(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenOpeningEvent<'_>) -> Option<mod_api::ScreenOpening> {
+        use forge::event::screen::{OpeningArgs, ScreenEvent};
+        let mut args = OpeningArgs { host, current: event.current, new: event.new, cancelled: false };
+        NeoForge::EVENT_BUS.post::<ScreenEvent::Opening>(&mut args);
+        if args.cancelled { Some(mod_api::ScreenOpening::Cancel) } else { None }
+    }
+    fn screen_render_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPreEvent<'_>) -> mod_api::Flow {
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        let mut args = RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<ScreenEvent::Render::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn screen_render_background(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderBackgroundEvent<'_>) {
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        post::<ScreenEvent::Render::Background>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
+    }
+    fn screen_render_foreground(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderForegroundEvent<'_>) {
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        post::<ScreenEvent::Render::Foreground>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
+    }
+
     fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
         if world_render::BLOCK_OUTLINE.any_listener(|callback| matches!(callback(host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
@@ -248,6 +270,8 @@ impl Hooks for HorizonCoreApi {
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
         for callback in client::SCREEN_RENDER_POST.listeners() { callback(host, event); }
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        post::<ScreenEvent::Render::Post>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
     }
 
     fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {

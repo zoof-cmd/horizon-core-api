@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::event::screen::ScreenEvent::{Opening,Render}", support: Support::Partial,
+        behaviour: "Opening can cancel but cannot redirect to the listener's screen: the SDK attributes replacements to Core API. Render uses SDK screen snapshots and draw context; pre cancels stock rendering but post still runs.",
+        unblocked_by: "SDK support for delegating replacement ownership to a consuming mod and fuller screen-instance context.",
+    },
+    SupportEntry {
         api: "fabric::WorldRenderEvents::BLOCK_OUTLINE", support: Support::Partial,
         behaviour: "SDK block_highlight runs only after eligibility, HUD and game-mode checks and can suppress the default outline; it does not supply Fabric's rendering context for replacement drawing.",
         unblocked_by: "A matching block-outline draw phase and full Fabric rendering context in the SDK.",
