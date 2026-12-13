@@ -688,9 +688,25 @@ look, jump and target methods. Refusals are preserved (`is_done` returns
 `None` for an unavailable handle); normal AI can replace a path or movement
 wish on its next tick. Inside a goal use `GoalContext` operations instead of
 trying to access a mob temporarily held out for ticking.
-`TamableAnimal` exposes SDK tame state and owner UUID, but `set_tamed` only
-sets the bit: it is **not** Java `tame(player)` and does not set an owner or
-run advancements, attribute changes or particles.
+`TamableAnimal::tame` and the sit order persist in a library attachment;
+`get_owner_uuid` falls back to the SDK's vanilla owner. This does not change
+vanilla ownership, the sitting pose or collar rendering, nor does it run
+advancements, attribute changes or taming particles. `set_tamed` separately
+sets only the SDK tame bit; `tame` also sets this bit where the SDK supports it.
+`FollowOwnerGoal` and `SitWhenOrderedToGoal` can be registered as custom goals.
+Sitting stops navigation but does not change the pose. Following uses the goal
+context's navigation; distant teleports are deferred to the level tick's end, use the
+SDK's collision-checked random teleport and are not vanilla's exact search.
+
+`FabricBrewingRecipeRegistryBuilder::BUILD` and
+`forge::event::RegisterBrewingRecipesEvent` add fixed potion mixes through the
+server data-pack overlay on load and reload. The engine orders recipes by ID,
+lets world packs override them and replaces input stack components. Dynamic
+brewing predicates/outputs and registration of new potion IDs are not exposed.
+`mob_effect::MobEffect::register` binds a definition to an effect key; transient
+scaled attribute modifiers are reconciled after effect changes and entity loads
+at level tick end. A cancelled removal keeps the modifier. This is deferred,
+and depends on the SDK reporting the change and exposing a live effect list.
 
 ### Render primitives
 
@@ -1140,11 +1156,22 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `curios` | attachment-backed slots and callbacks; inventory UI needs fork support, and no in-game scenario has been verified yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |
 
+`ServerEntityEvents::EQUIPMENT_CHANGE` and `forge::event::entity::living::LivingEquipmentChangeEvent`
+observe per-slot changes for mobs, armor stands and connected players, excluding
+the integrated host and player body/saddle. `CanContinueSleepingEvent` in the same
+module checks sleeping server players, villagers and wandering traders each tick:
+leave `may_continue` as `None` for vanilla, or set `Some(true)` / `Some(false)`.
+
 ### Interaction phase limitations
 
 The command and message adapters are partial: SDK command registrations use flat usages,
-integer limits are checked only at execution, and entity/player arguments are not yet
-dispatched by the adapter. Chat callbacks see SDK pre-delivery phases, not a confirmed
+integer limits are checked only at execution. `entity()`/`player()` expose resolved
+runtime IDs and UUIDs via `get_entity_id`/`get_player_uuid` (decimal strings via
+the original getters); `entities()`/`players()` preserve selector order. For suggestions
+register `r.register_command_argument("mode", commands::ChoiceArgument::new(["low", "high"]))`
+in the owning mod, then use `argument("mode", custom("demo:mode"))` and `get_string`.
+Dynamic providers implement `CommandArgumentType::suggest`.
+Chat callbacks see SDK pre-delivery phases, not a confirmed
 post-delivery notification; client send callbacks do not cover command sends.
 
 `fabric::UseEntityCallback::EVENT` and `forge::PlayerInteractEvent::EntityInteract` use

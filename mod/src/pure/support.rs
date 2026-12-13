@@ -91,8 +91,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::CommandRegistrationCallback / forge::RegisterCommandsEvent", support: Support::Partial,
-        behaviour: "Flat SDK usages only; integer bounds checked on execution, not client parsing; entity and player arguments cannot yet be dispatched.",
-        unblocked_by: "SDK arbitrary command nodes and typed adapter support.",
+        behaviour: "Flat usages; selectors deliver resolved IDs. Custom argument types own suggestions. Built-in integer bounds are checked only at execution.",
+        unblocked_by: "command/types.rs::Command needs nested nodes, parser bounds and per-node predicates and suggestions.",
     },
     SupportEntry {
         api: "fabric::ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents", support: Support::Partial,
@@ -107,7 +107,12 @@ pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "fabric::EntitySleepEvents::{ALLOW_SLEEPING,STOP_SLEEPING} / forge::CanPlayerSleepEvent", support: Support::Partial,
         behaviour: "Server players only. Sleep checks run after vanilla finds a problem; a denial uses other_problem. Wake notification precedes clearing sleep state. Fabric callbacks run before the NeoForge bus.",
-        unblocked_by: "Generic living-entity sleep phases and Fabric-equivalent check timing and results.",
+        unblocked_by: "hooks/player_bed_enter.rs runs before success. Add a post-start hook at LivingEntity.startSleeping; can_continue_sleeping is a separate tick check.",
+    },
+    SupportEntry {
+        api: "fabric::ServerEntityEvents::EQUIPMENT_CHANGE / forge::LivingEquipmentChangeEvent", support: Support::Partial,
+        behaviour: "Server slot changes for mobs, armor stands and connected players. Excludes the integrated host and player body/saddle.",
+        unblocked_by: "Extend hooks/living_equipment_change.rs to the integrated player and all applicable slots. on_equip lacks the previous stack.",
     },
     SupportEntry {
         api: "forge::BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}", support: Support::Partial,
@@ -126,8 +131,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "forge::MobEffectEvent::{Added,Remove,Expired}", support: Support::Partial,
-        behaviour: "Server-side; Added only reports content-mod effects and may lack an entity ID. Expired has a read-only host.",
-        unblocked_by: "General effect-added hook and richer expiration host.",
+        behaviour: "Server-side; Added uses the SDK detail hook for vanilla and content effects on a changed effect, resolving its name to a key; entity ID may be absent and an unresolved key is skipped. Expired has a read-only host.",
+        unblocked_by: "SDK detail hook with a resolved key and a living handle for every holder; richer expiration host.",
     },
     SupportEntry {
         api: "forge::CriticalHitEvent", support: Support::Partial,
@@ -376,8 +381,13 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_effect::{SHOULD_APPLY_EFFECT_TICK_THIS_TICK,APPLY_EFFECT_TICK,ON_EFFECT_STARTED}", support: Support::Partial,
-        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. Registration and attribute modifiers are not supplied by these callbacks.",
-        unblocked_by: "SDK effect declarations with attribute modifiers and richer ticking access.",
+        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. Registered MobEffect modifiers are reconciled on effect events and entity load at level tick end, not synchronously; instant effects remain unsupported.",
+        unblocked_by: "SDK instant effects and richer ticking access.",
+    },
+    SupportEntry {
+        api: "brewing::BrewingRecipeRegistry / fabric::FabricBrewingRecipeRegistryBuilder / forge::RegisterBrewingRecipesEvent", support: Support::Partial,
+        behaviour: "Fixed potion mixes become data-pack recipes on server load and reload. Three bottle kinds are preserved, but custom input components are not; engine recipe-ID order and world-pack overrides apply. No dynamic predicates or outputs.",
+        unblocked_by: "SDK brewing recipe callbacks with dynamic inputs, outputs and Java ordering.",
     },
     SupportEntry {
         api: "fabric::FabricParticleTypes::simple", support: Support::Partial,
@@ -516,8 +526,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_ai::TamableAnimal", support: Support::Partial,
-        behaviour: "Owner UUID and tame flag only. Setting tame does not assign the owner, update attributes, award advancement or emit particles; owner None also means unavailable or non-tamable.",
-        unblocked_by: "SDK taming operation with owner assignment and vanilla side effects.",
+        behaviour: "Persistent library owner UUID and sit order, with vanilla owner fallback. Taming also sets the SDK tame bit where supported, but not vanilla ownership or sit pose, collar rendering, attributes, advancement or taming particles.",
+        unblocked_by: "SDK operation updating vanilla ownership, sitting pose and taming side effects.",
     },
     SupportEntry {
         api: "mob_ai::{PathfinderMob,Navigation,MoveControl,LookControl,JumpControl}", support: Support::Partial,
@@ -526,7 +536,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "mob_ai::{Goal,GoalRegistrar,VanillaGoals}", support: Support::Partial,
-        behaviour: "SDK goals attach through the consumer's EntityPart at mob construction; built-in GoalSpec is added through an existing MobRef, not GoalRegistrar. GoalContext uses a snapshot for other entities and read-only host. The pure selector is a standalone model, not the game's selector.",
+        behaviour: "SDK goals attach through the consumer's EntityPart at mob construction; built-in GoalSpec is added through an existing MobRef, not GoalRegistrar. FollowOwnerGoal and SitWhenOrderedToGoal use library tame attachments; sitting stops navigation but does not set a pose. Follow teleport is deferred to level tick end and uses SDK random teleport, not vanilla's exact landing search. GoalContext uses a snapshot for other entities and read-only host. The pure selector is a standalone model, not the game's selector.",
         unblocked_by: "SDK construction-time GoalSpec insertion and richer synchronous entity access where needed.",
     },
     SupportEntry {

@@ -1,6 +1,8 @@
 //! Registration and execution of the SDK's flat command usages.
 pub use crate::pure::command::{argument, block_pos, boolean, entity, float, greedy, integer, literal, player, string, word, ArgumentType, Context, Error, Node, Value};
 use crate::pure::event::Event;
+pub use crate::pure::command::{custom, entities, players};
+pub use mod_api::{ChoiceArgument, CommandArgumentType, CommandSuggestion};
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
@@ -55,6 +57,11 @@ pub(crate) fn run(host: &mut dyn mod_api::ServerHost, event: &mut mod_api::RunMo
             mod_api::CommandArgumentValue::Boolean(v) => Value::Boolean(*v),
             mod_api::CommandArgumentValue::String(v) => Value::Word(v.clone()),
             mod_api::CommandArgumentValue::BlockPos(v) => Value::BlockPos(*v),
+            mod_api::CommandArgumentValue::Player(p) => Value::Player(p.uuid().to_string()),
+            mod_api::CommandArgumentValue::Entity(e) => Value::Entity(e.id().to_string()),
+            mod_api::CommandArgumentValue::Players(ps) => Value::Players(ps.iter().map(|p| p.uuid()).collect()),
+            mod_api::CommandArgumentValue::Entities(es) => Value::Entities(es.iter().map(|e| e.id()).collect()),
+            mod_api::CommandArgumentValue::Custom { kind, value, .. } => Value::Custom(kind.clone(), value.clone()),
             _ => return None,
         };
         Some((arg.name.as_str(), value))

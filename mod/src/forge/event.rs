@@ -100,6 +100,10 @@ pub mod LivingEntityUseItemEvent {
 }
 
 pub struct RegisterCommandsEvent;
+pub struct RegisterBrewingRecipesEvent;
+impl crate::forge::BusEvent for RegisterBrewingRecipesEvent {
+    type Args<'a> = crate::brewing::BrewingRecipeRegistry;
+}
 impl crate::forge::BusEvent for RegisterCommandsEvent {
     type Args<'a> = crate::commands::Dispatcher;
 }
@@ -425,11 +429,31 @@ pub mod entity {
     }
     pub mod living {
         pub use crate::forge::event::LivingEntityUseItemEvent;
+        pub struct LivingEquipmentChangeEvent;
+        pub struct EquipmentArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mod_api::LivingEquipmentChangeEvent<'a>,
+        }
+        impl crate::forge::BusEvent for LivingEquipmentChangeEvent {
+            type Args<'a> = EquipmentArgs<'a>;
+        }
+        pub struct CanContinueSleepingEvent;
+        pub struct ContinueSleepingArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mod_api::CanContinueSleepingEvent<'a>,
+            pub may_continue: Option<bool>,
+        }
+        impl crate::forge::BusEvent for CanContinueSleepingEvent {
+            type Args<'a> = ContinueSleepingArgs<'a>;
+        }
         pub struct EffectAddedArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
             pub effect: mod_api::EffectKey,
             pub entity: Option<i32>,
             pub amplifier: i32,
+            pub duration: i32,
+            pub new: bool,
+            pub cause: &'a str,
         }
         pub struct EffectApplicableArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,

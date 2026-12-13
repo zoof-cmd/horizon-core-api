@@ -13,7 +13,7 @@ M — день-два, L — больше.
 | 2 | `ItemStack.has/get` с учётом defaults прототипа, не только patch | `DataComponentType`, `ItemStack.has` | 42 048 | M |
 | 3 | Синхронизируемая регистрация `SoundEvent` и простых типов частиц | звуки и частицы модов | высокая | M |
 | 4 | `level_play_sound` с исключаемым игроком; `send_particles` возвращает число получателей | `Level.playSound(except)`, `sendParticles` | — | S |
-| 5 | Пост-фаза `start_sleeping`; смерть дракона в `living_death[_post]` | `START_SLEEPING`, `PlayerSleepInBedEvent`, `LivingDeathEvent` | 14 000 | M |
+| 5 | Успешный вход в сон после `LivingEntity.startSleeping`: `player_bed_enter` отменяем, `can_continue_sleeping` уже подключён для последующих проверок; смерть дракона в `living_death[_post]` | `START_SLEEPING`, `LivingDeathEvent` | 14 000 | M |
 | 6 | Знаковый XP, износ detached-стека, полные флаги `set_block`, живая вставка в инвентарь с остатком | фасад `Player`/`ItemStack`/`Level` | — | M |
 
 ## Волна 2: рендер (ветки форка уже начаты)
@@ -40,14 +40,28 @@ M — день-два, L — больше.
 | 12 | `EntityType` с произвольной фабрикой, `MobCategory`, natural spawning; `add_fresh_entity` | мобы модов, яйца призыва, `addFreshEntity` | L |
 | 13 | Регистрация и поиск провайдеров capabilities (item/fluid/energy для BE/entity/item) | `RegisterCapabilitiesEvent`, `ItemStorage` | L |
 | 14 | Влить `feature/mod-inventory-slots` (доделать death-тест на ПК) | Curios/Trinkets | L (WIP на ПК) |
-| 15 | Полное дерево Brigadier: литералы после аргументов, требования узлов, подсказки | `RegisterCommandsEvent` целиком | L |
-| 16 | Зелья, рецепты варки, модификаторы атрибутов эффектов | `Potion`, `RegisterBrewingRecipesEvent`, `MobEffect.addAttributeModifier` | M |
+| 15 | `command/types.rs::Command`: литералы после аргументов, границы парсера, предикаты и подсказки на встроенных узлах. Селекторы и подсказки собственных типов уже доступны через `CommandArgumentValue` и `CommandArgumentType::suggest` | `RegisterCommandsEvent` целиком | L |
+| 16 | Реестр зелий и мгновенные эффекты; фиксированные рецепты варки и модификаторы эффектов поддерживаются библиотекой | `Potion`, мгновенные эффекты | M |
 | 17 | Полный изменяемый список вкладки творческого режима; конструирование торговых предложений; runtime loot modifier; клиентская синхронизация data maps | `BuildCreativeModeTabContentsEvent`, `VillagerTradesEvent`, `IGlobalLootModifier`, `DataMapType` | M |
 | 18 | Меню: отменяемый клик до перемещения в любом окне, синхронизируемые int для standalone-меню | `AbstractContainerMenu.clicked/addDataSlot` | M |
 | 19 | Блок-сущности: раздельные load/save с диска, свой update-пакет | `loadAdditional/saveAdditional`, `getUpdatePacket` | M |
 | 20 | Предметы: scoped `finishUsingItem`, `isFoil`, `mineBlock`; отбор machine-рецептов | `Item`, `RecipeManager.getRecipeFor` | M–L |
 | 21 | Конфиги: STARTUP до регистрации, world SERVER config до старта сервера, экран настроек из списка модов | `ModConfigSpec`, `IConfigScreenFactory`, Mod Menu | L |
-| 22 | Остальное: полный `LivingEquipmentChangeEvent`, пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
+| 22 | `living_equipment_change` уже подключён; добавить хоста встроенного сервера и применимые body/saddle игроков со старым и новым стеком. Остальное: пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
+
+### ИИ животных: границы SDK 83fb8bb
+
+- Владельца и приказ сидеть библиотека хранит в persistent attachment. `crates/horizon-mod-vocab/src/host/living.rs`, `LivingBackendMut::living_set_tamed` меняет только флаг и не назначает владельца: для интеграции с ванильными целями, синхронизации состояния/рендера и побочных эффектов приручения нужна операция движка, применяющая настоящий owner/tame/sit.
+- `crates/horizon-mod-vocab/src/hooks/baby_entity_spawn.rs`, `Hooks::baby_entity_spawn` позволяет отмену, но не предоставляет ещё не добавленного в мир детёныша. Для `Animal.getBreedOffspring` / `spawnChildFromBreeding` расширить границу фабрикой или изменяемым handle детёныша до добавления, сохранив семантику родителей и отмены; отдельно учесть пути откладывания яиц. `hooks/entity_breed.rs` — только уведомление, не фабрика.
+- `crates/horizon-mod-vocab/src/host/mobs.rs`, `MobsBackendMut::mob_add_goal` уже принимает `GoalSpec::Breed` и `GoalSpec::Tempt`; это не пробел SDK. Для переопределения `Animal.isFood` добавить отдельный хук в `crates/horizon-mod-vocab/src/hooks/` и вызвать его до `m.kind.food.contains(&item)` в `crates/horizon-client/src/game/mobs/creatures/mod.rs::interact_mob`, а также в других видовых и goal-путях; `hooks/entity_enter_love_mode_pre.rs::Hooks::entity_enter_love_mode_pre` срабатывает лишь после принятия пищи и не заменяет проверку.
+
+### Эффекты и зелья: границы SDK 83fb8bb
+
+- Библиотека сопоставляет эффекту модификаторы через `MobEffect::register`, после событий сверяет действующий список эффектов и восстанавливает transient-модификаторы при загрузке сущности. `crates/horizon-mod-vocab/src/host/living.rs::living_replace_attribute_modifier` и `living_remove_attribute_modifier` предоставляют необходимые операции.
+- Для мгновенных эффектов расширить `crates/horizon-mod-package/src/content.rs::MobEffect` признаком и добавить dispatch на путях потребления/броска в `crates/horizon-client/src/game/items/potions.rs`; текущие `hooks/should_apply_effect_tick_this_tick.rs` и `hooks/on_effect_added.rs::apply_effect_tick` работают с тикающими content-эффектами, а не с интенсивностью мгновенного воздействия.
+- Для регистрации `Potion` расширить таблицу `crates/horizon-client-core/src/potions.rs::PotionDef` и добавить синхронизируемый registry boundary в `crates/horizon-mod-vocab/src/parts/`; `minecraft:potion_contents` с custom effects не является регистрацией potion ID.
+- `crates/horizon-mod-vocab/src/hooks/mob_effect_added_detail.rs::Hooks::mob_effect_added_detail` уже сообщает о ванильных и content-эффектах; для полного `MobEffectEvent.Added` предоставить `LivingRef` и старый экземпляр. В `hooks/mob_effect_events.rs::mob_effect_expired` нужен безопасный изменяемый контекст, если обработчику требуется запись.
+- Фиксированные potion mixes библиотека добавляет через `hooks/data_pack_files.rs`; `crates/horizon-client-render/src/brewing.rs::BrewingStand::brewable` вызывает `Brewing::find` до запуска таймера и `hooks/potion_brew_pre.rs` вызывается только после этого. Поэтому `potion_brew_pre` позволяет заменить результат уже известной варки, но не запускает неизвестный рецепт. Для общих Java-предикатов/динамического результата нужны расширения `Brewing::find`, `BrewingStand::brewable` и `BrewingStand::brew`.
 
 ## Не форк: работа библиотеки
 

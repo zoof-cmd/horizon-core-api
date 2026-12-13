@@ -76,6 +76,7 @@ pub mod transfer;
 pub mod loader;
 pub mod sound;
 pub mod mob_effect;
+pub mod brewing;
 pub mod content_effects;
 pub mod fluids;
 pub mod mob_ai;
@@ -177,6 +178,10 @@ impl Hooks for HorizonCoreApi {
         config::sync::register(r);
     }
 
+    fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
+        brewing::contribute(event.files);
+    }
+
     fn config_loading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigLoadingEvent<'_>) {
         let c = event.config;
         config::dispatch(&c.mod_id, &c.file, c.kind, Some(&c.text), false);
@@ -266,18 +271,32 @@ impl Hooks for HorizonCoreApi {
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
     fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
-        use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
         for callback in mob_effect::ON_EFFECT_STARTED.listeners() { callback(&mut *host, event); }
-        post::<MobEffectEvent::Added>(EffectAddedArgs { host, effect: event.effect, entity: event.entity, amplifier: event.amplifier });
+    }
+    fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedDetailEvent<'_>) {
+        use forge::event::entity::living::{EffectAddedArgs, MobEffectEvent};
+        if let Some(effect) = host.effect_key(event.effect) {
+            let entity = match event.entity {
+                Some(id) => u32::try_from(id).ok().and_then(|id| host.entity(id)),
+                None => host.players().acting_player().map(|player| player.entity()),
+            };
+            if let Some(entity) = entity { mob_effect::schedule(entity, Some(effect)); }
+            post::<MobEffectEvent::Added>(EffectAddedArgs {
+                host, effect, entity: event.entity, amplifier: event.amplifier,
+                duration: event.duration, new: event.new, cause: event.cause,
+            });
+        }
     }
     fn mob_effect_remove(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectRemoveEvent) -> mod_api::Flow {
         use forge::event::entity::living::{EffectRemoveArgs, MobEffectEvent};
+        mob_effect::schedule(event.entity.entity(), Some(event.effect));
         let mut args = EffectRemoveArgs { host, entity: event.entity, effect: event.effect, amplifier: event.amplifier, cancelled: false };
         NeoForge::EVENT_BUS.post::<MobEffectEvent::Remove>(&mut args);
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
     fn mob_effect_expired(&self, host: &dyn mod_api::Host, event: &mut mod_api::MobEffectExpiredEvent) -> mod_api::Flow {
         use forge::event::entity::living::{EffectExpiredArgs, MobEffectEvent};
+        mob_effect::schedule(event.entity.entity(), Some(event.effect));
         let mut args = EffectExpiredArgs { host, entity: event.entity, effect: event.effect, amplifier: event.amplifier, cancelled: false };
         NeoForge::EVENT_BUS.post::<MobEffectEvent::Expired>(&mut args);
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
@@ -286,6 +305,19 @@ impl Hooks for HorizonCoreApi {
         use forge::event::entity::player::{CriticalHitArgs, CriticalHitEvent};
         post::<CriticalHitEvent>(CriticalHitArgs { host, target_kind: event.target_kind, vanilla_critical: event.vanilla_critical, critical: &mut event.critical, damage_multiplier: &mut event.damage_multiplier });
     }
+    fn living_equipment_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingEquipmentChangeEvent<'_>) {
+        use forge::event::entity::living::{EquipmentArgs, LivingEquipmentChangeEvent};
+        for listener in entity_events::EQUIPMENT_CHANGE.listeners() { listener(host, event); }
+        post::<LivingEquipmentChangeEvent>(EquipmentArgs { host, event });
+    }
+
+    fn can_continue_sleeping(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanContinueSleepingEvent<'_>) -> Option<bool> {
+        use forge::event::entity::living::{CanContinueSleepingEvent, ContinueSleepingArgs};
+        let mut args = ContinueSleepingArgs { host, event, may_continue: None };
+        NeoForge::EVENT_BUS.post::<CanContinueSleepingEvent>(&mut args);
+        args.may_continue
+    }
+
     fn can_player_sleep(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanPlayerSleepEvent<'_>) {
         use forge::event::entity::player::{CanPlayerSleepArgs, CanPlayerSleepEvent};
         for listener in entity_events::ALLOW_SLEEPING.listeners() {
@@ -334,6 +366,11 @@ impl Hooks for HorizonCoreApi {
     }
     fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
         use forge::event::tick::{LevelTickArgs, LevelTickEvent};
+        let mut host = host;
+        if let mod_api::HostSide::Server(ref mut server) = host {
+            mob_ai::process_follow_teleports(&mut **server, event.level);
+            mob_effect::reconcile(&mut **server, event.level);
+        }
         post::<LevelTickEvent::Post>(LevelTickArgs { host, level: event.level });
     }
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
@@ -344,6 +381,7 @@ impl Hooks for HorizonCoreApi {
 
     fn level_unload(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         use forge::event::level::{LevelEvent, SaveArgs};
+        if let Some(level) = host.level(event.dimension) { mob_effect::forget_level(level); }
         for listener in entity_events::WORLD_UNLOAD.listeners() { listener(&mut *host, event.dimension); }
         post::<LevelEvent::Unload>(SaveArgs { host, dimension: event.dimension });
     }
@@ -361,6 +399,7 @@ impl Hooks for HorizonCoreApi {
     }
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::{EntityJoinLevelEvent, JoinLevelArgs};
+        if let Some(entity) = host.entity(event.entity) { mob_effect::schedule(entity, None); }
         let mut args = JoinLevelArgs { host, dimension: event.dimension, entity: event.entity, kind: event.kind, pos: event.pos, loaded_from_disk: event.loaded_from_disk, cancelled: false };
         NeoForge::EVENT_BUS.post::<EntityJoinLevelEvent>(&mut args);
         if args.cancelled { return mod_api::Flow::Cancel; }
@@ -373,6 +412,7 @@ impl Hooks for HorizonCoreApi {
     fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
         use forge::event::entity::{EntityLeaveLevelEvent, LeaveLevelArgs};
         server_ui::entity_left(host, event.dimension, event.entity);
+        if let Some(level) = host.level(event.dimension) { mob_effect::forget_left(level, event.entity); }
         for listener in entity_events::ENTITY_UNLOAD.listeners() {
             listener(&mut *host, event.dimension, event.entity, event.kind);
         }
@@ -962,6 +1002,8 @@ impl Hooks for HorizonCoreApi {
                 post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
             }
             ServerTickPhase::ServerTickEnd { world_running } => {
+                mob_ai::clear_follow_teleports();
+                mob_effect::age_pending();
                 entity_menu::tick(&mut *host);
                 fabric::ServerTickEvents::END_SERVER_TICK.invoke(&mut *host);
                 post::<ServerTickEvent::Post>(ServerTickArgs { host, world_running });
@@ -981,17 +1023,20 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        if let Some(player) = host.player(event.player) { mob_effect::schedule(player.entity(), None); }
         config::sync::join(host, event.player);
         fabric::ServerPlayConnectionEvents::JOIN.invoke(&mut *host, event.player, event.name);
         post::<PlayerEvent::PlayerLoggedInEvent>(PlayerArgs { host, player: event.player, name: event.name });
     }
 
     fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        if let Some(player) = host.player(event.player) { mob_effect::forget(player.entity()); }
         fabric::ServerPlayConnectionEvents::DISCONNECT.invoke(&mut *host, event.player, event.name);
         post::<PlayerEvent::PlayerLoggedOutEvent>(PlayerArgs { host, player: event.player, name: event.name });
     }
 
     fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerRespawnedEvent<'_>) {
+        if let Some(player) = host.player(event.player) { mob_effect::schedule(player.entity(), None); }
         fabric::ServerPlayerEvents::AFTER_RESPAWN.invoke(&mut *host, event.player, event.name);
         post::<PlayerEvent::PlayerRespawnEvent>(PlayerArgs { host, player: event.player, name: event.name });
     }

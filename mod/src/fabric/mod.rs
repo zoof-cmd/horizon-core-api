@@ -18,6 +18,11 @@ pub use networking::{ServerPlayConnectionEvents, ServerPlayNetworking, ClientPla
 pub mod config;
 pub use config::{AutoConfig, MidnightConfig};
 
+pub struct FabricBrewingRecipeRegistryBuilder;
+impl FabricBrewingRecipeRegistryBuilder {
+    pub const BUILD: &'static Event<crate::brewing::Build> = &crate::brewing::BUILD;
+}
+
 pub struct CommandRegistrationCallback;
 impl CommandRegistrationCallback {
     pub const EVENT: &'static Event<crate::commands::Registration> = &crate::commands::REGISTRATION;
@@ -55,6 +60,7 @@ impl ServerLivingEntityEvents {
 }
 pub struct ServerEntityEvents;
 impl ServerEntityEvents {
+    pub const EQUIPMENT_CHANGE: &'static Event<crate::entity_events::EquipmentChange> = &crate::entity_events::EQUIPMENT_CHANGE;
     pub const ENTITY_LOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_LOAD;
     pub const ENTITY_UNLOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_UNLOAD;
 }

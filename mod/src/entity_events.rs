@@ -24,6 +24,13 @@ impl Event<Tracking> {
 /// None passes to the next callback; Some(true/false) allows or denies sleep.
 pub type AllowSleeping = dyn Fn(&mut dyn ServerHost, &mut mod_api::CanPlayerSleepEvent<'_>) -> Option<bool> + Send + Sync;
 pub static ALLOW_SLEEPING: Event<AllowSleeping> = Event::new();
+pub type EquipmentChange = dyn Fn(&mut dyn ServerHost, &mod_api::LivingEquipmentChangeEvent<'_>) + Send + Sync;
+pub static EQUIPMENT_CHANGE: Event<EquipmentChange> = Event::new();
+impl Event<EquipmentChange> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &mod_api::LivingEquipmentChangeEvent<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
 impl Event<AllowSleeping> {
     pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &mut mod_api::CanPlayerSleepEvent<'_>) -> Option<bool> + Send + Sync + 'static) {
         self.register_arc(Arc::new(callback));

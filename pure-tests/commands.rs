@@ -1,6 +1,23 @@
 use horizon_core_api_pure::command::*;
 
 #[test]
+fn resolved_selectors_preserve_order_and_custom_types_are_distinct() {
+    let tree = literal("test").then(argument("targets", entities()).then(
+        argument("who", player()).then(argument("mode", custom("demo:mode")).executes(|ctx| {
+            assert_eq!(ctx.get_entities("targets"), Some(&[4, 1][..]));
+            assert_eq!(ctx.get_player_uuid("who"), Some(u128::MAX));
+            assert_eq!(ctx.get_string("mode"), Some("low"));
+            9
+        }))));
+    assert_eq!(tree.usages().unwrap()[0].0, "test <targets:entities> <who:player> <mode:demo:mode>");
+    let mut args = [("targets", Value::Entities(vec![4, 1])), ("who", Value::Player(u128::MAX.to_string())),
+        ("mode", Value::Custom("demo:mode".into(), "low".into()))];
+    assert_eq!(tree.execute(&["test"], &args, 0), Ok(9));
+    args[2].1 = Value::Custom("other:mode".into(), "low".into());
+    assert!(tree.execute(&["test"], &args, 0).is_err());
+}
+
+#[test]
 fn flatten_and_dispatch() {
     let tree = literal("hca_ping")
         .then(argument("n", integer(0, 10)).executes(|ctx| ctx.get_integer("n").unwrap() + 1))

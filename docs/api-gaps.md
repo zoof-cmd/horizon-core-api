@@ -249,9 +249,14 @@ level, but not a general source predicate or bounded integer parser. A library
 can validate a bound after parsing, but that is not equivalent to Brigadier:
 client suggestions and parse errors still use the SDK's unrestricted integer.
 
-**Fork hooks needed for full command-tree parity:** expose registration of
+`command/mod.rs::CommandArgumentValue` supplies single and plural selectors.
+`command/command_argument.rs::CommandArgumentType::suggest` handles completions
+for registered custom arguments, including `ChoiceArgument`. No fork needed for either.
+
+**Fork hooks needed for full command-tree parity:** extend `command/types.rs::Command` and
+`hooks/register_commands.rs::register_commands` to expose registration of
 arbitrary Brigadier-shaped nodes, including literals after arguments, parser
-bounds, per-node requirements and client-visible suggestions at the server
+bounds, per-node requirements and suggestions on built-in nodes at the server
 command-tree construction phase (`Commands` construction, also on reload);
 evaluate source predicates at the corresponding traversal/execution phase.
 The existing flat usages are sufficient for a restricted adapter, not proof of
@@ -279,8 +284,8 @@ implemented in Core API.
 | Java event and call site | Existing Horizon boundary | Fork work needed for parity |
 | --- | --- | --- |
 | Fabric `ServerLivingEntityEvents.ALLOW_DEATH` / `AFTER_DEATH`, NeoForge `LivingDeathEvent` in `LivingEntity.die` | `living_death` and `living_death_post` cover ordinary server mobs and players, but explicitly exclude the ender dragon. | Invoke the respective pre-death and post-death phases for the dragon's separate death sequence, with the killing source and cancellation semantics. |
-| Fabric `ServerEntityEvents.EQUIPMENT_CHANGE`, NeoForge `LivingEquipmentChangeEvent` in `LivingEntity.collectEquipmentChanges` | `living_equipment_change` covers mobs and connected players, but excludes the integrated-server host and the player's body and saddle slots. | Notify changes for the host player and all applicable equipment slots in the same observation phase, with old and new stacks. |
-| Fabric `EntitySleepEvents.START_SLEEPING` / NeoForge `PlayerSleepInBedEvent`, after a successful `LivingEntity.startSleeping` / `Player.startSleepInBed` | `player_bed_enter` runs before sleep starts and can be cancelled; `can_player_sleep` is an earlier check. Neither proves the player entered the bed. | Add a successful post-entry notification with the living entity, bed position and logical side. |
+| Fabric `ServerEntityEvents.EQUIPMENT_CHANGE`, NeoForge `LivingEquipmentChangeEvent` | Wired to `hooks/living_equipment_change.rs` for mobs, armor stands and connected players. `hooks/on_equip.rs` reports new equipment before sound and cannot supply an equivalent old stack. | Extend `LivingEntity.collectEquipmentChanges` dispatch to the integrated host and applicable player body/saddle slots. |
+| Fabric `EntitySleepEvents.START_SLEEPING` | `hooks/player_bed_enter.rs` is cancellable before entry; `hooks/can_continue_sleeping.rs` is now wired to NeoForge's later `CanContinueSleepingEvent`. Neither proves the instant of entry. | Notify successful `LivingEntity.startSleeping` with entity, bed position and logical side. |
 
 Other requested entity, player and world events still need individual adapter
 and phase analysis; the presence of a similarly named SDK hook alone does not
@@ -292,9 +297,9 @@ establish Java parity.
 | --- | --- |
 | `Registry.register(SOUND_EVENT, …)` / NeoForge deferred sound registration at registry initialization | Mod sound events are resolved from `assets/<namespace>/sounds.json` and can be broadcast by ID. No sound-event registry insertion phase is exposed by the inspected SDK; add a server/client sound registry declaration and synchronization hook for registry parity. |
 | `FabricParticleTypes.simple()` followed by particle-type registry insertion at mod registration | `Registrar::particle_key` requests an existing vanilla or custom sprite-provider key, resolving it when content loads; it does not insert an arbitrary server particle type. Add a synchronized server-side particle-type declaration, including Java's always-show setting. The SDK separately has client `register_particle_providers`; it is not wrapped here. |
-| `MobEffect.addAttributeModifier` during effect registration | `data/<id>/horizon/mob_effect/<name>.json` declares category and colour, but the SDK documents no attribute modifiers in that declaration. Add effect-owned attribute modifier definitions with the vanilla application/removal and amplifier scaling phases. |
+| `MobEffect.addAttributeModifier` during effect registration | Register the library definition with its `EffectKey`; it reconciles transient, amplifier-scaled modifiers after add, remove and expiry, and restores active modifiers on entity load. Reconciliation is deferred to level tick end, not synchronous, and relies on the SDK's effect notifications and live entity/effect-list availability. |
 | `Registry.register(POTION, …)` at registry initialization | No potion-registration API has been identified in the pinned SDK. Add a synchronized potion definition/registry phase with effect instances, before ingredients and recipes resolve. Existing item components can supply consumable effects but are not potion registry entries. |
-| Fabric `FabricBrewingRecipeRegistryBuilder.BUILD` / NeoForge `RegisterBrewingRecipesEvent` when brewing recipes are assembled | `brewing_start`, `brewing_complete` and `potion_brew_pre` observe brewing, not recipe discovery or insertion. Add a brewing recipe registration hook with input potion, ingredient and output plus Java ordering/conflict semantics; a post-brew substitution cannot make an unknown input brew. |
+| Fabric `FabricBrewingRecipeRegistryBuilder.BUILD` / NeoForge `RegisterBrewingRecipesEvent` | The library contributes generated `minecraft:brewing` recipes through `data_pack_files`, including unknown mixes; this is limited to fixed potion mixes, not arbitrary Java predicates or output callbacks. `potion_brew_pre` runs only after a known recipe starts, so cannot register an otherwise unbrewable pair. The SDK sorts by recipe ID and world's packs override contributions; output replaces the input stack and does not preserve its custom components. |
 | `EnchantmentEffectComponents` / `enchantment_effect_component_type` registry setup | SDK `enchant_effect` dispatches namespaced custom `minecraft:post_attack` entries only for player-weapon hits on mobs; it is runtime dispatch, not component-type or codec registration. Add component-type registration and dispatch for other contexts, player victims and nested `minecraft:all_of`. |
 | Java `FoodProperties.Builder.effect` at item definition | SDK uses `minecraft:food` and `minecraft:consumable` item components and `consume_effect` at execution, not a Java `FoodProperties` builder. Add a typed builder/registration bridge if Java builder parity is required; runtime custom consumption currently covers acting players, not every living consumer. |
 
@@ -311,9 +316,9 @@ establish Java parity.
 
 | Java API and phase | Missing SDK boundary |
 | --- | --- |
-| `FollowOwnerGoal` / `GoalSelector.addGoal` | The SDK's `GoalSpec` supports float, stroll, melee, look, target, tempt and breed, but has no follow-owner descriptor. Add the owner-following goal and navigation behavior; construction-time `GoalRegistrar` currently accepts code goals, not `GoalSpec`. |
+| `FollowOwnerGoal` / `GoalSelector.addGoal` | Library code goals can follow an owner and stop for a sit order, using `GoalContext` navigation. The deferred collision-checked teleport differs from vanilla; the sit goal does not set the vanilla pose. Construction-time `GoalRegistrar` accepts code goals, not `GoalSpec`. |
 | `Animal.isFood` / `Animal.getBreedOffspring` | Expose overridable per-animal food and child-creation decisions at interaction and `Animal.spawnChildFromBreeding`; existing `Breed` goal is not a custom offspring factory. |
-| `TamableAnimal.tame(player)` / `setOrderedToSit` | Add owner assignment with vanilla taming side effects and a sitting-order read/write boundary. SDK `LivingRef::set_tamed` only changes the bit and retains the existing owner. |
+| `TamableAnimal.tame(player)` / `setOrderedToSit` | Library attachments persist owner and sit order for library goals, but do not update vanilla ownership, sitting pose, client rendering or taming side effects. SDK `LivingRef::set_tamed` only changes the bit and retains the existing owner. |
 | `Brain`, `MemoryModuleType`, `Sensor` | Expose scoped memory registration/read/write, expiry and sensor evaluation around the mob brain's tick. `mob_set_brain_target` is only a target operation, not a general brain or sensor API. |
 | Custom `PathfinderMob`, `Animal`, `Monster` subclasses | SDK entity definitions copy supported vanilla templates; general arbitrary mob factories and behavior overrides need construction, spawn/category and lifecycle hooks. Existing `EntityPart::register_goals` attaches behavior to supported mob types, not a Java subclass. |
 

@@ -6,6 +6,7 @@ use std::cell::RefCell;
 pub enum Value {
     Integer(i32), Float(f64), Boolean(bool), Word(String), String(String),
     Greedy(String), Entity(String), Player(String), BlockPos([i32; 3]),
+    Entities(Vec<u32>), Players(Vec<u128>), Custom(String, String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,6 +15,7 @@ pub enum Error { UnsupportedShape, InvalidArgument(String), NoMatch, Permission 
 #[derive(Clone, Debug)]
 pub enum ArgumentType {
     Integer(i32, i32), Float, Boolean, Word, String, Greedy, Entity, Player, BlockPos,
+    Entities, Players, Custom(&'static str),
 }
 
 pub fn integer(min: i32, max: i32) -> ArgumentType { ArgumentType::Integer(min, max) }
@@ -24,6 +26,10 @@ pub fn string() -> ArgumentType { ArgumentType::String }
 pub fn greedy() -> ArgumentType { ArgumentType::Greedy }
 pub fn entity() -> ArgumentType { ArgumentType::Entity }
 pub fn player() -> ArgumentType { ArgumentType::Player }
+pub fn players() -> ArgumentType { ArgumentType::Players }
+pub fn entities() -> ArgumentType { ArgumentType::Entities }
+/// Fully qualified id of a type registered by the consumer's registrar.
+pub fn custom(id: &'static str) -> ArgumentType { ArgumentType::Custom(id) }
 pub fn block_pos() -> ArgumentType { ArgumentType::BlockPos }
 
 impl ArgumentType {
@@ -32,6 +38,7 @@ impl ArgumentType {
             Self::Integer(..) => "integer", Self::Float => "number", Self::Boolean => "boolean",
             Self::Word | Self::String => "word", Self::Greedy => "text",
             Self::Entity => "entity", Self::Player => "player", Self::BlockPos => "block_pos",
+            Self::Entities => "entities", Self::Players => "players", Self::Custom(id) => id,
         }
     }
     pub fn parse(&self, input: &str) -> Result<Value, Error> {
@@ -52,6 +59,9 @@ impl ArgumentType {
         match (self, value) {
             (Self::Integer(min, max), Value::Integer(n)) => min <= n && n <= max,
             (Self::Float, Value::Float(n)) => n.is_finite(),
+            (Self::Entities, Value::Entities(ids)) => !ids.is_empty(),
+            (Self::Players, Value::Players(ids)) => !ids.is_empty(),
+            (Self::Custom(id), Value::Custom(kind, _)) => *id == kind,
             (Self::Boolean, Value::Boolean(_)) | (Self::Word, Value::Word(_))
             | (Self::String, Value::String(_) | Value::Word(_)) | (Self::Greedy, Value::Greedy(_) | Value::Word(_))
             | (Self::Entity, Value::Entity(_)) | (Self::Player, Value::Player(_))
@@ -69,7 +79,11 @@ impl Context {
     pub fn get_float(&self, name: &str) -> Option<f64> { match self.get(name) { Some(Value::Float(n)) => Some(*n), _ => None } }
     pub fn get_boolean(&self, name: &str) -> Option<bool> { match self.get(name) { Some(Value::Boolean(n)) => Some(*n), _ => None } }
     pub fn get_word(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Word(v)) => Some(v), _ => None } }
-    pub fn get_string(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Word(v) | Value::String(v) | Value::Greedy(v)) => Some(v), _ => None } }
+    pub fn get_string(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Word(v) | Value::String(v) | Value::Greedy(v) | Value::Custom(_, v)) => Some(v), _ => None } }
+    pub fn get_player_uuid(&self, name: &str) -> Option<u128> { self.get_player(name)?.parse().ok() }
+    pub fn get_entity_id(&self, name: &str) -> Option<u32> { self.get_entity(name)?.parse().ok() }
+    pub fn get_players(&self, name: &str) -> Option<&[u128]> { match self.get(name)? { Value::Players(ids) => Some(ids), _ => None } }
+    pub fn get_entities(&self, name: &str) -> Option<&[u32]> { match self.get(name)? { Value::Entities(ids) => Some(ids), _ => None } }
     pub fn get_entity(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Entity(v)) => Some(v), _ => None } }
     pub fn get_player(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Player(v)) => Some(v), _ => None } }
     pub fn get_block_pos(&self, name: &str) -> Option<[i32; 3]> { match self.get(name) { Some(Value::BlockPos(v)) => Some(*v), _ => None } }
