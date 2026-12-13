@@ -243,6 +243,10 @@ ratios or cancel before knockback resistance. The SDK supplies the current
 push source and held-item snapshots, not necessarily the victim's last damage
 source; this adapter has not been game-verified.
 
+Custom flower-pot insertion is not exposed by the pinned SDK: copying a
+potted block template does not register a new plant mapping. See
+`docs/api-gaps.md` for the required engine registration boundary.
+
 In one-time setup call `fabric::BuiltinItemRendererRegistry::INSTANCE.register("example:dial", renderer)`
 with an `Arc` implementing `item_render::BlockEntityWithoutLevelRenderer` (SDK `SpecialModelRenderer`).
 `extract` returns pack model parts. Select the **model type** in `assets/example/items/dial.json`:

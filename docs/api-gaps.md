@@ -1,5 +1,25 @@
 # Java mod API gaps: survey and priorities
 
+### Flower pots — fork registration hook needed
+
+`FlowerPotBlock.addPlant(plant, potted)` needs a mod-owned mapping before
+`FlowerPotBlock.useItemOn` resolves the held block. At SDK commit `83fb8bb`,
+[`level/data.rs`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-world/src/level/data.rs)
+constructs `potted_by_content` from the `fields.potted` links in the engine's
+`block-behaviours.json`; [`level/interact.rs`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-world/src/level/interact.rs)
+looks up the held item's bound block in that table. The public block declaration
+only copies a vanilla template and has no field to assign a new potted content
+link. A potted-dandelion template retains its template link; merely generating
+a content block JSON is not an `addPlant` mapping. The fork needs a validated
+mod-owned plant-to-potted registration (or content schema field) before this
+table is built, and matching unpot/clone behavior. The post-action
+`player_flower_pot_manipulate` observation cannot register or redirect it.
+
+`BabyEntitySpawnEvent.setChild` additionally needs an unspawned child handle
+and a replacement operation at `Animal.spawnChildFromBreeding`; the pinned
+SDK exposes only the proposed type. Egg-laying and other excluded animal
+paths need corresponding hooks. No Fabric-named equivalent is claimed here.
+
 ## Item and world facade: pinned SDK boundaries
 
 - Item-scoped `finish_using_item`: `hooks/living_entity_use_item_finish.rs`
