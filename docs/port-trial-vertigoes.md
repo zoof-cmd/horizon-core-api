@@ -4,9 +4,9 @@
 with the original harmful classification and colour. Its damage behavior
 belongs to `VertigoesEventHandler`, not to the effect class.
 
-* **Library:** potion registry and brewing recipes will be addressed after
-  `api-deepen` merges. `FragilityPotion`, the three `VelocityPotion` variants,
-  and the four upstream brewing mixes are not registered in this branch.
+* **Library:** fixed brewing recipes — after `api-deepen` merges; potion
+  registry — according to `fork-plan.md`. `FragilityPotion`, the three
+  `VelocityPotion` variants and four brewing mixes are not registered here.
 
 Glass Heart limitations:
 
@@ -31,9 +31,10 @@ Item behavior:
 * **Library:** implement aquatic water placement, the
   Compromise Ring timer, Unstoppable Force and Ender
   Myosotis use and the pearl tooltips. They are not yet ported.
-* **Library:** `MyosotisBlock` and `PottedMyosotisBlock` need player-break
-  drops with custom coordinate data. `PlantEssenceBlock` needs matching
-  block properties; current registrations are template approximations.
+* Player-break drops from `MyosotisBlock` and `PottedMyosotisBlock` receive
+  coordinate and dimension custom data via the SDK `block_drops` hook.
+  **Library:** flower-pot insertion remains to be implemented.
+  `PlantEssenceBlock` needs matching properties; registration is an approximation.
 
 Event handler:
 
