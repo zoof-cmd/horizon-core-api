@@ -21,6 +21,10 @@ block-renderer implementation from the later api-geo-block integration.
 `DynamicRegistries` delegates to SDK datapack registration: it accepts the
 SDK's declarative fields rather than arbitrary codecs; synced registries
 require clients to have the mod.
+Tracking notifications carry the SDK's last-tick snapshot and can name a
+departed entity or player. Item-use events follow SDK client prediction and mob
+limitations; a cancelled Tick runs the use out instead of simply stopping it.
+TagsUpdated reports the SDK cause; reload-phase host capabilities are limited.
 
 Loader metadata adapters are partial: `is_mod_loaded`/`is_loaded` and
 `is_development_environment` always return false, not a reliable negative

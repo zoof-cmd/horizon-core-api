@@ -2,6 +2,66 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+/// Delivered after SDK tags become readable on either side.
+pub struct TagsUpdatedEvent;
+impl crate::forge::BusEvent for TagsUpdatedEvent {
+    type Args<'a> = mod_api::TagsUpdateCause;
+}
+pub struct ItemStackedOnOtherArgs<'a> {
+    pub context: &'a dyn mod_api::LoopContext,
+    pub event: &'a mut mod_api::StackedOnOther<'a>,
+    pub cancelled: bool,
+}
+pub struct ItemStackedOnOtherEvent;
+impl crate::forge::BusEvent for ItemStackedOnOtherEvent {
+    type Args<'a> = ItemStackedOnOtherArgs<'a>;
+    fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+}
+
+#[allow(non_snake_case)]
+pub mod TrackingEvent {
+    pub struct StartTracking;
+    pub struct StopTracking;
+    impl crate::forge::BusEvent for StartTracking { type Args<'a> = crate::entity_events::TrackingArgs<'a>; }
+    impl crate::forge::BusEvent for StopTracking { type Args<'a> = crate::entity_events::TrackingArgs<'a>; }
+}
+
+pub struct UseItemArgs<'a> {
+    pub host: mod_api::HostSide<'a>,
+    pub stack: &'a mod_api::ItemStack,
+    pub entity: Option<i32>,
+    pub hand: mod_api::Hand,
+    pub duration: i32,
+    pub cancelled: bool,
+}
+pub struct UseItemFinishArgs<'a> {
+    pub host: mod_api::HostSide<'a>,
+    pub stack: &'a mod_api::ItemStack,
+    pub entity: Option<i32>,
+    pub hand: mod_api::Hand,
+    pub duration: i32,
+    pub result: &'a mut Option<mod_api::ItemStack>,
+}
+#[allow(non_snake_case)]
+pub mod LivingEntityUseItemEvent {
+    pub struct Start;
+    pub struct Tick;
+    pub struct Stop;
+    pub struct Finish;
+    macro_rules! cancel_event {
+        ($event:ty) => {
+            impl crate::forge::BusEvent for $event {
+                type Args<'a> = super::UseItemArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+        };
+    }
+    cancel_event!(Start);
+    cancel_event!(Tick);
+    cancel_event!(Stop);
+    impl crate::forge::BusEvent for Finish { type Args<'a> = super::UseItemFinishArgs<'a>; }
+}
+
 pub struct RegisterCommandsEvent;
 impl crate::forge::BusEvent for RegisterCommandsEvent {
     type Args<'a> = crate::commands::Dispatcher;
@@ -269,6 +329,7 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        pub use crate::forge::event::LivingEntityUseItemEvent;
         pub struct EffectAddedArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
             pub effect: mod_api::EffectKey,
@@ -560,6 +621,7 @@ pub mod entity {
         pub mod PlayerEvent {
             use super::{PlayerArgs, CloneArgs};
             use crate::forge::BusEvent;
+            pub use crate::forge::event::TrackingEvent::{StartTracking, StopTracking};
             pub struct Clone;
             impl BusEvent for Clone {
                 type Args<'a> = CloneArgs<'a>;

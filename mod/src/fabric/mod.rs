@@ -55,6 +55,11 @@ impl ServerEntityEvents {
     pub const ENTITY_LOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_LOAD;
     pub const ENTITY_UNLOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_UNLOAD;
 }
+pub struct EntityTrackingEvents;
+impl EntityTrackingEvents {
+    pub const START_TRACKING: &'static Event<crate::entity_events::Tracking> = &crate::entity_events::START_TRACKING;
+    pub const STOP_TRACKING: &'static Event<crate::entity_events::Tracking> = &crate::entity_events::STOP_TRACKING;
+}
 pub struct ServerWorldEvents;
 impl ServerWorldEvents {
     pub const LOAD: &'static Event<crate::entity_events::WorldLifecycle> = &crate::entity_events::WORLD_LOAD;

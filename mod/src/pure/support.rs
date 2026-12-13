@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::TagsUpdatedEvent / PlayerEvent::StartTracking / StopTracking / fabric::EntityTrackingEvents", support: Support::Partial,
+        behaviour: "SDK tags_updated and player tracking hooks; tracking reports snapshots that may already be stale, and tag updates run in reload phase.",
+        unblocked_by: "Full live Java entity and registry contexts.",
+    },
+    SupportEntry {
+        api: "forge::LivingEntityUseItemEvent / ItemStackedOnOtherEvent", support: Support::Partial,
+        behaviour: "Dispatches SDK use-item phases and pickup-click stack hook. Mob use events only fire through SDK start_using_item; client predictions and Tick cancellation follow SDK semantics.",
+        unblocked_by: "Equivalent hooks for every engine mob use path and full Java event contexts.",
+    },
+    SupportEntry {
         api: "fabric::DynamicRegistries", support: Support::Partial,
         behaviour: "Declares SDK datapack schemas through the consumer registrar; synced registries require the mod on clients.",
         unblocked_by: "SDK support for arbitrary Java-compatible codecs and registry semantics.",

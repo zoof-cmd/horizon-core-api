@@ -514,9 +514,6 @@ an evaluator can still run for a colliding id registered by another mod.
 - `HudElementRegistry.replace_element/remove_element` cancel through
   `gui_layer_pre`; the SDK retains the ordering slot, and replacement draws in
   pre rather than substituting the original registry callback.
-- `TagsUpdatedEvent`, tracking events, `LivingEntityUseItemEvent` and
-  `ItemStackedOnOtherEvent`: the pinned SDK **does have** corresponding hooks;
-  these names still need adapters to dispatch them, they are not missing hooks.
 - `DynamicRegistries.register/register_synced` use SDK datapack schemas and
   required-client sync, not arbitrary Java codecs; full codec parity needs an
   SDK extension.
