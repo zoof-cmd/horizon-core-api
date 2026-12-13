@@ -4,6 +4,9 @@ pub use mod_api::{BlockPos, EquipmentSlot, Hand as InteractionHand, SoundSource,
 use mod_api::*;
 mod player;
 mod living;
+mod stack;
+pub use stack::ItemStackExt;
+pub use mod_api::ItemStack;
 pub use living::LivingEntity;
 pub use mod_api::ActiveEffect as MobEffectInstance;
 pub use player::{Player, ServerPlayer, ItemCooldowns};
