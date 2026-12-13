@@ -187,6 +187,16 @@ setup and load complete. `event.enqueue_work(f)` runs FIFO after each phase's
 listeners. All run serially at `client_setup` after initial resources (later
 than NeoForge), or dedicated `server_about_to_start`, too late for registration.
 
+### World generation
+
+See [the 26.3 porting guide](docs/java-porting.md#world-generation-263) for `worldgen::Feature`,
+placed features and NeoForge JSON. Fabric `BiomeModifications::add_feature` accepts IDs and tags
+at registration, rather than arbitrary predicates. SDK builds and pure tests do not exercise generation in game.
+`StructureTemplateManager` loads transformed `.nbt` snapshots and writes blocks and block-entity data;
+template entities and processors are unavailable. Writes are not transactional.
+Native `ChunkGenerator` and `BiomeSource` registrations are supported. Cross-level teleport returns
+SDK request acceptance; player arrival is deferred and cancellation may still report acceptance.
+
 ## Rules
 
 `fabric::ItemGroupEvents::modify_entries_event(tab)` uses the client-side

@@ -4,6 +4,27 @@
 //! use horizon_core_api::forge::{NeoForge, event::tick::ServerTickEvent};
 //! NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host */ });
 //! ```
+#[allow(non_snake_case)]
+pub mod BiomeModifiers {
+    use crate::worldgen::{BiomeSelector, PlacedFeature, ResourceKey};
+
+    pub struct AddFeaturesBiomeModifier(pub mod_api::BiomeModifier);
+    impl AddFeaturesBiomeModifier {
+        pub fn new(selector: BiomeSelector, step: &str, keys: &[ResourceKey<PlacedFeature>])
+            -> Result<Self, mod_api::BiomeModifierError> {
+            let modifier = mod_api::BiomeModifier {
+                biomes: selector.into_ids(),
+                operation: mod_api::BiomeModifierOperation::AddFeatures {
+                    features: keys.iter().map(|k| k.location().into()).collect(),
+                    step: step.into(),
+                },
+            };
+            modifier.check()?;
+            Ok(Self(modifier))
+        }
+        pub fn json(&self) -> String { self.0.json() }
+    }
+}
 
 pub mod event;
 pub use crate::menu::{IMenuTypeExtension, MenuProvider, SimpleMenuProvider};

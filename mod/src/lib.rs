@@ -48,6 +48,7 @@ pub mod item_models;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
+pub mod worldgen;
 pub mod network;
 pub mod resources;
 pub mod attachments;

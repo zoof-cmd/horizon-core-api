@@ -4,6 +4,7 @@
 pub mod bedrock;
 pub mod block_transform;
 pub mod deferred_register;
+pub mod worldgen;
 pub mod bus;
 pub mod setup;
 pub mod cca;

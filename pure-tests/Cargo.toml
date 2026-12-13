@@ -42,6 +42,10 @@ name = "saved"
 path = "saved.rs"
 
 [[test]]
+name = "worldgen"
+path = "worldgen.rs"
+
+[[test]]
 name = "bedrock_json"
 path = "bedrock_json.rs"
 

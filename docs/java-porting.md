@@ -23,6 +23,75 @@ Further reading: [Fabric callbacks](https://docs.fabricmc.net/develop/events),
 [NeoForge events](https://docs.neoforged.net/docs/concepts/events/), and
 [Mixin callback injectors](https://github.com/SpongePowered/Mixin/wiki/Advanced-Mixin-Usage---Callback-Injectors).
 
+## World generation (26.3)
+
+Register a `worldgen::Feature<FC>` with `register_feature(registrar, "vein", feature)` in the
+consumer's `Hooks::register`. `FC: FeatureConfiguration` declares the flat SDK `DatapackField`
+schema and converts a validated `DatapackEntry` to the Rust config. In `place`, use `context.origin`,
+`context.level`, `context.config` and `context.random()` on the generation worker. Return `Ok(false)`
+if nothing was placed, `Err(FeatureError)` for failures. Do not use a server host or a separate RNG.
+
+Java's `ConfiguredFeature` (`data/<ns>/worldgen/configured_feature/<id>.json` in older packs)
+is **`data/<ns>/worldgen/feature/<id>.json`** here, e.g. `{"type":"demo:vein","size":4}`.
+Fields sit beside `type`. `data/<ns>/worldgen/placed_feature/<id>.json` names that feature and
+its ordered placement modifiers. Use `ResourceKey::<PlacedFeature>::new("demo:tin")` for a biome
+reference. `data_path()` gives the pack path; keys do not install resources or check pack contents.
+
+`fabric::BiomeModifications::add_feature(r, "add_tin", selector, "underground_ores", key)`
+uses SDK `declare_biome_modifier`. Build `selector` with `BiomeSelector::matching(["#minecraft:is_overworld"])`.
+Alternatively save `forge::BiomeModifiers::AddFeaturesBiomeModifier::new(selector, step, &[key])?.json()`
+as `data/<ns>/neoforge/biome_modifier/add_tin.json`. Horizon already reads these files; do not declare
+the same modification twice. Example:
+
+```json
+{"type":"neoforge:add_features","biomes":"#minecraft:is_overworld","step":"underground_ores","features":"demo:tin"}
+```
+
+`examples/consumer/src/ore_demo.rs` registers `hca_consumer:seam`. Its files under
+`examples/consumer/data/hca_consumer` connect a four-block copper seam to the underground ores
+step in Overworld biomes, with two attempts at Y 8–48. Test in newly generated chunks, or use
+`/place feature hca_consumer:copper_seam` at a stone position to exercise just the configured feature.
+
+### Structures
+
+`register_structure_type(r, "tower", ty)` registers an SDK `StructureType` (generation point,
+piece loading, after-place) and its `StructurePiece` implementations. Use that type ID in
+`data/<ns>/worldgen/structure/tower.json`. Add weighted structure IDs and placement rules in
+`worldgen/structure_set/<id>.json` under the same namespace for natural generation.
+
+For a data-only jigsaw use `type: "minecraft:jigsaw"` and `start_pool: "demo:huts"` in the
+structure, with generation step, biomes, start height, size and distance limits. Put the pool at
+`data/demo/worldgen/template_pool/huts.json`; its weighted `minecraft:single_pool_element`
+entries reference e.g. `location: "demo:huts/red"` → `data/demo/structure/huts/red.nbt`.
+Use `minecraft:empty` as the terminating fallback. The engine resolves pool links.
+
+On the server `StructureTemplateManager::get(host, &key, at, rotation, mirror)` resolves the
+palette and transforms the snapshot. `place_in_world(host, level, snapshot, flags)` writes absolute
+positions and block-entity data in order. It returns the number changed; errors can leave partial writes.
+
+### Dimensions
+
+`data/demo/dimension/moon.json` defines the level `demo:moon`, for example:
+
+```json
+{"type":"minecraft:overworld","generator":{"type":"minecraft:noise","settings":"minecraft:overworld",
+"biome_source":{"type":"minecraft:fixed","biome":"minecraft:plains"}}}
+```
+
+To customize height, lighting and gameplay properties, copy a matching 26.3 dimension type to
+`data/demo/dimension_type/moon.json`, adjust `min_y`, `height`, `logical_height` and the other
+settings consistently with the generator, and reference `"type":"demo:moon"` in the dimension.
+Alternatively `worldgen::register_dimension` supplies SDK `DimensionSettings` below pack overrides.
+The pinned SDK also accepts native `ChunkGenerator` and `BiomeSource` implementations via
+`register_chunk_generator` and `register_biome_source`. Register in `Hooks::register` before level
+creation. Keep worker code deterministic; `noise_biome` selects an index in `possible_biomes` at quart coordinates.
+
+`ResourceKey::<Level>::new("demo:moon")?.resolve(host)` looks up an open level. Use
+`ServerPlayer(player).teleport_to(host, &key, [0.5, 80., 0.5], None)` or
+`change_dimension(host, entity, &key, pos, Some([yaw, pitch]))` on the server.
+The SDK doesn't create safe ground. Players arrive after the tick; observe `player_changed_dimension`
+for completion. A fake player or a cancelled travel request can still return true.
+
 ## GeckoLib entities
 
 A GeckoLib entity's `GeoModel` names three files: geometry, texture and animations. Keep the files and port the

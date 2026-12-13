@@ -264,6 +264,14 @@ Automatic `FluidInteractionRegistry` reactions need a contact hook at
 `fluid_place_block` only sees block placements the engine has already proposed;
 `fluid_tick` has a read-only level context and cancelling it suppresses rescheduling.
 
+## World generation — fork hooks needed
+
+- Fabric arbitrary biome selectors require a callback during biome generation settings construction,
+  before freeze, with the resolved biome holder. SDK declarations accept only IDs and tags.
+- Java `StructureTemplate.placeInWorld` needs an SDK server operation at the template placement
+  phase with processor list, entity spawning and shape/liquid settings. `structure_template` returns
+  transformed blocks and block-entity NBT only. Replaying those writes is not the full placement pipeline.
+
 ## Recommended next ten tasks
 
 ### World facade: fork hooks needed

@@ -18,6 +18,7 @@ mod interaction_demo;
 mod component_demo;
 mod command_demo;
 mod world_demo;
+mod ore_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -124,6 +125,7 @@ impl Hooks for Consumer {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         horizon_core_api::fabric::HandledScreens::register(r, "hca_consumer:cow", entity_menu_demo::cow_screen);
         network_demo::register(r);
+        ore_demo::register(r);
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();
         LISTEN.call_once(listen);

@@ -464,6 +464,21 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK construction-time GoalSpec insertion and richer synchronous entity access where needed.",
     },
     SupportEntry {
+        api: "worldgen::ServerPlayer::teleport_to / change_dimension", support: Support::Partial,
+        behaviour: "SDK acceptance only; player travel is deferred and cancellation can still return true.",
+        unblocked_by: "A travel result tied to completion of the requested teleport.",
+    },
+    SupportEntry {
+        api: "worldgen::StructureTemplateManager::place_in_world", support: Support::Partial,
+        behaviour: "Replays transformed blocks and block entity data only; no template entities or processors. Failures can leave earlier writes.",
+        unblocked_by: "SDK access to the engine's complete template placement operation.",
+    },
+    SupportEntry {
+        api: "fabric::BiomeModifications::add_feature", support: Support::Partial,
+        behaviour: "Registration takes a modifier ID and biome IDs/tags. No arbitrary Java biome predicate.",
+        unblocked_by: "A biome modification callback over resolved biome entries before generation settings freeze.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",
