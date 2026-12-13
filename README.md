@@ -43,6 +43,10 @@ the tooltip positioner applies offsets.
 `component::Component` wraps SDK `Text` with `literal`, `translatable`,
 `with_style(ChatFormatting)` and `append`; translations remain unresolved until
 the game displays them. `into_text` passes it to SDK APIs.
+`item_models::{register_range,register_select,register_tint}` bridges SDK item
+model properties and tint sources; `CONDITION` handles conditional properties.
+The item's resource JSON must name the namespaced source. These are not legacy
+per-item `ItemProperties` registrations or direct Java item-color callbacks.
 
 ## What exists (0.1.0)
 

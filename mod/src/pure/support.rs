@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ItemProperties / fabric::ColorProviderRegistry::register_item_source", support: Support::Partial,
+        behaviour: "The SDK registers namespaced resource-defined range/select properties and item tint source types; it does not reproduce legacy per-item ItemProperties or direct Java item-color callbacks. Model JSON must name the source.",
+        unblocked_by: "Legacy per-item predicate and Java-style direct item-color registration in the SDK.",
+    },
+    SupportEntry {
         api: "forge::RenderTooltipEvent::{GatherComponents,Pre}", support: Support::Partial,
         behaviour: "The SDK gathers text then images and draws all text before images, even if interleaved in elements. Pre receives an anchor before positioner offsets, not a final box position.",
         unblocked_by: "An SDK tooltip renderer preserving arbitrary text/image order and exposing final placement.",

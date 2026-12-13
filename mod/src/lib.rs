@@ -18,6 +18,7 @@ pub mod gui;
 pub mod hud;
 pub mod tooltips;
 pub mod component;
+pub mod item_models;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -55,6 +56,28 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn register_range_select_item_model_property(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterRangeSelectItemModelPropertyEvent<'_>) {
+        for cb in item_models::REGISTER_RANGE.listeners() { cb(context, event); }
+    }
+    fn register_select_item_model_property(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterSelectItemModelPropertyEvent<'_>) {
+        for cb in item_models::REGISTER_SELECT.listeners() { cb(context, event); }
+    }
+    fn register_item_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterItemTintSourcesEvent<'_>) {
+        for cb in item_models::REGISTER_TINT.listeners() { cb(context, event); }
+    }
+    fn item_model_range_property(&self, host: &dyn ClientHost, event: &mut mod_api::ItemModelRangePropertyEvent<'_>) {
+        for cb in item_models::RANGE.listeners() { cb(host, event); }
+    }
+    fn item_model_select_property(&self, host: &dyn ClientHost, event: &mut mod_api::ItemModelSelectPropertyEvent<'_>) {
+        for cb in item_models::SELECT.listeners() { cb(host, event); }
+    }
+    fn item_model_property(&self, host: &dyn ClientHost, event: &mut mod_api::ItemModelPropertyEvent<'_>) {
+        for cb in item_models::CONDITION.listeners() { cb(host, event); }
+    }
+    fn item_tint_source(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTintSourceEvent<'_>) {
+        for cb in item_models::TINT.listeners() { cb(host, event); }
+    }
+
     fn render_tooltip_gather_components(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipGatherComponentsEvent<'_>) -> mod_api::Flow {
         use tooltips::{GatherArgs, RenderTooltipEvent};
         let mut args = GatherArgs {
