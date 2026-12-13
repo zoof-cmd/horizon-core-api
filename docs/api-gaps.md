@@ -110,6 +110,12 @@ natural spawning. Native-owned entity rendering is separately affected by
 horizon-rust/horizon#21564. Spawn eggs require an item whose use actually
 constructs the target type, not a pure descriptor; investigate the general
 entity spawn boundary before claiming parity.
+`ServerHost::summon` can create a supported kind at explicit coordinates, but
+does not itself implement `SpawnEggItem.useOn`: collision-aware placement,
+spawner configuration, offspring, stack-component transfer, consumption and
+client prediction still need the matching engine behavior. An SDK hook that
+performs the whole spawn-egg action for a chosen entity type is needed; a
+plain summon is not a drop-in replacement.
 
 `data/<namespace>/recipe/<name>.json` is the server data-pack recipe path.
 SDK `register_crafting_recipe_serializer` supports custom crafting kinds with
