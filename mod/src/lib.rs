@@ -307,6 +307,7 @@ impl Hooks for HorizonCoreApi {
 
     fn level_unload(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         use forge::event::level::{LevelEvent, SaveArgs};
+        if let Some(level) = host.level(event.dimension) { mob_effect::forget_level(level); }
         for listener in entity_events::WORLD_UNLOAD.listeners() { listener(&mut *host, event.dimension); }
         post::<LevelEvent::Unload>(SaveArgs { host, dimension: event.dimension });
     }
@@ -336,7 +337,7 @@ impl Hooks for HorizonCoreApi {
 
     fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
         use forge::event::entity::{EntityLeaveLevelEvent, LeaveLevelArgs};
-        if let Some(entity) = host.entity(event.entity) { mob_effect::forget(entity); }
+        if let Some(level) = host.level(event.dimension) { mob_effect::forget_left(level, event.entity); }
         for listener in entity_events::ENTITY_UNLOAD.listeners() {
             listener(&mut *host, event.dimension, event.entity, event.kind);
         }

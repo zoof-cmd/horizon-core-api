@@ -49,7 +49,7 @@ static DEFINITIONS: Mutex<Vec<(EffectKey, Arc<MobEffect>)>> = Mutex::new(Vec::ne
 static PENDING: Mutex<Vec<(EntityRef, Option<EffectKey>, u8)>> = Mutex::new(Vec::new());
 // Active effects need checking as the SDK can promote a hidden effect without
 // posting Added or Expired. Values are the amplifier last applied.
-static ACTIVE: Mutex<Vec<(EntityRef, EffectKey, i32)>> = Mutex::new(Vec::new());
+static ACTIVE: Mutex<Vec<(EntityRef, EffectKey, i32, LevelRef)>> = Mutex::new(Vec::new());
 
 pub(crate) fn schedule(entity: EntityRef, effect: Option<EffectKey>) {
     let definitions = DEFINITIONS.lock().unwrap_or_else(|e| e.into_inner());
@@ -67,8 +67,8 @@ pub(crate) fn schedule(entity: EntityRef, effect: Option<EffectKey>) {
 /// final live list at level tick end rather than guessing from an event.
 pub(crate) fn reconcile(host: &mut dyn ServerHost, level: LevelRef) {
     let active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    for (entity, effect, _) in active {
-        if entity.level(host) == Some(level) { schedule(entity, Some(effect)); }
+    for (entity, effect, _, at) in active {
+        if at == level { schedule(entity, Some(effect)); }
     }
     let pending = std::mem::take(&mut *PENDING.lock().unwrap_or_else(|e| e.into_inner()));
     let definitions = DEFINITIONS.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -89,19 +89,19 @@ pub(crate) fn reconcile(host: &mut dyn ServerHost, level: LevelRef) {
             match crate::pure::effect_modifiers::reconciliation(amplifier) {
                 crate::pure::effect_modifiers::Reconciliation::Apply(amplifier) => {
                     let old = ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).iter()
-                        .find(|(who, effect, _)| *who == entity && *effect == *key)
-                        .map(|(_, _, amplifier)| *amplifier);
+                        .find(|(who, effect, _, at)| *who == entity && *effect == *key && *at == level)
+                        .map(|(_, _, amplifier, _)| *amplifier);
                     if old != Some(amplifier) {
                         definition.apply_attribute_modifiers(host, living, amplifier);
                         let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-                        active.retain(|(who, effect, _)| *who != entity || *effect != *key);
-                        active.push((entity, *key, amplifier));
+                        active.retain(|(who, effect, _, _)| *who != entity || *effect != *key);
+                        active.push((entity, *key, amplifier, level));
                     }
                 }
                 crate::pure::effect_modifiers::Reconciliation::Remove if requested.is_some() => {
                     definition.remove_attribute_modifiers(host, living);
                     ACTIVE.lock().unwrap_or_else(|e| e.into_inner())
-                        .retain(|(who, effect, _)| *who != entity || *effect != *key);
+                        .retain(|(who, effect, _, _)| *who != entity || *effect != *key);
                 }
                 _ => {}
             }
@@ -111,10 +111,23 @@ pub(crate) fn reconcile(host: &mut dyn ServerHost, level: LevelRef) {
 }
 
 pub(crate) fn forget(entity: EntityRef) {
-    ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).retain(|(who, _, _)| *who != entity);
+    ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).retain(|(who, _, _, _)| *who != entity);
     PENDING.lock().unwrap_or_else(|e| e.into_inner()).retain(|(who, _, _)| *who != entity);
 }
 
+/// Leave notifications run after the entity becomes unavailable.
+pub(crate) fn forget_left(level: LevelRef, id: u32) {
+    let removed: Vec<_> = ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).iter()
+        .filter(|(who, _, _, at)| *at == level && who.id() == id)
+        .map(|(who, _, _, _)| *who).collect();
+    for entity in removed { forget(entity); }
+}
+
+pub(crate) fn forget_level(level: LevelRef) {
+    let removed: Vec<_> = ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).iter()
+        .filter(|(_, _, _, at)| *at == level).map(|(who, _, _, _)| *who).collect();
+    for entity in removed { forget(entity); }
+}
 /// Bound pending work for entities that unloaded or whose join was cancelled.
 pub(crate) fn age_pending() {
     let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
