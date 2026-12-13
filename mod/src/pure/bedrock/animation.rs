@@ -72,18 +72,46 @@ pub struct KeyframeEvent { pub kind: KeyframeEventKind, pub time: f32 }
 
 /// Playback position for one entity and one animation instance.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct EventCursor { pub last_t: Option<f32> }
+pub struct EventCursor {
+    /// Most recently observed unwrapped elapsed time.
+    pub last_t: Option<f32>,
+    local_t: f64,
+    include_start: bool,
+}
 impl EventCursor {
     /// Clear the position before starting or switching animations.
-    pub fn reset(&mut self) { self.last_t = None; }
+    pub fn reset(&mut self) { *self = Self::default(); }
 
     /// Advance using unwrapped elapsed seconds. The cursor advances immediately:
     /// consume the entire iterator to avoid losing events. Backward seeks emit
     /// nothing and reposition the cursor; invalid inputs leave it unchanged.
     pub fn advance<'a>(&mut self, animation: &'a Animation, t: f32, mode: LoopMode) -> impl Iterator<Item = KeyframeEvent> + 'a {
+        let length = f64::from(animation.animation_length);
+        if !t.is_finite() || t < 0. || !length.is_finite() || length < 0. {
+            return event_interval(animation, 0., 0., false, false);
+        }
         let previous = self.last_t;
-        if t.is_finite() && t >= 0. { self.last_t = Some(t); }
-        events_between(animation, previous, t, mode)
+        self.last_t = Some(t);
+        if previous.is_some_and(|prev| t < prev) {
+            self.local_t = if mode == LoopMode::Loop && length > 0. {
+                f64::from(t).rem_euclid(length)
+            } else { f64::from(t).min(length) };
+            self.include_start = false;
+            return event_interval(animation, 0., 0., false, false);
+        }
+        let delta = f64::from(t) - f64::from(previous.unwrap_or(0.));
+        let from = self.local_t;
+        let to = (from + delta).min(length);
+        let include_start = previous.is_none() || self.include_start;
+        let emit = previous.is_none() || delta > 0.;
+        if mode == LoopMode::Loop && length > 0. && from + delta >= length && delta > 0. {
+            self.local_t = 0.;
+            self.include_start = true;
+        } else {
+            self.local_t = to;
+            if emit { self.include_start = false; }
+        }
+        event_interval(animation, from, to, include_start, emit)
     }
 }
 
@@ -91,9 +119,6 @@ struct EventIter<'a> {
     events: Vec<&'a AnimationEvent>,
     previous: Option<f64>,
     end: f64,
-    length: f64,
-    repeat: bool,
-    cycle: f64,
     index: usize,
     done: bool,
 }
@@ -102,18 +127,12 @@ impl Iterator for EventIter<'_> {
     fn next(&mut self) -> Option<Self::Item> {
         while !self.done {
             if self.index == self.events.len() {
-                let next_cycle = self.cycle + 1.;
-                if !self.repeat || next_cycle == self.cycle || next_cycle * self.length > self.end {
-                    self.done = true;
-                    continue;
-                }
-                self.cycle = next_cycle;
-                self.index = 0;
+                self.done = true;
                 continue;
             }
             let event = self.events[self.index];
             self.index += 1;
-            let at = self.cycle * self.length + f64::from(event.time);
+            let at = f64::from(event.time);
             if at > self.end || self.previous.is_some_and(|prev| at <= prev) { continue; }
             let kind = match event.kind {
                 EventKind::Sound => KeyframeEventKind::Sound { effect: event.effect.clone(), locator: event.locator.clone() },
@@ -129,27 +148,39 @@ impl Iterator for EventIter<'_> {
 /// Yield events in chronological order over **unwrapped elapsed seconds**.
 ///
 /// `prev_t = None` denotes the first frame and includes time zero; otherwise
-/// the interval is `(prev_t, t]`. The end and zero markers both fire at a loop
-/// boundary, in that order. Once/hold clamp to the end; zero-length loops fire
-/// only once. Backward seeks and invalid times emit nothing. Events outside
-/// `[0, animation_length]` are ignored. Reset the cursor to replay an animation.
+/// the start is excluded, except immediately after a loop boundary. A step is
+/// clamped at the current cycle's end; excess elapsed time is discarded. The
+/// next advancing frame emits time-zero events again. Once/hold stop at the end;
+/// zero-length loops fire only once. Backward seeks and invalid times emit
+/// nothing. Events outside `[0, animation_length]` are ignored.
 ///
-/// GeckoLib's [`AnimationTimeline::getKeyframesForAnimation`](https://github.com/bernie-g/geckolib/blob/e1510b7cf7057b80a726864110b66c9e36d7272b/common/src/main/java/com/geckolib/animation/state/AnimationTimeline.java)
-/// includes initial markers and checks crossed keys; unlike its controller's
-/// clamped large steps, this iterator emits every crossed cycle. Output is lazy.
+/// As in GeckoLib [`AnimationController::checkControllerState` and
+/// `progressExistingAnimation`](https://github.com/bernie-g/geckolib/blob/e1510b7cf7057b80a726864110b66c9e36d7272b/common/src/main/java/com/geckolib/animation/AnimationController.java),
+/// the stage clamps before [`LoopType::LOOP`](https://github.com/bernie-g/geckolib/blob/e1510b7cf7057b80a726864110b66c9e36d7272b/common/src/main/java/com/geckolib/animation/object/LoopType.java)
+/// resets it. Use [`EventCursor`] across frames: after a clamped step, absolute
+/// elapsed time alone cannot recover the controller's local position.
 pub fn events_between(animation: &Animation, prev_t: Option<f32>, t: f32, mode: LoopMode) -> impl Iterator<Item = KeyframeEvent> + '_ {
     let length = f64::from(animation.animation_length);
     let valid = length.is_finite() && length >= 0. && t.is_finite() && t >= 0.
         && prev_t.is_none_or(|p| p.is_finite() && p >= 0. && p <= t);
+    let prev = f64::from(prev_t.unwrap_or(0.));
+    let repeat = mode == LoopMode::Loop && length > 0.;
+    let from = if repeat { prev.rem_euclid(length) } else { prev.min(length) };
+    let to = (from + (f64::from(t) - prev)).min(length);
+    let include = prev_t.is_none() || (repeat && prev > 0. && from == 0.);
+    event_interval(animation, from, to, include, valid && (prev_t.is_none() || f64::from(t) > prev))
+}
+
+fn event_interval(animation: &Animation, from: f64, to: f64, include_start: bool, valid: bool) -> EventIter<'_> {
+    let length = f64::from(animation.animation_length);
     let mut events: Vec<_> = animation.events.iter()
         .filter(|e| e.time.is_finite() && e.time >= 0. && f64::from(e.time) <= length)
         .collect();
     events.sort_by(|a, b| a.time.total_cmp(&b.time));
-    let repeat = mode == LoopMode::Loop && length > 0.;
-    let previous = prev_t.map(f64::from);
-    let cycle = if repeat { (previous.unwrap_or(0.) / length).floor() } else { 0. };
+    // Inclusive start is used only for time zero on initial playback or after reset.
+    let previous = if include_start && from == 0. { None } else { Some(from) };
     let done = !valid || events.is_empty();
-    EventIter { events, previous, end: f64::from(t), length, repeat, cycle, index: 0, done }
+    EventIter { events, previous, end: to, index: 0, done }
 }
 /// One named animation.
 #[derive(Debug, Clone, PartialEq)]

@@ -77,9 +77,10 @@ fn event_payload_first_frame_and_order() {
 fn event_loop_boundaries_and_multiple_cycles() {
     let a = event_animation();
     let times = |from, to| events_between(&a, Some(from), to, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>();
-    assert_eq!(times(1.5, 2.), vec![2., 0.]);
+    assert_eq!(times(1.5, 2.), vec![2.]);
     assert_eq!(times(2., 2.), vec![]);
-    assert_eq!(times(1.5, 6.1), vec![2.,0.,1.,1.,1.,2.,0.,1.,1.,1.,2.,0.]);
+    assert_eq!(times(1.5, 6.1), vec![2.]);
+    assert_eq!(times(2., 2.5), vec![0.]);
 }
 
 #[test]
@@ -110,10 +111,24 @@ fn loop_cursor_uses_unwrapped_time_and_can_restart() {
     let a = event_animation();
     let mut cursor = EventCursor::default();
     assert_eq!(cursor.advance(&a, 1.5, LoopMode::Loop).count(), 4);
-    assert_eq!(cursor.advance(&a, 4.5, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![2., 0., 1., 1., 1., 2., 0.]);
+    assert_eq!(cursor.advance(&a, 4.5, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![2.]);
     assert_eq!(cursor.advance(&a, 4.5, LoopMode::Loop).count(), 0);
+    assert_eq!(cursor.advance(&a, 5., LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![0.]);
+    assert_eq!(cursor.advance(&a, 5.6, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![1., 1., 1.]);
+    assert_eq!(cursor.advance(&a, 7., LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![2.]);
+    assert_eq!(cursor.advance(&a, 7.2, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![0.]);
     cursor.reset();
     assert_eq!(cursor.advance(&a, 0., LoopMode::Loop).count(), 1);
+}
+
+#[test]
+fn large_first_step_discards_overshoot_and_restarts_next_frame() {
+    let a = event_animation();
+    let mut cursor = EventCursor::default();
+    assert_eq!(cursor.advance(&a, 10., LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![0., 1., 1., 1., 2.]);
+    assert_eq!(cursor.advance(&a, 10., LoopMode::Loop).count(), 0);
+    assert_eq!(cursor.advance(&a, 10.5, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![0.]);
+    assert_eq!(cursor.advance(&a, 11., LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![1., 1., 1.]);
 }
 
 #[test]
