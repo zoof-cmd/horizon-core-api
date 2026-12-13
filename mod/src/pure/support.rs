@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::EntityRenderersEvent::RegisterRenderers", support: Support::Partial,
+        behaviour: "Native registration adapter with lazy provider. Combined pose/draw context; no overlay.",
+        unblocked_by: "Dedicated client registration event and overlay input on block_entity_submit.",
+    },
+    SupportEntry {
         api: "forge::PlayerInteractEvent::EntityInteractSpecific / fabric::AttackEntityCallback", support: Support::Partial,
         behaviour: "Server claim/cancel only; no client prediction or custom swing result.",
         unblocked_by: "Both-side interaction hooks with a result channel.",

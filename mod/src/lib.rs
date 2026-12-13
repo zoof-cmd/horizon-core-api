@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod block_entity;
+pub mod block_render;
 pub mod tags;
 pub mod blocks;
 pub mod components;

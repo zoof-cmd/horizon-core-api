@@ -1,0 +1,64 @@
+//! Attach a client renderer to a native block entity type during registration.
+use mod_api::*;
+use std::sync::OnceLock;
+
+pub struct RenderBlockEntity<'a> {
+    pub pos: [i32; 3],
+    pub state: BlockState,
+    pub nbt: &'a Compound,
+}
+
+pub trait BlockEntityRenderer: Send + Sync + 'static {
+    /// The SDK combines the pose stack and buffers into `draw`.
+    fn render(&self, be: RenderBlockEntity<'_>, partial_tick: f32,
+        draw: &mut dyn BlockEntityDrawContext, light: u32);
+    fn should_render_off_screen(&self) -> bool { false }
+    fn get_view_distance(&self) -> f64 { 64.0 }
+}
+
+pub struct BlockEntityRenderers<'a>(&'a mut dyn Registrar);
+impl<'a> BlockEntityRenderers<'a> {
+    pub fn new(registrar: &'a mut dyn Registrar) -> Self { Self(registrar) }
+    pub fn register<R: BlockEntityRenderer>(&mut self, kind: &BlockEntityTypeKey,
+        provider: impl Fn() -> R + Send + Sync + 'static) -> Result<(), BlockEntityPartError> {
+        self.0.block_entity_part(kind, RendererPart {
+            create: Box::new(move || Box::new(provider())),
+            renderer: OnceLock::new(),
+        })
+    }
+    pub fn register_block_entity_renderer<R: BlockEntityRenderer>(&mut self, kind: &BlockEntityTypeKey,
+        provider: impl Fn() -> R + Send + Sync + 'static) -> Result<(), BlockEntityPartError> {
+        self.register(kind, provider)
+    }
+}
+
+struct RendererPart {
+    create: Box<dyn Fn() -> Box<dyn BlockEntityRenderer> + Send + Sync>,
+    renderer: OnceLock<Box<dyn BlockEntityRenderer>>,
+}
+impl RendererPart {
+    fn get(&self) -> &dyn BlockEntityRenderer {
+        self.renderer.get_or_init(|| (self.create)()).as_ref()
+    }
+}
+#[mod_api::horizon_part]
+impl BlockPart for RendererPart {}
+#[mod_api::horizon_part]
+impl BlockEntityPart for RendererPart {
+    fn block_entity_submit(&self, draw: &mut dyn BlockEntityDrawContext, event: &mut BlockEntitySubmitEvent<'_>) {
+        let be = RenderBlockEntity { pos: event.pos, state: event.state, nbt: &event.entity.nbt };
+        let (partial, light) = (draw.partial(), draw.light());
+        draw.push();
+        self.get().render(be, partial, draw, light);
+        draw.pop();
+    }
+    fn block_entity_view_distance(&self, event: &mut BlockEntityViewDistanceEvent<'_>) {
+        event.distance = self.get().get_view_distance();
+    }
+    fn block_entity_render_bounding_box(&self, event: &mut BlockEntityRenderBoundingBoxEvent<'_>) {
+        if self.get().should_render_off_screen() {
+            event.bounds = [f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY,
+                f64::INFINITY, f64::INFINITY, f64::INFINITY];
+        }
+    }
+}

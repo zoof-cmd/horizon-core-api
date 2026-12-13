@@ -23,6 +23,13 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 
 ## What exists (0.1.0)
 
+`block_render::BlockEntityRenderers::new(r).register(&kind, provider)` attaches a
+renderer during native registration. NeoForge spelling: `EntityRenderersEvent::RegisterRenderers::new(r)`
+and `.register_block_entity_renderer(...)`. The provider runs lazily on client use.
+`BlockEntityRenderer::render` gets synced NBT, partial tick, the combined pose/draw
+context and packed light. No overlay is exposed. Off-screen rendering bypasses
+frustum culling only; chunk visibility and cached view distance still apply.
+
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
 Light is constant; sound copies a vanilla block. Add new properties with

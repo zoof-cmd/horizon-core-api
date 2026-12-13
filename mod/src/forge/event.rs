@@ -254,3 +254,7 @@ pub struct RegisterEvent;
 impl crate::forge::BusEvent for RegisterEvent {
     type Args<'a> = RegisterComponentTypesArgs<'a>;
 }
+#[allow(non_snake_case)]
+pub mod EntityRenderersEvent {
+    pub use crate::block_render::BlockEntityRenderers as RegisterRenderers;
+}
