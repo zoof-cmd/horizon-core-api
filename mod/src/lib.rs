@@ -104,7 +104,7 @@ static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
-    fn entity_tick_listened(&self, _: &dyn mod_api::Host, event: &mut mod_api::EntityTickListenedEvent) {
+    fn entity_tick_listened(&self, _: &mut dyn ServerHost, event: &mut mod_api::EntityTickListenedEvent) {
         event.listened |= accessories::listens();
     }
     fn entity_tick_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityTickPostEvent<'_>) {
