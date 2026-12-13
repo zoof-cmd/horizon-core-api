@@ -446,8 +446,8 @@ pub mod block {
         pub host: &'a mut dyn mod_api::ServerHost,
         pub placer: Option<mod_api::EntityRef>,
         pub pos: mod_api::BlockPos,
-        pub state: mod_api::BlockStateId,
-        pub placed_against: mod_api::BlockStateId,
+        pub state: &'a mod_api::BlockState,
+        pub placed_against: &'a mod_api::BlockState,
         pub placement: &'a mod_api::Placement,
         pub cancelled: bool,
     }

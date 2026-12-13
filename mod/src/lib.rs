@@ -60,7 +60,7 @@ impl Hooks for HorizonCoreApi {
     }
     fn entity_place(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
         use forge::event::block::{BlockEvent, EntityPlaceArgs};
-        let mut args = EntityPlaceArgs { host, placer: event.placer, pos: event.pos, state: event.state, placed_against: event.placed_against, placement: &event.placement, cancelled: false };
+        let mut args = EntityPlaceArgs { host, placer: event.placer, pos: event.pos, state: &event.state, placed_against: &event.placed_against, placement: &event.placement, cancelled: false };
         NeoForge::EVENT_BUS.post::<BlockEvent::EntityPlaceEvent>(&mut args);
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
