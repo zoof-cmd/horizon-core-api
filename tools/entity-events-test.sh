@@ -21,4 +21,27 @@ grep -Fq 'hca_consumer: entity cow death' <<< "$out" || fail "expected cow death
 echo 'PASS: cow death event'
 grep -Fq 'hca_consumer: entity cow drops' <<< "$out" || fail "expected cow drops event, got: $out"
 echo 'PASS: cow drops event'
+"$ctl" command 'gamemode survival @p' >/dev/null
+"$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
+"$ctl" wait 20 >/dev/null
+"$ctl" jump >/dev/null
+"$ctl" wait 20 >/dev/null
+out="$("$ctl" messages 100)"
+grep -Fq 'hca_consumer: entity player jump' <<< "$out" || fail "expected player jump event, got: $out"
+echo 'PASS: player jump event'
+"$ctl" command 'effect give @p minecraft:resistance 10 4 true' >/dev/null
+"$ctl" command 'tp @p 167.5 162 165.5' >/dev/null
+"$ctl" wait 100 >/dev/null
+out="$("$ctl" messages 100)"
+grep -Fq 'hca_consumer: entity player fall' <<< "$out" || fail "expected player fall event, got: $out"
+echo 'PASS: player fall event'
+"$ctl" command 'kill @p' >/dev/null
+"$ctl" wait 30 >/dev/null
+"$ctl" respawn >/dev/null
+"$ctl" wait 40 >/dev/null
+out="$("$ctl" messages 100)"
+grep -Fq 'hca_consumer: entity player clone death' <<< "$out" || fail "expected death clone event, got: $out"
+echo 'PASS: player death clone'
+grep -Fq 'hca_consumer: entity player respawn' <<< "$out" || fail "expected player respawn event, got: $out"
+echo 'PASS: player respawn event'
 echo "PASS: entity events test ($version)"

@@ -207,8 +207,8 @@ scripts are not run in CI. `HCA_KEEP=1` preserves the run directory.
 | --- | --- |
 | `tools/commands-test.sh` | Ping reply and non-integer command rejection. |
 | `tools/config-test.sh` | Integrated client's server-config value and file reload; **not remote network synchronization**. |
-| `tools/entity-events-test.sh` | Cow join, death and drops. Other player lifecycle markers exist but are not asserted here. |
-| `tools/gameplay-test.sh` | SavedData survives an isolated world restart. |
+| `tools/entity-events-test.sh` | Cow join, death and drops; player jump, fall, death clone and respawn. |
+| `tools/gameplay-test.sh` | Custom gamerule default and SavedData across an isolated world restart. |
 | `tools/content-test.sh` | Custom-item fuel and compost behavior. |
 | `tools/world-items-test.sh` | Item inventory tick, fluid block and bucket, recipe grant. |
 

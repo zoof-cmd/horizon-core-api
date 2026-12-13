@@ -10,6 +10,9 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 first="$("$ctl" messages 100)"
 grep -Fq 'hca_consumer: saveddata visits=1' <<< "$first" || fail "expected saveddata visits=1, got: $first"
 echo 'PASS: saveddata initialized'
+rule="$("$ctl" command 'gamerule hca_consumer:game_test_enabled' 2>&1 || true)"
+grep -Fq 'true' <<< "$rule" || fail "expected custom gamerule true, got: $rule"
+echo 'PASS: custom gamerule default is true'
 "$ctl" quit >/dev/null
 pid="$(jq -r '.launch.pid' "$t/launch.json")"
 for _ in {1..60}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done

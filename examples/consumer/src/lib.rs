@@ -143,6 +143,7 @@ impl Hooks for Consumer {
         network_demo::register(r);
         ore_demo::register(r);
         world_items_demo::register(r);
+        saved_demo::register(r);
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();
         LISTEN.call_once(listen);

@@ -1,6 +1,6 @@
 use horizon_core_api::attachments::AttachmentError;
 use horizon_core_api::saved::{Factory, LevelData, SavedData};
-use mod_api::{Compound, ServerHost, Tag, Text};
+use mod_api::{Compound, Registrar, ServerHost, Tag, Text};
 use std::sync::atomic::{AtomicI32, Ordering};
 
 #[derive(Clone)]
@@ -18,6 +18,13 @@ fn load(tag: &Compound) -> Result<Visits, AttachmentError> {
     }
 }
 static PENDING: AtomicI32 = AtomicI32::new(0);
+
+pub fn register(registrar: &mut dyn Registrar) {
+    use horizon_core_api::rules::{BooleanValue, Category, GameRules};
+    registrar.game_rule_category("game_test").expect("game test category");
+    GameRules::register(registrar, "game_test_enabled", Category("hca_consumer:game_test"), BooleanValue::create(true))
+        .expect("game test rule");
+}
 
 pub fn join(host: &mut dyn ServerHost) -> Result<(), AttachmentError> {
     let mut entry = host.get_data_storage().compute_if_absent(
