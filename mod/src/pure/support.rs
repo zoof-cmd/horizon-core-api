@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "mob_ai::{Goal,GoalRegistrar,VanillaGoals}", support: Support::Partial,
+        behaviour: "SDK goals attach through the consumer's EntityPart at mob construction; built-in GoalSpec is added through an existing MobRef, not GoalRegistrar. GoalContext uses a snapshot for other entities and read-only host. The pure selector is a standalone model, not the game's selector.",
+        unblocked_by: "SDK construction-time GoalSpec insertion and richer synchronous entity access where needed.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

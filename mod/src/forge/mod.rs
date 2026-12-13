@@ -6,6 +6,7 @@
 //! ```
 
 pub mod event;
+pub use crate::mob_ai::{Goal, GoalContext, GoalFlags, GoalRegistrar, GoalSpec, VanillaGoals};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 
