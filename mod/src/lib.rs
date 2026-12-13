@@ -812,6 +812,7 @@ impl Hooks for HorizonCoreApi {
                 post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
             }
             ServerTickPhase::ServerTickEnd { world_running } => {
+                mob_ai::process_follow_teleports(host);
                 entity_menu::tick(&mut *host);
                 fabric::ServerTickEvents::END_SERVER_TICK.invoke(&mut *host);
                 post::<ServerTickEvent::Post>(ServerTickArgs { host, world_running });

@@ -222,9 +222,9 @@ establish Java parity.
 
 | Java API and phase | Missing SDK boundary |
 | --- | --- |
-| `FollowOwnerGoal` / `GoalSelector.addGoal` | The SDK's `GoalSpec` supports float, stroll, melee, look, target, tempt and breed, but has no follow-owner descriptor. Add the owner-following goal and navigation behavior; construction-time `GoalRegistrar` currently accepts code goals, not `GoalSpec`. |
+| `FollowOwnerGoal` / `GoalSelector.addGoal` | Library code goals can follow an owner and stop for a sit order, using `GoalContext` navigation. The deferred collision-checked teleport differs from vanilla; the sit goal does not set the vanilla pose. Construction-time `GoalRegistrar` accepts code goals, not `GoalSpec`. |
 | `Animal.isFood` / `Animal.getBreedOffspring` | Expose overridable per-animal food and child-creation decisions at interaction and `Animal.spawnChildFromBreeding`; existing `Breed` goal is not a custom offspring factory. |
-| `TamableAnimal.tame(player)` / `setOrderedToSit` | Add owner assignment with vanilla taming side effects and a sitting-order read/write boundary. SDK `LivingRef::set_tamed` only changes the bit and retains the existing owner. |
+| `TamableAnimal.tame(player)` / `setOrderedToSit` | Library attachments persist owner and sit order for library goals, but do not update vanilla ownership, sitting pose, client rendering or taming side effects. SDK `LivingRef::set_tamed` only changes the bit and retains the existing owner. |
 | `Brain`, `MemoryModuleType`, `Sensor` | Expose scoped memory registration/read/write, expiry and sensor evaluation around the mob brain's tick. `mob_set_brain_target` is only a target operation, not a general brain or sensor API. |
 | Custom `PathfinderMob`, `Animal`, `Monster` subclasses | SDK entity definitions copy supported vanilla templates; general arbitrary mob factories and behavior overrides need construction, spawn/category and lifecycle hooks. Existing `EntityPart::register_goals` attaches behavior to supported mob types, not a Java subclass. |
 

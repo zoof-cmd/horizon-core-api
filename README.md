@@ -533,9 +533,15 @@ look, jump and target methods. Refusals are preserved (`is_done` returns
 `None` for an unavailable handle); normal AI can replace a path or movement
 wish on its next tick. Inside a goal use `GoalContext` operations instead of
 trying to access a mob temporarily held out for ticking.
-`TamableAnimal` exposes SDK tame state and owner UUID, but `set_tamed` only
-sets the bit: it is **not** Java `tame(player)` and does not set an owner or
-run advancements, attribute changes or particles.
+`TamableAnimal::tame` and the sit order persist in a library attachment;
+`get_owner_uuid` falls back to the SDK's vanilla owner. This does not change
+vanilla ownership, the sitting pose or collar rendering, nor does it run
+advancements, attribute changes or taming particles. `set_tamed` separately
+sets only the SDK tame bit.
+`FollowOwnerGoal` and `SitWhenOrderedToGoal` can be registered as custom goals.
+Sitting stops navigation but does not change the pose. Following uses the goal
+context's navigation; distant teleports are deferred to a server tick, use the
+SDK's collision-checked random teleport and are not vanilla's exact search.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

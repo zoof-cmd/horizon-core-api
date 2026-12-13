@@ -51,9 +51,9 @@ M — день-два, L — больше.
 
 ### ИИ животных: границы SDK 83fb8bb
 
-- `crates/horizon-mod-vocab/src/host/living.rs`, `LivingBackendMut::living_set_tamed` меняет только флаг, сохраняя владельца; для `TamableAnimal.tame(player)` нужна отдельная операция с назначением владельца и ванильными побочными эффектами. Там же нужны чтение и изменение `orderedToSit`, с сохранением и синхронизацией движком.
+- Владельца и приказ сидеть библиотека хранит в persistent attachment. `crates/horizon-mod-vocab/src/host/living.rs`, `LivingBackendMut::living_set_tamed` меняет только флаг и не назначает владельца: для интеграции с ванильными целями, синхронизации состояния/рендера и побочных эффектов приручения нужна операция движка, применяющая настоящий owner/tame/sit.
 - `crates/horizon-mod-vocab/src/hooks/baby_entity_spawn.rs`, `Hooks::baby_entity_spawn` позволяет отмену, но не предоставляет ещё не добавленного в мир детёныша. Для `Animal.getBreedOffspring` / `spawnChildFromBreeding` расширить границу фабрикой или изменяемым handle детёныша до добавления, сохранив семантику родителей и отмены; отдельно учесть пути откладывания яиц. `hooks/entity_breed.rs` — только уведомление, не фабрика.
-- `crates/horizon-mod-vocab/src/host/mobs.rs`, `MobsBackendMut::mob_add_goal` уже принимает `GoalSpec::Breed` и `GoalSpec::Tempt`; это не пробел SDK. Для переопределения `Animal.isFood` нужна отдельная точка решения в пути взаимодействия животного и проверках пищи, а не изменение существующего описателя цели.
+- `crates/horizon-mod-vocab/src/host/mobs.rs`, `MobsBackendMut::mob_add_goal` уже принимает `GoalSpec::Breed` и `GoalSpec::Tempt`; это не пробел SDK. Для переопределения `Animal.isFood` добавить отдельный хук в `crates/horizon-mod-vocab/src/hooks/` и вызвать его в пути взаимодействия животного и проверках пищи; `hooks/entity_enter_love_mode_pre.rs::Hooks::entity_enter_love_mode_pre` срабатывает лишь после принятия пищи и не заменяет проверку.
 
 ## Не форк: работа библиотеки
 

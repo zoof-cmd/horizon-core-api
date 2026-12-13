@@ -4,6 +4,43 @@
 //! selector arbitrates it alongside vanilla goals. The separate
 //! `pure::goal::GoalSelector` is a game-free model, not an engine hook.
 pub use mod_api::{EntityPart, Goal, GoalContext, GoalFlags, GoalRegistrar, GoalSpec, MobFilter, MobRef};
+use crate::pure::mob_ai::{FollowDistance, TameState};
+use crate::attachments::{self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder};
+use mod_api::{AttachmentHolder, Compound, EntityRef, Host, PlayerRef, ServerHost, Tag};
+use std::sync::Mutex;
+
+fn encode_tame(state: &TameState) -> Result<Compound, AttachmentError> {
+    let mut tag = Compound::new();
+    if let Some(owner) = state.owner {
+        tag.insert("owner".into(), Tag::LongArray(vec![(owner >> 64) as i64, owner as i64]));
+    }
+    tag.insert("sit".into(), Tag::Byte(i8::from(state.ordered_to_sit)));
+    Ok(tag)
+}
+
+fn decode_tame(tag: &Compound) -> Result<TameState, AttachmentError> {
+    let owner = match tag.get(&"owner".into()) {
+        None => None,
+        Some(Tag::LongArray(v)) if v.len() == 2 => Some(((v[0] as u64 as u128) << 64) | v[1] as u64 as u128),
+        _ => return Err(AttachmentError::Decode),
+    };
+    let ordered_to_sit = match tag.get(&"sit".into()) {
+        None | Some(Tag::Byte(0)) => false,
+        Some(Tag::Byte(1)) => true,
+        _ => return Err(AttachmentError::Decode),
+    };
+    Ok(TameState { owner, ordered_to_sit })
+}
+
+static TAME: AttachmentType<TameState> = attachments::saved(
+    "horizon_core_api", "tame", TameState::default,
+    AttachmentCodec { encode: encode_tame, decode: decode_tame }, false, Audience::ServerOnly,
+);
+
+fn tame_state(host: &dyn Host, entity: EntityRef) -> Result<Option<TameState>, AttachmentError> {
+    host.attachment_query(TAME.namespace, TAME.name).query(&TAME)?
+        .get(AttachmentHolder::Entity(entity))
+}
 
 /// Navigation and controls on an existing, available server mob.
 #[derive(Clone, Copy, Debug)]
@@ -48,10 +85,117 @@ pub struct TamableAnimal(pub mod_api::LivingRef);
 impl TamableAnimal {
     pub fn is_tamed(self, host: &dyn mod_api::Host) -> Option<bool> { self.0.is_tamed(host) }
     /// None includes wild, non-tamable and stale entities.
-    pub fn owner(self, host: &dyn mod_api::Host) -> Option<u128> { self.0.owner(host) }
+    pub fn owner(self, host: &dyn mod_api::Host) -> Option<u128> { self.get_owner_uuid(host).ok().flatten() }
     pub fn is_owned_by(self, host: &dyn mod_api::Host, player: u128) -> bool { self.owner(host) == Some(player) }
     /// Sets the tame bit only; does not assign owner or run taming side effects.
     pub fn set_tamed(self, host: &mut dyn mod_api::ServerHost, value: bool) -> bool { self.0.set_tamed(host, value) }
+
+    /// Library-owned persistent owner. Vanilla's own owner remains unchanged.
+    pub fn tame(self, host: &mut dyn ServerHost, player: PlayerRef) -> Result<(), AttachmentError> {
+        let holder = Holder::Entity(self.0.id());
+        let mut state = TAME.get(host, holder)?;
+        state.tame(player.uuid());
+        TAME.set(host, holder, state)
+    }
+    pub fn is_tame(self, host: &dyn Host) -> Result<bool, AttachmentError> {
+        Ok(tame_state(host, self.0.entity())?.is_some_and(|s| s.owner.is_some())
+            || self.0.is_tamed(host).unwrap_or(false))
+    }
+    pub fn get_owner_uuid(self, host: &dyn Host) -> Result<Option<u128>, AttachmentError> {
+        Ok(tame_state(host, self.0.entity())?.and_then(|s| s.owner).or_else(|| self.0.owner(host)))
+    }
+    pub fn get_owner(self, host: &dyn Host, level: mod_api::LevelRef) -> Result<Option<PlayerRef>, AttachmentError> {
+        Ok(self.get_owner_uuid(host)?.and_then(|id| host.player(id))
+            .filter(|player| player.entity().level(host) == Some(level)))
+    }
+    pub fn set_order_to_sit(self, host: &mut dyn ServerHost, sit: bool) -> Result<(), AttachmentError> {
+        let holder = Holder::Entity(self.0.id());
+        let mut state = TAME.get(host, holder)?;
+        state.ordered_to_sit = sit;
+        TAME.set(host, holder, state)
+    }
+    pub fn is_order_to_sit(self, host: &dyn Host) -> Result<bool, AttachmentError> {
+        Ok(tame_state(host, self.0.entity())?.is_some_and(|s| s.ordered_to_sit))
+    }
+}
+
+/// Follows a library or vanilla owner while this goal holds MOVE and LOOK.
+/// Register a fresh instance for each mob with `GoalRegistrar::add_goal`.
+pub struct FollowOwnerGoal {
+    speed: f64,
+    distance: FollowDistance,
+}
+impl FollowOwnerGoal {
+    pub fn new(speed: f64, start_dist: f64, stop_dist: f64) -> Option<Self> {
+        if !speed.is_finite() || speed < 0.0 { return None; }
+        Some(Self { speed, distance: FollowDistance::new(start_dist, stop_dist)? })
+    }
+    fn owner(&self, cx: &GoalContext<'_>) -> Option<(PlayerRef, [f64; 3], f64)> {
+        let host = cx.host();
+        let entity = cx.mob().entity();
+        let animal = TamableAnimal(host.living(entity)?);
+        if animal.is_order_to_sit(host).ok()? { return None; }
+        let owner = animal.get_owner(host, entity.level(host)?).ok()??;
+        let pos = owner.entity().position(host)?;
+        let own = entity.position(host)?;
+        let d = (0..3).map(|i| (pos[i] - own[i]).powi(2)).sum();
+        Some((owner, pos, d))
+    }
+}
+impl Goal for FollowOwnerGoal {
+    fn flags(&self) -> GoalFlags { GoalFlags::MOVE.union(GoalFlags::LOOK) }
+    fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
+        self.owner(cx).is_some_and(|(_, _, d)| self.distance.should_start(d))
+    }
+    fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
+        self.owner(cx).is_some_and(|(_, _, d)| self.distance.should_continue(d))
+    }
+    fn tick(&mut self, cx: &mut GoalContext<'_>) {
+        if let Some((owner, pos, distance)) = self.owner(cx) {
+            cx.look_at(pos);
+            cx.move_to(pos, self.speed);
+            if self.distance.should_teleport(distance) {
+                let mut pending = TELEPORTS.lock().unwrap_or_else(|e| e.into_inner());
+                let entity = cx.mob().entity();
+                if !pending.iter().any(|(mob, _)| *mob == entity) {
+                    pending.push((entity, owner.uuid()));
+                }
+            }
+        }
+    }
+    fn stop(&mut self, cx: &mut GoalContext<'_>) { cx.stop_navigation(); }
+}
+
+/// Reserves MOVE and JUMP and stops navigation while the companion is ordered to sit.
+pub struct SitWhenOrderedToGoal;
+impl Goal for SitWhenOrderedToGoal {
+    fn flags(&self) -> GoalFlags { GoalFlags::MOVE.union(GoalFlags::JUMP) }
+    fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
+        cx.host().living(cx.mob().entity()).is_some_and(|living| {
+            TamableAnimal(living).is_order_to_sit(cx.host()).unwrap_or(false)
+        })
+    }
+    fn start(&mut self, cx: &mut GoalContext<'_>) { cx.stop_navigation(); }
+}
+
+static TELEPORTS: Mutex<Vec<(EntityRef, u128)>> = Mutex::new(Vec::new());
+pub(crate) fn process_follow_teleports(host: &mut dyn ServerHost) {
+    let pending = std::mem::take(&mut *TELEPORTS.lock().unwrap_or_else(|e| e.into_inner()));
+    for (entity, uuid) in pending {
+        if host.entity(entity.id()) != Some(entity) { continue; }
+        let Some(living) = host.living(entity) else { continue };
+        let animal = TamableAnimal(living);
+        if animal.get_owner_uuid(host).ok().flatten() != Some(uuid)
+            || animal.is_order_to_sit(host).unwrap_or(true) { continue; }
+        let Some(owner) = host.player(uuid) else { continue };
+        if entity.level(host) != owner.entity().level(host) { continue; }
+        let (Some(pos), Some(own)) = (owner.entity().position(host), entity.position(host)) else { continue };
+        if (0..3).map(|i| (pos[i] - own[i]).powi(2)).sum::<f64>() <= 144.0 { continue; }
+        // The SDK validates collision and ground, unlike a raw entity teleport.
+        for (x, z) in [(2.0, 2.0), (-2.0, 2.0), (2.0, -2.0), (-2.0, -2.0)] {
+            if living.random_teleport(host, [pos[0] + x, pos[1] + 1.0, pos[2] + z], None) { break; }
+        }
+    }
 }
 /// Factory for vanilla goal descriptors accepted by `MobRef::add_goal`.
 pub struct VanillaGoals;
