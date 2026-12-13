@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod components;
+pub mod config;
 pub mod entity_menu;
 pub mod client;
 pub mod curios;
@@ -51,6 +52,21 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn config_loading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigLoadingEvent<'_>) {
+        let c = event.config;
+        config::dispatch(&c.mod_id, &c.file, c.kind, Some(&c.text), false);
+    }
+
+    fn config_reloading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigReloadingEvent<'_>) {
+        let c = event.config;
+        config::dispatch(&c.mod_id, &c.file, c.kind, Some(&c.text), true);
+    }
+
+    fn config_unloading(&self, _: &mut dyn ServerHost, event: &mut mod_api::ConfigUnloadingEvent<'_>) {
+        let c = event.config;
+        config::dispatch(&c.mod_id, &c.file, c.kind, None, false);
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel

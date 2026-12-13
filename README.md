@@ -145,6 +145,34 @@ mod may carry.
 
 Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).
 
+### Mod configuration
+
+Use `config::ModConfigSpec` (`ForgeConfigSpec` is an alias) and retain the typed handles:
+
+```rust
+use horizon_core_api::config::*;
+use std::sync::LazyLock;
+
+static OPTIONS: LazyLock<(ModConfig, ConfigValue<i32>)> = LazyLock::new(|| {
+    let mut b = ModConfigSpec::builder();
+    let count = b.push("display").comment("Visible rows").translation("demo.rows")
+        .define_in_range("rows", 5, 1, 20);
+    b.pop();
+    (ModConfig { mod_id: "demo", kind: ConfigType::CLIENT, spec: b.build() }, count)
+});
+// In the owning mod's Hooks::register_configs(&self, _, event): OPTIONS.0.register(event);
+// Later: OPTIONS.1.get()
+```
+
+Horizon checks ownership, so call `register` on every collection from the consumer's hook.
+Horizon creates missing `config/<modid>-{client,common,server,startup}.toml` files.
+SERVER prefers an existing `<world>/serverconfig/<modid>-server.toml` before world startup.
+STARTUP loads with COMMON and ignores reloads. No automatic remote sync or config screen.
+Listen for `ModConfigEvent::{Loading,Reloading,Unloading}` on `NeoForge::EVENT_BUS`;
+filter by `args.config.mod_id` and kind. Invalid values revert to defaults in memory;
+syntax errors retain the last snapshot without posting. `save_global(host.config_files())`
+explicitly rewrites the owner's global file with schema comments, dropping unknown keys.
+
 ### Typed networking
 
 `network::register` declares typed payload handlers during registration; retain their tokens to send or reply.

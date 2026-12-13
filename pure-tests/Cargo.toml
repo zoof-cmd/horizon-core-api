@@ -5,6 +5,13 @@ edition = "2024"
 license = "LGPL-3.0-or-later"
 publish = false
 
+[dependencies]
+toml_edit = "0.25"
+
+[[test]]
+name = "config"
+path = "config.rs"
+
 # The library's game-free core, compiled without the game so `cargo test` runs in seconds.
 [lib]
 path = "../mod/src/pure/mod.rs"
