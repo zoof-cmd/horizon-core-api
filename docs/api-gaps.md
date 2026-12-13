@@ -242,6 +242,18 @@ provider windows. The pinned SDK exposes it on mod block entities only. A genera
 on every window: `menu_clicked` observes otherwise unmoved standalone clicks,
 while `menu_quick_move` is scoped to mod block entities.
 
+## Fluid hooks needed in the fork
+
+Expose a writable fluid-type declaration for density, viscosity, temperature,
+light and drowning; `HostFluidStates::type_properties` is read-only. The player
+swim check does not control breathing. Add a replacement callback at
+`FluidState.canBeReplacedWith` during spread and a model tint callback at
+`IClientFluidTypeExtensions.getTintColor`; `register_fluid_models` supplies sprites only.
+Automatic `FluidInteractionRegistry` reactions need a contact hook at
+`LiquidBlock.shouldSpreadLiquid` with both fluid states and positions.
+`fluid_place_block` only sees block placements the engine has already proposed;
+`fluid_tick` has a read-only level context and cancelling it suppresses rescheduling.
+
 ## Recommended next ten tasks
 
 ### World facade: fork hooks needed

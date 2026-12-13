@@ -62,6 +62,7 @@ pub mod loader;
 pub mod sound;
 pub mod mob_effect;
 pub mod content_effects;
+pub mod fluids;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -409,6 +410,14 @@ impl Hooks for HorizonCoreApi {
     }
     fn gui_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::GuiRenderPostEvent<'_>) {
         for callback in hud::HUD_RENDER.listeners() { callback(host, event); }
+    }
+
+    fn register_fluid_models(&self, _: &mod_api::RegistrationContext, event: &mut mod_api::RegisterFluidModelsEvent<'_>) {
+        fluids::models(event.models);
+    }
+
+    fn can_swim_in_fluid(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::CanSwimInFluidEvent<'_>) {
+        if let Some(allowed) = fluids::swim(event.fluid) { event.can_swim = allowed; }
     }
 
     fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {

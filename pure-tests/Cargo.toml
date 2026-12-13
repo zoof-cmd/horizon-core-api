@@ -128,3 +128,7 @@ path = "gui.rs"
 [[test]]
 name = "slider"
 path = "slider.rs"
+
+[[test]]
+name = "fluids"
+path = "fluids.rs"

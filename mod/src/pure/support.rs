@@ -439,6 +439,16 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Live level state handles with deferred save callbacks.",
     },
     SupportEntry {
+        api: "forge::FluidInteractionRegistry", support: Support::Partial,
+        behaviour: "Explicit server checks of adjacent standalone liquid blocks, not automatic reactions during spread.",
+        unblocked_by: "SDK contact hook with both fluid states before replacement and neighbor updates.",
+    },
+    SupportEntry {
+        api: "fluids::FlowingFluid / forge::FluidType / fabric::FluidRenderHandlerRegistry", support: Support::Partial,
+        behaviour: "WorldFluid sets spread and bucket options; player swimming and model sprites use hooks. Density, viscosity, temperature, light, drowning and tint are metadata. Replacement is a local predicate.",
+        unblocked_by: "Writable fluid-type properties, replacement check and dynamic model tint in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

@@ -765,6 +765,32 @@ use `Size` and sparse `Items`; the receiving layout must match. Local containers
 are not part of Horizon's transaction journal. For live SDK capabilities use
 `transfer::HandlerStorage` or `transfer::move_exact`.
 
+### World fluids
+
+In the owning mod's `register` hook, use `let mut oil = fluids::FlowingFluid::new("demo", "oil");`
+then `oil.drop_off = 2; oil.register(r)?;` (use your own manifest namespace).
+Horizon creates the liquid block, source, flowing form and, unless `bucket = false`,
+the filled bucket. `fabric::FluidRenderHandlerRegistry::register(&oil, handler)`
+supplies still, flowing and overlay sprites on client resource loads. Set world
+tint in `data/demo/horizon/fluid/oil.json`. `fluid_type.0.can_swim` controls player
+swimming. Other properties and handler tint are metadata; `can_be_replaced_with`
+is a local predicate, not an override of world spread.
+
+`forge::FluidTank` holds one component-aware `FluidVariant` in mB. Use
+`IFluidHandler::fill(&mut tank, &stack, true)` to simulate and `false` to commit.
+`fluids::HandlerTank` exposes the same interface over a journalled SDK capability.
+`fabric::SingleFluidStorage` keeps exact droplets (81,000 per bucket, 81 per mB).
+`fluids::to_millibuckets` rounds down and rejects overflow. Keep the remainder
+when bridging units. Local storage supports simulation, not SDK rollback.
+
+Horizon handles source pickup and placement with its generated bucket. For a
+capability-backed container use `fluids::try_pickup_world_fluid` or `try_place_fluid`;
+both operate on one whole bucket transactionally. `fluids::can_be_replaced_with`
+queries the world's actual replacement decision. For explicit contact checks use
+`forge::FluidInteractionRegistry::add_interaction("demo:oil", "minecraft:lava", "demo:tar")`
+on a registry instance, then call `try_interact` from a server callback. It checks
+two adjacent standalone liquid blocks and replaces the first. No automatic spread hook.
+
 ### Transactional transfers
 
 `transfer` operates on handlers supplied by the caller. The pinned SDK has no

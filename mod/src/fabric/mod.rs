@@ -200,6 +200,8 @@ pub struct HudLayerRegistrationCallback;
 impl HudLayerRegistrationCallback {
     pub const EVENT: &'static Event<crate::client::RegisterGuiLayersEventCallback> = &crate::client::REGISTER_GUI_LAYERS;
 }
+pub use crate::fluids::{FluidRenderHandler, FluidRenderHandlerRegistry};
+pub use crate::fluids::{FluidVariant, FluidConstants, SingleFluidStorage};
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

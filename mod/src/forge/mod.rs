@@ -42,6 +42,9 @@ pub use crate::hud::{RegisterGuiLayersEvent, RenderGuiLayerEvent, VanillaGuiLaye
 pub use crate::tooltips::{ItemTooltipEvent, RenderTooltipEvent};
 pub use crate::rules::{GameRules, Category, BooleanValue, IntegerValue, LevelRules};
 pub use crate::saved::{SavedData, DataStorage, Factory, LevelData};
+pub use crate::fluids::{FluidType, Properties as FluidProperties, IClientFluidTypeExtensions};
+pub use crate::fluids::{FluidTank, FluidStack, IFluidHandler};
+pub use crate::fluids::FluidInteractionRegistry;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 pub use crate::pure::deferred_register::DeferredRegister;
