@@ -22,6 +22,8 @@ impl MenuPart for MenuLayout {
 
 struct BlockLayout(fn(&dyn mod_api::Host) -> Screen);
 
+impl mod_api::BlockPart for BlockLayout {}
+
 #[mod_api::horizon_part]
 impl BlockEntityPart for BlockLayout {
     fn screen(&self, host: &dyn mod_api::Host, _: &mut ScreenEvent<'_>) -> Option<Screen> {
