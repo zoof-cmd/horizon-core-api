@@ -61,7 +61,8 @@ Java factory, living-mob construction or implicit spawn egg. It has not been
 game-verified.
 
 `items::Item` is a Java-shaped trait whose `r#use` and `use_on` delegate to
-the SDK's scoped item hooks; `items::register` attaches the adapter through the
+the SDK's scoped item hooks; inventory ticks, hurt-enemy, use duration and
+hover text are also forwarded. `items::register` attaches the adapter through the
 consumer's registrar. `items::ItemPart` and `items::register_part` expose the
 SDK directly for its other callbacks; implement `ItemPart` using the SDK's
 `horizon_part` macro. Arguments are SDK host and event types.

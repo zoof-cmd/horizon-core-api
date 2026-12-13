@@ -7,6 +7,10 @@ pub use crate::pure::item_properties::{Properties, Rarity};
 pub trait Item: Send + Sync + 'static {
     fn r#use(&self, _host: mod_api::HostSide<'_>, _event: &mut mod_api::UseItemEvent<'_>) -> Option<mod_api::InteractionResult> { None }
     fn use_on(&self, _host: mod_api::HostSide<'_>, _event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> { None }
+    fn inventory_tick(&self, _host: &mut dyn mod_api::ServerHost, _event: &mut mod_api::InventoryTickEvent<'_>) {}
+    fn hurt_enemy(&self, _host: &mut dyn mod_api::ServerHost, _event: &mut mod_api::HurtEnemyEvent<'_>) {}
+    fn get_use_duration(&self, _host: &dyn mod_api::Host, _event: &mut mod_api::UseDurationEvent<'_>) {}
+    fn append_hover_text(&self, _host: &dyn mod_api::ClientHost, _event: &mut mod_api::TooltipEvent<'_>) {}
 }
 
 struct ItemAdapter<P>(P);
@@ -17,6 +21,18 @@ impl<P: Item> ItemPart for ItemAdapter<P> {
     }
     fn use_on(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> {
         self.0.use_on(host, event)
+    }
+    fn inventory_tick(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::InventoryTickEvent<'_>) {
+        self.0.inventory_tick(host, event);
+    }
+    fn hurt_enemy(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::HurtEnemyEvent<'_>) {
+        self.0.hurt_enemy(host, event);
+    }
+    fn use_duration(&self, host: &dyn mod_api::Host, event: &mut mod_api::UseDurationEvent<'_>) {
+        self.0.get_use_duration(host, event);
+    }
+    fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::TooltipEvent<'_>) {
+        self.0.append_hover_text(host, event);
     }
 }
 
