@@ -18,6 +18,7 @@ pub mod world;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
+pub mod menu;
 pub mod client;
 pub mod curios;
 pub mod geckolib;
@@ -271,6 +272,11 @@ impl Hooks for HorizonCoreApi {
         NeoForge::EVENT_BUS.post::<LivingDropsEvent>(&mut args);
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
+
+    fn menu_extra_data(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuExtraDataEvent<'_>) -> Option<Vec<u8>> {
+        menu::extra(event.player, event.pos)
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
@@ -415,8 +421,13 @@ impl Hooks for HorizonCoreApi {
         post::<LivingDamageEvent::Post>(DamageArgs { level, entity: event.entity, kind: event.kind, source: event.source, container: event.container });
     }
 
-    fn menu_closed(&self, _host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
+        for listener in menu::CLICKED.listeners() { listener(host, event); }
+    }
+
+    fn menu_closed(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
         entity_menu::closed(event.uuid, event.window);
+        for listener in menu::CLOSED.listeners() { listener(host, event); }
     }
 
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerTickEvent<'_>) {

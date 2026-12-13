@@ -157,6 +157,14 @@ and missing files are created in `config/`. `instance_dir` and `world_dir` are W
 phase paths, not Config-phase services. SERVER sync uses play join and file reload;
 it does not guarantee delivery before play as a configuration-phase task would.
 
+## Menu boundaries needing fork support
+
+`AbstractContainerMenu.addDataSlot` needs a synced integer vector also for standalone
+provider windows. The pinned SDK exposes it on mod block entities only. A general
+`AbstractContainerMenu.clicked` override needs a cancellable hook before movement
+on every window: `menu_clicked` observes otherwise unmoved standalone clicks,
+while `menu_quick_move` is scoped to mod block entities.
+
 ## Recommended next ten tasks
 
 ### World facade: fork hooks needed

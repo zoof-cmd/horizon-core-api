@@ -97,6 +97,10 @@ impl LivingEntityFeatureRendererRegistrationCallback {
     pub const EVENT: &'static Event<crate::client::EntityLayersCallback> = &crate::client::ENTITY_LAYERS;
 }
 
+pub use crate::menu::ExtendedScreenHandlerType;
+pub use crate::menu::HandledScreens;
+pub use crate::transfer::{SimpleInventory, InventoryStorage};
+
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;
 impl UseEntityCallback {

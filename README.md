@@ -232,6 +232,32 @@ Cache entries expire after 30 seconds of inactivity on subsequent accesses or on
 Use `remove(id)` on despawn and `clear()` on world changes when available; IDs alone cannot detect every reuse.
 The renderer is limited to SDK-supported entity types (native-owned types: Horizon #21564).
 
+### Opening content menus
+
+Declare `data/demo/horizon/menu/machine.json` with e.g. `{"slots":3}`. Use
+`menu::open_block_menu(host, player, pos, |buf| buf.push(tier))` for an existing
+block provider. Its mod menu receives up to 32 KiB via the first answering
+`menu_extra_data` hook. Read with `fabric::ExtendedScreenHandlerType::create("demo:machine",
+|bytes| bytes.first().copied()).opening_data(host)` (Forge: `IMenuTypeExtension`).
+For a standalone window, `menu::open_menu` takes a `SimpleMenuProvider` and writer.
+Its `pos` is a client hint only; slots are initially empty, not bound to a block.
+
+`menu::AbstractContainerMenu` is a local slot model. `add_slot` does not resize the
+JSON declaration. `menu::quick_move_stack(host, menu, machine_slots, index)` applies
+one chest-style transfer to a live `MenuRef` transactionally. `menu::CLICKED` is for
+standalone clicks the game did not move; filter by window and menu type before handling
+mode 1. `menu::CLOSED` observes close. Block menus retain the engine's own routing
+and validity. `menu::register_block_reach(r, "demo:machine", 8.0)` applies
+`menu::still_valid` on each server tick and before clicks. It measures from the
+eye to the block center and never overrides an engine refusal.
+Initialize `ContainerData::publish` on block-entity creation/load, then `DataSlot(i).write`
+for changes. Horizon broadcasts up to 256 transient integers to viewers.
+
+Use `forge::MenuScreens::register` or `fabric::HandledScreens::register` in
+registration for a standalone menu's layout (see `examples/consumer`).
+Use `register_block` with the machine's block entity type for a block-owned layout.
+The machine factory also runs on the server to determine slot visibility.
+
 ### Menus bound to an entity
 
 `entity_menu::open(host, player, entity, menu, title, extra, options)` opens a mod menu for an entity, as a horse's
@@ -319,6 +345,17 @@ Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and 
 Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and publish data-pack resources on server reload.
 
 Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greeting loaded on join and read again on `/reload`).
+
+### Local containers and world storage
+
+`forge::ItemStackHandler` / `SimpleContainer` and `fabric::SimpleInventory`
+share fixed-size slots. Wrap a local inventory with `fabric::InventoryStorage::of`
+for amount-based operations. Local simulation makes no writes. Use
+`transfer::item_stack(host, &stack)` to preserve item identity, components and
+stack limits. `serialize_nbt` and `deserialize_nbt` on an `ItemResource` inventory
+use `Size` and sparse `Items`; the receiving layout must match. Local containers
+are not part of Horizon's transaction journal. For live SDK capabilities use
+`transfer::HandlerStorage` or `transfer::move_exact`.
 
 ### Transactional transfers
 

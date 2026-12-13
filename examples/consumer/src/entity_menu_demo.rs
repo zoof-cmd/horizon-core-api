@@ -1,20 +1,15 @@
 //! A small entity-bound menu opened by interacting with a cow.
 use horizon_core_api::entity_menu::{self, EntityMenuOptions};
-use mod_api::{ClientHost, EntityInteractEvent, HostSide, InteractionResult, MenuPart, MenuScreenEvent, Screen, Text};
+use mod_api::{ClientHost, EntityInteractEvent, HostSide, InteractionResult, Screen, Text};
 
-pub struct CowMenu;
-
-#[mod_api::horizon_part]
-impl MenuPart for CowMenu {
-    fn menu_screen(&self, _host: &dyn ClientHost, _event: &mut MenuScreenEvent<'_>) -> Option<Screen> {
-        Some(Screen {
-            width: 176.0,
-            height: 166.0,
-            slots: vec![Some([62.0, 35.0]), Some([80.0, 35.0]), Some([98.0, 35.0])],
-            inventory_x: 8.0,
-            inventory_y: 84.0,
-            ..Screen::default()
-        })
+pub fn cow_screen(_: &dyn ClientHost) -> Screen {
+    Screen {
+        width: 176.0,
+        height: 166.0,
+        slots: vec![Some([62.0, 35.0]), Some([80.0, 35.0]), Some([98.0, 35.0])],
+        inventory_x: 8.0,
+        inventory_y: 84.0,
+        ..Screen::default()
     }
 }
 

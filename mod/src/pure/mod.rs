@@ -9,6 +9,8 @@ pub mod catalog;
 pub mod config;
 pub mod auto_config;
 pub mod entity_menu;
+pub mod menu;
+pub mod inventory;
 pub mod trinkets;
 pub mod command;
 pub mod geckolib;
