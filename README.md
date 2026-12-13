@@ -145,6 +145,63 @@ mod may carry.
 
 Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login count survives a world restart).
 
+### Mod configuration
+
+Use `config::ModConfigSpec` (`ForgeConfigSpec` is an alias) and retain the typed handles:
+
+```rust
+use horizon_core_api::config::*;
+use std::sync::LazyLock;
+
+static OPTIONS: LazyLock<(ModConfig, ConfigValue<i32>)> = LazyLock::new(|| {
+    let mut b = ModConfigSpec::builder();
+    let count = b.push("display").comment("Visible rows").translation("demo.rows")
+        .define_in_range("rows", 5, 1, 20);
+    b.pop();
+    (ModConfig { mod_id: "demo", kind: ConfigType::CLIENT, spec: b.build() }, count)
+});
+// In the owning mod's Hooks::register_configs(&self, _, event): OPTIONS.0.register(event);
+// Later: OPTIONS.1.get()
+```
+
+Horizon checks ownership, so call `register` on every collection from the consumer's hook.
+Horizon creates missing `config/<modid>-{client,common,server,startup}.toml` files.
+SERVER prefers an existing `<world>/serverconfig/<modid>-server.toml` before world startup.
+STARTUP loads with COMMON and ignores reloads. SERVER values are public to peers:
+the optional play channel sends a snapshot at `player_logged_in` and on successful
+file reload (up to 256 KiB TOML per mod, subject to SDK limits). A remote client
+validates it against its SERVER schema and uses it read-only until `client_player_logging_out`.
+Local exports never include remote values. Integrated play shares the server's handles.
+Listen for `ModConfigEvent::{Loading,Reloading,Unloading}` on `NeoForge::EVENT_BUS`;
+filter by `args.config.mod_id` and kind. Invalid values revert to defaults in memory;
+syntax errors retain the last snapshot without posting. `save_global(host.config_files())`
+explicitly rewrites the owner's global file with schema comments, dropping unknown keys.
+
+#### Fabric AutoConfig and MidnightConfig
+
+```rust
+use horizon_core_api::fabric::config::*;
+struct Options { rows: ConfigValue<i32> }
+impl ConfigData for Options {
+    const MOD_ID: &'static str = "demo";
+    fn define(b: &mut Builder) -> Self {
+        Self { rows: b.define_in_range("rows", 5, 1, 20) }
+    }
+}
+// In the owner's register_configs:
+// AutoConfig::register::<Options>(Toml).register(event);
+// In an owner hook:
+// let holder = AutoConfig::get_config_holder::<Options>();
+// holder.get_config().rows.set(8);
+// holder.save(host.config_files())?;
+```
+
+Choose `Toml` or `Json` for `config/demo.toml` or `config/demo.json`. For static
+fields, keep `MidnightConfig::init("demo", |b| { let _ = SHOW.set(b.define("show", true)); })`
+in a `LazyLock`, with `SHOW: OnceLock<ConfigValue<bool>>`. Call `.register(event)`
+on that file each collection. Both adapters use COMMON load/reload and require the
+owner's file service for explicit saves. MidnightConfig uses JSON. Use one schema per file.
+
 ### Typed networking
 
 `network::register` declares typed payload handlers during registration; retain their tokens to send or reply.

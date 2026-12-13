@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::ModConfig::register", support: Support::Partial,
+        behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
+        unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

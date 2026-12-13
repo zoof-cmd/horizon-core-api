@@ -11,6 +11,8 @@ mod networking;
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
+pub mod config;
+pub use config::{AutoConfig, MidnightConfig};
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

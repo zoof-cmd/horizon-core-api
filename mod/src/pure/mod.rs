@@ -6,5 +6,7 @@ pub mod bus;
 pub mod event;
 pub mod support;
 pub mod catalog;
+pub mod config;
+pub mod auto_config;
 pub mod entity_menu;
 pub mod trinkets;

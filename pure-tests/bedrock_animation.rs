@@ -78,7 +78,7 @@ fn event_loop_boundaries_and_multiple_cycles() {
     let a = event_animation();
     let times = |from, to| events_between(&a, Some(from), to, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>();
     assert_eq!(times(1.5, 2.), vec![2.]);
-    assert_eq!(times(2., 2.), vec![]);
+    assert!(times(2., 2.).is_empty());
     assert_eq!(times(1.5, 6.1), vec![2.]);
     assert_eq!(times(2., 2.5), vec![0.]);
 }

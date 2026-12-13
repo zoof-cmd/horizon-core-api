@@ -76,6 +76,21 @@ Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.r
 
 SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_player_sleep`, `can_continue_sleeping`, `player_clone` and `player_start_tracking`; these names are starting points for contract inspection, **not** evidence that their arguments, timing and cancellation match the Java events. For examples in source, see [Artifacts' Curios provider](https://github.com/ochotonida/artifacts/blob/4b67278df94e4d3669119f1abb24a1c3a758afe1/neoforge/src/main/java/artifacts/neoforge/integration/curios/CuriosSlotProvider.java) and [Farmer's Delight tooltip events](https://github.com/vectorwing/FarmersDelight/blob/dd8b9b0bfec916a2da88a6d64e3a37f4a02c3259/src/main/java/vectorwing/farmersdelight/client/event/TooltipEvents.java).
 
+## Fork hooks needed: configuration
+
+Mod Menu `ModMenuApi.getModConfigScreenFactory` / NeoForge `IConfigScreenFactory`
+need a per-mod factory invoked by the Mods list's Configure button with a parent
+screen. The SDK offers `register_setting` for individual controls and `mod_screen_open`
+over a world, but no such factory or return-to-parent hook.
+
+NeoForge STARTUP needs an early config kind before ordinary registration. Horizon
+`register_configs` only supports Common, Client and Server. For world-local creation
+and correction at SERVER load, expose a scoped writable `serverconfig` file at
+`config_loading` before `server_about_to_start`; the current world override is read-only
+and missing files are created in `config/`. `instance_dir` and `world_dir` are World
+phase paths, not Config-phase services. SERVER sync uses play join and file reload;
+it does not guarantee delivery before play as a configuration-phase task would.
+
 ## Recommended next ten tasks
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
