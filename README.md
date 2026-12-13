@@ -111,3 +111,16 @@ Status (2026-12-13): **game-verified** with `tools/model-test.sh`: the consumer 
 own file; the screenshots show the expected orientation, a 45° cube, and Molang and keyframed motion between frames.
 The conversion rules come from Blockbench's Bedrock import and Java export and are documented in
 `mod/src/pure/bedrock/bake.rs`. Vanilla sprites are named without a namespace (`entity/pig/pig_temperate`).
+
+### Menus bound to an entity
+
+`entity_menu::open(host, player, entity, menu, title, extra, options)` opens a mod menu for an entity, as a horse's
+or a chest minecart's. The window remembers its entity (`entity_for` on the server, `client_entity` and
+`client_extra` on the client, from the menu's opening data), and the library closes it once a server tick finds the
+entity gone or dead, the player in another dimension or further than `max_distance` (default 8), or a rule given
+to `set_still_valid` refusing. The engine itself checks none of this for menus without a block.
+
+Status (2026-12-13): **game-verified** with `tools/menu-test.sh` on `nightly-2026-12-13-83fb8bb`: a cow opens its
+menu on right-click, and the menu closes when the cow dies and when the player moves away, and stays open for 40
+ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
+mod may carry.
