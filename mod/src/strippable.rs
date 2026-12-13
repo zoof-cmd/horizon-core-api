@@ -8,13 +8,7 @@ impl mod_api::BlockPart for Strip {
             return mod_api::Flow::Continue;
         }
         let Some(source) = host.block_state_string(event.state) else { return mod_api::Flow::Continue };
-        let axis = source.split_once('[').and_then(|(_, properties)| {
-            properties.trim_end_matches(']').split(',').find_map(|p| p.strip_prefix("axis="))
-        });
-        let target = match axis {
-            Some(axis) => format!("{}[axis={}]", self.destination, axis),
-            None => self.destination.clone(),
-        };
+        let target = crate::pure::block_transform::stripped_state(&source, &self.destination);
         if let Some(state) = host.block_state_id(&target) {
             *event.final_state = Some(state);
         }

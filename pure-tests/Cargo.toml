@@ -48,3 +48,7 @@ path = "trinkets.rs"
 [[test]]
 name = "fuel"
 path = "fuel.rs"
+
+[[test]]
+name = "block_transform"
+path = "block_transform.rs"
