@@ -29,13 +29,12 @@ check_item kapibaramod:orangewood_planks
 check_item kapibaramod:orangewood_leaves
 
 check_block() {
-    local x="$1" y="$2" z="$3" id="$4" state="${5:-}" pos out marker
+    local x="$1" y="$2" z="$3" id="$4" state="${5:-}" pos marker
     pos="$x $y $z"
     marker="kapibara_block_${x}_${y}_${z}"
     "$ctl" command "setblock $pos $id$state" >/dev/null
     "$ctl" command "execute if block $pos $id$state run say $marker" >/dev/null
-    out="$("$ctl" messages 200)"
-    grep -Fq "$marker" <<< "$out" || fail "ожидалось $id$state в $pos; получено: $out"
+    hca_wait_message "$marker" || fail "ожидалось $id$state в $pos"
     echo "PASS: block $id$state at $pos"
 }
 

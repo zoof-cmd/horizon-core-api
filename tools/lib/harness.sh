@@ -47,6 +47,19 @@ hca_launch() {
     "$ctl" launch "$@" --resources "$launcher/resources/$version" > "$t/launch.json"
 }
 
+# Poll the recent message history for a literal marker. Timeout is whole seconds.
+hca_wait_message() {
+    local marker="$1" timeout="${2:-5}" out i
+    [[ "$timeout" =~ ^[0-9]+$ ]] || { echo "invalid message timeout: $timeout" >&2; return 1; }
+    for ((i=0; i<=timeout*4; i++)); do
+        out="$("$ctl" messages 200)" || return 1
+        grep -Fq -- "$marker" <<< "$out" && return 0
+        (( i == timeout*4 )) || sleep 0.25
+    done
+    echo "message not found: $marker; last messages: $out" >&2
+    return 1
+}
+
 # Preserve failed runs, or all runs with HCA_KEEP=1. Quit and wait for this
 # isolated game's process before removing only the directory made by mktemp.
 hca_cleanup() {
