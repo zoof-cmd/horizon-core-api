@@ -18,3 +18,14 @@ impl<'a> RegisterKeyMappingsEvent<'a> {
         KeyMapping::register(self.registrar, self.owner, mapping)
     }
 }
+
+/// Explicit registration context for content-owned, blockless menu layouts.
+pub struct RegisterMenuScreensEvent<'a> {
+    registrar: &'a mut dyn mod_api::Registrar,
+}
+impl<'a> RegisterMenuScreensEvent<'a> {
+    pub fn new(registrar: &'a mut dyn mod_api::Registrar) -> Self { Self { registrar } }
+    pub fn register(&mut self, menu: &str, factory: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::MenuScreenEvent<'_>) -> Option<mod_api::Screen> + Send + Sync + 'static) {
+        crate::menu_screens::register(self.registrar, menu, factory);
+    }
+}

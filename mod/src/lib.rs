@@ -17,6 +17,7 @@ pub mod client;
 pub mod key_mapping;
 pub mod screens;
 pub mod screen_input;
+pub mod menu_screens;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;

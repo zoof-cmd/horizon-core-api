@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::HandledScreens::register / forge::RegisterMenuScreensEvent", support: Support::Partial,
+        behaviour: "Registers an SDK MenuPart for the consumer's content-owned, blockless menu layout, not a Java Screen factory. Every container slot must be laid out. Block-owned menus use their block screen hooks.",
+        unblocked_by: "A broader screen factory and block-owned menu screen registration boundary in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::ScreenKeyboardEvents / fabric::ScreenMouseEvents", support: Support::Partial,
         behaviour: "Global SDK pre-input callbacks, not per-screen events; SDK excludes some loading screens, dialogs and prompts. Callbacks return Flow rather than boolean. Fabric callbacks run before the NeoForge bus.",
         unblocked_by: "Screen-instance handles and equivalent input coverage in the SDK.",
