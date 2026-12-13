@@ -33,7 +33,11 @@ impl<'a> Player<'a> {
         let Some(stack) = self.get_item(slot)? else { return Some(Ok(None)) };
         let split = stack.split(count);
         if split.taken.is_none() { return Some(Ok(None)); }
-        Some(self.player.set_inventory_slot(self.host, slot, split.remainder).map(|()| split.taken))
+        let result = match split.remainder {
+            Some(remaining) => self.player.update_inventory_slot(self.host, slot, remaining),
+            None => self.player.set_inventory_slot(self.host, slot, None),
+        };
+        Some(result.map(|()| split.taken))
     }
     /// Uses /give semantics: overflow drops for this player.
     pub fn add_item(&mut self, stack: ItemStack) -> Result<(), PlayerDataRefusal> {

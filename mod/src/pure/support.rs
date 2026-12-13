@@ -150,8 +150,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "world::Player::{get_inventory,add_item,drop,give_experience_points}", support: Support::Partial,
-        behaviour: "Server snapshots; give drops overflow; toss returns a refused stack, not an entity; unsigned points.",
-        unblocked_by: "Live inventory insertion with remainder, toss entity handle and signed XP delta.",
+        behaviour: "Server inventory snapshots support slot reads, count and slot removal; give drops overflow; toss returns a refused stack, not an entity. Point grants are unsigned and use orb-style Mending; levels support signed deltas.",
+        unblocked_by: "Live inventory insertion with remainder, toss entity handle and signed direct XP point delta.",
     },
     SupportEntry {
         api: "world::ItemStackExt::{has,hurt_and_break}", support: Support::Partial,

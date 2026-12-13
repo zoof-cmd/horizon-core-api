@@ -1,5 +1,33 @@
 # Java mod API gaps: survey and priorities
 
+## Item and world facade: pinned SDK boundaries
+
+- Item-scoped `finish_using_item`: `hooks/living_entity_use_item_finish.rs`
+  is a global post-completion event, not the item's override; it has different
+  timing and dispatch. Add a scoped `ItemPart` at `LivingEntity.completeUsingItem`
+  where `Item.finishUsingItem` runs, before the final hand result is applied.
+- Computed `Item.isFoil`: `content/resource.rs::ItemResource::foil` reads the
+  effective item state, but no scoped per-item foil decision exists in
+  `hooks/`; add one at the item model glint query. `hooks/item_bar.rs` and
+  `hooks/use_animation.rs` are available and now forwarded.
+- `mine_block`: add a scoped item Part at the tool's `Item.mineBlock` call
+  after block destruction. `block_tool_modification` is a different transformation.
+  `hurt_enemy`, `inventory_tick`, `use_duration` and `tooltip` are scoped SDK
+  hooks with their existing server/mob/user-context limitations.
+- `world::Player`: `host/players.rs::player_give_stack` drops overflow, rather
+  than returning it, and `player_give_experience_points` performs Mending and
+  takes unsigned points. Add a journalled live inventory insertion with
+  remainder and a signed direct `Player.giveExperiencePoints` operation.
+  `player_give_levels` already supports signed level changes.
+- `ItemStack.hurtAndBreak`: `host/living.rs::living_hurt_and_break` targets a
+  live equipped slot, not an arbitrary detached stack. Add an authoritative
+  stack-damage operation carrying break callback and owner context.
+- `Level.addFreshEntity`: `host/levels.rs::level_spawn_mob` and
+  `level_spawn_item` construct specific entities; `host/entities.rs::summon`
+  creates by type and NBT. Add an operation accepting a constructed entity.
+  `level_play_sound` has no excluded player; `level_explode` is already used
+  by the facade.
+
 ### Rendering — fork hooks needed
 
 `GeoItem` / `GeoItemRenderer` need a per-stack draw callback that accepts animated
