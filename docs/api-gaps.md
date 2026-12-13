@@ -4,6 +4,11 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Damage tags: needed from the fork
+
+Expose merged damage-type tag membership for `DamageSource.is(TagKey)` at
+damage handling time, including datapack extensions and replacements.
+
 ### Advancement progress: needed from the fork
 
 Expose `PlayerAdvancements.award(advancement, criterion)` with normal reward,

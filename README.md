@@ -139,6 +139,16 @@ menu on right-click, and the menu closes when the cow dies and when the player m
 ticks while both are fine. The menu type is declared in `data/hca_consumer/horizon/menu/cow.json`, which a native
 mod may carry.
 
+### Data-driven damage
+
+Define `example:frost` in `data/example/damage_type/frost.json`:
+`{"message_id":"frost","scaling":"never","exhaustion":0.1}`.
+Add it to a tag in `data/example/tags/damage_type/cold.json` with
+`{"replace":false,"values":["example:frost"]}`. Import `damage::LevelDamage`;
+`level.damage_sources().source("example:frost", Some(attacker)).hurt(host, target, 2.0)`
+uses the target's registry. `LivingDamageEvent::Pre` follows armor and magic;
+`Post` observes the result. Runtime damage tag lookup is unavailable.
+
 ### Advancements and statistics
 
 `progress::Stats::register(r, "steps")` declares a custom stat. Use

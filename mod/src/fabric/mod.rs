@@ -38,3 +38,15 @@ impl DataComponentRegistry {
 }
 pub use crate::saved::{SavedData as PersistentState, DataStorage as PersistentStateManager, Factory, LevelData};
 pub use crate::rules::{GameRules as GameRuleRegistry, Category, GameRuleFactory, LevelRules};
+
+type AllowDamage = dyn Fn(&mod_api::LivingIncomingDamageEvent<'_>) -> bool + Send + Sync;
+pub(crate) static ALLOW_DAMAGE: crate::pure::event::Event<AllowDamage> = crate::pure::event::Event::new();
+pub struct ServerLivingEntityEvents;
+impl ServerLivingEntityEvents {
+    pub const ALLOW_DAMAGE: &'static crate::pure::event::Event<AllowDamage> = &ALLOW_DAMAGE;
+}
+impl crate::pure::event::Event<AllowDamage> {
+    pub fn register(&self, f: impl Fn(&mod_api::LivingIncomingDamageEvent<'_>) -> bool + Send + Sync + 'static) {
+        self.register_arc(std::sync::Arc::new(f));
+    }
+}

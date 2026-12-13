@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "damage::DamageSource", support: Support::Partial,
+        behaviour: "Type ids resolve on hurt in the target level. No merged damage tag query.",
+        unblocked_by: "SDK damage type tag access.",
+    },
+    SupportEntry {
         api: "progress::CriteriaTriggers / progress::PlayerProgress", support: Support::Partial,
         behaviour: "Mod trigger ids resolved when fired. JSON progress snapshot; no arbitrary criterion award.",
         unblocked_by: "SDK typed progress and direct criterion award.",
