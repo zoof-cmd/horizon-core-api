@@ -57,6 +57,12 @@ to the item's defaults via `modify_default_components`. Register before item
 defaults load; later registration and tags are not supported. The speed
 multiplier is 1. This adapter has not been game-verified.
 
+`fabric::CompostingChanceRegistry::add(item_id, chance)` accepts finite
+chances in 0..=1, installs a conditional and binomial layers provider on the
+item's default `minecraft:compostable` component, and returns an error for
+invalid chances. Register before item defaults load. Tags and late registration
+are not supported; first-layer and random behavior remain unverified in game.
+
 `fabric::LootTableEvents::{REPLACE, MODIFY}` and
 `forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
 load or reload. A replacement listener returns true to claim the table; false

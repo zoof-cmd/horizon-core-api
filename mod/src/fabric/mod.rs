@@ -79,3 +79,10 @@ pub struct FuelRegistry;
 impl FuelRegistry {
     pub fn add(item: impl Into<String>, ticks: u32) { crate::fuel::register(item, ticks); }
 }
+
+pub struct CompostingChanceRegistry;
+impl CompostingChanceRegistry {
+    pub fn add(item: impl Into<String>, chance: f32) -> Result<(), &'static str> {
+        crate::fuel::register_compost(item, chance)
+    }
+}

@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::CompostingChanceRegistry", support: Support::Partial,
+        behaviour: "Item ids only; writes a compostable layers provider at item-default load. Registration is not reloadable and tags are not supported; finite chances from 0 to 1 only. Provider behavior has not been game-verified.",
+        unblocked_by: "SDK tag-aware reloadable compost registry and in-game parity tests.",
+    },
+    SupportEntry {
         api: "fabric::FuelRegistry", support: Support::Partial,
         behaviour: "Item ids only; adds minecraft:cooking_fuel to item defaults during the owning load. Register before defaults load; late changes and tags are not applied. Speed multiplier is 1.",
         unblocked_by: "SDK tag-aware fuel registration and an explicit reloadable fuel registry.",

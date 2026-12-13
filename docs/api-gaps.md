@@ -101,13 +101,12 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   contract and a NeoForge registration event, not client synchronization.
 * `FuelRegistry` uses `modify_default_components` to set
   `minecraft:cooking_fuel` on existing item defaults. `CompostingChanceRegistry`
-  has no wrapper yet: the engine reads item default component
+  writes the item default component
   `minecraft:compostable.layers`, a value provider. A mod-owned item's
   `data/<namespace>/horizon/item/<name>.json` can declare `components`;
   editing an existing item's defaults requires `modify_default_components`.
-  `compost_item` is a
-  notification and cannot register the chance; the provider shape and
-  Fabric's empty-composter semantics need validation before adapting it.
+  `compost_item` is a notification and cannot register the chance. The
+  conditional/binomial provider wrapper still needs in-game parity validation.
 * `FlammableBlockRegistry`: SDK `fire_odds` is a scoped block-Part callback,
   not a global registry. It can answer for a consumer's own block; a global
   block lookup hook is needed for registration against arbitrary existing blocks.

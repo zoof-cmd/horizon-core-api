@@ -123,6 +123,12 @@ impl Hooks for HorizonCoreApi {
                 event.components.insert("minecraft:cooking_fuel".into(), value);
             }
         }
+        if let Some(chance) = fuel::compost_chance(event.item) {
+            let layers = fuel::compost_layers(chance);
+            if let Ok(value) = format!(r#"{{"layers":{layers}}}"#).parse() {
+                event.components.insert("minecraft:compostable".into(), value);
+            }
+        }
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
