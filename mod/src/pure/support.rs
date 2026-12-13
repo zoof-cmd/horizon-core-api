@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "screens::Screen / screens::ButtonBuilder / screens::EditBox", support: Support::Partial,
+        behaviour: "SDK mod-screen shell only, opened in supported gameplay contexts. Init is observed at most once per frame; render is post-screen. Widget groups report outcomes instead of Button callbacks. Screen state persists across openings.",
+        unblocked_by: "Full screen lifecycle and widget callback registration in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::ItemProperties / fabric::ColorProviderRegistry::register_item_source", support: Support::Partial,
         behaviour: "The SDK registers namespaced resource-defined range/select properties and item tint source types; it does not reproduce legacy per-item ItemProperties or direct Java item-color callbacks. Model JSON must name the source.",
         unblocked_by: "Legacy per-item predicate and Java-style direct item-color registration in the SDK.",

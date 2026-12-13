@@ -102,3 +102,16 @@ GeckoLib animation blending and event keyframes remain legitimate gaps, but thei
 - Fabric `HudRenderCallback` needs a post-HUD, pre-screen callback respecting HUD
   visibility; SDK `gui_render_post` fires after the entire GUI, including screens,
   and still fires with F1. The adapter exposes that later phase explicitly.
+- A generic `ClientTooltipComponent` factory for arbitrary payloads needs an SDK
+  component registry independent of item identity. The SDK image component
+  hooks are item-scoped Parts and carry the item stack; `gui_tooltip` accepts
+  only text lines.
+- A Java-style `Screen.init` hook before initialization and stable per-instance
+  screen handles need SDK support at the screen's initialization call. The SDK
+  `screen_init_post` observes an open or rectangle change at most once per frame.
+  The SDK supplies buttons and text fields, but no `AbstractSliderButton`;
+  a slider could be implemented in the library over existing draw/input hooks.
+- Legacy `ItemProperties.register(item, property, getter)` and direct per-item
+  item color registration need equivalent per-item bindings in the model resolver.
+  The SDK instead has resource-defined named range/select/condition properties
+  and item tint source types, which Core API exposes.

@@ -47,6 +47,11 @@ the game displays them. `into_text` passes it to SDK APIs.
 model properties and tint sources; `CONDITION` handles conditional properties.
 The item's resource JSON must name the namespaced source. These are not legacy
 per-item `ItemProperties` registrations or direct Java item-color callbacks.
+`screens::Screen` wires init, render and keyboard/mouse callbacks for an SDK
+mod-screen shell opened by `screens::open`. Init is an observed post-init phase
+and rendering is post-screen; state survives reopening. `ButtonBuilder` builds
+an SDK button, `EditBox` aliases its text field, and `Widgets` reports outcomes
+rather than invoking a Java button callback. The SDK does not supply a slider.
 
 ## What exists (0.1.0)
 

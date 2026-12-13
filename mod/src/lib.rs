@@ -19,6 +19,7 @@ pub mod hud;
 pub mod tooltips;
 pub mod component;
 pub mod item_models;
+pub mod screens;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -56,6 +57,25 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenInitPostEvent<'_>) {
+        for cb in screens::INIT.listeners() { cb(host, event); }
+    }
+    fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> mod_api::Flow {
+        if event.cancelled || screens::KEY.any_listener(|cb| matches!(cb(host, event), mod_api::Flow::Cancel) || event.cancelled) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenCharTypedPreEvent<'_>) -> mod_api::Flow {
+        if event.cancelled || screens::CHAR.any_listener(|cb| matches!(cb(host, event), mod_api::Flow::Cancel) || event.cancelled) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>) -> mod_api::Flow {
+        if event.cancelled || screens::MOUSE.any_listener(|cb| matches!(cb(host, event), mod_api::Flow::Cancel) || event.cancelled) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>) -> mod_api::Flow {
+        if event.cancelled || screens::RELEASE.any_listener(|cb| matches!(cb(host, event), mod_api::Flow::Cancel) || event.cancelled) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn screen_mouse_dragged_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>) -> mod_api::Flow {
+        if event.cancelled || screens::DRAG.any_listener(|cb| matches!(cb(host, event), mod_api::Flow::Cancel) || event.cancelled) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn register_range_select_item_model_property(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterRangeSelectItemModelPropertyEvent<'_>) {
         for cb in item_models::REGISTER_RANGE.listeners() { cb(context, event); }
     }
