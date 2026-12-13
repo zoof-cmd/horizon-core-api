@@ -53,10 +53,9 @@ impl GlassHeartBlockEntity {
             let level_view = Level::server(host, level);
             let Some(time) = level_view.get_game_time() else { return };
             if time % 40 != 0 { return; }
-            // TODO(Library): connect the original ModConfigSpec glassHeartRadius;
-            // use its upstream default until configuration is ported.
-            let min = pos.map(|v| f64::from(v) - 4.0);
-            let max = pos.map(|v| f64::from(v) + 5.0);
+            let radius = f64::from(crate::config::get().glass_heart_radius.get());
+            let min = pos.map(|v| f64::from(v) - radius);
+            let max = pos.map(|v| f64::from(v) + 1.0 + radius);
             (time, level_view.get_entities(AABB::new(min, max), |_| true))
         };
         let _ = time;

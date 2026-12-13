@@ -1,5 +1,6 @@
 //! Incremental Horizon port of Vertigoes.
 mod glass_heart;
+mod config;
 use horizon_core_api::forge::DeferredRegister;
 use mod_api::{Block, BlocksEvent, Hooks, Item, ItemsEvent, Registrar, RegistrationContext};
 
@@ -8,6 +9,9 @@ struct Vertigoes;
 
 #[mod_api::horizon_mod]
 impl Hooks for Vertigoes {
+    fn register_configs(&self, _: &RegistrationContext, event: &mut mod_api::RegisterConfigsEvent<'_>) {
+        config::get().config.register(event);
+    }
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         glass_heart::register(registrar);
     }
