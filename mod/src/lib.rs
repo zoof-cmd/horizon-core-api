@@ -15,6 +15,11 @@ pub mod commands;
 pub mod messages;
 pub mod entity_events;
 pub mod world;
+pub mod loot;
+pub mod flammable;
+pub mod strippable;
+pub mod tillable;
+pub use pure::fuel;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -327,6 +332,34 @@ impl Hooks for HorizonCoreApi {
         post::<forge::event::RegisterEvent>(forge::event::RegisterComponentTypesArgs { context, types: event.types });
     }
 
+    fn data_map_types(&self, _host: &mut dyn ServerHost, event: &mut mod_api::DataMapTypesEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<forge::event::RegisterDataMapTypesEvent>(event);
+    }
+
+    fn loot_table_load(&self, _context: &dyn mod_api::DataLoadContext, event: &mut mod_api::LootTableLoadEvent<'_>) {
+        for callback in loot::REPLACE.listeners() {
+            let original = event.table.clone();
+            if callback(event) { break; }
+            *event.table = original;
+        }
+        for callback in loot::MODIFY.listeners() { callback(event); }
+        NeoForge::EVENT_BUS.post::<forge::event::LootTableLoadEvent>(event);
+    }
+
+    fn modify_default_components(&self, _context: &dyn mod_api::DataLoadContext, event: &mut mod_api::ModifyDefaultComponentsEvent<'_>) {
+        if let Some(ticks) = fuel::ticks(event.item) {
+            if let Ok(value) = format!(r#"{{"burn_time":{ticks},"speed_multiplier":1.0}}"#).parse() {
+                event.components.insert("minecraft:cooking_fuel".into(), value);
+            }
+        }
+        if let Some(chance) = fuel::compost_chance(event.item) {
+            let layers = fuel::compost_layers(chance);
+            if let Ok(value) = format!(r#"{{"layers":{layers}}}"#).parse() {
+                event.components.insert("minecraft:compostable".into(), value);
+            }
+        }
+    }
+
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
     }
@@ -340,6 +373,11 @@ impl Hooks for HorizonCoreApi {
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
         for callback in client::ITEM_TOOLTIP.listeners() { callback(host, event); }
+    }
+
+    fn build_creative_mode_tab_contents(&self, host: &mut dyn ClientHost, event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) {
+        for callback in client::CREATIVE_TAB_CONTENTS.listeners() { callback(&*host, event); }
+        NeoForge::EVENT_BUS.post::<forge::event::BuildCreativeModeTabContentsEvent>(event);
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {

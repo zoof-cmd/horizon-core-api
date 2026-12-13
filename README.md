@@ -38,6 +38,77 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
+`fabric::ItemGroupEvents::modify_entries_event(tab)` uses the client-side
+`build_creative_mode_tab_contents` hook. It can append stacks only: it cannot
+inspect, remove or insert relative to existing entries, or choose search-only
+visibility. The engine omits empty and duplicate stacks. This adapter is not
+yet game-verified. `forge::event::BuildCreativeModeTabContentsEvent` posts on
+the NeoForge bus after Fabric callbacks, with the same append-only limitation.
+
+For server-side data maps, register SDK `DataMap::ty()` values through
+`forge::event::RegisterDataMapTypesEvent`. Supply
+`data/<map namespace>/data_maps/<registry folder>/<map path>.json`; vanilla
+registry folders omit `minecraft/`, other registries include their namespace.
+Maps reload with server data and are not synchronized to clients. This adapter
+has not been game-verified.
+
+`fabric::FuelRegistry::add(item_id, ticks)` applies `minecraft:cooking_fuel`
+to the item's defaults via `modify_default_components`. Register before item
+defaults load; later registration and tags are not supported. The speed
+multiplier is 1. This adapter has not been game-verified.
+
+`fabric::CompostingChanceRegistry::add(item_id, chance)` accepts finite
+chances in 0..=1, installs a conditional and binomial layers provider on the
+item's default `minecraft:compostable` component, and returns an error for
+invalid chances. Register before item defaults load. Tags and late registration
+are not supported; first-layer and random behavior remain unverified in game.
+
+`fabric::FlammableBlockRegistry::add(registrar, block_id, ignite, burn)`
+attaches an SDK `fire_odds` block Part on all faces. It requires the consumer's
+registrar; SDK Part ordering and conflicts apply, as do its clamping and
+waterlogged-block rules. Not game-verified.
+
+`fabric::StrippableBlockRegistry::register(registrar, source, destination)`
+attaches a block Part for axe stripping and carries the source axis when
+present. Other properties are not copied; invalid destination states leave the
+existing SDK result unchanged. Part ordering applies; not game-verified.
+
+`fabric::TillableBlockRegistry::register` accepts the consumer's registrar,
+source block, fixed destination state and predicate. The predicate runs for
+real and simulated hoe uses and must not mutate the world. It is responsible
+for conditions such as face and space above; Java till actions and extra drops
+are not implemented. Part ordering applies; not game-verified.
+
+`fabric::LootTableEvents::{REPLACE, MODIFY}` and
+`forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
+load or reload. A replacement listener returns true to claim the table; false
+discards its changes. Replacement runs before modification, then the NeoForge
+bus. Keep the original `random_sequence` when replacing a table. Java source
+metadata and registry access are not exposed by these wrappers; these
+callbacks are not game-verified.
+
+`fabric::FabricDefaultAttributeRegistry::register` and the NeoForge-named
+`EntityAttributeCreationEvent::put` / `EntityAttributeModificationEvent::add`
+take the consumer's own `Registrar` in its registration hook. Creation
+requires a vanilla template; modifications affect future instances, not live
+entities. These are registrar helpers, not posted NeoForge bus events, and
+have not been game-verified.
+
+`forge::DeferredRegister<T>` collects namespaced declaration factories in
+order. In the consumer's own `blocks` or `items` SDK hook, call
+`register.apply_blocks(event)` or `register.apply_items(event)`; each factory
+receives its full id and must construct an SDK `Block` or `Item`. The SDK
+validates namespace ownership and content. This is not a Java deferred holder
+or automatic event subscription.
+
+Biome modifications can be declared through
+`fabric::BiomeModifications::register` or `forge::register_biome_modifier`
+with the consumer's registrar and an SDK `BiomeModifier`. Alternatively ship
+`data/<namespace>/neoforge/biome_modifier/<name>.json`. The SDK applies
+additions, removals, then modify operations when world biome data builds;
+arbitrary Java selector callbacks and custom modifier implementations are not
+provided. This wrapper has not been game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

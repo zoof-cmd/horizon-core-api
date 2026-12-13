@@ -12,6 +12,21 @@ pub use crate::menu::MenuScreens;
 pub use crate::transfer::{SimpleContainer, ItemStackHandler};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
+pub use crate::pure::deferred_register::DeferredRegister;
+
+impl DeferredRegister<mod_api::Item> {
+    /// Apply during the declaring consumer mod's own `Hooks::items` callback.
+    pub fn apply_items(&self, event: &mut mod_api::ItemsEvent<'_>) {
+        event.items.extend(self.declarations());
+    }
+}
+
+impl DeferredRegister<mod_api::Block> {
+    /// Apply during the declaring consumer mod's own `Hooks::blocks` callback.
+    pub fn apply_blocks(&self, event: &mut mod_api::BlocksEvent<'_>) {
+        event.blocks.extend(self.declarations());
+    }
+}
 
 static EVENT_BUS: EventBus = EventBus::new();
 static MOD_EVENT_BUS: EventBus = EventBus::new();
@@ -33,3 +48,25 @@ impl ModBus {
 /// NeoForge-shaped typed NBT component descriptor.
 pub use crate::components::DataComponentType;
 pub use crate::config::{ForgeConfigSpec, ModConfig, ModConfigEvent, ModConfigSpec};
+
+/// SDK's typed data-map contract and its server-side read helpers.
+pub use mod_api::{DataMap, DataMapEntry, DataMapError, DataMapType, data_map_entries, data_map_value};
+pub use mod_api::{BiomeModifier, BiomeModifierError, BiomeModifierOperation, BiomeModifierSpawner};
+
+pub fn register_biome_modifier(registrar: &mut dyn mod_api::Registrar, id: &str, modifier: BiomeModifier) -> Result<(), BiomeModifierError> {
+    registrar.declare_biome_modifier(id, modifier)
+}
+
+/// Entity attribute registration via the consumer's own SDK registrar.
+pub struct EntityAttributeCreationEvent;
+impl EntityAttributeCreationEvent {
+    pub fn put(registrar: &mut dyn mod_api::Registrar, id: &str, template: &str, attributes: Vec<(String, f64)>) -> Result<(), mod_api::EntityAttributeError> {
+        registrar.declare_entity_attributes(id, template, attributes)
+    }
+}
+pub struct EntityAttributeModificationEvent;
+impl EntityAttributeModificationEvent {
+    pub fn add(registrar: &mut dyn mod_api::Registrar, id: &str, attributes: Vec<(String, Option<f64>)>) -> Result<(), mod_api::EntityAttributeError> {
+        registrar.modify_entity_attributes(id, attributes)
+    }
+}

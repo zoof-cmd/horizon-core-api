@@ -180,6 +180,79 @@ while `menu_quick_move` is scoped to mod block entities.
 | `Player.giveExperiencePoints` | No signed point delta, only unsigned grants. |
 | `ItemStack.has` / `hurtAndBreak` | Typed decoding does not establish effective default component presence. `living_hurt_and_break` takes an equipped slot, not an arbitrary detached stack. |
 
+### Content registry follow-up (pinned SDK 83fb8bb)
+
+* `FabricItemGroup.builder`: new tabs can instead be declared at
+  `data/<namespace>/horizon/creative_tab/<name>.json` with `title`, `icon`
+  and ordered `items`. This does not expose Java's builder.
+  `ItemGroupEvents.modifyEntriesEvent`: the SDK
+  `build_creative_mode_tab_contents` hook supplies only additions, not the
+  original entries. For Fabric insertion/removal and visibility parity, the
+  fork needs a mutable full tab-entry view during `CreativeModeTabs.buildAllTabContents`.
+  `FabricItemGroup.builder` itself has no wrapper.
+* `LootTableEvents.MODIFY` / NeoForge `LootTableLoadEvent`: SDK
+  `loot_table_load` already exposes mutable JSON on server data load/reload.
+  Core API wraps replacement, modification and the NeoForge event, with
+  JSON rather than Java builders. Fabric `ALL_LOADED` needs a complete-registry phase
+  checked; do not infer them from a per-table callback. `IGlobalLootModifier`
+  needs a post-roll mutable generated-loot hook with loot context, not a
+  table-load callback.
+* NeoForge `DataMapType`: SDK `data_map_types` registers types and reads
+  `data/<namespace>/data_maps/<registry folder>/<name>.json` during server
+  reload; values are not client-synchronized. The Core API exposes the SDK
+  contract and a NeoForge registration event, not client synchronization.
+* `FuelRegistry` uses `modify_default_components` to set
+  `minecraft:cooking_fuel` on existing item defaults. `CompostingChanceRegistry`
+  writes the item default component
+  `minecraft:compostable.layers`, a value provider. A mod-owned item's
+  `data/<namespace>/horizon/item/<name>.json` can declare `components`;
+  editing an existing item's defaults requires `modify_default_components`.
+  `compost_item` is a notification and cannot register the chance. The
+  conditional/binomial provider wrapper still needs in-game parity validation.
+* `FlammableBlockRegistry` uses an SDK `fire_odds` block Part attached through
+  the consumer's registrar. The SDK's Part ordering and duplicate-kind rules
+  differ from a global mutable registry; its own fixture attaches to vanilla glass.
+  A data pack can instead use `data/neoforge/data_maps/block/flammable.json`
+  with `{"values":{"example:block":{"ignite_odds":5,"burn_odds":20}}}`.
+* `StrippableBlockRegistry` uses `tool_modified_state` as a scoped Part; it
+  preserves axis only. `TillableBlockRegistry` uses the same SDK Part with a
+  consumer-supplied predicate and fixed destination; additional Java actions
+  and drops are not available. The engine also reads
+  `data/minecraft/block_transformer/axe.json` and `hoe.json`; these are whole
+  transformer rule lists, not an additive registry. The global
+  `block_tool_modification` and scoped `tool_modified_state` hooks also exist.
+  `OxidizableBlocksRegistry`: the engine reads NeoForge's
+  `neoforge:oxidizables` block data map
+  (`data/neoforge/data_maps/block/oxidizables.json`) including its inverse for
+  scraping. A value has the form `{"next_oxidation_stage":"example:next"}`.
+  This is a data-pack alternative, not a Core API registration adapter.
+* `TradeOfferHelper`, `VillagerTradesEvent` and `WandererTradesEvent` need
+  the offer-list construction phase, not the SDK's `player_trade` or
+  `trade_select` notifications. The engine loads data-pack
+  `data/<namespace>/villager_trade/<name>.json`,
+  `data/<namespace>/trade_set/<name>.json` and
+  `data/<namespace>/tags/villager_trade/<name>.json`: trade and set files
+  replace by id, while tags merge unless `replace` is true. Prefer tags where
+  the desired existing set references one. Dynamic Java offer-list callbacks
+  still need a fork hook at the offer-list construction phase.
+* `BiomeModifications` / `BiomeModifier` can use SDK
+  `Registrar::declare_biome_modifier` or
+  `data/<namespace>/neoforge/biome_modifier/<name>.json`. Built-in operations
+  are available, not arbitrary Java selector callbacks or custom modifiers.
+* `FabricDefaultAttributeRegistry` and NeoForge attribute creation/modification
+  use the consumer's registrar during its own registration, not a shared
+  event phase. The initial set starts from a required vanilla template;
+  existing live entities are not updated. Generic `DeferredRegister` /
+  `Registry.register` cannot be backed by the pure catalog alone. The
+  `forge::DeferredRegister` helper creates ordered declarations, which the
+  consumer must add to its own SDK event. SDK
+  `BlocksEvent` / `ItemsEvent` collect each mod's own declarations, and
+  files at `data/<namespace>/horizon/block/<name>.json` and
+  `data/<namespace>/horizon/item/<name>.json` provide an alternative.
+  These declaration batches are mod-owned: Core API's batch cannot safely
+  impersonate a consumer's namespace. Use the consumer's own hooks or
+  content files; arbitrary registry suppliers and holders remain unsupported.
+
 ### Priorities
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.

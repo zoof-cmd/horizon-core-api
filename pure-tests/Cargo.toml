@@ -68,3 +68,15 @@ path = "commands.rs"
 [[test]]
 name = "geckolib"
 path = "geckolib.rs"
+
+[[test]]
+name = "fuel"
+path = "fuel.rs"
+
+[[test]]
+name = "block_transform"
+path = "block_transform.rs"
+
+[[test]]
+name = "deferred_register"
+path = "deferred_register.rs"

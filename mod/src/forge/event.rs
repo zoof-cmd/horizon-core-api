@@ -584,3 +584,20 @@ pub struct RegisterEvent;
 impl crate::forge::BusEvent for RegisterEvent {
     type Args<'a> = RegisterComponentTypesArgs<'a>;
 }
+
+/// Client creative-tab additions; the SDK supplies only the new entries.
+pub struct BuildCreativeModeTabContentsEvent;
+impl crate::forge::BusEvent for BuildCreativeModeTabContentsEvent {
+    type Args<'a> = mod_api::BuildCreativeModeTabContentsEvent<'a>;
+}
+
+/// Server reload registration of data map types.
+pub struct RegisterDataMapTypesEvent;
+impl crate::forge::BusEvent for RegisterDataMapTypesEvent {
+    type Args<'a> = mod_api::DataMapTypesEvent<'a>;
+}
+
+pub struct LootTableLoadEvent;
+impl crate::forge::BusEvent for LootTableLoadEvent {
+    type Args<'a> = mod_api::LootTableLoadEvent<'a>;
+}

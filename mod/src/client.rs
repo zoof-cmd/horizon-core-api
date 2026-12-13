@@ -61,3 +61,12 @@ impl Event<EntityLayersCallback> {
         self.register_arc(Arc::new(listener));
     }
 }
+
+/// Append-only creative tab entries, dispatched on the client when a tab is built.
+pub type CreativeTabCallback = dyn Fn(&dyn ClientHost, &mut BuildCreativeModeTabContentsEvent<'_>) + Send + Sync;
+pub static CREATIVE_TAB_CONTENTS: Event<CreativeTabCallback> = Event::new();
+impl Event<CreativeTabCallback> {
+    pub fn register(&self, listener: impl Fn(&dyn ClientHost, &mut BuildCreativeModeTabContentsEvent<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(listener));
+    }
+}
