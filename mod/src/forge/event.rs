@@ -269,6 +269,23 @@ pub mod entity {
         type Args<'a> = LeaveLevelArgs<'a>;
     }
     pub mod living {
+        pub struct LivingEquipmentChangeEvent;
+        pub struct EquipmentArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mod_api::LivingEquipmentChangeEvent<'a>,
+        }
+        impl crate::forge::BusEvent for LivingEquipmentChangeEvent {
+            type Args<'a> = EquipmentArgs<'a>;
+        }
+        pub struct CanContinueSleepingEvent;
+        pub struct ContinueSleepingArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mod_api::CanContinueSleepingEvent<'a>,
+            pub may_continue: Option<bool>,
+        }
+        impl crate::forge::BusEvent for CanContinueSleepingEvent {
+            type Args<'a> = ContinueSleepingArgs<'a>;
+        }
         pub struct EffectAddedArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
             pub effect: mod_api::EffectKey,

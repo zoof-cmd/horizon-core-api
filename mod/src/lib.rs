@@ -215,6 +215,19 @@ impl Hooks for HorizonCoreApi {
         use forge::event::entity::player::{CriticalHitArgs, CriticalHitEvent};
         post::<CriticalHitEvent>(CriticalHitArgs { host, target_kind: event.target_kind, vanilla_critical: event.vanilla_critical, critical: &mut event.critical, damage_multiplier: &mut event.damage_multiplier });
     }
+    fn living_equipment_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingEquipmentChangeEvent<'_>) {
+        use forge::event::entity::living::{EquipmentArgs, LivingEquipmentChangeEvent};
+        for listener in entity_events::EQUIPMENT_CHANGE.listeners() { listener(host, event); }
+        post::<LivingEquipmentChangeEvent>(EquipmentArgs { host, event });
+    }
+
+    fn can_continue_sleeping(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanContinueSleepingEvent<'_>) -> Option<bool> {
+        use forge::event::entity::living::{CanContinueSleepingEvent, ContinueSleepingArgs};
+        let mut args = ContinueSleepingArgs { host, event, may_continue: None };
+        NeoForge::EVENT_BUS.post::<CanContinueSleepingEvent>(&mut args);
+        args.may_continue
+    }
+
     fn can_player_sleep(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanPlayerSleepEvent<'_>) {
         use forge::event::entity::player::{CanPlayerSleepArgs, CanPlayerSleepEvent};
         for listener in entity_events::ALLOW_SLEEPING.listeners() {

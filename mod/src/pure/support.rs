@@ -56,7 +56,12 @@ pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "fabric::EntitySleepEvents::{ALLOW_SLEEPING,STOP_SLEEPING} / forge::CanPlayerSleepEvent", support: Support::Partial,
         behaviour: "Server players only. Sleep checks run after vanilla finds a problem; a denial uses other_problem. Wake notification precedes clearing sleep state. Fabric callbacks run before the NeoForge bus.",
-        unblocked_by: "Generic living-entity sleep phases and Fabric-equivalent check timing and results.",
+        unblocked_by: "hooks/player_bed_enter.rs runs before success. Add a post-start hook at LivingEntity.startSleeping; can_continue_sleeping is a separate tick check.",
+    },
+    SupportEntry {
+        api: "fabric::ServerEntityEvents::EQUIPMENT_CHANGE / forge::LivingEquipmentChangeEvent", support: Support::Partial,
+        behaviour: "Server slot changes for mobs, armor stands and connected players. Excludes the integrated host and player body/saddle.",
+        unblocked_by: "Extend hooks/living_equipment_change.rs to the integrated player and all applicable slots. on_equip lacks the previous stack.",
     },
     SupportEntry {
         api: "forge::BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}", support: Support::Partial,

@@ -52,6 +52,7 @@ impl ServerLivingEntityEvents {
 }
 pub struct ServerEntityEvents;
 impl ServerEntityEvents {
+    pub const EQUIPMENT_CHANGE: &'static Event<crate::entity_events::EquipmentChange> = &crate::entity_events::EQUIPMENT_CHANGE;
     pub const ENTITY_LOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_LOAD;
     pub const ENTITY_UNLOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_UNLOAD;
 }

@@ -917,6 +917,12 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |
 
+`ServerEntityEvents::EQUIPMENT_CHANGE` and `forge::event::entity::living::LivingEquipmentChangeEvent`
+observe per-slot changes for mobs, armor stands and connected players, excluding
+the integrated host and player body/saddle. `CanContinueSleepingEvent` in the same
+module checks sleeping server players, villagers and wandering traders each tick:
+leave `may_continue` as `None` for vanilla, or set `Some(true)` / `Some(false)`.
+
 ### Interaction phase limitations
 
 The command and message adapters are partial: SDK command registrations use flat usages,

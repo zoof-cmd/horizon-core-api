@@ -13,7 +13,7 @@ M — день-два, L — больше.
 | 2 | `ItemStack.has/get` с учётом defaults прототипа, не только patch | `DataComponentType`, `ItemStack.has` | 42 048 | M |
 | 3 | Синхронизируемая регистрация `SoundEvent` и простых типов частиц | звуки и частицы модов | высокая | M |
 | 4 | `level_play_sound` с исключаемым игроком; `send_particles` возвращает число получателей | `Level.playSound(except)`, `sendParticles` | — | S |
-| 5 | Пост-фаза `start_sleeping`; смерть дракона в `living_death[_post]` | `START_SLEEPING`, `PlayerSleepInBedEvent`, `LivingDeathEvent` | 14 000 | M |
+| 5 | Успешный вход в сон после `LivingEntity.startSleeping`: `player_bed_enter` отменяем, `can_continue_sleeping` уже подключён для последующих проверок; смерть дракона в `living_death[_post]` | `START_SLEEPING`, `LivingDeathEvent` | 14 000 | M |
 | 6 | Знаковый XP, износ detached-стека, полные флаги `set_block`, живая вставка в инвентарь с остатком | фасад `Player`/`ItemStack`/`Level` | — | M |
 
 ## Волна 2: рендер (ветки форка уже начаты)
@@ -47,7 +47,7 @@ M — день-два, L — больше.
 | 19 | Блок-сущности: раздельные load/save с диска, свой update-пакет | `loadAdditional/saveAdditional`, `getUpdatePacket` | M |
 | 20 | Предметы: scoped `finishUsingItem`, `isFoil`, `mineBlock`; отбор machine-рецептов | `Item`, `RecipeManager.getRecipeFor` | M–L |
 | 21 | Конфиги: STARTUP до регистрации, world SERVER config до старта сервера, экран настроек из списка модов | `ModConfigSpec`, `IConfigScreenFactory`, Mod Menu | L |
-| 22 | Остальное: полный `LivingEquipmentChangeEvent`, пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
+| 22 | `living_equipment_change` уже подключён; добавить хоста встроенного сервера и применимые body/saddle игроков со старым и новым стеком. Остальное: пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
 
 ## Не форк: работа библиотеки
 
