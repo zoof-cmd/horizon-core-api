@@ -1,5 +1,6 @@
 //! Game-independent subset of a Brigadier command tree.
 use std::sync::Arc;
+use std::cell::RefCell;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -52,7 +53,7 @@ impl ArgumentType {
             (Self::Integer(min, max), Value::Integer(n)) => min <= n && n <= max,
             (Self::Float, Value::Float(n)) => n.is_finite(),
             (Self::Boolean, Value::Boolean(_)) | (Self::Word, Value::Word(_))
-            | (Self::String, Value::String(_)) | (Self::Greedy, Value::Greedy(_))
+            | (Self::String, Value::String(_) | Value::Word(_)) | (Self::Greedy, Value::Greedy(_) | Value::Word(_))
             | (Self::Entity, Value::Entity(_)) | (Self::Player, Value::Player(_))
             | (Self::BlockPos, Value::BlockPos(_)) => true,
             _ => false,
@@ -61,17 +62,18 @@ impl ArgumentType {
 }
 
 #[derive(Default)]
-pub struct Context { values: Vec<(String, Value)> }
+pub struct Context { values: Vec<(String, Value)>, feedback: RefCell<Vec<String>> }
 impl Context {
     pub fn get(&self, name: &str) -> Option<&Value> { self.values.iter().rev().find(|(n, _)| n == name).map(|(_, v)| v) }
     pub fn get_integer(&self, name: &str) -> Option<i32> { match self.get(name) { Some(Value::Integer(n)) => Some(*n), _ => None } }
     pub fn get_float(&self, name: &str) -> Option<f64> { match self.get(name) { Some(Value::Float(n)) => Some(*n), _ => None } }
     pub fn get_boolean(&self, name: &str) -> Option<bool> { match self.get(name) { Some(Value::Boolean(n)) => Some(*n), _ => None } }
     pub fn get_word(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Word(v)) => Some(v), _ => None } }
-    pub fn get_string(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::String(v) | Value::Greedy(v)) => Some(v), _ => None } }
+    pub fn get_string(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Word(v) | Value::String(v) | Value::Greedy(v)) => Some(v), _ => None } }
     pub fn get_entity(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Entity(v)) => Some(v), _ => None } }
     pub fn get_player(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Value::Player(v)) => Some(v), _ => None } }
     pub fn get_block_pos(&self, name: &str) -> Option<[i32; 3]> { match self.get(name) { Some(Value::BlockPos(v)) => Some(*v), _ => None } }
+    pub fn reply(&self, message: impl Into<String>) { self.feedback.borrow_mut().push(message.into()); }
 }
 
 enum Kind { Literal(String), Argument(String, ArgumentType) }
@@ -105,6 +107,11 @@ impl Node {
     }
     pub fn execute(&self, literals: &[&str], args: &[(&str, Value)], permission: u8) -> Result<i32, Error> {
         self.run(literals, args, permission, &mut Context::default())
+    }
+    pub fn execute_with_feedback(&self, literals: &[&str], args: &[(&str, Value)], permission: u8) -> Result<(i32, Vec<String>), Error> {
+        let mut ctx = Context::default();
+        let result = self.run(literals, args, permission, &mut ctx)?;
+        Ok((result, ctx.feedback.into_inner()))
     }
     fn run(&self, literals: &[&str], args: &[(&str, Value)], permission: u8, ctx: &mut Context) -> Result<i32, Error> {
         let (literals, args) = match &self.kind {

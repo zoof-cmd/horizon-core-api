@@ -2,6 +2,11 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+pub struct RegisterCommandsEvent;
+impl crate::forge::BusEvent for RegisterCommandsEvent {
+    type Args<'a> = crate::commands::Dispatcher;
+}
+
 pub mod tick {
     //! `event.tick`.
 
