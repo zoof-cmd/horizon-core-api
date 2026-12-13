@@ -93,8 +93,9 @@ impl Playback {
                 }
             };
             if looping {
-                self.time = if duration > 0.0 { (self.time + remaining) % duration } else { 0.0 };
-                return name.map(|name| PlaybackFrame { name: name.clone(), time_ticks: self.time });
+                let time = (f64::from(self.time) + f64::from(remaining)).min(f64::from(duration)) as f32;
+                self.time = if duration > 0.0 && time >= duration { 0.0 } else { time };
+                return name.map(|name| PlaybackFrame { name: name.clone(), time_ticks: time });
             }
             if holding {
                 self.time = (self.time + remaining).min(duration);

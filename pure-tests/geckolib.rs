@@ -31,7 +31,8 @@ fn repeated_selection_does_not_restart_and_speed_applies() {
     player.set_speed(2.0).unwrap();
     assert_eq!(player.advance(3.0, |_| Some(10.0)).unwrap().time_ticks, 6.0);
     player.set_animation(animation);
-    assert_eq!(player.advance(3.0, |_| Some(10.0)).unwrap().time_ticks, 2.0);
+    assert_eq!(player.advance(3.0, |_| Some(10.0)).unwrap().time_ticks, 10.0);
+    assert_eq!(player.advance(1.0, |_| Some(10.0)).unwrap().time_ticks, 2.0);
     assert!(player.set_speed(f32::NAN).is_err());
 }
 
