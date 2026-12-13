@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::PlayerInteractEvent::EntityInteractSpecific / fabric::AttackEntityCallback", support: Support::Partial,
+        behaviour: "Server claim/cancel only; no client prediction or custom swing result.",
+        unblocked_by: "Both-side interaction hooks with a result channel.",
+    },
+    SupportEntry {
         api: "block_entity::BlockEntity", support: Support::Partial,
         behaviour: "Tick-scoped saved NBT, not a persistent Java object. Client updates use projected tags.",
         unblocked_by: "Independent native serialization callbacks and custom update packets.",

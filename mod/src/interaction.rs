@@ -5,6 +5,36 @@ use crate::pure::event::Event;
 use mod_api::*;
 use std::sync::Arc;
 
+// Register on the existing lists so mixed registrations preserve order.
+macro_rules! use_callback {
+    ($name:ident, $list:ident, $event:ident) => {
+        pub struct $name;
+        impl $name {
+            pub const EVENT: Self = Self;
+            pub fn register(&self, f: impl Fn(&mut HostSide, &mut $event<'_>) -> InteractionResult + Send + Sync + 'static) {
+                $list.register(move |host, event| {
+                    let result = f(host, event);
+                    if result == InteractionResult::Pass { return Flow::Continue; }
+                    *event.cancellation_result = result;
+                    Flow::Cancel
+                });
+            }
+        }
+    };
+}
+use_callback!(UseBlockCallback, RIGHT_CLICK_BLOCK, RightClickBlockEvent);
+use_callback!(UseItemCallback, RIGHT_CLICK_ITEM, RightClickItemEvent);
+
+pub struct AttackEntityCallback;
+impl AttackEntityCallback {
+    pub const EVENT: Self = Self;
+    pub fn register(&self, f: impl Fn(&mut dyn ServerHost, &mut AttackEntityEvent<'_>) -> InteractionResult + Send + Sync + 'static) {
+        ATTACK_ENTITY.register(move |host, event| {
+            if f(host, event) == InteractionResult::Pass { Flow::Continue } else { Flow::Cancel }
+        });
+    }
+}
+
 pub type RightClickItemEventCallback = dyn Fn(&mut HostSide, &mut RightClickItemEvent<'_>) -> Flow + Send + Sync;
 pub static RIGHT_CLICK_ITEM: Event<RightClickItemEventCallback> = Event::new();
 impl Event<RightClickItemEventCallback> {

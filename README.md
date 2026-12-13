@@ -100,6 +100,11 @@ Status (2026-12-13): game-verified with `tools/damage-test.sh` (damage pre/post,
 
 ### Cancellable interactions
 
+`UseBlockCallback::EVENT` and `UseItemCallback::EVENT` return `InteractionResult`;
+`Pass` continues the callback list. NeoForge `RightClickBlock` and `RightClickItem`
+then receive cancellation and result. `AttackEntityCallback` maps non-pass to server
+cancellation. `EntityInteractSpecific` can only claim the server click.
+
 Register `interaction::RIGHT_CLICK_ITEM`, `RIGHT_CLICK_BLOCK` or `ATTACK_ENTITY` from the consumer's registration hook. The first listener to return `mod_api::Flow::Cancel` (or set `event.cancelled`) stops this callback list. Item and block use run on client and server; restrict authoritative side effects to the server. For block use, set `*event.cancellation_result = mod_api::InteractionResult::Fail` before cancelling to prevent fall-through. Attack is server-only. The example consumer protects armor stands.
 
 Status (2026-12-13): game-verified with `tools/attack-test.sh` (cancellation, ordinary damage, and receiving-cancelled override).
