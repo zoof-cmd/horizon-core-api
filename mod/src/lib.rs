@@ -55,6 +55,7 @@ pub mod component;
 pub mod item_models;
 pub mod client_fx;
 pub mod curios;
+pub mod accessories;
 pub mod geckolib;
 pub mod bedrock;
 pub mod worldgen;
@@ -83,7 +84,10 @@ pub mod energy;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
-pub use pure::trinkets;
+pub mod trinkets {
+    pub use crate::pure::trinkets::*;
+    pub use crate::accessories::{TrinketsApi, TrinketComponent, TrinketItem, Trinket, SlotContext};
+}
 pub use pure::resource_key;
 
 pub use pure::support::{SUPPORT, Support, SupportEntry, support_of};
@@ -162,6 +166,12 @@ impl Hooks for HorizonCoreApi {
         NeoForge::EVENT_BUS.post::<forge::event::ItemStackedOnOtherEvent>(&mut args);
         event.cancelled = args.cancelled;
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn entity_tick_listened(&self, _: &mut dyn ServerHost, event: &mut mod_api::EntityTickListenedEvent) {
+        event.listened |= accessories::listens();
+    }
+    fn entity_tick_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityTickPostEvent<'_>) {
+        if let Some(entity) = host.entity(event.entity) { accessories::tick(host, entity); }
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         config::sync::register(r);
@@ -311,7 +321,10 @@ impl Hooks for HorizonCoreApi {
         use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
         post::<PlayerTickEvent::Pre>(PlayerTickArgs { host, player: event.player });
     }
-    fn player_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::PlayerTickPostEvent) {
+    fn player_tick_post(&self, mut host: mod_api::HostSide, event: &mut mod_api::PlayerTickPostEvent) {
+        if let mod_api::HostSide::Server(h) = host.reborrow() {
+            accessories::tick(h, event.player.entity());
+        }
         use forge::event::tick::{PlayerTickArgs, PlayerTickEvent};
         post::<PlayerTickEvent::Post>(PlayerTickArgs { host, player: event.player });
     }
@@ -378,6 +391,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
+        accessories::death(host, event);
         use forge::event::entity::living::{DropsArgs, LivingDropsEvent};
         let mut args = DropsArgs { host, entity: event.entity, kind: event.kind, player: event.player, source: event.source, recently_hit: event.recently_hit, drops: event.drops, cancelled: false };
         NeoForge::EVENT_BUS.post::<LivingDropsEvent>(&mut args);
@@ -692,6 +706,20 @@ impl Hooks for HorizonCoreApi {
         let mut args = RightClickArgs { host: host.reborrow(), hand: event.click.hand, stack: Some(event.click.stack), pos: None,
             cancelled, cancellation_result: *event.cancellation_result };
         NeoForge::EVENT_BUS.post::<RightClickItem>(&mut args);
+        if !args.cancelled {
+            if let mod_api::HostSide::Server(h) = &mut args.host {
+                if let Some(player) = h.player(event.click.player) {
+                    if let Some(living) = h.living(player.entity()) {
+                        if let Ok(inv) = accessories::Inventory::of(&**h, living) {
+                            if inv.equip_hand(*h, event.click.hand, None, Some(event.click.stack.item())).is_ok() {
+                                args.cancelled = true;
+                                args.cancellation_result = mod_api::InteractionResult::Success;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         *event.cancellation_result = args.cancellation_result;
         event.cancelled = args.cancelled;
         if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
@@ -780,6 +808,7 @@ impl Hooks for HorizonCoreApi {
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
         server::track(event);
+        accessories::reload(event);
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
         post::<forge::event::AddReloadListenerEvent>(event.listeners);
     }

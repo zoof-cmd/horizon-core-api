@@ -20,6 +20,7 @@ mod entity_menu_demo;
 mod interaction_demo;
 mod component_demo;
 mod command_demo;
+mod accessories_demo;
 mod world_demo;
 mod ore_demo;
 mod boss_demo;
@@ -64,6 +65,7 @@ fn listen() {
     interaction_demo::register();
     component_demo::register();
     command_demo::register();
+    accessories_demo::register();
     world_demo::register();
     // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
     use horizon_core_api::forge::event::entity::living::LivingDamageEvent;

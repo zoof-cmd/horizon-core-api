@@ -29,6 +29,15 @@ arrow constructor there. `projectile_impact` is a server veto before vanilla han
 inheritance and packets. `onSyncedDataUpdated` needs a client attachment-received hook.
 `Entity.addAdditionalSaveData/readAdditionalSaveData` require callbacks inside entity
 serialization for root fields; attachment codecs only control a namespaced subtree.
+### Curios / Trinkets — fork hooks needed
+
+Inventory UI and cosmetic slots await `mod-inventory-slots`. The pinned SDK only
+publishes `mod_slot_will_change` and `mod_slot_changed`. Attachment sync reaches the
+owner and tracking Horizon clients, not vanilla clients. Slot definitions are server
+resources; use `accessories::stack` for a known slot on a client. Death policy runs
+at `living_drops`, not when that event is skipped. No arbitrary Java validators.
+Death-time removal bypasses slot-change vetoes. Legacy Trinkets entries in a group
+named `curios` cannot be distinguished from Curios entries and are not migrated.
 
 ### Block entities — fork hooks needed
 
@@ -196,8 +205,8 @@ post-model entity layer alone cannot reproduce these semantics.
 | `AttachmentType`, `CardinalComponents`, `PersistentState` | 7 | `attachments::saved`; player login count survives restart; other holders/death/tracking build only. | Library completion/testing on existing store; investigate missing holder/sync capabilities. |
 | Living/damage/death: `LivingDamageEvent`, `LivingHurtEvent`, `LivingDeathEvent`, `LivingEntityTickEvent`, `LivingEvent`, `LivingAttackEvent`, `LivingFallEvent`, `LivingEquipmentChangeEvent` | 6 | Damage pre/post verified, with limited host; not all these event types covered. | Library per exposed event; investigate matching death/equipment/fall hooks and contexts. |
 | Storage: `ItemCapability`, `IItemHandler`, `ItemStorage`, `Capabilities` | 6 | Transfer simulation/rollback between chests verified; SDK `ResourceHandler` / `HostTransaction`. | Library provider discovery and adapters where available; investigate missing capabilities. |
-| Curios: `CuriosApi`, `ICurioItem`, `ICurio`, `SlotContext`, `CuriosCapability` | 4 | `curios` callbacks build only; no accessory storage provider. | Fork slot host boundary is prospective, then library provider and lifecycle. |
-| Trinkets: `TrinketsApi`, `TrinketItem`, `TrinketComponent` | 3 | Pure definitions/merge tested without game; no inventory host adapter. | Fork slot host boundary is prospective, then library inventory integration. |
+| Curios: `CuriosApi`, `ICurioItem`, `ICurio`, `SlotContext`, `CuriosCapability` | 4 | Attachment-backed provider and callbacks; no in-game verification or inventory UI. | Validate real equipment and reload; UI needs fork support. |
+| Trinkets: `TrinketsApi`, `TrinketItem`, `TrinketComponent` | 3 | Attachment-backed provider and callbacks; no in-game verification or inventory UI. | Validate real equipment and reload; UI needs fork support. |
 | GeckoLib: `GeoEntity`, `GeoItem`, `GeoArmorRenderer`, `GeoEntityRenderer`, `GeoItemRenderer`, `GeoModel`, `GeoAnimatable`, `AnimatableInstanceCache`, `GeckoLibUtil` | 0 | Bedrock model/animation helpers and a controller exist; scoped fixtures verified, not full GeckoLib parity. | Do not infer ecosystem demand from 0/15; separately sample GeckoLib users. Native entity blocker above still applies. |
 
 The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `feature/camera-detached` branches of `zoof-cmd/horizon` are **not** capabilities of the pinned SDK. Recheck merge and version before relying on them.
@@ -613,7 +622,7 @@ phases, not just a tick callback.
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
-1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.
+1. **Accessory inventory completion — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): the attachment-backed provider exists; validate equipment, persistence and reload in game, address lifecycle limitations above, and add UI when the fork supplies slots.
 2. **Native-owned entity rendering — L, fork + library validation.** Renderer markers 13; resolve/verify #21564 before promising custom mobs. Test a native entity rather than extrapolating from the vanilla pig; document the exact fix and SDK version.
 3. **Registration adapters — M, library; investigate host gaps.** Registry markers 15. Inventory supported registry types and provide typed mappings with duplicate/error handling; avoid claiming one generic catalog registers engine content.
 4. **Data components — M, library if SDK contract suffices.** Markers 10; inspect `component_types` and expose registration, typed access and persistence with round-trip tests; request fork work only for identified missing operations.

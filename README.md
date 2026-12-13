@@ -269,6 +269,21 @@ order across saves. Values persist; Horizon batches updates for tracking clients
 observes successful changed writes on the server only. Keep private state in a separate
 `entity_nbt::saved::<T>` attachment implementing `AdditionalSaveData`. Its codec receives
 only the mod's NBT. `snapshot` and `merge` explicitly access engine entity NBT.
+`curios::CuriosApi` and `trinkets::TrinketsApi` use saved player/entity attachments.
+Define `data/<ns>/{curios,trinkets}/slots/` and `entities/` JSON. Trinkets slots use
+`<group>/<name>.json`. Validators support built-in `tag`, `all` and explicit
+`#namespace:item_tag` (HCA extension). Use distinct modifier IDs per slot and index.
+Server changes require a top-level transaction; each slot holds one unit, up to
+1024 indices per definition. Death follows the slot rule and `keep_inventory`
+when `living_drops` fires. No inventory screen is provided.
+Death-time removal bypasses slot-change vetoes, but invokes unequip callbacks and
+publishes `mod_slot_changed` with source `death`. For the ambiguous Trinkets group
+`curios`, use `stack_for`/`replace_for` with `Format::Trinkets`; existing legacy
+entries in that group cannot be distinguished from Curios entries and are not migrated.
+
+Consumer: right-click a gold nugget or hold it and run `/hca_curios equip ring`,
+then `/hca_curios list ring` and `/hca_curios unequip ring`. The optional item ID
+checks the held item; it does not grant items.
 
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
@@ -1120,7 +1135,7 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `bedrock` | game-verified: model/animation consumer via `model-test.sh`; unsupported and unexercised format features are not covered. |
 | `geckolib` | Pure tests cover controllers, events, trigger routing and pig poses. The migrated `tools/geckolib-test.sh` fixture and network triggering need in-game verification. |
 | `client` | game-verified: diamond tooltip and registered GUI-layer drawing via `tools/client-test.sh`; render-post remains builds only, with no game scenario. |
-| `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
+| `curios` | attachment-backed slots and callbacks; inventory UI needs fork support, and no in-game scenario has been verified yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |
 
 ### Interaction phase limitations
