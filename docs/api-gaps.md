@@ -26,8 +26,11 @@ investigation with controlled waits and packet/registry diagnostics. Do not
 claim ctl filters custom identifiers: `crates/horizon-client/src/game/runtime/agent/mod.rs`
 at SDK `83fb8bb`, lines 392–398, 419–443 and 843–857, reads `self.world` and
 `self.inventory` and serializes the stored block name or item ID; it does not
-apply a vanilla-only ID filter. Server-side test checks avoid treating a client
-snapshot as authoritative, but do not prove client rendering or synchronization.
+apply a vanilla-only ID filter: [`block_json`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L392-L398),
+[`stack_value`/`slot_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L419-L444),
+and [`inventory_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L843-L857).
+Server-side test checks avoid treating a client snapshot as authoritative, but
+do not prove client rendering or synchronization.
 
 ### Capability providers: needed from the fork
 
