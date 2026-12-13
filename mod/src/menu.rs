@@ -11,6 +11,21 @@ use mod_api::{BlockEntityPart, MenuPart, MenuScreenEvent, Registrar, Screen, Scr
 pub struct MenuScreens;
 pub type HandledScreens = MenuScreens;
 
+struct BlockReach(f64);
+
+#[mod_api::horizon_part]
+impl MenuPart for BlockReach {
+    fn menu_still_valid(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::MenuStillValidEvent<'_>) {
+        event.valid = still_valid(event.valid, event.eye, event.pos, self.0);
+    }
+}
+
+/// Limit a block menu's reach at every server validity check, including before clicks.
+pub fn register_block_reach(r: &mut dyn Registrar, menu: &str, distance: f64) {
+    assert!(distance.is_finite() && distance >= 0.0, "invalid menu distance");
+    r.menu_part(menu, BlockReach(distance));
+}
+
 struct MenuLayout(fn(&dyn ClientHost) -> Screen);
 
 #[mod_api::horizon_part]

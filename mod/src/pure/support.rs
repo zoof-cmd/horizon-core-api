@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::InventoryStorage", support: Support::Partial,
+        behaviour: "Local slots support simulation but do not join SDK transactions. Use transfer::HandlerStorage for journalled world storage.",
+        unblocked_by: "An adapter that journals arbitrary local slot mutations in the host transaction.",
+    },
+    SupportEntry {
+        api: "forge::MenuScreens / fabric::HandledScreens", support: Support::Partial,
+        behaviour: "Registers SDK slot layouts. Block-owned layouts use register_block on both sides, not a client-only screen class.",
+        unblocked_by: "A client-only screen factory independent of server slot visibility.",
+    },
+    SupportEntry {
         api: "forge::AbstractContainerMenu", support: Support::Partial,
         behaviour: "Chest-style quick move is explicit, one pass per call. CLICKED covers standalone mod clicks only. Slot counts come from content JSON; integer data broadcasts require a mod block entity.",
         unblocked_by: "General pre-click routing and data slots on standalone windows.",

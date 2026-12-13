@@ -91,10 +91,26 @@ fn block_distance_and_machine_progress() {
     assert!(still_valid(true, [8.5, 0.5, 0.5], [0; 3], 8.0));
     assert!(!still_valid(true, [8.51, 0.5, 0.5], [0; 3], 8.0));
     assert!(!still_valid(false, [0.5; 3], [0; 3], 8.0));
+    assert!(still_valid(true, [-3.5, 4.5, -1.5], [-1, 0, -2], 5.0));
+    assert!(!still_valid(true, [f64::NAN; 3], [0; 3], 8.0));
     let mut data = ContainerData::new(1);
     let time = data.add_data_slot(20);
     assert!(data.set(time.0, 21));
     assert!(!data.set(time.0, 21));
     assert!(!data.set(2, 9));
     assert_eq!(data.get(1), Some(21));
+}
+
+#[test]
+fn shift_moves_conserve_items_across_repeated_partial_transfers() {
+    let mut m = menu();
+    m.slots[0].limit = 5;
+    m.slots[1].limit = 3;
+    m.slots[2].stack = Some(Stack::new("a", 12, 16));
+    for expected in [[5, 0, 7, 0, 0, 0], [5, 3, 4, 0, 0, 0]] {
+        assert!(m.quick_move_stack(2).is_some());
+        assert_eq!(counts(&m), expected);
+    }
+    assert!(m.quick_move_stack(2).is_none());
+    assert_eq!(counts(&m).iter().sum::<u32>(), 12);
 }

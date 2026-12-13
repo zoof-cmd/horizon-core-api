@@ -141,7 +141,9 @@ JSON declaration. `menu::quick_move_stack(host, menu, machine_slots, index)` app
 one chest-style transfer to a live `MenuRef` transactionally. `menu::CLICKED` is for
 standalone clicks the game did not move; filter by window and menu type before handling
 mode 1. `menu::CLOSED` observes close. Block menus retain the engine's own routing
-and validity; `menu::still_valid` adds a distance gate to the engine's answer.
+and validity. `menu::register_block_reach(r, "demo:machine", 8.0)` applies
+`menu::still_valid` on each server tick and before clicks. It measures from the
+eye to the block center and never overrides an engine refusal.
 Initialize `ContainerData::publish` on block-entity creation/load, then `DataSlot(i).write`
 for changes. Horizon broadcasts up to 256 transient integers to viewers.
 
