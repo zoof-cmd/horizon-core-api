@@ -52,3 +52,7 @@ path = "entity_type.rs"
 [[test]]
 name = "item_properties"
 path = "item_properties.rs"
+
+[[test]]
+name = "recipe_type"
+path = "recipe_type.rs"

@@ -38,7 +38,8 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
-`recipes::register_crafting` registers an SDK `CraftingRecipeKind` in the
+`recipes::register_crafting` registers an SDK `CraftingRecipeKind` (also
+exported as `CustomRecipe`) in the
 consumer's own registration hook; `register_type` registers a read-only custom
 type and serializer. Data-pack recipes live at
 `data/<namespace>/recipe/<name>.json`. Query `recipes_of_type` again after
