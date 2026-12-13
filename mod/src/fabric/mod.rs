@@ -140,6 +140,10 @@ impl ParticleFactoryRegistry {
 pub struct ColorProviderRegistry;
 impl ColorProviderRegistry {
     pub const BLOCK: &'static Event<crate::colors::RegisterBlockCallback> = &crate::colors::REGISTER_BLOCK;
+    pub const ITEM: ItemColorRegistry = ItemColorRegistry;
+    pub fn register_item_source(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) -> bool {
+        Self::ITEM.register(id, evaluator)
+    }
 }
 pub struct ClientLifecycleEvents;
 impl ClientLifecycleEvents {
@@ -162,6 +166,39 @@ impl KeyBindingHelper {
 pub use crate::loader::FabricLoader;
 pub use crate::pure::setup::{ModInitializer, ClientModInitializer, DedicatedServerModInitializer};
 pub use crate::interaction::{UseBlockCallback, UseItemCallback, AttackEntityCallback};
+
+pub struct ItemColorRegistry;
+impl ItemColorRegistry {
+    /// Register a named model tint source; the model JSON must refer to it.
+    pub fn register(&self, id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_tint(id, evaluator)
+    }
+}
+pub struct ItemProperties;
+impl ItemProperties {
+    /// Register a numeric `range_dispatch` property, not a legacy per-item predicate.
+    pub fn register(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_range(id, evaluator)
+    }
+    pub fn register_range(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_range(id, evaluator)
+    }
+    pub fn register_select(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelSelectPropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_select(id, evaluator)
+    }
+}
+pub struct ItemTooltipCallback;
+impl ItemTooltipCallback {
+    pub const EVENT: &'static Event<crate::client::ItemTooltipEventCallback> = &crate::client::ITEM_TOOLTIP;
+}
+pub struct HudRenderCallback;
+impl HudRenderCallback {
+    pub const EVENT: &'static Event<crate::hud::HudCallback> = &crate::hud::HUD_RENDER;
+}
+pub struct HudLayerRegistrationCallback;
+impl HudLayerRegistrationCallback {
+    pub const EVENT: &'static Event<crate::client::RegisterGuiLayersEventCallback> = &crate::client::REGISTER_GUI_LAYERS;
+}
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

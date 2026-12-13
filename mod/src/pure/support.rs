@@ -389,6 +389,41 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK matching/assembly support for arbitrary registered recipe types and Java-equivalent context.",
     },
     SupportEntry {
+        api: "screens::Screen / screens::ButtonBuilder / screens::EditBox", support: Support::Partial,
+        behaviour: "SDK mod-screen shell only, opened in supported gameplay contexts. Init is observed at most once per frame; render is post-screen. Widget groups report outcomes instead of Button callbacks. Screen state persists across openings.",
+        unblocked_by: "Full screen lifecycle and widget callback registration in the SDK.",
+    },
+    SupportEntry {
+        api: "screens::AbstractSliderButton", support: Support::Partial,
+        behaviour: "Library-managed slider uses SDK drawing and explicit input routing; it is not integrated with Widgets focus, narration, callbacks or Java subclass update methods. Caller updates the displayed label and reacts to value changes.",
+        unblocked_by: "SDK slider widget with Widgets focus/narration integration.",
+    },
+    SupportEntry {
+        api: "fabric::ItemProperties / fabric::ColorProviderRegistry::register_item_source", support: Support::Partial,
+        behaviour: "The SDK registers namespaced resource-defined range/select properties and item tint source types; model JSON must name the source. Evaluators are global and can still run on an id colliding with a separately registered mod. No legacy per-item predicate or direct Java item-color callback.",
+        unblocked_by: "Legacy per-item predicate and Java-style direct item-color registration in the SDK.",
+    },
+    SupportEntry {
+        api: "forge::RenderTooltipEvent::{GatherComponents,Pre}", support: Support::Partial,
+        behaviour: "The SDK gathers text then images and draws all text before images, even if interleaved in elements. Pre receives an anchor before positioner offsets, not a final box position.",
+        unblocked_by: "An SDK tooltip renderer preserving arbitrary text/image order and exposing final placement.",
+    },
+    SupportEntry {
+        api: "fabric::ItemTooltipCallback / forge::ItemTooltipEvent / tooltips::register_image", support: Support::Partial,
+        behaviour: "SDK item tooltip omits hidden tooltips and crossbow projectile sub-tooltips. Image components are item-attached Parts with measured dimensions, not arbitrary Java ClientTooltipComponent factories.",
+        unblocked_by: "Full tooltip coverage and generic image-component factory registration in the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::HudRenderCallback / forge::RenderGuiLayerEvent", support: Support::Partial,
+        behaviour: "HudRenderCallback uses gui_render_post after screens and even with F1; GUI layer post also fires after a cancelled layer, and SDK groups some vanilla layers. Registration callbacks run under Core API's context.",
+        unblocked_by: "A matching post-HUD pre-screen callback and complete vanilla layer granularity in the SDK.",
+    },
+    SupportEntry {
+        api: "gui::GuiGraphics", support: Support::Partial,
+        behaviour: "draw_string accepts plain strings; styled components use separate methods and client-host measurement. Pose supports 2D translation only, with an eight-entry stack. Sprite drawing uses the GUI atlas. Tooltip draws text lines only; item_stack omits count decorations.",
+        unblocked_by: "A shared GUI pose scale/rotation stack and image tooltip drawing in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

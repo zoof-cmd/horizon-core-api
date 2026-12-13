@@ -28,3 +28,6 @@ pub mod blocks;
 pub mod bytebuf;
 pub mod stream_codec;
 pub mod payload;
+pub mod gui;
+pub mod chat_formatting;
+pub mod slider;

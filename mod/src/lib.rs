@@ -40,6 +40,11 @@ pub mod world_render;
 pub mod particles;
 pub mod colors;
 pub mod client_lifecycle;
+pub mod gui;
+pub mod hud;
+pub mod tooltips;
+pub mod component;
+pub mod item_models;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -338,6 +343,69 @@ impl Hooks for HorizonCoreApi {
         post::<ScreenEvent::Render::Foreground>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
     }
 
+    fn render_tooltip_texture(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipTextureEvent<'_>) {
+        post::<tooltips::RenderTooltipEvent::Texture>(tooltips::TextureArgs {
+            host, stack: event.stack, texture: event.texture, background: &mut event.background,
+            border_top: &mut event.border_top, border_bottom: &mut event.border_bottom,
+        });
+    }
+
+    fn register_range_select_item_model_property(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterRangeSelectItemModelPropertyEvent<'_>) {
+        for cb in item_models::REGISTER_RANGE.listeners() { cb(context, event); }
+    }
+    fn register_select_item_model_property(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterSelectItemModelPropertyEvent<'_>) {
+        for cb in item_models::REGISTER_SELECT.listeners() { cb(context, event); }
+    }
+    fn register_item_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterItemTintSourcesEvent<'_>) {
+        for cb in item_models::REGISTER_TINT.listeners() { cb(context, event); }
+    }
+    fn item_model_range_property(&self, host: &dyn ClientHost, event: &mut mod_api::ItemModelRangePropertyEvent<'_>) {
+        for cb in item_models::RANGE.listeners() { cb(host, event); }
+    }
+    fn item_model_select_property(&self, host: &dyn ClientHost, event: &mut mod_api::ItemModelSelectPropertyEvent<'_>) {
+        for cb in item_models::SELECT.listeners() { cb(host, event); }
+    }
+    fn item_model_property(&self, host: &dyn ClientHost, event: &mut mod_api::ItemModelPropertyEvent<'_>) {
+        for cb in item_models::CONDITION.listeners() { cb(host, event); }
+    }
+    fn item_tint_source(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTintSourceEvent<'_>) {
+        for cb in item_models::TINT.listeners() { cb(host, event); }
+    }
+
+    fn render_tooltip_gather_components(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipGatherComponentsEvent<'_>) -> mod_api::Flow {
+        use tooltips::{GatherArgs, RenderTooltipEvent};
+        let mut args = GatherArgs {
+            host, stack: event.stack, screen_width: event.screen_width, screen_height: event.screen_height,
+            elements: event.elements, max_width: &mut event.max_width, cancelled: event.cancelled,
+        };
+        NeoForge::EVENT_BUS.post::<RenderTooltipEvent::GatherComponents>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn render_tooltip_pre(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipPreEvent<'_>) -> mod_api::Flow {
+        use tooltips::{PreArgs, RenderTooltipEvent};
+        let mut args = PreArgs {
+            host, draw: event.draw, stack: event.stack, screen_width: event.screen_width, screen_height: event.screen_height,
+            elements: event.elements, place: event.place, cancelled: event.cancelled,
+        };
+        NeoForge::EVENT_BUS.post::<RenderTooltipEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn gui_layer_pre(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerPreEvent<'_>) -> mod_api::Flow {
+        let mut args = hud::LayerArgs { host, layer: event.layer, draw: event.draw, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<hud::RenderGuiLayerEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn gui_layer_post(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerPostEvent<'_>) {
+        post::<hud::RenderGuiLayerEvent::Post>(hud::LayerArgs { host, layer: event.layer, draw: event.draw, cancelled: false });
+    }
+    fn gui_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::GuiRenderPostEvent<'_>) {
+        for callback in hud::HUD_RENDER.listeners() { callback(host, event); }
+    }
+
     fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
         if event.cancelled || world_render::BLOCK_OUTLINE.any_listener(|callback| matches!(callback(host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
@@ -584,6 +652,11 @@ impl Hooks for HorizonCoreApi {
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
         for callback in client::ITEM_TOOLTIP.listeners() { callback(host, event); }
+        post::<tooltips::ItemTooltipEvent>(tooltips::ItemTooltipArgs {
+            host, player: event.player, player_entity_id: event.player_entity_id,
+            stack: event.stack, display: event.display, advanced: event.advanced,
+            creative: event.creative, lines: event.lines,
+        });
     }
 
     fn build_creative_mode_tab_contents(&self, host: &mut dyn ClientHost, event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) {
@@ -603,6 +676,7 @@ impl Hooks for HorizonCoreApi {
 
     fn register_gui_layers(&self, host: &mod_api::RegistrationContext, event: &mut mod_api::RegisterGuiLayersEvent<'_>) {
         for callback in client::REGISTER_GUI_LAYERS.listeners() { callback(host, event); }
+        post::<hud::RegisterGuiLayersEvent>(hud::RegisterArgs { context: host, layers: event.layers });
     }
 
     fn register_entity_renderers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {

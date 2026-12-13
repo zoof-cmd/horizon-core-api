@@ -116,3 +116,11 @@ path = "item_properties.rs"
 [[test]]
 name = "recipe_type"
 path = "recipe_type.rs"
+
+[[test]]
+name = "gui"
+path = "gui.rs"
+
+[[test]]
+name = "slider"
+path = "slider.rs"

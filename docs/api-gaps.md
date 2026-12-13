@@ -416,9 +416,8 @@ are documented in the support matrix; an SDK hook alone is not an adapter.
   render-layer registration applied when terrain models are baked and routed to
   solid/cutout/translucent passes. The SDK exposes model `render_type` data and
   terrain draw APIs, not an equivalent dynamic block-to-layer map.
-- Fabric item `ColorProviderRegistry.ITEM` and NeoForge item tint registration
-  need a way for a library to register a consuming mod's owned tint-source id
-  and dispatch its per-stack `item_tint_source` callback. The SDK validates the
+- Fabric `ColorProviderRegistry.ITEM` dispatches `item_tint_source` but
+  registration under a consumer's own namespace needs SDK delegation. The SDK validates the
   source id against the registering mod; Core API's own collection hook has
   Core API's identity, not its consumer's.
 - `ScreenEvent.Opening.setNewScreen` needs SDK replacement ownership to be
@@ -436,3 +435,38 @@ are documented in the support matrix; an SDK hook alone is not an adapter.
   mutable yaw, pitch and roll together after vanilla camera positioning. The SDK
   exposes `camera_pose` and then `camera_roll` as separate phases, exposed
   separately in Core API rather than pretending they are one event.
+
+GeckoLib animation blending and event keyframes remain legitimate gaps, but their rank needs a separate open-license GeckoLib-dependent sample: this corpus contains no recognized GeckoLib markers. Similarly, a Mixin count of 14 motivates case-by-case phase analysis, not a blanket hook or generic injection facility.
+
+## GUI: fork hooks and host boundaries needed
+
+- `GuiGraphics.pose().scale` / rotation across ordinary draw calls needs an SDK
+  GUI pose stack shared by text, items, sprites, clipping and tooltips. The pinned
+  `DrawContext` has a shared translation stack; `GuiDraw::Push` can scale a
+  single `gui_paint` command buffer but does not scale subsequent direct calls.
+- Fabric `HudRenderCallback` needs a post-HUD, pre-screen callback respecting HUD
+  visibility; SDK `gui_render_post` fires after the entire GUI, including screens,
+  and still fires with F1. The adapter exposes that later phase explicitly.
+- A generic `ClientTooltipComponent` factory for arbitrary payloads needs an SDK
+  component registry independent of item identity. The SDK image component
+  hooks are item-scoped Parts and carry the item stack; `gui_tooltip` accepts
+  only text lines.
+- A Java-style `Screen.init` hook before initialization and stable per-instance
+  screen handles need SDK support at the screen's initialization call. The SDK
+  `screen_init_post` observes an open or rectangle change at most once per frame.
+  The SDK supplies buttons and text fields, but no `AbstractSliderButton`;
+  Core API's slider uses existing draw/input hooks but cannot join `Widgets`
+  focus and narration without an SDK slider/widget-extension boundary.
+- Legacy `ItemProperties.register(item, property, getter)` and direct per-item
+  item color registration need equivalent per-item bindings in the model resolver.
+  The SDK instead has resource-defined named range/select/condition properties
+  and item tint source types, which Core API exposes.
+
+The pinned SDK's `horizon-assets/src/item_model/mod_properties.rs` checks that
+registered range/select/tint ids are valid namespaced ids outside `minecraft:`
+and unique; it does **not** associate the id with the registering mod. Its
+callbacks are global. Therefore consumer-namespaced tint sources can be
+registered through Core API; each consumer must use a unique id, and a collision
+with a separate mod is only detectable by the SDK. The SDK's global value
+callback does not report whether this library's registration was accepted:
+an evaluator can still run for a colliding id registered by another mod.

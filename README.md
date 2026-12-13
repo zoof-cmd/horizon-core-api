@@ -92,6 +92,52 @@ not all NeoForge hand/player state; its drawing pose stack is distinct from the
 default-hand pose. Cancelled player pre skips player post; cancelled hand drawing
 retains geometry the listeners already submitted.
 
+`gui::GuiGraphics` adapts a hook's SDK `DrawContext` for text, fill, textures,
+items, text tooltips, clipping and 2D translation. Its pose has no scale/rotation,
+has an eight-entry limit and is shared across listeners; balance pushes and clips.
+Text drawing takes plain strings, and `render_item` omits count decorations.
+Styled text can instead use `draw_component` / `draw_centered_component`,
+with the latter measuring through the client host.
+`forge::RegisterGuiLayersEvent` on the event bus provides `register_above`,
+including `VanillaGuiLayers::HOTBAR`; `RenderGuiLayerEvent::Pre` can hide a
+vanilla or mod layer. Horizon still fires Post after cancellation and groups
+some vanilla layers. Fabric's `HudRenderCallback` currently runs at
+`gui_render_post`, after screens and even with F1; `HudLayerRegistrationCallback`
+uses the existing SDK layer-registration callback.
+`register_above` rejects duplicate ids already collected by Core API, but its
+return value cannot report later SDK rejection or a collision from another mod.
+Choose a unique id: a callback may otherwise draw into another mod's layer.
+`fabric::ItemTooltipCallback::EVENT` and `forge::ItemTooltipEvent` share the
+existing item-tooltip hook; Fabric callbacks run before the event bus.
+`tooltips::register_image` attaches an image provider to an item via its own
+registrar. The SDK skips hidden tooltips and crossbow projectile sub-tooltips;
+image Parts are item-bound, not general Java tooltip-component factories.
+`forge::RenderTooltipEvent::{GatherComponents,Pre}` exposes the SDK's
+cancellable gathering and pre-render phases. The SDK draws text before images
+even if their gathered elements are interleaved; pre exposes the anchor before
+the tooltip positioner applies offsets.
+`RenderTooltipEvent::Texture` selects the SDK tooltip style or fallback colours.
+`component::Component` wraps SDK `Text` with `literal`, `translatable`,
+`with_style(ChatFormatting)` and `append`; translations remain unresolved until
+the game displays them. `into_text` passes it to SDK APIs.
+`item_models::{register_range,register_select,register_tint}` bridges SDK item
+model properties and tint sources; `CONDITION` handles conditional properties.
+The item's resource JSON must name the namespaced source. These are not legacy
+per-item `ItemProperties` registrations or direct Java item-color callbacks.
+`ItemProperties::register` is a range-source convenience, and
+`ColorProviderRegistry::ITEM.register` registers a JSON tint-source id. Both
+return false for a duplicate id registered through these helpers; SDK rejection
+or collisions with separately registered mods are not reflected in that result.
+Choose an id unique to your mod: callbacks are global, so an evaluator can still
+run for a colliding id even if the SDK rejects this library's registration.
+`screens::Screen` wires init, render and keyboard/mouse callbacks for an SDK
+mod-screen shell opened by `screens::open`. Init is an observed post-init phase
+and rendering is post-screen; state survives reopening. `ButtonBuilder` builds
+an SDK button, `EditBox` aliases its text field, and `Widgets` reports outcomes
+rather than invoking a Java button callback. `AbstractSliderButton` is a
+library-managed slider: route input and react to value changes yourself; it is
+not integrated into SDK `Widgets` focus or narration.
+
 ## What exists (0.1.0)
 
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
