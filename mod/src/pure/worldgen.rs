@@ -59,6 +59,17 @@ impl Registry for Structure { const DIRECTORY: &'static str = "worldgen/structur
 pub enum TemplatePool {}
 impl Registry for TemplatePool { const DIRECTORY: &'static str = "worldgen/template_pool"; }
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Level {}
+impl Registry for Level { const DIRECTORY: &'static str = "dimension"; }
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum DimensionType {}
+impl Registry for DimensionType { const DIRECTORY: &'static str = "dimension_type"; }
+
+pub fn finite_destination(pos: [f64; 3], rotation: Option<[f32; 2]>) -> bool {
+    pos.into_iter().all(f64::is_finite) && rotation.is_none_or(|r| r.into_iter().all(f32::is_finite))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum StructureTemplate {}
 impl Registry for StructureTemplate {
     const DIRECTORY: &'static str = "structure";

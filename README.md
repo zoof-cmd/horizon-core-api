@@ -43,6 +43,8 @@ placed features and NeoForge JSON. Fabric `BiomeModifications::add_feature` acce
 at registration, rather than arbitrary predicates. SDK builds and pure tests do not exercise generation in game.
 `StructureTemplateManager` loads transformed `.nbt` snapshots and writes blocks and block-entity data;
 template entities and processors are unavailable. Writes are not transactional.
+Native `ChunkGenerator` and `BiomeSource` registrations are supported. Cross-level teleport returns
+SDK request acceptance; player arrival is deferred and cancellation may still report acceptance.
 
 ## Rules
 

@@ -64,6 +64,29 @@ On the server `StructureTemplateManager::get(host, &key, at, rotation, mirror)` 
 palette and transforms the snapshot. `place_in_world(host, level, snapshot, flags)` writes absolute
 positions and block-entity data in order. It returns the number changed; errors can leave partial writes.
 
+### Dimensions
+
+`data/demo/dimension/moon.json` defines the level `demo:moon`, for example:
+
+```json
+{"type":"minecraft:overworld","generator":{"type":"minecraft:noise","settings":"minecraft:overworld",
+"biome_source":{"type":"minecraft:fixed","biome":"minecraft:plains"}}}
+```
+
+To customize height, lighting and gameplay properties, copy a matching 26.3 dimension type to
+`data/demo/dimension_type/moon.json`, adjust `min_y`, `height`, `logical_height` and the other
+settings consistently with the generator, and reference `"type":"demo:moon"` in the dimension.
+Alternatively `worldgen::register_dimension` supplies SDK `DimensionSettings` below pack overrides.
+The pinned SDK also accepts native `ChunkGenerator` and `BiomeSource` implementations via
+`register_chunk_generator` and `register_biome_source`. Register in `Hooks::register` before level
+creation. Keep worker code deterministic; `noise_biome` selects an index in `possible_biomes` at quart coordinates.
+
+`ResourceKey::<Level>::new("demo:moon")?.resolve(host)` looks up an open level. Use
+`ServerPlayer(player).teleport_to(host, &key, [0.5, 80., 0.5], None)` or
+`change_dimension(host, entity, &key, pos, Some([yaw, pitch]))` on the server.
+The SDK doesn't create safe ground. Players arrive after the tick; observe `player_changed_dimension`
+for completion. A fake player or a cancelled travel request can still return true.
+
 ## GeckoLib entities
 
 A GeckoLib entity's `GeoModel` names three files: geometry, texture and animations. Keep the files and port the

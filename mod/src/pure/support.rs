@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "worldgen::ServerPlayer::teleport_to / change_dimension", support: Support::Partial,
+        behaviour: "SDK acceptance only; player travel is deferred and cancellation can still return true.",
+        unblocked_by: "A travel result tied to completion of the requested teleport.",
+    },
+    SupportEntry {
         api: "worldgen::StructureTemplateManager::place_in_world", support: Support::Partial,
         behaviour: "Replays transformed blocks and block entity data only; no template entities or processors. Failures can leave earlier writes.",
         unblocked_by: "SDK access to the engine's complete template placement operation.",

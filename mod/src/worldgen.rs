@@ -4,6 +4,34 @@ use mod_api::{DatapackEntry, DatapackField, FeatureContext, FeatureError, Featur
 use std::marker::PhantomData;
 pub use mod_api::{StructureType, StructurePiece, StructureMirror, StructureRotation, StructureTemplateSnapshot};
 use mod_api::{BlockUpdateFlags, LevelRef, ServerHost};
+pub use mod_api::{BiomeSource, ChunkGenerator, DimensionSettings};
+
+pub fn register_dimension(r: &mut dyn Registrar, name: &str, settings: DimensionSettings) {
+    r.register_dimension(name, settings);
+}
+pub fn register_chunk_generator(r: &mut dyn Registrar, name: &str, generator: impl ChunkGenerator) {
+    r.register_chunk_generator(name, generator);
+}
+pub fn register_biome_source(r: &mut dyn Registrar, name: &str, source: impl BiomeSource) {
+    r.register_biome_source(name, source);
+}
+
+impl ResourceKey<Level> {
+    pub fn resolve(&self, host: &dyn ServerHost) -> Option<LevelRef> { host.level(self.location()) }
+}
+
+/// `true` means the SDK accepted the request, not that travel has completed.
+pub fn change_dimension(host: &mut dyn ServerHost, entity: mod_api::EntityRef, target: &ResourceKey<Level>,
+    pos: [f64; 3], rotation: Option<[f32; 2]>) -> bool {
+    finite_destination(pos, rotation) && entity.teleport_to_level(host, target.location(), pos, rotation)
+}
+pub struct ServerPlayer(pub mod_api::PlayerRef);
+impl ServerPlayer {
+    pub fn teleport_to(&self, host: &mut dyn ServerHost, target: &ResourceKey<Level>,
+        pos: [f64; 3], rotation: Option<[f32; 2]>) -> bool {
+        change_dimension(host, self.0.entity(), target, pos, rotation)
+    }
+}
 
 pub fn register_structure_type(r: &mut dyn Registrar, name: &str, ty: impl StructureType) {
     r.register_structure_type(name, ty);
@@ -14,7 +42,7 @@ impl StructureTemplateManager {
     /// Resolve a saved or pack template. The returned positions are already absolute.
     pub fn get(host: &mut dyn ServerHost, key: &ResourceKey<StructureTemplate>, at: [i32; 3],
         rotation: StructureRotation, mirror: StructureMirror) -> Option<StructureTemplateSnapshot> {
-        host.world_edit().structure_template(key.location(), at, rotation, mirror)
+        host.structure_template(key.location(), at, rotation, mirror)
     }
 
     /// Apply a snapshot once. Earlier writes remain on failure; entities and processors are absent.

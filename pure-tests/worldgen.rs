@@ -1,6 +1,16 @@
 use horizon_core_api_pure::worldgen::*;
 
 #[test]
+fn dimension_keys_and_non_finite_destinations() {
+    let level = ResourceKey::<Level>::new("demo:moon").unwrap();
+    assert_eq!(level.data_path(), "data/demo/dimension/moon.json");
+    assert_eq!(ResourceKey::<DimensionType>::new(level.location()).unwrap().data_path(), "data/demo/dimension_type/moon.json");
+    assert!(finite_destination([-42.5, 0., 1.], None));
+    assert!(!finite_destination([1., f64::INFINITY, 0.], None));
+    assert!(!finite_destination([0.; 3], Some([0., f32::NAN])));
+}
+
+#[test]
 fn templates_keep_absolute_order_and_stop_after_failed_write() {
     let key = ResourceKey::<StructureTemplate>::new("demo:huts/red").unwrap();
     assert_eq!(key.data_path(), "data/demo/structure/huts/red.nbt");
