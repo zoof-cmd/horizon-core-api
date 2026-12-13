@@ -6,6 +6,12 @@ hca_setup "${1:-}"
 hca_build
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 
+"$ctl" wait 30 >/dev/null
+out="$("$ctl" messages 100)"
+grep -Eq 'hca_consumer: content loot_loads=[1-9][0-9]*' <<< "$out" || fail "expected at least one loot load callback, got: $out"
+echo 'PASS: loot table load callback fired'
+grep -Fq 'hca_consumer: content data_map=Ok(Some(Int(42)))' <<< "$out" || fail "expected probe data map value 42, got: $out"
+echo 'PASS: custom data map value loaded'
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
 "$ctl" command 'setblock 169 150 165 minecraft:furnace' >/dev/null
@@ -22,4 +28,12 @@ echo 'PASS: probe burns as fuel'
 block="$("$ctl" block 169 150 166)"
 grep -Fq 'level=2' <<< "$block" || fail "expected compost level=2 from guaranteed probe, got: $block"
 echo 'PASS: probe composted with probability one'
-echo "PASS: content fuel and compost test ($version)"
+"$ctl" command 'setblock 169 150 167 hca_consumer:test_log[axis=x]' >/dev/null
+"$ctl" command 'item replace entity @p weapon.mainhand with minecraft:iron_axe' >/dev/null
+"$ctl" interact 169 150 167 >/dev/null
+"$ctl" wait 10 >/dev/null
+block="$("$ctl" block 169 150 167)"
+grep -Fq 'hca_consumer:test_stripped_log' <<< "$block" || fail "expected stripped test log, got: $block"
+grep -Fq 'axis=x' <<< "$block" || fail "expected stripped log axis=x, got: $block"
+echo 'PASS: custom log strips preserving axis'
+echo "PASS: content fuel, compost, stripping and loot test ($version)"
