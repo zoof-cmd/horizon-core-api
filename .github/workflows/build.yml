@@ -72,7 +72,7 @@ jobs:
           if [ -z "$tag" ]; then
             tag=$(gh api --paginate "repos/$HORIZON_REPO/releases?per_page=100" \
               --jq '.[] | select(.tag_name | startswith("nightly-")) | select(any(.assets[]; .name == "horizon-sdk-linux-x86_64.tar.gz")) | .tag_name' \
-              | head -1)
+              | sed -n '1p')
           fi
           test -n "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -135,7 +135,7 @@ jobs:
             grep -n '^horizon = ' "$dir/horizon-mod.toml"
             out="$RUNNER_TEMP/$id-$version.hmod"
             ( cd "$dir" && zip -q -r -X "$out" . -x 'target/*' -x '.git/*' )
-            unzip -l "$out" | head -20
+            unzip -l "$out" | sed -n '1,20p'
             unzip -p "$out" horizon-mod.toml | grep -q "^id = \"$id\""
             echo "$key=$out" >> "$GITHUB_OUTPUT"
           }
