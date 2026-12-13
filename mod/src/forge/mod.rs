@@ -143,3 +143,4 @@ impl RegisterSpawnPlacementsEvent {
         crate::spawning::register_placement(registrar, id, rule)
     }
 }
+pub use crate::villagers::PoiType as PoiTypes;

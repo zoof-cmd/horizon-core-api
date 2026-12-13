@@ -309,6 +309,48 @@ and caller-supplied NBT components to an SDK declaration; they do not derive
 Java material rules, slot attributes, sounds or repair ingredients. These
 interfaces have not been game-verified.
 
+`wood::sign_blocks(&SignPlan::new(standing, wall, wood, hanging))` returns
+two SDK `Block` declarations for the consumer's own `blocks` hook. It links
+wall placement and selects the sign editor's `wood_type` texture; the caller
+still supplies models, textures, tags and loot. It does not register a Java
+`WoodType` or `BlockSetType`. This adapter has not been game-verified.
+`wood::wood_block(id, WoodBlockKind::Door)` similarly constructs a declaration
+from the vanilla oak door template; `Trapdoor`, `Button` and `PressurePlate`
+select their corresponding oak templates. The SDK validates declarations at
+registration. These helpers do not create per-wood behavior or sound sets;
+models, tags, recipes and loot remain the caller's responsibility. Boats and
+independent `WoodType` / `BlockSetType` registration require engine support.
+
+`villagers::VillagerProfession::register` takes the SDK's borrowed
+`VillagerProfessions` registrar in the **consumer's own**
+`register_villager_professions` hook. Its `ProfessionDefinition` includes
+workstations, POI keys, work sound and trade sets. Fabric's
+`PointOfInterestHelper::register` here constructs a workstation entry for that
+definition, not an independent Java POI; `forge::PoiTypes` is only a key alias.
+The engine validates the whole candidate registry and records the dispatching
+mod as owner, so do not proxy this callback through Core API's own hook.
+These adapters are not game-verified.
+
+`resource_key::ResourceKey<T>` names a typed data entry and provides its
+conventional `data_path()`. Markers cover painting variants, jukebox songs,
+banner patterns, trim materials and patterns, and wolf and cat variants.
+A key does not register, load or resolve the entry; loader support and
+client resources must be checked separately. Parsing rejects empty and dot
+path segments conservatively. The key logic is covered by pure tests, not
+game verification.
+
+| Marker | Conventional path under `data/<namespace>/` | Pinned Horizon support |
+| --- | --- | --- |
+| `PaintingVariant` | `painting_variant/<path>.json` | Inspected loader reads `minecraft` only. |
+| `JukeboxSong` | `jukebox_song/<path>.json` | Custom-namespace loading not established. |
+| `BannerPattern` | `banner_pattern/<path>.json` | Inspected loader reads `minecraft` only. |
+| `TrimMaterial`, `TrimPattern` | `trim_material/<path>.json`, `trim_pattern/<path>.json` | SDK documents mod namespaces and server registry IDs; client assets required. |
+| `WolfVariant`, `CatVariant` | `wolf_variant/<path>.json`, `cat_variant/<path>.json` | Custom-namespace loading and selection not established. |
+
+These are Java-style paths, not a promise that the engine loads them.
+For armor trim rendering the SDK documents material palettes and equipment
+layer textures; item icons also need atlas and item-definition entries.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

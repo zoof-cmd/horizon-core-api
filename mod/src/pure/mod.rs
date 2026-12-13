@@ -35,3 +35,5 @@ pub mod gui;
 pub mod chat_formatting;
 pub mod slider;
 pub mod goal;
+pub mod resource_key;
+pub mod wood;

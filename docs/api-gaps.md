@@ -412,6 +412,79 @@ sync, but the engine does not match those types: the mod must do so.
 `RecipeManager.getRecipeFor`. Arbitrary custom machine matching needs a fork
 hook into recipe selection and assembly with the relevant level/input context.
 
+### Villager and content data: SDK 83fb8bb
+
+`wood::sign_blocks` makes standing/wall or ceiling/wall hanging sign
+declarations from vanilla templates; an equivalent content file is
+`data/<namespace>/horizon/block/<name>.json` with `template`, `wood_type`
+and `wall_block` (the wall block has `item: false`). Backgrounds live at
+`assets/<namespace>/textures/gui/signs/<wood>.png` and
+`assets/<namespace>/textures/gui/hanging_signs/<wood>.png`. `wood::wood_block`
+builds SDK declarations with oak door, trapdoor, button and pressure plate
+templates. It is a convenience for `Block::new`, not a Java block-set
+registration; it does not override block-set interaction sounds or implement
+different button timings or pressure-plate sensitivities. The SDK documents
+separate `open_sound`/`close_sound` overrides for fence gates, not a general
+block-set registry.
+
+**Fork hooks needed:** a `BlockSetType` registry and per-block assignment at
+block construction and interaction (door/trapdoor opening, button and plate
+activation and their sounds); a `WoodType` registry used by sign and gate
+construction and rendering. Fabric `WoodTypeBuilder`/`BlockSetTypeBuilder` and
+Java `WoodType.register` cannot have their registration semantics emulated by
+declaring blocks. `Boat.Type`/`TerraformBoatType` need boat-type registration
+at entity/item creation, persistence, network identity and client rendering;
+sign `wood_type` is not that registry.
+
+Profession registration is owner-sensitive: SDK
+`register_villager_professions` records the active mod, so the consumer must
+invoke `villagers::VillagerProfession::register` from its own hook. A
+`ProfessionDefinition` can declare workstation blocks and properties, POI
+references, work sound and trade sets. `PointOfInterestHelper::register`
+constructs a workstation belonging to a profession; the SDK does not expose an
+independent POI registration matching Fabric's ticket and search distance.
+`extend_poi_types` separately extends vanilla POIs after block resolution and
+at reload; it does not create an independent POI. The Core API does not proxy
+either owner-sensitive hook.
+
+`VillagerType.byBiome` in the pinned engine maps biome facts to the fixed
+vanilla type numbers in `horizon-client/src/mobs/spawning.rs::villager_type`;
+there is no exposed custom biome-to-type registration in the inspected SDK.
+A fork registry and lookup hook at spawn/finalize and client synchronization of
+the type identity are needed for custom villager types. Profession texture
+resources alone do not create one.
+
+`resource_key::ResourceKey<T>` represents a resource identity, not an engine
+registration. The conventional data locations are
+`data/<namespace>/painting_variant/<path>.json`,
+`data/<namespace>/jukebox_song/<path>.json`,
+`data/<namespace>/banner_pattern/<path>.json`,
+`data/<namespace>/trim_material/<path>.json`,
+`data/<namespace>/trim_pattern/<path>.json`,
+`data/<namespace>/wolf_variant/<path>.json` and
+`data/<namespace>/cat_variant/<path>.json`. Horizon's content documentation
+explicitly supports trim materials and patterns; support for loading and using
+every other listed registry has not yet been verified. Assets and any client
+registry synchronization are separate requirements.
+
+For trims the SDK specifically documents server datapack replacement and
+registry IDs on join; clients additionally need the palette and equipment
+layer textures, and item icons need atlas and item-definition entries.
+For jukebox songs, the inspected playback path consumes a song definition
+and the remote client resolves server registry IDs, but that alone does not
+establish mod-namespace data loading. Wolf and cat custom variant loading,
+spawn selection, persistence and client synchronization remain unverified;
+fork loader/registry and selection hooks are needed wherever those boundaries
+do not admit mod entries. No key here supplies those hooks.
+
+The pinned engine's painting loader reads only
+`data/minecraft/painting_variant` and the vanilla placeable tag, and its
+banner loader reads only `data/minecraft/banner_pattern` and vanilla tags.
+Do not assume a mod-namespace `ResourceKey` makes these entries load. Supporting
+mod namespaces and pack overlays at painting and banner registry load is fork
+work. The keys' `data_path` reports the conventional Java path, not evidence
+that Horizon admits that namespace.
+
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
 1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.

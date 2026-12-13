@@ -6,13 +6,16 @@ pub trait Registry {
     const EXTENSION: &'static str = "json";
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct ResourceKey<T> {
     id: String,
-    kind: PhantomData<T>,
+    kind: PhantomData<fn() -> T>,
 }
 
-impl<T: Registry> ResourceKey<T> {
+impl<T> Clone for ResourceKey<T> {
+    fn clone(&self) -> Self { Self { id: self.id.clone(), kind: PhantomData } }
+}
+impl<T> ResourceKey<T> {
     pub fn new(id: &str) -> Result<Self, &'static str> {
         let (ns, path) = id.split_once(':').ok_or("expected namespace:path")?;
         let valid = |part: &str| !matches!(part, "" | "." | "..") && part.bytes().all(|b|
@@ -21,6 +24,8 @@ impl<T: Registry> ResourceKey<T> {
         Ok(Self { id: id.into(), kind: PhantomData })
     }
     pub fn location(&self) -> &str { &self.id }
+}
+impl<T: Registry> ResourceKey<T> {
     pub fn data_path(&self) -> String {
         let (ns, path) = self.id.split_once(':').expect("validated resource location");
         format!("data/{ns}/{}/{path}.{}", T::DIRECTORY, T::EXTENSION)

@@ -27,6 +27,8 @@ pub mod recipes;
 pub mod spawning;
 pub mod entity_types;
 pub mod items;
+pub mod villagers;
+pub mod wood;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -69,6 +71,7 @@ pub mod fabric;
 pub mod forge;
 pub mod pure;
 pub use pure::trinkets;
+pub use pure::resource_key;
 
 pub use pure::support::{SUPPORT, Support, SupportEntry, support_of};
 
