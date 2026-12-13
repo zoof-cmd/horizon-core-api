@@ -52,6 +52,29 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn player_clone(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerCloneEvent<'_>) {
+        use forge::event::entity::player::CloneArgs;
+        for listener in entity_events::COPY_FROM.listeners() { listener(&mut *host, event); }
+        post::<PlayerEvent::Clone>(CloneArgs { host, player: event.player, name: event.name, was_death: event.was_death, original: event.original });
+    }
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::{EntityJoinLevelEvent, JoinLevelArgs};
+        let mut args = JoinLevelArgs { host, dimension: event.dimension, entity: event.entity, kind: event.kind, pos: event.pos, loaded_from_disk: event.loaded_from_disk, cancelled: false };
+        NeoForge::EVENT_BUS.post::<EntityJoinLevelEvent>(&mut args);
+        if args.cancelled { return mod_api::Flow::Cancel; }
+        for listener in entity_events::ENTITY_LOAD.listeners() {
+            listener(&mut *args.host, args.dimension, args.entity, args.kind);
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
+        use forge::event::entity::{EntityLeaveLevelEvent, LeaveLevelArgs};
+        for listener in entity_events::ENTITY_UNLOAD.listeners() {
+            listener(&mut *host, event.dimension, event.entity, event.kind);
+        }
+        post::<EntityLeaveLevelEvent>(LeaveLevelArgs { host, dimension: event.dimension, entity: event.entity, kind: event.kind });
+    }
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::living::{DeathArgs, LivingDeathEvent};
         let cancelled = entity_events::ALLOW_DEATH.any_listener(|listener| !listener(&mut *host, event));

@@ -71,6 +71,15 @@ collected drop list and cancellation before spawn, not experience drops.
 `ServerPlayerEvents::AFTER_RESPAWN` and `PlayerEvent::PlayerRespawnEvent` use
 `player_respawned`: death respawns only, with UUID and name, no old player.
 End-exit replacements are not reported. Not yet game-verified.
+`ServerPlayerEvents::COPY_FROM` and `PlayerEvent::Clone` use `player_clone` for
+death and End-exit replacements; the old player is a hook-scoped snapshot and
+the replacement is a UUID. Fabric callbacks run first. Not game-verified.
+`ServerEntityEvents::{ENTITY_LOAD,ENTITY_UNLOAD}` and NeoForge
+`EntityJoinLevelEvent` / `EntityLeaveLevelEvent` use the SDK entity join/leave
+hooks. They are server-only; unsimulated displays, markers and interactions are
+omitted. Some notifications are deferred to tick phases or transaction commit.
+The load callback follows this library's join bus but can precede a veto from
+another SDK mod; it does not prove the join ultimately succeeded. Not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

@@ -63,6 +63,30 @@ pub mod tick {
 pub mod entity {
     //! `event.entity`.
 
+    pub struct JoinLevelArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub dimension: &'a str,
+        pub entity: u32,
+        pub kind: &'a str,
+        pub pos: [f64; 3],
+        pub loaded_from_disk: bool,
+        pub cancelled: bool,
+    }
+    pub struct EntityJoinLevelEvent;
+    impl crate::forge::BusEvent for EntityJoinLevelEvent {
+        type Args<'a> = JoinLevelArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
+    pub struct LeaveLevelArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub dimension: &'a str,
+        pub entity: u32,
+        pub kind: &'a str,
+    }
+    pub struct EntityLeaveLevelEvent;
+    impl crate::forge::BusEvent for EntityLeaveLevelEvent {
+        type Args<'a> = LeaveLevelArgs<'a>;
+    }
     pub mod living {
         /// Server-side pre-death decision. Cancellation does not heal the entity.
         pub struct DeathArgs<'a> {
@@ -176,12 +200,23 @@ pub mod entity {
             /// The player's name.
             pub name: &'a str,
         }
+        pub struct CloneArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub name: &'a str,
+            pub was_death: bool,
+            pub original: mod_api::OriginalPlayerRef,
+        }
 
         /// NeoForge's `PlayerEvent`.
         #[allow(non_snake_case)]
         pub mod PlayerEvent {
-            use super::PlayerArgs;
+            use super::{PlayerArgs, CloneArgs};
             use crate::forge::BusEvent;
+            pub struct Clone;
+            impl BusEvent for Clone {
+                type Args<'a> = CloneArgs<'a>;
+            }
 
             /// `PlayerEvent.PlayerLoggedInEvent`.
             pub struct PlayerLoggedInEvent;

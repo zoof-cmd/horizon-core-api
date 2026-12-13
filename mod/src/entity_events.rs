@@ -3,6 +3,24 @@ use crate::pure::event::Event;
 use mod_api::{LivingDeathEvent, LivingDeathPostEvent, ServerHost};
 use std::sync::Arc;
 
+/// Old player snapshot and replacement UUID, before placement.
+pub type CopyPlayer = dyn Fn(&mut dyn ServerHost, &mut mod_api::PlayerCloneEvent<'_>) + Send + Sync;
+pub static COPY_FROM: Event<CopyPlayer> = Event::new();
+impl Event<CopyPlayer> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &mut mod_api::PlayerCloneEvent<'_>) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
+/// Entity lifecycle notice on the server, with dimension, entity ID and type.
+pub type EntityLifecycle = dyn Fn(&mut dyn ServerHost, &str, u32, &str) + Send + Sync;
+pub static ENTITY_LOAD: Event<EntityLifecycle> = Event::new();
+pub static ENTITY_UNLOAD: Event<EntityLifecycle> = Event::new();
+impl Event<EntityLifecycle> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &str, u32, &str) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
+
 /// Return false to prevent death. Cancellation does not restore health.
 pub type AllowDeath = dyn Fn(&mut dyn ServerHost, &mut LivingDeathEvent<'_>) -> bool + Send + Sync;
 pub static ALLOW_DEATH: Event<AllowDeath> = Event::new();

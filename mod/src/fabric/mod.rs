@@ -14,6 +14,7 @@ pub use networking::ServerPlayConnectionEvents;
 static AFTER_RESPAWN: Event<networking::ConnectionCallback> = Event::new();
 pub struct ServerPlayerEvents;
 impl ServerPlayerEvents {
+    pub const COPY_FROM: &'static Event<crate::entity_events::CopyPlayer> = &crate::entity_events::COPY_FROM;
     /// Death respawns only; the old player is not provided by this hook.
     pub const AFTER_RESPAWN: &'static Event<networking::ConnectionCallback> = &AFTER_RESPAWN;
 }
@@ -23,6 +24,11 @@ pub struct ServerLivingEntityEvents;
 impl ServerLivingEntityEvents {
     pub const ALLOW_DEATH: &'static Event<crate::entity_events::AllowDeath> = &crate::entity_events::ALLOW_DEATH;
     pub const AFTER_DEATH: &'static Event<crate::entity_events::AfterDeath> = &crate::entity_events::AFTER_DEATH;
+}
+pub struct ServerEntityEvents;
+impl ServerEntityEvents {
+    pub const ENTITY_LOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_LOAD;
+    pub const ENTITY_UNLOAD: &'static Event<crate::entity_events::EntityLifecycle> = &crate::entity_events::ENTITY_UNLOAD;
 }
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.

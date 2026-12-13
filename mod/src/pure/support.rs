@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ServerPlayerEvents::COPY_FROM / forge::PlayerEvent::Clone", support: Support::Partial,
+        behaviour: "Server only, before placement; the old player is a hook-scoped snapshot, and the replacement is represented by UUID, not a live player object. Fabric callbacks run before the NeoForge bus.",
+        unblocked_by: "SDK live old/new player handles during clone.",
+    },
+    SupportEntry {
+        api: "fabric::ServerEntityEvents::{ENTITY_LOAD,ENTITY_UNLOAD} / forge::EntityJoinLevelEvent,EntityLeaveLevelEvent", support: Support::Partial,
+        behaviour: "Server-side only. SDK omits unsimulated displays, markers and interactions; some joins and removals are deferred to tick phases or transaction commit. ENTITY_LOAD runs after this library's join bus, but before other mods may veto the SDK join, so it is not a guaranteed successful load.",
+        unblocked_by: "Complete server entity coverage and a post-commit successful join notification.",
+    },
+    SupportEntry {
         api: "fabric::ServerPlayerEvents::AFTER_RESPAWN / forge::PlayerEvent::PlayerRespawnEvent", support: Support::Partial,
         behaviour: "The SDK reports death respawns only, not End-exit replacement; the callback has UUID and name, not the old player or alive flag.",
         unblocked_by: "Completed End-exit replacement hook and old/new player context.",
