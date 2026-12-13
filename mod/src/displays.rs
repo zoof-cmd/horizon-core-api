@@ -24,3 +24,36 @@ impl Display {
     pub fn set_item(&self, host: &mut dyn ServerHost, value: Option<ItemStack>) -> Result<bool, StackWriteError> { self.inner.set_item(host, value) }
     pub fn set_block_state(&self, host: &mut dyn ServerHost, value: BlockState) -> bool { self.inner.set_block_state(host, value) }
 }
+
+#[derive(Clone, Copy)]
+pub struct TextDisplay(Display);
+impl TextDisplay {
+    pub fn from_entity(host: &dyn ServerHost, entity: EntityRef) -> Option<Self> {
+        let display = Display::from_entity(host, entity)?;
+        (display.kind(host) == Some(DisplayKind::Text)).then_some(Self(display))
+    }
+    pub fn display(&self) -> Display { self.0 }
+    pub fn set_text(&self, host: &mut dyn ServerHost, value: Text) -> Result<bool, TextFormError> { self.0.set_text(host, value) }
+}
+
+#[derive(Clone, Copy)]
+pub struct ItemDisplay(Display);
+impl ItemDisplay {
+    pub fn from_entity(host: &dyn ServerHost, entity: EntityRef) -> Option<Self> {
+        let display = Display::from_entity(host, entity)?;
+        (display.kind(host) == Some(DisplayKind::Item)).then_some(Self(display))
+    }
+    pub fn display(&self) -> Display { self.0 }
+    pub fn set_item(&self, host: &mut dyn ServerHost, value: Option<ItemStack>) -> Result<bool, StackWriteError> { self.0.set_item(host, value) }
+}
+
+#[derive(Clone, Copy)]
+pub struct BlockDisplay(Display);
+impl BlockDisplay {
+    pub fn from_entity(host: &dyn ServerHost, entity: EntityRef) -> Option<Self> {
+        let display = Display::from_entity(host, entity)?;
+        (display.kind(host) == Some(DisplayKind::Block)).then_some(Self(display))
+    }
+    pub fn display(&self) -> Display { self.0 }
+    pub fn set_block_state(&self, host: &mut dyn ServerHost, value: BlockState) -> bool { self.0.set_block_state(host, value) }
+}
