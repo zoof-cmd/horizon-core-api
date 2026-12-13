@@ -72,6 +72,30 @@ Package `assets/demo/sounds.json` with an event `bell`, for example
 registration via Java `Registry`/`DeferredRegister` is not implemented.
 Build-only, not game-verified.
 
+### Simple particles
+
+Request a key in the consumer's `Hooks::register` with
+`Registrar::particle_key("demo:spark")`, retain it, then use
+`fabric::FabricParticleTypes::simple(key)` for SDK `ParticleOptions`.
+This is not server registry insertion: the requested type must resolve to a
+vanilla or resource-backed custom provider. Custom sprites live in
+`assets/demo/particles/spark.json`; the SDK also exposes
+`register_particle_providers` for client-side custom behaviour. This library
+does not wrap the provider event. Build-only, not game-verified.
+
+### Custom mob effects
+
+Define category and RGB colour in
+`data/<namespace>/horizon/mob_effect/<name>.json` (for example
+`{"category":"harmful","color":16711680}`); request its SDK `EffectKey`
+with `Registrar::effect_key` and match that key in callbacks registered once
+with `mob_effect::{SHOULD_APPLY_EFFECT_TICK_THIS_TICK,APPLY_EFFECT_TICK,ON_EFFECT_STARTED}`.
+The tick callback has a read-only host and queues `EffectTickChange`; it cannot
+directly mutate the ticking mob. The start hook uses SDK `mob_effect_added`
+(including repeated additions); its entity ID can be absent for a player.
+Effect attribute modifiers are not supported by the declaration. These are
+server-side content-effect hooks, not Java subclass instances. Build-only.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

@@ -60,6 +60,8 @@ The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `
 | Java API and phase | Pinned SDK boundary / missing hook |
 | --- | --- |
 | `Registry.register(SOUND_EVENT, …)` / NeoForge deferred sound registration at registry initialization | Mod sound events are resolved from `assets/<namespace>/sounds.json` and can be broadcast by ID. No sound-event registry insertion phase is exposed by the inspected SDK; add a server/client sound registry declaration and synchronization hook for registry parity. |
+| `FabricParticleTypes.simple()` followed by particle-type registry insertion at mod registration | `Registrar::particle_key` requests an existing vanilla or custom sprite-provider key, resolving it when content loads; it does not insert an arbitrary server particle type. Add a synchronized server-side particle-type declaration, including Java's always-show setting. The SDK separately has client `register_particle_providers`; it is not wrapped here. |
+| `MobEffect.addAttributeModifier` during effect registration | `data/<id>/horizon/mob_effect/<name>.json` declares category and colour, but the SDK documents no attribute modifiers in that declaration. Add effect-owned attribute modifier definitions with the vanilla application/removal and amplifier scaling phases. |
 
 ## Extracted event registrations
 

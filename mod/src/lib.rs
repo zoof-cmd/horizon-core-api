@@ -22,6 +22,8 @@ pub mod resources;
 pub mod attachments;
 pub mod transfer;
 pub mod sound;
+pub mod particles;
+pub mod mob_effect;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -52,6 +54,15 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn should_apply_effect_tick_this_tick(&self, host: &dyn mod_api::Host, event: &mut mod_api::ShouldApplyEffectTickThisTickEvent) {
+        for callback in mob_effect::SHOULD_APPLY_EFFECT_TICK_THIS_TICK.listeners() { callback(host, event); }
+    }
+    fn apply_effect_tick(&self, host: &dyn mod_api::Host, event: &mut mod_api::ApplyEffectTickEvent<'_>) {
+        for callback in mob_effect::APPLY_EFFECT_TICK.listeners() { callback(host, event); }
+    }
+    fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
+        for callback in mob_effect::ON_EFFECT_STARTED.listeners() { callback(&mut *host, event); }
+    }
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
