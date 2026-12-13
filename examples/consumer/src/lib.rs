@@ -10,6 +10,7 @@ mod transfer_demo;
 mod lifecycle_demo;
 mod damage_demo;
 mod reload_demo;
+mod rewards_demo;
 mod network_demo;
 mod attachment_demo;
 mod attack_demo;
@@ -51,6 +52,7 @@ fn listen() {
     lifecycle_demo::register();
     damage_demo::register();
     reload_demo::register();
+    rewards_demo::register();
     attack_demo::register();
     interaction_demo::register();
     component_demo::register();

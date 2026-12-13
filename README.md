@@ -151,13 +151,15 @@ Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login cou
 
 Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and server pong 42).
 
+### Server tasks and data-pack events
+
 `server::MinecraftServer(host)` exposes players, loaded levels and the observed
 tick count. `server::execute` queues work for the next tick start until stopping.
 `ServerAboutToStartEvent` runs before levels exist. `SYNC_DATA_PACK_CONTENTS`
 and `OnDatapackSyncEvent` run per recipient at join or reload. `END_DATA_PACK_RELOAD`
 reports successful applies on the next tick only; failed prepares never apply.
 
-### Server resource reload
+### Server and client resource reload
 
 Register `IdentifiableResourceReloadListener` via `ResourceManagerHelper::get(SERVER_DATA)`
 or `CLIENT_RESOURCES`. During prepare, `ResourceManager` lists and reads converted IDs
@@ -166,6 +168,9 @@ in the selected directory. Use `published` for a full resource ID outside reload
 `SyncedJson::register` opts a public directory into per-player play snapshots at
 `datapack_sync` (256 KiB maximum, optional channel, cleared at disconnect). Use
 its `listener()` for server registration. Validate remote data before using it.
+
+See `examples/consumer/src/rewards_demo.rs` for `RecordCodecBuilder` validation
+of `data/<namespace>/hca_rewards/*.json` with per-resource diagnostics.
 
 Register a listener through `resources::SERVER_RELOAD_LISTENERS` to prepare and publish data-pack resources on server reload.
 
