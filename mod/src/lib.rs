@@ -42,6 +42,9 @@ pub mod attachments;
 pub mod cca;
 pub mod transfer;
 pub mod loader;
+pub mod sound;
+pub mod mob_effect;
+pub mod content_effects;
 pub mod fabric;
 pub mod forge;
 pub mod pure;
@@ -453,6 +456,22 @@ impl Hooks for HorizonCoreApi {
 
     fn server_about_to_start(&self, _: &mut dyn ServerHost, event: &mut mod_api::ServerAboutToStartEvent) {
         if event.dedicated { STARTUP.start(&forge::MOD_BUS, true); }
+    }
+
+    fn enchant_effect(&self, host: &mut dyn ServerHost, event: &mut mod_api::EnchantEffectEvent<'_>) {
+        for callback in content_effects::ENCHANT_EFFECT.listeners() { callback(&mut *host, event); }
+    }
+    fn consume_effect(&self, host: &mut dyn ServerHost, event: &mut mod_api::ConsumeEffectEvent<'_>) {
+        for callback in content_effects::CONSUME_EFFECT.listeners() { callback(&mut *host, event); }
+    }
+    fn should_apply_effect_tick_this_tick(&self, host: &dyn mod_api::Host, event: &mut mod_api::ShouldApplyEffectTickThisTickEvent) {
+        for callback in mob_effect::SHOULD_APPLY_EFFECT_TICK_THIS_TICK.listeners() { callback(host, event); }
+    }
+    fn apply_effect_tick(&self, host: &dyn mod_api::Host, event: &mut mod_api::ApplyEffectTickEvent<'_>) {
+        for callback in mob_effect::APPLY_EFFECT_TICK.listeners() { callback(host, event); }
+    }
+    fn mob_effect_added(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectAddedEvent) {
+        for callback in mob_effect::ON_EFFECT_STARTED.listeners() { callback(&mut *host, event); }
     }
 
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {

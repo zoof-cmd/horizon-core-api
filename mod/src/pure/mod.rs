@@ -20,3 +20,4 @@ pub mod trinkets;
 pub mod command;
 pub mod geckolib;
 pub mod world;
+pub mod sound;

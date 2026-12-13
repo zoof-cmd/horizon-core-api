@@ -314,6 +314,26 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "An appropriate process-wide SDK metadata API.",
     },
     SupportEntry {
+        api: "content_effects::{ENCHANT_EFFECT,CONSUME_EFFECT}", support: Support::Partial,
+        behaviour: "Runtime dispatch only, not component-type registration. Enchantments dispatch only custom post_attack attacker-to-victim entries for player weapons hitting mobs, excluding all_of. Consume effects dispatch for acting players.",
+        unblocked_by: "SDK custom enchantment component registration and dispatch for all component contexts; consumable dispatch for other living holders.",
+    },
+    SupportEntry {
+        api: "mob_effect::{SHOULD_APPLY_EFFECT_TICK_THIS_TICK,APPLY_EFFECT_TICK,ON_EFFECT_STARTED}", support: Support::Partial,
+        behaviour: "Hooks cover content-mod effects, not arbitrary vanilla effects. Tick host is read-only; writes are queued through EffectTickChange. Registration and attribute modifiers are not supplied by these callbacks.",
+        unblocked_by: "SDK effect declarations with attribute modifiers and richer ticking access.",
+    },
+    SupportEntry {
+        api: "fabric::FabricParticleTypes::simple", support: Support::Partial,
+        behaviour: "Accepts an SDK ParticleKey and returns simple particle options; it requests or registers no type. Custom keys require a matching resource-backed provider.",
+        unblocked_by: "SDK server particle-type registry insertion with simple-type metadata.",
+    },
+    SupportEntry {
+        api: "fabric::SoundEvent / forge::SoundEvent", support: Support::Partial,
+        behaviour: "The descriptor names a variable-range sound; it does not register a Java sound registry entry. Playback queues a server level broadcast; actual audio requires client resources.",
+        unblocked_by: "SDK sound registry declaration phase and registry-backed handles.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

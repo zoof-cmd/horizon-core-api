@@ -155,6 +155,18 @@ Other requested entity, player and world events still need individual adapter
 and phase analysis; the presence of a similarly named SDK hook alone does not
 establish Java parity.
 
+## Small content: fork hooks needed
+
+| Java API and phase | Pinned SDK boundary / missing hook |
+| --- | --- |
+| `Registry.register(SOUND_EVENT, …)` / NeoForge deferred sound registration at registry initialization | Mod sound events are resolved from `assets/<namespace>/sounds.json` and can be broadcast by ID. No sound-event registry insertion phase is exposed by the inspected SDK; add a server/client sound registry declaration and synchronization hook for registry parity. |
+| `FabricParticleTypes.simple()` followed by particle-type registry insertion at mod registration | `Registrar::particle_key` requests an existing vanilla or custom sprite-provider key, resolving it when content loads; it does not insert an arbitrary server particle type. Add a synchronized server-side particle-type declaration, including Java's always-show setting. The SDK separately has client `register_particle_providers`; it is not wrapped here. |
+| `MobEffect.addAttributeModifier` during effect registration | `data/<id>/horizon/mob_effect/<name>.json` declares category and colour, but the SDK documents no attribute modifiers in that declaration. Add effect-owned attribute modifier definitions with the vanilla application/removal and amplifier scaling phases. |
+| `Registry.register(POTION, …)` at registry initialization | No potion-registration API has been identified in the pinned SDK. Add a synchronized potion definition/registry phase with effect instances, before ingredients and recipes resolve. Existing item components can supply consumable effects but are not potion registry entries. |
+| Fabric `FabricBrewingRecipeRegistryBuilder.BUILD` / NeoForge `RegisterBrewingRecipesEvent` when brewing recipes are assembled | `brewing_start`, `brewing_complete` and `potion_brew_pre` observe brewing, not recipe discovery or insertion. Add a brewing recipe registration hook with input potion, ingredient and output plus Java ordering/conflict semantics; a post-brew substitution cannot make an unknown input brew. |
+| `EnchantmentEffectComponents` / `enchantment_effect_component_type` registry setup | SDK `enchant_effect` dispatches namespaced custom `minecraft:post_attack` entries only for player-weapon hits on mobs; it is runtime dispatch, not component-type or codec registration. Add component-type registration and dispatch for other contexts, player victims and nested `minecraft:all_of`. |
+| Java `FoodProperties.Builder.effect` at item definition | SDK uses `minecraft:food` and `minecraft:consumable` item components and `consume_effect` at execution, not a Java `FoodProperties` builder. Add a typed builder/registration bridge if Java builder parity is required; runtime custom consumption currently covers acting players, not every living consumer. |
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.

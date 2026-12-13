@@ -88,3 +88,7 @@ path = "block_transform.rs"
 [[test]]
 name = "deferred_register"
 path = "deferred_register.rs"
+
+[[test]]
+name = "sound"
+path = "sound.rs"

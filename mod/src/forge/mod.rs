@@ -78,3 +78,5 @@ impl EntityAttributeModificationEvent {
         registrar.modify_entity_attributes(id, attributes)
     }
 }
+
+pub use crate::sound::SoundEvent;

@@ -79,7 +79,7 @@ impl<'a> Level<'a> {
     pub fn play_sound(&mut self, except: Option<PlayerRef>, pos: BlockPos, sound: &str,
         source: SoundSource, volume: f32, pitch: f32) -> bool {
         let HostSide::Server(host) = &mut self.side else { return false };
-        except.is_none() && self.level.play_sound(*host, sound, block_center(coords(pos)), source, volume, pitch)
+        except.is_none() && crate::sound::broadcast(*host, self.level, sound, block_center(coords(pos)), source, volume, pitch)
     }
     pub fn add_particle(&mut self, options: &ParticleOptions, at: Vec3, velocity: Vec3) -> bool {
         let HostSide::Client(host) = &mut self.side else { return false };
