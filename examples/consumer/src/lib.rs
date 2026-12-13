@@ -19,6 +19,7 @@ mod component_demo;
 mod command_demo;
 mod world_demo;
 mod ore_demo;
+mod entity_events_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -59,6 +60,7 @@ fn listen() {
     component_demo::register();
     command_demo::register();
     world_demo::register();
+    entity_events_demo::register();
     // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
     use horizon_core_api::forge::event::entity::living::LivingDamageEvent;
     NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Pre>(|e| {
@@ -96,6 +98,7 @@ fn listen() {
         attachment_demo::report(&mut *e.host);
         reload_demo::tick(&mut *e.host);
         transfer_demo::tick(&mut *e.host);
+        entity_events_demo::tick(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);
