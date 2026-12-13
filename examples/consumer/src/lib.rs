@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod entity_menu_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -84,7 +85,12 @@ impl Hooks for Consumer {
         event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
     }
 
-    fn register(&self, _r: &mut dyn Registrar, _cx: &RegistrationContext) {
+    fn entity_interact(&self, host: mod_api::HostSide, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+        entity_menu_demo::interact(host, event)
+    }
+
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        r.menu_part("hca_consumer:cow", entity_menu_demo::CowMenu);
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();
         LISTEN.call_once(listen);
