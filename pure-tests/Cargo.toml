@@ -96,3 +96,11 @@ path = "deferred_register.rs"
 [[test]]
 name = "sound"
 path = "sound.rs"
+
+[[test]]
+name = "bytebuf"
+path = "bytebuf.rs"
+
+[[test]]
+name = "network"
+path = "network.rs"

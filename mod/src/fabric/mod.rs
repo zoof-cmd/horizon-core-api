@@ -10,7 +10,7 @@ mod networking;
 
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
-pub use networking::ServerPlayConnectionEvents;
+pub use networking::{ServerPlayConnectionEvents, ServerPlayNetworking, ClientPlayNetworking, PayloadTypeRegistry};
 pub mod config;
 pub use config::{AutoConfig, MidnightConfig};
 

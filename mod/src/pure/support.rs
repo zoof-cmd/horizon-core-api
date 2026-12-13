@@ -344,6 +344,31 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Independent native serialization callbacks and custom update packets.",
     },
     SupportEntry {
+        api: "forge::NetworkRegistry / SimpleChannel", support: Support::Partial,
+        behaviour: "Required bidirectional play declaration with exact SDK version. Discriminator dispatch on the main thread; version predicates validate locally.",
+        unblocked_by: "Negotiation hooks for custom remote version predicates.",
+    },
+    SupportEntry {
+        api: "network::ItemStackCodecs / ByteBufCodecs::COMPOUND_TAG", support: Support::Partial,
+        behaviour: "Explicit Host for named item NBT, no provenance. Network NBT limited to 2 MiB (trusted 8 MiB), subject to smaller frame limits.",
+        unblocked_by: "Registry-aware vanilla item and component wire codecs.",
+    },
+    SupportEntry {
+        api: "fabric::ServerPlayNetworking::send / ClientPlayNetworking::send / forge::PacketDistributor", support: Support::Partial,
+        behaviour: "Requires SDK typed direction tokens and hosts. Returns explicit queue or per-recipient errors; this is not remote delivery confirmation or Java payload registration.",
+        unblocked_by: "Remote delivery acknowledgements from the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::PayloadTypeRegistry / register_global_receiver", support: Support::Partial,
+        behaviour: "Separate type and receiver registration until install; each direction requires a handler. Late registration returns an error.",
+        unblocked_by: "Runtime handler replacement after SDK negotiation.",
+    },
+    SupportEntry {
+        api: "network::{FriendlyByteBuf,StreamCodec,ByteBufCodecs}", support: Support::Partial,
+        behaviour: "StreamCodec frames use typed SDK Vec<u8> payloads capped at 4096 bytes. Version inner layouts explicitly.",
+        unblocked_by: "SDK negotiation of custom inner schemas.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

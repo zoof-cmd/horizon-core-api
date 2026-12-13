@@ -582,6 +582,41 @@ owner's file service for explicit saves. MidnightConfig uses JSON. Use one schem
 
 `network::register` declares typed payload handlers during registration; retain their tokens to send or reply.
 
+`fabric::{ServerPlayNetworking,ClientPlayNetworking}::send` and
+`forge::PacketDistributor` send through those same SDK tokens. `forge` also
+re-exports the SDK's `RegisterPayloadHandlersEvent` and `IPayloadContext`.
+Registration happens during `Hooks::register`; the SDK context supplies the
+connection-derived player, `enqueue_work` and `reply`.
+Create `fabric::PayloadTypeRegistry::default()`, retain endpoints returned by
+`play_c2s()/play_s2c().register(ty, codec)` for `send_frame`, then call
+`register_global_receiver(&mut registry, ty, handler)` and `registry.install(r, version)`.
+Missing, duplicate and late receivers return errors. Direct SDK registration
+uses `register_typed_receiver` (formerly `register_global_receiver`).
+
+`network::{FriendlyByteBuf,ByteBufCodecs,StreamCodec}` are game-free packet
+primitives. Use `network::receiver(codec, handler)` and `codec.encode_frame(&value)`
+with typed `Vec<u8>` SDK tokens (4096 bytes maximum, exact consumption).
+Only the envelope is fingerprinted: bump the protocol version on layout changes.
+UTF uses Java UTF-16 code-unit limits. `Composite`
+supports tuples of one to six field codecs. See `docs/api-gaps.md`.
+`write_nbt/read_nbt` use SDK network tags. `COMPOUND_TAG` and
+`TRUSTED_COMPOUND_TAG` require compound roots and cap bytes and decode heap
+at 2 and 8 MiB respectively. Import `network::ItemStackCodecs` for
+`ItemStack::{STREAM_CODEC,OPTIONAL_STREAM_CODEC}`. Like `write_item/read_item`
+these take a host, resolve names via NBT and omit provenance; empty is End.
+This is not the vanilla numeric stack wire layout.
+
+`forge::NetworkRegistry::new_simple_channel` accepts local version checks;
+SDK negotiation requires an exact match. Register unique message types and
+VarInt IDs before `install(r)` (see `examples/consumer/src/network_demo.rs`).
+Handlers run on the main thread for both directions; check context before acting.
+Retain the channel for `send(host, PacketDistributor::PLAYER.with(player), &msg)`
+and `send_to_server(host, &msg)`. The ID counts toward the 4096-byte limit.
+These adapters are build-only; the existing
+SDK typed ping/pong remains the only game-verified networking fixture.
+`network::{CustomPacketPayload,PayloadType}` provide typed channel identifiers;
+they do not themselves register, negotiate or send a payload.
+
 Status (2026-12-13): game-verified with `tools/net-test.sh` (client ping 41 and server pong 42).
 
 ### Server resource reload

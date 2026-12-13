@@ -177,6 +177,15 @@ establish Java parity.
 | `EnchantmentEffectComponents` / `enchantment_effect_component_type` registry setup | SDK `enchant_effect` dispatches namespaced custom `minecraft:post_attack` entries only for player-weapon hits on mobs; it is runtime dispatch, not component-type or codec registration. Add component-type registration and dispatch for other contexts, player victims and nested `minecraft:all_of`. |
 | Java `FoodProperties.Builder.effect` at item definition | SDK uses `minecraft:food` and `minecraft:consumable` item components and `consume_effect` at execution, not a Java `FoodProperties` builder. Add a typed builder/registration bridge if Java builder parity is required; runtime custom consumption currently covers acting players, not every living consumer. |
 
+## Java networking adapters: remaining work
+
+| Java API | Boundary and needed work |
+| --- | --- |
+| Fabric `PayloadTypeRegistry.play_s2c/play_c2s` and global receivers | Separate registration before `install` → `Registrar::payload_handlers`. SDK freezes declarations at startup; runtime receiver replacement is unsupported. |
+| `StreamCodec` / `FriendlyByteBuf` item and NBT | Typed SDK byte-list envelope; bounded SDK network NBT. Stacks use `to_nbt/from_nbt` with explicit Host. Java `ItemStack.STREAM_CODEC` parity needs SDK access to synchronized numeric item and component packet codecs at packet encode/decode. |
+| Legacy `SimpleChannel` | VarInt discriminator inside one bidirectional typed play declaration. Exact SDK protocol version only; arbitrary remote acceptance predicates would need a handshake hook. |
+| `ServerPlayNetworking` context `server().execute` | SDK `IPayloadContext::enqueue_work` exists and handles network/main executor differences. A Fabric-shaped context wrapper is not yet provided; do not call world hosts from the network executor. |
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.
