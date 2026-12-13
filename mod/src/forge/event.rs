@@ -67,7 +67,10 @@ pub mod entity {
         /// Server-side pre-death decision. Cancellation does not heal the entity.
         pub struct DeathArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
-            pub event: &'a mut mod_api::LivingDeathEvent<'a>,
+            pub entity: u32,
+            pub kind: &'a str,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub weapon: Option<&'a mod_api::ItemStack>,
             pub cancelled: bool,
         }
         pub struct LivingDeathEvent;
@@ -78,7 +81,12 @@ pub mod entity {
         /// Editable whole death-drop list, before item entities are spawned.
         pub struct DropsArgs<'a> {
             pub host: &'a mut dyn mod_api::ServerHost,
-            pub event: &'a mut mod_api::LivingDropsEvent<'a>,
+            pub entity: u32,
+            pub kind: &'a str,
+            pub player: Option<u128>,
+            pub source: &'a mod_api::HurtSource<'a>,
+            pub recently_hit: bool,
+            pub drops: &'a mut Vec<mod_api::ItemDrop>,
             pub cancelled: bool,
         }
         pub struct LivingDropsEvent;

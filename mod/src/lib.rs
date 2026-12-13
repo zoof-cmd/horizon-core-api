@@ -55,7 +55,7 @@ impl Hooks for HorizonCoreApi {
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::living::{DeathArgs, LivingDeathEvent};
         let cancelled = entity_events::ALLOW_DEATH.any_listener(|listener| !listener(&mut *host, event));
-        let mut args = DeathArgs { host, event, cancelled };
+        let mut args = DeathArgs { host, entity: event.entity, kind: event.kind, source: event.source, weapon: event.weapon, cancelled };
         NeoForge::EVENT_BUS.post::<LivingDeathEvent>(&mut args);
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
@@ -66,7 +66,7 @@ impl Hooks for HorizonCoreApi {
 
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::living::{DropsArgs, LivingDropsEvent};
-        let mut args = DropsArgs { host, event, cancelled: false };
+        let mut args = DropsArgs { host, entity: event.entity, kind: event.kind, player: event.player, source: event.source, recently_hit: event.recently_hit, drops: event.drops, cancelled: false };
         NeoForge::EVENT_BUS.post::<LivingDropsEvent>(&mut args);
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
