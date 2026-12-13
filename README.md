@@ -200,4 +200,6 @@ arbitrary codec, network codec or generic registry API: the host registers NBT t
 and stack reads see the explicit patch, not effective item defaults. Do not assume
 `set` on a detached `ItemStack` writes an inventory; place the changed stack through
 an appropriate host operation. Names and values still need valid namespace and NBT
-for the game. Persistence and client tooltip use require a game fixture.
+for the game. `tools/component-test.sh` verifies an integer NBT component given to a
+player, restored after a world restart and displayed by a tooltip callback; it does
+not prove parity for other codecs or item-default resolution.
