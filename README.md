@@ -27,6 +27,9 @@ mod id with an SDK `KeyRegistration`; its returned `key_mapping::KeyMapping` exp
 must match the registering mod. Horizon queues repeats as clicks only with no screen open,
 and drops queued clicks on screen opening; the conflict context and modifiers also apply.
 This wrapper has not yet been verified in game.
+For NeoForge-shaped setup, construct `forge::client::RegisterKeyMappingsEvent::new`
+inside the consumer's own registration hook and call `register`. It is an explicit
+registration context, not an automatically dispatched mod-bus event.
 
 ## What exists (0.1.0)
 

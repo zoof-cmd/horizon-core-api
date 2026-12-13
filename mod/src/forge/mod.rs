@@ -6,6 +6,7 @@
 //! ```
 
 pub mod event;
+pub mod client;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 
