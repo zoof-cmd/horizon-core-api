@@ -68,6 +68,9 @@ post-death reports only damage type and attacker, and cancelling does not heal.
 These adapters are not yet game-verified.
 `forge::event::entity::living::LivingDropsEvent` exposes the SDK's editable
 collected drop list and cancellation before spawn, not experience drops.
+`ServerPlayerEvents::AFTER_RESPAWN` and `PlayerEvent::PlayerRespawnEvent` use
+`player_respawned`: death respawns only, with UUID and name, no old player.
+End-exit replacements are not reported. Not yet game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

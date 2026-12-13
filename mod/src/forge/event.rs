@@ -194,6 +194,11 @@ pub mod entity {
             impl BusEvent for PlayerLoggedOutEvent {
                 type Args<'a> = PlayerArgs<'a>;
             }
+            /// Death respawn, after the replacement has been placed.
+            pub struct PlayerRespawnEvent;
+            impl BusEvent for PlayerRespawnEvent {
+                type Args<'a> = PlayerArgs<'a>;
+            }
         }
     }
 }

@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ServerPlayerEvents::AFTER_RESPAWN / forge::PlayerEvent::PlayerRespawnEvent", support: Support::Partial,
+        behaviour: "The SDK reports death respawns only, not End-exit replacement; the callback has UUID and name, not the old player or alive flag.",
+        unblocked_by: "Completed End-exit replacement hook and old/new player context.",
+    },
+    SupportEntry {
         api: "fabric::ServerLivingEntityEvents::{ALLOW_DEATH,AFTER_DEATH} / forge::LivingDeathEvent", support: Support::Partial,
         behaviour: "Server mobs and players only; the ender dragon is not reported. AFTER_DEATH exposes a damage type and attacker rather than the complete damage source. Fabric vetoes run before the NeoForge bus; cancellation does not restore health.",
         unblocked_by: "Dragon death phases and complete post-death damage source in the SDK.",

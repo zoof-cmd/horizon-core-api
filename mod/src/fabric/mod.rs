@@ -11,6 +11,12 @@ mod networking;
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
+static AFTER_RESPAWN: Event<networking::ConnectionCallback> = Event::new();
+pub struct ServerPlayerEvents;
+impl ServerPlayerEvents {
+    /// Death respawns only; the old player is not provided by this hook.
+    pub const AFTER_RESPAWN: &'static Event<networking::ConnectionCallback> = &AFTER_RESPAWN;
+}
 
 /// Server death phases; the pinned SDK excludes the ender dragon.
 pub struct ServerLivingEntityEvents;

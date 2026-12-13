@@ -233,4 +233,9 @@ impl Hooks for HorizonCoreApi {
         fabric::ServerPlayConnectionEvents::DISCONNECT.invoke(&mut *host, event.player, event.name);
         post::<PlayerEvent::PlayerLoggedOutEvent>(PlayerArgs { host, player: event.player, name: event.name });
     }
+
+    fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerRespawnedEvent<'_>) {
+        fabric::ServerPlayerEvents::AFTER_RESPAWN.invoke(&mut *host, event.player, event.name);
+        post::<PlayerEvent::PlayerRespawnEvent>(PlayerArgs { host, player: event.player, name: event.name });
+    }
 }
