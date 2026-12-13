@@ -6,7 +6,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 # Poll a ctl command until its output matches the final extended grep pattern.
 # An optional leading timeout is in seconds (default 5); failed reads retry.
 hca_wait_client() {
-    local timeout=5 pattern output end
+    local LC_ALL=C timeout=5 pattern output end
     if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
         timeout="$1"
         shift

@@ -24,7 +24,7 @@ echo 'PASS: creative-tab fixture item is registered and giveable'
 if hca_wait_client 5 inventory 'hca_consumer:probe'; then
     echo 'PASS: client sees modded item'
 else
-    echo 'DIAG: client does not see modded item after 5s'
+    fail "client does not see modded item after 5s: $("$ctl" inventory)"
 fi
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
@@ -42,12 +42,17 @@ echo 'PASS: probe burns as fuel'
 block="$("$ctl" block 169 150 166)"
 grep -Fq 'level=2' <<< "$block" || fail "expected compost level=2 from guaranteed probe, got: $block"
 echo 'PASS: probe composted with probability one'
-"$ctl" command 'setblock 169 150 167 hca_consumer:test_log[axis=x]' >/dev/null
+"$ctl" command 'setblock 169 150 166 minecraft:air' >/dev/null
+"$ctl" command 'setblock 169 150 165 minecraft:oak_log[axis=x]' >/dev/null
 "$ctl" command 'item replace entity @p weapon.mainhand with minecraft:iron_axe' >/dev/null
-"$ctl" interact 169 150 167 >/dev/null
-"$ctl" wait 10 >/dev/null
-block="$("$ctl" block 169 150 167)"
-grep -Fq 'hca_consumer:test_stripped_log' <<< "$block" || fail "expected stripped test log, got: $block"
-grep -Fq 'axis=x' <<< "$block" || fail "expected stripped log axis=x, got: $block"
+hca_wait_client 5 inventory '"held":\{[^}]*"item":"minecraft:iron_axe"' || fail "expected client holding iron axe: $("$ctl" inventory)"
+hca_wait_client 5 block 169 150 165 'minecraft:oak_log\[axis=x\]' || fail "expected client oak log: $("$ctl" block 169 150 165)"
+action="$("$ctl" interact 169 150 165 2>&1)" || fail "vanilla axe interaction failed: $action"
+hca_wait_client 5 block 169 150 165 'minecraft:stripped_oak_log\[axis=x\]' || fail "vanilla oak control did not strip: $("$ctl" block 169 150 165); action: $action; held: $("$ctl" inventory)"
+echo 'PASS: vanilla oak log strips preserving axis'
+"$ctl" command 'setblock 169 150 165 hca_consumer:test_log[axis=x]' >/dev/null
+hca_wait_client 5 block 169 150 165 'hca_consumer:test_log\[axis=x\]' || fail "expected client test log: $("$ctl" block 169 150 165)"
+action="$("$ctl" interact 169 150 165 2>&1)" || fail "custom axe interaction failed: $action"
+hca_wait_client 5 block 169 150 165 'hca_consumer:test_stripped_log\[axis=x\]' || fail "custom log did not strip: $("$ctl" block 169 150 165); action: $action; held: $("$ctl" inventory)"
 echo 'PASS: custom log strips preserving axis'
 echo "PASS: content fuel, compost, stripping and loot test ($version)"

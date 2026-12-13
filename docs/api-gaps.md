@@ -16,25 +16,17 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ### Client visibility of native mod content in integrated game tests
 
-On SDK `83fb8bb`, an integrated-server test saw `hca_consumer:probe` in the
-server inventory while `horizon-ctl inventory` reported an empty slot, and
-`execute if block` confirmed `hca_consumer:test_fluid` while `horizon-ctl block`
-reported air. A vanilla diamond was visible in both server and client inventory.
-These observations suggest a client-state synchronization or conversion issue,
-but timing and the precise failing boundary remain unverified: request an engine
-investigation with controlled waits and packet/registry diagnostics. Do not
-claim ctl filters custom identifiers: `crates/horizon-client/src/game/runtime/agent/mod.rs`
-at SDK `83fb8bb`, lines 392–398, 419–443 and 843–857, reads `self.world` and
-`self.inventory` and serializes the stored block name or item ID; it does not
-apply a vanilla-only ID filter: [`block_json`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L392-L398),
+On SDK `83fb8bb`, an immediate client inventory read raced the server update:
+the next game-test run saw `hca_consumer:probe` after polling. Client reads of
+mod content should use `hca_wait_client` rather than assume synchronous
+propagation; server-side checks do not establish client visibility.
+The fluid block needs its own recheck: the previous polling run hit a
+locale-dependent timer error and did not actually assert client visibility.
+Both client visibility checks now fail on timeout.
+The ctl serializers read client state without a vanilla-only filter:
+[`block_json`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L392-L398),
 [`stack_value`/`slot_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L419-L444),
 and [`inventory_value`](https://github.com/zoof-cmd/horizon/blob/83fb8bb8165b996689d031a7b962da7b6cabf180/crates/horizon-client/src/game/runtime/agent/mod.rs#L843-L857).
-Server-side test checks avoid treating a client snapshot as authoritative, but
-do not prove client rendering or synchronization.
-The original client reads followed the writes immediately, so propagation delay
-is an alternative explanation. `content-test.sh` and `world-items-test.sh` now
-poll client visibility for five seconds and report a non-failing diagnostic;
-update this assessment after those tests run on the game-test machine.
 
 ### Capability providers: needed from the fork
 

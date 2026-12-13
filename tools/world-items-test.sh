@@ -24,7 +24,7 @@ echo 'PASS: custom fluid block placed'
 if hca_wait_client 5 block 169 150 165 'hca_consumer:test_fluid'; then
     echo 'PASS: client sees modded fluid block'
 else
-    echo 'DIAG: client does not see modded fluid block after 5s'
+    fail "client does not see modded fluid block after 5s: $("$ctl" block 169 150 165)"
 fi
 "$ctl" command 'give @p hca_consumer:test_fluid_bucket 1' >/dev/null
 bucket="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
