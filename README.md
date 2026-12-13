@@ -243,6 +243,11 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 
 ### Interaction phase limitations
 
+The command and message adapters are partial: SDK command registrations use flat usages,
+integer limits are checked only at execution, and entity/player arguments are not yet
+dispatched by the adapter. Chat callbacks see SDK pre-delivery phases, not a confirmed
+post-delivery notification; client send callbacks do not cover command sends.
+
 `fabric::UseEntityCallback::EVENT` and `forge::PlayerInteractEvent::EntityInteract` use
 `entity_interact`. On this SDK's entity path `Fail` falls through instead of reliably
 stopping vanilla interaction; do not use it as an access-control boundary. `Pass` lets

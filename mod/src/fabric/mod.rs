@@ -14,6 +14,26 @@ pub use networking::ServerPlayConnectionEvents;
 pub mod config;
 pub use config::{AutoConfig, MidnightConfig};
 
+pub struct CommandRegistrationCallback;
+impl CommandRegistrationCallback {
+    pub const EVENT: &'static Event<crate::commands::Registration> = &crate::commands::REGISTRATION;
+}
+pub struct ServerMessageEvents;
+impl ServerMessageEvents {
+    pub const ALLOW_CHAT_MESSAGE: &'static Event<crate::messages::AllowServerChat> = &crate::messages::ALLOW_SERVER;
+    pub const CHAT_MESSAGE: &'static Event<crate::messages::ServerChat> = &crate::messages::SERVER;
+}
+pub struct ClientSendMessageEvents;
+impl ClientSendMessageEvents {
+    pub const ALLOW_CHAT: &'static Event<crate::messages::AllowClientChat> = &crate::messages::ALLOW_SEND;
+    pub const CHAT: &'static Event<crate::messages::ClientChat> = &crate::messages::SEND;
+}
+pub struct ClientReceiveMessageEvents;
+impl ClientReceiveMessageEvents {
+    pub const ALLOW_CHAT: &'static Event<crate::messages::AllowClientReceive> = &crate::messages::ALLOW_RECEIVE;
+    pub const CHAT: &'static Event<crate::messages::ClientReceive> = &crate::messages::RECEIVE;
+}
+
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;
 impl UseEntityCallback {

@@ -34,6 +34,16 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",
     },
     SupportEntry {
+        api: "fabric::CommandRegistrationCallback / forge::RegisterCommandsEvent", support: Support::Partial,
+        behaviour: "Flat SDK usages only; integer bounds checked on execution, not client parsing; entity and player arguments cannot yet be dispatched.",
+        unblocked_by: "SDK arbitrary command nodes and typed adapter support.",
+    },
+    SupportEntry {
+        api: "fabric::ServerMessageEvents / ClientReceiveMessageEvents / ClientSendMessageEvents", support: Support::Partial,
+        behaviour: "The SDK chat hooks observe pre-delivery phases; notification callbacks are not confirmation of delivery and client command sends are not covered.",
+        unblocked_by: "SDK hooks for matching post-delivery and outgoing command phases.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

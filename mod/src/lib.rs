@@ -11,6 +11,8 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod commands;
+pub mod messages;
 pub mod components;
 pub mod config;
 pub mod entity_menu;
@@ -78,6 +80,22 @@ impl Hooks for HorizonCoreApi {
         config::dispatch(&c.mod_id, &c.file, c.kind, None, false);
     }
 
+    fn server_chat(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ServerChatEvent<'_>) -> mod_api::Flow {
+        messages::server(event)
+    }
+    fn client_chat(&self, _host: &mut dyn ClientHost, event: &mut mod_api::ClientChatEvent<'_>) -> mod_api::Flow {
+        messages::send(event)
+    }
+    fn client_chat_received(&self, _host: &mut dyn ClientHost, event: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Flow {
+        messages::receive(event)
+    }
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        commands::register(event);
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+        commands::run(host, event)
+    }
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel

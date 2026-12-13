@@ -55,6 +55,37 @@ Numbers are distinct repositories out of 15 containing at least one listed marke
 
 The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `feature/camera-detached` branches of `zoof-cmd/horizon` are **not** capabilities of the pinned SDK. Recheck merge and version before relying on them.
 
+## Command and message boundaries in the pinned SDK
+
+`register_commands` collects `Command` usages each time the server rebuilds its
+tree; `run_mod_command` receives already-resolved arguments and the command
+source. A usage consists of literal words followed by arguments, so it cannot
+represent a literal after an argument. An executable usage has an operator
+level, but not a general source predicate or bounded integer parser. A library
+can validate a bound after parsing, but that is not equivalent to Brigadier:
+client suggestions and parse errors still use the SDK's unrestricted integer.
+
+**Fork hooks needed for full command-tree parity:** expose registration of
+arbitrary Brigadier-shaped nodes, including literals after arguments, parser
+bounds, per-node requirements and client-visible suggestions at the server
+command-tree construction phase (`Commands` construction, also on reload);
+evaluate source predicates at the corresponding traversal/execution phase.
+The existing flat usages are sufficient for a restricted adapter, not proof of
+full `CommandRegistrationCallback` / `RegisterCommandsEvent` parity.
+
+For messages, `server_chat` is a cancellable, mutable player-chat hook before
+broadcast; it explicitly excludes command messages. `client_chat` intercepts
+outgoing chat and `client_chat_received` intercepts server-delivered chat and
+system messages before display, after chat delay. These hooks are candidates
+for the corresponding NeoForge events, but their presence alone does not
+establish Fabric's complete event ordering or every notification phase.
+**Fork hooks needed:** server-side command-message and general game-message
+delivery phases, including recipients and signed-message context, at the
+corresponding message send/broadcast sites; client outgoing-command and
+message-accepted notification phases at the send sites. A player-command
+interception is not a replacement for a delivered command message, and
+`broadcast_message` is not a substitute for every per-recipient game message.
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.
