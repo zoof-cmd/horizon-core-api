@@ -26,12 +26,19 @@ pub fn register_block_reach(r: &mut dyn Registrar, menu: &str, distance: f64) {
     r.menu_part(menu, BlockReach(distance));
 }
 
-struct MenuLayout(fn(&dyn ClientHost) -> Screen);
-
-#[mod_api::horizon_part]
-impl MenuPart for MenuLayout {
-    fn menu_screen(&self, host: &dyn ClientHost, _: &mut MenuScreenEvent<'_>) -> Option<Screen> {
-        Some((self.0)(host))
+/// Accept either a simple layout or a factory that can decline an opening.
+pub trait MenuLayout<Output>: Send + Sync + 'static {
+    fn create(&self, host: &dyn ClientHost, event: &mut MenuScreenEvent<'_>) -> Option<Screen>;
+}
+impl<F: Fn(&dyn ClientHost) -> Screen + Send + Sync + 'static> MenuLayout<Screen> for F {
+    fn create(&self, host: &dyn ClientHost, _: &mut MenuScreenEvent<'_>) -> Option<Screen> {
+        Some(self(host))
+    }
+}
+impl<F> MenuLayout<Option<Screen>> for F
+where F: Fn(&dyn ClientHost, &mut MenuScreenEvent<'_>) -> Option<Screen> + Send + Sync + 'static {
+    fn create(&self, host: &dyn ClientHost, event: &mut MenuScreenEvent<'_>) -> Option<Screen> {
+        self(host, event)
     }
 }
 
@@ -49,8 +56,8 @@ impl BlockEntityPart for BlockLayout {
 
 impl MenuScreens {
     /// Standalone menus must place all slots declared in the content JSON.
-    pub fn register(r: &mut dyn Registrar, menu: &str, layout: fn(&dyn ClientHost) -> Screen) {
-        r.menu_part(menu, MenuLayout(layout));
+    pub fn register<Output>(r: &mut dyn Registrar, menu: &str, layout: impl MenuLayout<Output>) {
+        crate::menu_screens::register(r, menu, move |host, event| layout.create(host, event));
     }
     /// A machine layout is queried on both sides: hidden slots affect server routing.
     pub fn register_block(r: &mut dyn Registrar, kind: &mod_api::BlockEntityTypeKey,

@@ -128,13 +128,6 @@ impl ScreenMouseEvents {
     pub const AFTER_MOUSE_DRAG: &'static Event<crate::screen_input::MouseDraggedPostCallback> = &crate::screen_input::MOUSE_DRAGGED_POST;
 }
 
-pub struct HandledScreens;
-impl HandledScreens {
-    pub fn register(registrar: &mut dyn mod_api::Registrar, menu: &str, factory: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::MenuScreenEvent<'_>) -> Option<mod_api::Screen> + Send + Sync + 'static) {
-        crate::menu_screens::register(registrar, menu, factory);
-    }
-}
-
 pub struct WorldRenderEvents;
 impl WorldRenderEvents {
     pub const LAST: &'static Event<crate::world_render::RenderCallback> = &crate::world_render::LAST;
