@@ -2,6 +2,7 @@
 //! (`pure-tests/`). The `fabric` and `forge` layers are thin names over it.
 
 pub mod bedrock;
+pub mod worldgen;
 pub mod bus;
 pub mod event;
 pub mod support;

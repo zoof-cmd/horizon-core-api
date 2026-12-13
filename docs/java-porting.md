@@ -23,6 +23,20 @@ Further reading: [Fabric callbacks](https://docs.fabricmc.net/develop/events),
 [NeoForge events](https://docs.neoforged.net/docs/concepts/events/), and
 [Mixin callback injectors](https://github.com/SpongePowered/Mixin/wiki/Advanced-Mixin-Usage---Callback-Injectors).
 
+## World generation (26.3)
+
+Register a `worldgen::Feature<FC>` with `register_feature(registrar, "vein", feature)` in the
+consumer's `Hooks::register`. `FC: FeatureConfiguration` declares the flat SDK `DatapackField`
+schema and converts a validated `DatapackEntry` to the Rust config. In `place`, use `context.origin`,
+`context.level`, `context.config` and `context.random()` on the generation worker. Return `Ok(false)`
+if nothing was placed, `Err(FeatureError)` for failures. Do not use a server host or a separate RNG.
+
+Java's `ConfiguredFeature` (`data/<ns>/worldgen/configured_feature/<id>.json` in older packs)
+is **`data/<ns>/worldgen/feature/<id>.json`** here, e.g. `{"type":"demo:vein","size":4}`.
+Fields sit beside `type`. `data/<ns>/worldgen/placed_feature/<id>.json` names that feature and
+its ordered placement modifiers. Use `ResourceKey::<PlacedFeature>::new("demo:tin")` for a biome
+reference. `data_path()` gives the pack path; keys do not install resources or check pack contents.
+
 ## GeckoLib entities
 
 A GeckoLib entity's `GeoModel` names three files: geometry, texture and animations. Keep the files and port the
