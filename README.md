@@ -147,6 +147,8 @@ Define `data/<ns>/{curios,trinkets}/slots/` and `entities/` JSON. Trinkets slots
 Server changes require a top-level transaction; each slot holds one unit, up to
 1024 indices per definition. Death follows the slot rule and `keep_inventory`
 when `living_drops` fires. No inventory screen is provided.
+Avoid a Trinkets group named `curios`: it shares storage keys with Curios slots.
+Death-time removal does not invoke slot-change vetoes or item unequip callbacks.
 
 Consumer: right-click a gold nugget or hold it and run `/hca_curios equip ring`,
 then `/hca_curios list ring` and `/hca_curios unequip ring`. The optional item ID
@@ -906,7 +908,7 @@ unless otherwise stated. A passing scenario does not verify every API in its mod
 | `bedrock` | game-verified: model/animation consumer via `model-test.sh`; unsupported and unexercised format features are not covered. |
 | `geckolib` | Pure tests cover controllers, events, trigger routing and pig poses. The migrated `tools/geckolib-test.sh` fixture and network triggering need in-game verification. |
 | `client` | game-verified: diamond tooltip and registered GUI-layer drawing via `tools/client-test.sh`; render-post remains builds only, with no game scenario. |
-| `curios` | builds only: slot veto/change callbacks need an accessory provider and have no game scenario yet. |
+| `curios` | attachment-backed slots and callbacks; inventory UI needs fork support, and no in-game scenario has been verified yet. |
 | `pure` | game-free core: covered by `pure-tests`; its individual game integrations are scoped in the rows above. |
 
 ### Interaction phase limitations
