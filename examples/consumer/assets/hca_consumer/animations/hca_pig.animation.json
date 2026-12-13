@@ -11,6 +11,13 @@
         "leg2": { "rotation": ["math.sin(query.anim_time*360)*30", 0, 0] },
         "leg3": { "rotation": ["math.sin(query.anim_time*360)*30", 0, 0] }
       }
+    },
+    "nod": {
+      "loop": true,
+      "animation_length": 2,
+      "bones": {
+        "head": { "rotation": { "0.0": [0, 0, 0], "0.5": [30, 0, 0], "1.5": [-30, 0, 0], "2.0": [0, 0, 0] } }
+      }
     }
   }
 }
