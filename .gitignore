@@ -1,5 +1,8 @@
 target/
 .horizon/
 Cargo.lock
+# A native .hmod keeps its own registry dependency lock beside its Cargo.toml, so these are
+# sources for the trial mods rather than local build state.
+!examples/ports/*/Cargo.lock
 .local/
 *.hmod
