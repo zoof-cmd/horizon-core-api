@@ -52,6 +52,19 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn hears_projectile_impacts(&self, _: &dyn mod_api::Host, event: &mut mod_api::HearsProjectileImpactsEvent) {
+        if NeoForge::EVENT_BUS.has_listener::<forge::event::entity::ProjectileImpactEvent>() { event.hears = true; }
+    }
+    fn projectile_impact(&self, host: &mut dyn ServerHost, event: &mut mod_api::ProjectileImpactEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::{ProjectileImpactArgs, ProjectileImpactEvent};
+        let mut args = ProjectileImpactArgs {
+            host, projectile: event.projectile, kind: event.kind, owner: event.owner,
+            dimension: event.dimension, entity: event.entity, entity_kind: event.entity_kind,
+            block: event.block, face: event.face, at: event.at, cancelled: false,
+        };
+        NeoForge::EVENT_BUS.post::<ProjectileImpactEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn mob_effect_applicable(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobEffectApplicableEvent) -> Option<mod_api::EffectApplicable> {
         use forge::event::entity::living::{EffectApplicableArgs, MobEffectEvent};
         let mut args = EffectApplicableArgs { host, entity: event.entity, effect: event.effect, result: None };
@@ -114,7 +127,18 @@ impl Hooks for HorizonCoreApi {
     }
     fn can_player_sleep(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanPlayerSleepEvent<'_>) {
         use forge::event::entity::player::{CanPlayerSleepArgs, CanPlayerSleepEvent};
+        for listener in entity_events::ALLOW_SLEEPING.listeners() {
+            if let Some(allow) = listener(&mut *host, event) {
+                *event.problem = if allow { None } else { Some("other_problem".to_string()) };
+                break;
+            }
+        }
         post::<CanPlayerSleepEvent>(CanPlayerSleepArgs { host, player: event.player, name: event.name, pos: event.pos, problem: &mut event.problem });
+    }
+    fn player_bed_leave(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerBedLeaveEvent<'_>) {
+        for listener in entity_events::STOP_SLEEPING.listeners() {
+            listener(&mut *host, event.player, event.name, event.pos);
+        }
     }
     fn living_jump(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingJumpEvent<'_>) {
         use forge::event::entity::living::{JumpArgs, LivingEvent};

@@ -35,6 +35,11 @@ impl ServerWorldEvents {
     pub const LOAD: &'static Event<crate::entity_events::WorldLifecycle> = &crate::entity_events::WORLD_LOAD;
     pub const UNLOAD: &'static Event<crate::entity_events::WorldLifecycle> = &crate::entity_events::WORLD_UNLOAD;
 }
+pub struct EntitySleepEvents;
+impl EntitySleepEvents {
+    pub const ALLOW_SLEEPING: &'static Event<crate::entity_events::AllowSleeping> = &crate::entity_events::ALLOW_SLEEPING;
+    pub const STOP_SLEEPING: &'static Event<crate::entity_events::StopSleeping> = &crate::entity_events::STOP_SLEEPING;
+}
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

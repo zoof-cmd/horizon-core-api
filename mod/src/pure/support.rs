@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::ProjectileImpactEvent", support: Support::Partial,
+        behaviour: "Server-only SDK impact families; water is not an impact and bobbers and rockets differ in the precise effect cancelled. The SDK listener gate is enabled only while this bus has a listener.",
+        unblocked_by: "Additional projectile-family and client impact phases in the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::EntitySleepEvents::{ALLOW_SLEEPING,STOP_SLEEPING} / forge::CanPlayerSleepEvent", support: Support::Partial,
+        behaviour: "Server players only. Sleep checks run after vanilla finds a problem; a denial uses other_problem. Wake notification precedes clearing sleep state. Fabric callbacks run before the NeoForge bus.",
+        unblocked_by: "Generic living-entity sleep phases and Fabric-equivalent check timing and results.",
+    },
+    SupportEntry {
         api: "forge::BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}", support: Support::Partial,
         behaviour: "Server-side only. Placement includes the multi-block descriptor; trampling receives a loop context and numeric block state, not a writable world.",
         unblocked_by: "Client phases and a synchronous writable host for the landing phase.",

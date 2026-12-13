@@ -65,6 +65,7 @@ implemented in Core API.
 | --- | --- | --- |
 | Fabric `ServerLivingEntityEvents.ALLOW_DEATH` / `AFTER_DEATH`, NeoForge `LivingDeathEvent` in `LivingEntity.die` | `living_death` and `living_death_post` cover ordinary server mobs and players, but explicitly exclude the ender dragon. | Invoke the respective pre-death and post-death phases for the dragon's separate death sequence, with the killing source and cancellation semantics. |
 | Fabric `ServerEntityEvents.EQUIPMENT_CHANGE`, NeoForge `LivingEquipmentChangeEvent` in `LivingEntity.collectEquipmentChanges` | `living_equipment_change` covers mobs and connected players, but excludes the integrated-server host and the player's body and saddle slots. | Notify changes for the host player and all applicable equipment slots in the same observation phase, with old and new stacks. |
+| Fabric `EntitySleepEvents.START_SLEEPING` / NeoForge `PlayerSleepInBedEvent`, after a successful `LivingEntity.startSleeping` / `Player.startSleepInBed` | `player_bed_enter` runs before sleep starts and can be cancelled; `can_player_sleep` is an earlier check. Neither proves the player entered the bed. | Add a successful post-entry notification with the living entity, bed position and logical side. |
 
 Other requested entity, player and world events still need individual adapter
 and phase analysis; the presence of a similarly named SDK hook alone does not

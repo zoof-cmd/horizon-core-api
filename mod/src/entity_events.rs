@@ -3,6 +3,21 @@ use crate::pure::event::Event;
 use mod_api::{LivingDeathEvent, LivingDeathPostEvent, ServerHost};
 use std::sync::Arc;
 
+/// None passes to the next callback; Some(true/false) allows or denies sleep.
+pub type AllowSleeping = dyn Fn(&mut dyn ServerHost, &mut mod_api::CanPlayerSleepEvent<'_>) -> Option<bool> + Send + Sync;
+pub static ALLOW_SLEEPING: Event<AllowSleeping> = Event::new();
+impl Event<AllowSleeping> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &mut mod_api::CanPlayerSleepEvent<'_>) -> Option<bool> + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
+pub type StopSleeping = dyn Fn(&mut dyn ServerHost, u128, &str, [i32; 3]) + Send + Sync;
+pub static STOP_SLEEPING: Event<StopSleeping> = Event::new();
+impl Event<StopSleeping> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, u128, &str, [i32; 3]) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
 pub type WorldLifecycle = dyn Fn(&mut dyn ServerHost, &str) + Send + Sync;
 pub static WORLD_LOAD: Event<WorldLifecycle> = Event::new();
 pub static WORLD_UNLOAD: Event<WorldLifecycle> = Event::new();

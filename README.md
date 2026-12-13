@@ -107,6 +107,13 @@ List order is not global entity-damage order. Not game-verified.
 `BlockEvent::{EntityPlaceEvent,FarmlandTrampleEvent}` are server-side
 cancellable SDK hooks. Trampling runs with a loop context, not a writable world
 host. Not game-verified.
+`EntitySleepEvents::{ALLOW_SLEEPING,STOP_SLEEPING}` cover server players only.
+The sleep check follows vanilla's checks and wake is notified before clearing
+the sleeping state. `ALLOW_SLEEPING` returns `None` to pass or `Some(bool)` to
+allow or deny; denial uses the SDK's `other_problem`. Not game-verified.
+`ProjectileImpactEvent` uses the SDK's opt-in impact gate and server hook.
+Water is not an impact; bobbers and rockets have family-specific cancellation
+effects. Not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

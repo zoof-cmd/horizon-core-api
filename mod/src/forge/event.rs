@@ -85,6 +85,24 @@ pub mod tick {
 pub mod entity {
     //! `event.entity`.
 
+    pub struct ProjectileImpactArgs<'a> {
+        pub host: &'a mut dyn mod_api::ServerHost,
+        pub projectile: u32,
+        pub kind: &'a str,
+        pub owner: u32,
+        pub dimension: &'a str,
+        pub entity: Option<u32>,
+        pub entity_kind: &'a str,
+        pub block: [i32; 3],
+        pub face: [i32; 3],
+        pub at: [f64; 3],
+        pub cancelled: bool,
+    }
+    pub struct ProjectileImpactEvent;
+    impl crate::forge::BusEvent for ProjectileImpactEvent {
+        type Args<'a> = ProjectileImpactArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
     pub struct JoinLevelArgs<'a> {
         pub host: &'a mut dyn mod_api::ServerHost,
         pub dimension: &'a str,
