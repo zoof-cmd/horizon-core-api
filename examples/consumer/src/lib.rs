@@ -16,6 +16,7 @@ mod attack_demo;
 mod entity_menu_demo;
 mod interaction_demo;
 mod component_demo;
+mod boss_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -88,6 +89,7 @@ fn listen() {
     // NeoForge layer.
     // The library runs the Fabric listeners first, so by now both counts include this tick.
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
+        boss_demo::tick(&mut *e.host);
         attachment_demo::report(&mut *e.host);
         reload_demo::tick(&mut *e.host);
         transfer_demo::tick(&mut *e.host);
@@ -109,6 +111,14 @@ struct Consumer;
 
 #[mod_api::horizon_mod]
 impl Hooks for Consumer {
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        event.commands.push(mod_api::Command::new("hca_boss"));
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+        boss_demo::run(host, event)
+    }
+
     fn register_entity_renderers(&self, _cx: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
         event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
     }
