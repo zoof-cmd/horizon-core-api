@@ -29,7 +29,17 @@ pub struct Bone {
     pub mirror: bool,
     pub inflate: f32,
     pub cubes: Vec<Cube>,
+    /// Explicit polygons; per-vertex normals must agree within each polygon.
+    pub poly_mesh: Vec<Poly>,
     pub locators: Vec<(String, [f32; 3])>,
+}
+/// A mesh polygon with expanded position and UV indices.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Poly {
+    pub positions: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub normal: [f32; 3],
+    pub normalized_uvs: bool,
 }
 /// A cube. Missing inflate and mirror values inherit from its bone.
 #[derive(Debug, Clone, PartialEq)]
@@ -214,9 +224,55 @@ fn cube(v: &Value, p: &str) -> Result<Cube, GeoError> {
 }
 fn bone(v: &Value, p: &str) -> Result<Bone, GeoError> {
     object(v, p)?;
-    for k in ["poly_mesh", "texture_meshes"] {
+    for k in ["texture_meshes"] {
         if field(v, k).is_some() {
             return Err(err(&format!("{p}.{k}"), "not supported"));
+        }
+    }
+    let mut poly_mesh = Vec::new();
+    if let Some(mesh) = field(v, "poly_mesh") {
+        let q = format!("{p}.poly_mesh");
+        object(mesh, &q)?;
+        if let Some(format) = optional(mesh, "polys_format", &q, text)? {
+            if format != "polys" {
+                return Err(err(&format!("{q}.polys_format"), "only explicit polys are supported"));
+            }
+        }
+        let normalized = optional(mesh, "normalized_uvs", &q, boolean)?.unwrap_or(true);
+        let positions = array(required(mesh, "positions", &q)?, &format!("{q}.positions"))?;
+        let normals = array(required(mesh, "normals", &q)?, &format!("{q}.normals"))?;
+        let uvs = array(required(mesh, "uvs", &q)?, &format!("{q}.uvs"))?;
+        let pp = format!("{q}.polys");
+        for (i, poly) in array(required(mesh, "polys", &q)?, &pp)?.iter().enumerate() {
+            let path = format!("{pp}[{i}]");
+            let indices = array(poly, &path)?;
+            if !(3..=4).contains(&indices.len()) {
+                return Err(err(&path, "expected triangle or quad"));
+            }
+            let mut out = Poly { positions: Vec::new(), uvs: Vec::new(), normal: [0.; 3], normalized_uvs: normalized };
+            for (j, entry) in indices.iter().enumerate() {
+                let ip = format!("{path}[{j}]");
+                let entries = array(entry, &ip)?;
+                if entries.len() != 3 { return Err(err(&ip, "expected position, normal and UV indices")); }
+                let index = |k: usize, limit: usize| -> Result<usize, GeoError> {
+                    let n = number(&entries[k], &format!("{ip}[{k}]"))?;
+                    if n < 0. || n.fract() != 0. || n as usize >= limit {
+                        return Err(err(&format!("{ip}[{k}]"), "index out of bounds"));
+                    }
+                    Ok(n as usize)
+                };
+                let pos = index(0, positions.len())?;
+                let norm = index(1, normals.len())?;
+                let uv = index(2, uvs.len())?;
+                let normal = vecn(&normals[norm], &format!("{q}.normals[{norm}]"))?;
+                if j > 0 && normal != out.normal {
+                    return Err(err(&ip, "per-vertex normals cannot be represented by ModelPart"));
+                }
+                out.normal = normal;
+                out.positions.push(vecn(&positions[pos], &format!("{q}.positions[{pos}]"))?);
+                out.uvs.push(vecn(&uvs[uv], &format!("{q}.uvs[{uv}]"))?);
+            }
+            poly_mesh.push(out);
         }
     }
     let mut cubes = Vec::new();
@@ -250,6 +306,7 @@ fn bone(v: &Value, p: &str) -> Result<Bone, GeoError> {
         mirror: optional(v, "mirror", p, boolean)?.unwrap_or(false),
         inflate: optional(v, "inflate", p, number)?.unwrap_or(0.),
         cubes,
+        poly_mesh,
         locators,
     })
 }

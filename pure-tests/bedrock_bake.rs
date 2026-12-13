@@ -10,6 +10,7 @@ fn bone(name: &str, parent: Option<&str>, pivot: [f32; 3]) -> Bone {
         mirror: false,
         inflate: 0.,
         cubes: vec![],
+        poly_mesh: vec![],
         locators: vec![],
     }
 }
@@ -59,6 +60,22 @@ fn per_face_uv_rotations() {
         let g = horizon_core_api_pure::bedrock::geo::parse_geo(&json).unwrap();
         let baked = bake(&g[0]).unwrap();
         assert_eq!(baked.children[0].quads[0].vertices.each_ref().map(|v| [v.u, v.v]), expected);
+    }
+}
+
+#[test]
+fn poly_mesh_tri_quad_and_uv_units() {
+    for normalized in [true, false] {
+        let uv = if normalized { "[[0,0],[1,0],[1,1],[0,1]]" } else { "[[0,0],[64,0],[64,64],[0,64]]" };
+        let json = format!(r#"{{"format_version":"1.12.0","minecraft:geometry":[{{"description":{{"identifier":"g"}},"bones":[{{"name":"b","pivot":[0,24,0],"poly_mesh":{{"normalized_uvs":{normalized},"positions":[[0,24,0],[1,24,0],[1,23,0],[0,23,0]],"normals":[[0,0,1]],"uvs":{uv},"polys":[[[0,0,0],[1,0,1],[2,0,2]],[[0,0,0],[1,0,1],[2,0,2],[3,0,3]]]}}}}]}}]}}"#);
+        let g = horizon_core_api_pure::bedrock::geo::parse_geo(&json).unwrap();
+        let baked = bake(&g[0]).unwrap();
+        let quads = &baked.children[0].quads;
+        assert_eq!(quads.len(), 2);
+        assert_eq!(quads[0].vertices[0], quads[0].vertices[1]);
+        assert_eq!((quads[1].vertices[0].u, quads[1].vertices[0].v), (0., 1.));
+        assert_eq!(quads[1].vertices[0].pos, [0., 1., 0.]);
+        assert_eq!(quads[1].normal, [0., -0., 1.]);
     }
 }
 

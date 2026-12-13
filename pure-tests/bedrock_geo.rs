@@ -47,7 +47,7 @@ fn failures_have_paths() {
         ),
         (
             r#"[{"name":"x","poly_mesh":{}}]"#,
-            "minecraft:geometry[0].bones[0].poly_mesh",
+            "minecraft:geometry[0].bones[0].poly_mesh.positions",
         ),
         (
             r#"[{"name":"x","texture_meshes":[]}]"#,
@@ -79,6 +79,12 @@ fn legacy_geometry() {
     assert_eq!(b.rotation, [4.,5.,6.]);
     assert!(b.mirror);
     assert_eq!(b.cubes[0].uv, Uv::Box { offset: [4.,5.] });
+}
+
+#[test]
+fn mesh_rejects_different_vertex_normals_with_path() {
+    let data = document(r#"[{"name":"b","poly_mesh":{"positions":[[0,0,0]],"normals":[[0,0,1],[0,1,0]],"uvs":[[0,0]],"polys":[[[0,0,0],[0,1,0],[0,0,0]]]}}]"#);
+    assert_eq!(parse_geo(&data).unwrap_err().path, "minecraft:geometry[0].bones[0].poly_mesh.polys[0][1]");
 }
 
 #[test]

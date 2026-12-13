@@ -107,11 +107,14 @@ draw.model_part(&model, "mymod:entity/thing", 0xFFFFFF);
 ```
 
 Supported: nested bones, cubes with their own pivot and rotation (baked into `<bone>_r<n>` parts as Blockbench's
-Java export does), box and per-face UV, inflate, mirror, negative sizes; keyframes with `pre`/`post`, Bedrock
+Java export does), box and per-face UV (including quarter-turn `uv_rotation`), inflate, mirror, negative sizes,
+geometry 1.8.0, explicit `poly_mesh` triangles and quads with a single normal per polygon and normalized or texel UVs;
+keyframes with `pre`/`post`, Bedrock
 `lerp_mode` and GeckoLib's `vector`/`easing`/`easingArgs` (every GeckoLib easing; unknown names fall back to linear
 as GeckoLib does); `loop` true, false and `hold_on_last_frame`; Molang with `math.*`, queries and variables through a
-`MolangContext` you fill (GeckoLib sets `query.anim_time`). Not supported: `poly_mesh`, texture meshes, `uv_rotation`,
-the 1.8.0 geometry format; sound, particle and timeline events are parsed but not played.
+`MolangContext` you fill (GeckoLib sets `query.anim_time`). Not supported: texture meshes, mesh polygons with
+different vertex normals (ModelPart has one normal per polygon), and non-explicit mesh index formats; sound, particle
+and timeline events are parsed but not played. Unsupported meshes fail with a JSON path rather than being ignored.
 
 Status (2026-12-13): **game-verified** with `tools/model-test.sh`: the consumer replaces the pig's model with its
 own file; the screenshots show the expected orientation, a 45° cube, and Molang and keyframed motion between frames.

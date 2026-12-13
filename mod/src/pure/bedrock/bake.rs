@@ -133,6 +133,25 @@ fn bake_bone(
             part.quads.extend(bake_cube(geo, bone, cube, bone.pivot));
         }
     }
+    // Bedrock poly_mesh stores per-vertex indices and optionally normalized UVs
+    // (GeckoLib `GeometryPolyMesh`). Reflect Y as for cube positions; reverse
+    // winding to preserve the outward normal after the reflection.
+    for poly in &bone.poly_mesh {
+        if !(3..=4).contains(&poly.positions.len()) || poly.positions.len() != poly.uvs.len() {
+            return Err(error(&bone.name, "poly_mesh must contain triangles or quads with matching UVs"));
+        }
+        let mut vertices: Vec<_> = poly.positions.iter().zip(&poly.uvs).map(|(&pos, &uv)| Vertex {
+            pos: relative(pos, bone.pivot),
+            u: if poly.normalized_uvs { uv[0] } else { uv[0] / geo.texture_width },
+            v: if poly.normalized_uvs { uv[1] } else { uv[1] / geo.texture_height },
+        }).collect();
+        if vertices.len() == 3 { vertices.push(vertices[2].clone()); }
+        vertices.reverse();
+        part.quads.push(Quad {
+            vertices: vertices.try_into().map_err(|_| error(&bone.name, "invalid polygon"))?,
+            normal: [poly.normal[0], -poly.normal[1], poly.normal[2]],
+        });
+    }
     for child in geo
         .bones
         .iter()
