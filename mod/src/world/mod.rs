@@ -2,13 +2,45 @@
 pub use crate::pure::world::*;
 pub use mod_api::{BlockPos, EquipmentSlot, Hand as InteractionHand, SoundSource, Vec3};
 use mod_api::*;
-mod player;
-mod living;
 mod stack;
 pub use stack::ItemStackExt;
 pub use mod_api::ItemStack;
-pub use living::LivingEntity;
 pub use mod_api::ActiveEffect as MobEffectInstance;
+
+macro_rules! attachment_methods {
+    ($holder:expr) => {
+        pub fn get_attached<T: Clone + Send + Sync + 'static>(&mut self, kind: &AttachmentType<T>) -> Result<Option<T>, AttachmentError> {
+            let holder = $holder(self);
+            kind.get_existing(self.host, holder)
+        }
+        pub fn has_attached<T: Clone + Send + Sync + 'static>(&mut self, kind: &AttachmentType<T>) -> Result<bool, AttachmentError> {
+            let holder = $holder(self);
+            kind.has(self.host, holder)
+        }
+        pub fn set_attached<T: Clone + Send + Sync + 'static>(&mut self, kind: &AttachmentType<T>, value: T) -> Result<(), AttachmentError> {
+            let holder = $holder(self);
+            kind.set(self.host, holder, value)
+        }
+        pub fn remove_attached<T: Clone + Send + Sync + 'static>(&mut self, kind: &AttachmentType<T>) -> Result<Option<T>, AttachmentError> {
+            let holder = $holder(self);
+            let old = kind.get_existing(self.host, holder)?;
+            kind.remove(self.host, holder)?;
+            Ok(old)
+        }
+        /// Reads or initializes a value, then writes the returned replacement.
+        pub fn modify_attached<T: Clone + Send + Sync + 'static>(&mut self, kind: &AttachmentType<T>, modify: impl FnOnce(T) -> T) -> Result<T, AttachmentError> {
+            let holder = $holder(self);
+            let value = kind.get(self.host, holder)?;
+            let updated = modify(value);
+            kind.set(self.host, holder, updated.clone())?;
+            Ok(updated)
+        }
+    }
+}
+
+mod player;
+mod living;
+pub use living::LivingEntity;
 pub use player::{Player, ServerPlayer, ItemCooldowns};
 
 fn xyz(v: Vec3) -> [f64; 3] { [v.x, v.y, v.z] }

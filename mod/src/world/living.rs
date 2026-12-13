@@ -7,6 +7,7 @@ pub struct LivingEntity<'a> {
 
 impl<'a> LivingEntity<'a> {
     pub fn new(host: &'a mut dyn ServerHost, living: LivingRef) -> Self { Self { host, living } }
+    attachment_methods!(|this: &Self| Holder::Entity(this.living.entity().id()));
     pub fn get_health(&self) -> Option<f32> { self.living.health(self.host) }
     pub fn set_health(&mut self, value: f32) -> bool { self.living.set_health(self.host, value) }
     pub fn heal(&mut self, amount: f32) -> bool { self.living.heal(self.host, amount) }

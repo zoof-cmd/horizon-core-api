@@ -6,6 +6,10 @@ attachment descriptor with a static namespace/name and initializer.
 separate sync codecs and recipient predicates are not supported. The SDK
 descriptor's own get/set/remove methods take an explicit host and holder, not
 Java entity extension methods.
+`world::Player` and `world::LivingEntity` expose attachment access using their
+SDK holders; use `Player` for players, since `LivingEntity` uses an entity ID
+and SDK player attachments are keyed separately. Modification initializes an
+absent value and writes the returned replacement.
 
 `HudElementRegistry` queues before/after/first/last layers through
 `register_gui_layers`; placement and identifiers are validated by the SDK.
