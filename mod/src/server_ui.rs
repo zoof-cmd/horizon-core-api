@@ -11,14 +11,14 @@ pub mod BossEvent {
 /// A persistent named custom boss bar; unlike Java's mob-owned bar this is saved.
 #[derive(Clone, Copy)]
 pub struct ServerBossEvent { bar: BossBarRef }
-static ENTITY_BARS: std::sync::Mutex<Vec<(String, i32, ServerBossEvent)>> = std::sync::Mutex::new(Vec::new());
+static ENTITY_BARS: std::sync::Mutex<Vec<(String, u32, ServerBossEvent)>> = std::sync::Mutex::new(Vec::new());
 impl ServerBossEvent {
     pub fn existing(host: &dyn ServerHost, id: &str) -> Option<Self> {
         Some(Self { bar: host.boss_bar(id)? })
     }
     /// Creates a uniquely named custom bar and tracks it until the entity leaves its level.
     /// `entity_id` and `dimension` must identify the entity owning this bar.
-    pub fn for_entity(host: &mut dyn ServerHost, mod_id: &str, uuid: u128, dimension: &str, entity_id: i32, name: Text, color: BossBarColor, overlay: BossBarOverlay) -> Result<Option<Self>, TextFormError> {
+    pub fn for_entity(host: &mut dyn ServerHost, mod_id: &str, uuid: u128, dimension: &str, entity_id: u32, name: Text, color: BossBarColor, overlay: BossBarOverlay) -> Result<Option<Self>, TextFormError> {
         if mod_id.is_empty() || !mod_id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-' | b'.')) {
             return Ok(None);
         }
@@ -55,7 +55,7 @@ impl ServerBossEvent {
     pub fn remove(&self, host: &mut dyn ServerHost) -> bool { self.bar.remove(host) }
 }
 
-pub(crate) fn entity_left(host: &mut dyn ServerHost, dimension: &str, entity_id: i32) {
+pub(crate) fn entity_left(host: &mut dyn ServerHost, dimension: &str, entity_id: u32) {
     let bars = {
         let mut tracked = ENTITY_BARS.lock().unwrap_or_else(|e| e.into_inner());
         let mut removed = Vec::new();
@@ -175,7 +175,7 @@ pub fn send_title(host: &mut dyn ServerHost, player: PlayerRef, title: &Text, su
     fn literal(text: &Text) -> Option<&str> {
         if text.style != Default::default() || !text.children.is_empty()
             || !matches!(&text.metadata, mod_api::Tag::Compound(m) if m.is_empty()) { return None; }
-        match &text.content { mod_api::TextContent::Literal(s) => Some(s), _ => None }
+        match &text.content { mod_api::text::TextContent::Literal(s) => Some(s), _ => None }
     }
     let title = literal(title).ok_or(TitleError::UnsupportedText)?;
     let subtitle = literal(subtitle).ok_or(TitleError::UnsupportedText)?;
