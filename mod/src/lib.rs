@@ -59,6 +59,14 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn screen_key_pressed_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyPressedPostEvent<'_>) -> mod_api::Flow { screen_input::key_pressed_post(host, event) }
+    fn screen_key_released_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyReleasedPostEvent<'_>) -> mod_api::Flow { screen_input::key_released_post(host, event) }
+    fn screen_char_typed_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenCharTypedPostEvent<'_>) -> mod_api::Flow { screen_input::char_typed_post(host, event) }
+    fn screen_mouse_button_pressed_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPostEvent<'_>) { screen_input::mouse_pressed_post(host, event); }
+    fn screen_mouse_button_released_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonReleasedPostEvent<'_>) { screen_input::mouse_released_post(host, event); }
+    fn screen_mouse_scrolled_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseScrolledPostEvent<'_>) { screen_input::mouse_scrolled_post(host, event); }
+    fn screen_mouse_dragged_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseDraggedPostEvent<'_>) { screen_input::mouse_dragged_post(host, event); }
+
     fn screen_opening(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenOpeningEvent<'_>) -> Option<mod_api::ScreenOpening> {
         use forge::event::screen::{OpeningArgs, ScreenEvent};
         let mut args = OpeningArgs { host, current: event.current, new: event.new, cancelled: false };

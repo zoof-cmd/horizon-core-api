@@ -30,19 +30,19 @@ pub mod screen {
     pub mod ScreenEvent {
         pub use crate::screen_input::{KeyPressedPre, KeyReleasedPre, CharTypedPre, MousePressedPre, MouseReleasedPre, MouseScrolledPre, MouseDraggedPre};
         #[allow(non_snake_case)]
-        pub mod KeyPressed { pub use crate::screen_input::KeyPressedPre as Pre; }
+        pub mod KeyPressed { pub use crate::screen_input::{KeyPressedPre as Pre, KeyPressedPost as Post}; }
         #[allow(non_snake_case)]
-        pub mod KeyReleased { pub use crate::screen_input::KeyReleasedPre as Pre; }
+        pub mod KeyReleased { pub use crate::screen_input::{KeyReleasedPre as Pre, KeyReleasedPost as Post}; }
         #[allow(non_snake_case)]
-        pub mod CharacterTyped { pub use crate::screen_input::CharTypedPre as Pre; }
+        pub mod CharacterTyped { pub use crate::screen_input::{CharTypedPre as Pre, CharTypedPost as Post}; }
         #[allow(non_snake_case)]
-        pub mod MouseButtonPressed { pub use crate::screen_input::MousePressedPre as Pre; }
+        pub mod MouseButtonPressed { pub use crate::screen_input::{MousePressedPre as Pre, MousePressedPost as Post}; }
         #[allow(non_snake_case)]
-        pub mod MouseButtonReleased { pub use crate::screen_input::MouseReleasedPre as Pre; }
+        pub mod MouseButtonReleased { pub use crate::screen_input::{MouseReleasedPre as Pre, MouseReleasedPost as Post}; }
         #[allow(non_snake_case)]
-        pub mod MouseScrolled { pub use crate::screen_input::MouseScrolledPre as Pre; }
+        pub mod MouseScrolled { pub use crate::screen_input::{MouseScrolledPre as Pre, MouseScrolledPost as Post}; }
         #[allow(non_snake_case)]
-        pub mod MouseDragged { pub use crate::screen_input::MouseDraggedPre as Pre; }
+        pub mod MouseDragged { pub use crate::screen_input::{MouseDraggedPre as Pre, MouseDraggedPost as Post}; }
         pub struct Opening;
         impl crate::forge::BusEvent for Opening {
             type Args<'a> = super::OpeningArgs<'a>;

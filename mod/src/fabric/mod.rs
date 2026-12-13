@@ -33,6 +33,10 @@ impl ScreenMouseEvents {
     pub const ALLOW_MOUSE_RELEASE: &'static Event<crate::screen_input::MouseReleasedCallback> = &crate::screen_input::MOUSE_RELEASED;
     pub const ALLOW_MOUSE_SCROLL: &'static Event<crate::screen_input::MouseScrolledCallback> = &crate::screen_input::MOUSE_SCROLLED;
     pub const ALLOW_MOUSE_DRAG: &'static Event<crate::screen_input::MouseDraggedCallback> = &crate::screen_input::MOUSE_DRAGGED;
+    pub const AFTER_MOUSE_CLICK: &'static Event<crate::screen_input::MousePressedPostCallback> = &crate::screen_input::MOUSE_PRESSED_POST;
+    pub const AFTER_MOUSE_RELEASE: &'static Event<crate::screen_input::MouseReleasedPostCallback> = &crate::screen_input::MOUSE_RELEASED_POST;
+    pub const AFTER_MOUSE_SCROLL: &'static Event<crate::screen_input::MouseScrolledPostCallback> = &crate::screen_input::MOUSE_SCROLLED_POST;
+    pub const AFTER_MOUSE_DRAG: &'static Event<crate::screen_input::MouseDraggedPostCallback> = &crate::screen_input::MOUSE_DRAGGED_POST;
 }
 
 pub struct HandledScreens;

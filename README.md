@@ -49,6 +49,9 @@ Fabric-shaped listeners return `Flow::Cancel` to prevent the action; NeoForge-sh
 pre-input listeners may set or clear `cancelled`. SDK screen input excludes some
 loading, connection, dialog and prompt screens. Key press and character input are
 separate: cancelling one does not cancel the other.
+NeoForge screen input post phases are also exposed. Post keys/characters run
+only for input the screen did not handle; mouse posts do not report handled or
+double-click state and do not fire if the screen closed during handling.
 `fabric::HandledScreens::register` and `forge::client::RegisterMenuScreensEvent`
 attach a `MenuPart` through the consuming mod's registrar. The SDK asks for a
 `Screen` layout for a content-owned, blockless menu; it is not a general screen

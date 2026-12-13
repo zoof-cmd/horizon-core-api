@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::event::screen::ScreenEvent input Post", support: Support::Partial,
+        behaviour: "Post keys and characters run only when the screen did not handle them; mouse posts lack handled/double-click flags and do not fire when input closes the screen. Cancellable key post can suppress subsequent gameplay handling.",
+        unblocked_by: "SDK screen input post phases with complete handled, double-click and original-screen context.",
+    },
+    SupportEntry {
         api: "forge::event::screen::ScreenEvent::{Opening,Render}", support: Support::Partial,
         behaviour: "Opening can cancel but cannot redirect to the listener's screen: the SDK attributes replacements to Core API. Render uses SDK screen snapshots and draw context; pre cancels stock rendering but post still runs.",
         unblocked_by: "SDK support for delegating replacement ownership to a consuming mod and fuller screen-instance context.",
@@ -75,7 +80,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::ScreenKeyboardEvents / fabric::ScreenMouseEvents", support: Support::Partial,
-        behaviour: "Global SDK pre-input callbacks, not per-screen events; SDK excludes some loading screens, dialogs and prompts. Callbacks return Flow rather than boolean. Fabric callbacks run before the NeoForge bus.",
+        behaviour: "Global SDK callbacks, not per-screen events; SDK excludes some loading screens, dialogs and prompts. Pre callbacks return Flow rather than boolean. Mouse post lacks handled/double-click data and is skipped when input closes the screen. Fabric callbacks run before the NeoForge bus.",
         unblocked_by: "Screen-instance handles and equivalent input coverage in the SDK.",
     },
     SupportEntry {
