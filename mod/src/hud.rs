@@ -14,12 +14,14 @@ impl RegisterArgs<'_> {
     pub fn register_above(
         &mut self, target: &str, id: &str,
         callback: impl Fn(&dyn ClientHost, &mut GuiLayerDrawEvent<'_>) + Send + Sync + 'static,
-    ) {
+    ) -> bool {
+        if self.layers.iter().any(|layer| layer.id == id) { return false; }
         self.layers.push(GuiLayer { id: id.to_owned(), placement: GuiLayerPlacement::Above(target.to_owned()) });
         let id = id.to_owned();
         crate::client::GUI_LAYER_DRAW.register(move |host, event| {
             if event.layer == id { callback(host, event); }
         });
+        true
     }
 }
 pub struct RegisterGuiLayersEvent;
