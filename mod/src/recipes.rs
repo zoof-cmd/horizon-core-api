@@ -18,3 +18,13 @@ pub fn register_type<S: RecipeSerializer>(
 pub fn recipes_of_type(host: &dyn mod_api::Host, recipe_type: &str) -> std::sync::Arc<[mod_api::Recipe]> {
     host.recipes_of_type(recipe_type)
 }
+
+/// Engine matching without consuming the input; custom read-only types refuse matching.
+pub fn get_recipe_for(
+    host: &dyn mod_api::Host,
+    level: mod_api::LevelRef,
+    recipe_type: &mod_api::Identifier,
+    input: &mod_api::RecipeInput,
+) -> Result<Option<mod_api::RecipeMatch>, mod_api::RecipeLookupError> {
+    level.recipe_for(host, recipe_type, input)
+}
