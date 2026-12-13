@@ -61,6 +61,39 @@ impl Hooks for HorizonCoreApi {
         if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
+    fn living_experience_drop(&self, _host: &mut dyn ServerHost, event: &mut mod_api::LivingExperienceDropEvent) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::entity::living::LivingExperienceDropEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn block_tool_modification(&self, _host: &dyn mod_api::Host, event: &mut mod_api::BlockToolModificationEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::block::BlockEvent::BlockToolModificationEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn item_crafted(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ItemCraftedEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<PlayerEvent::ItemCraftedEvent>(event);
+    }
+
+    fn item_smelted(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ItemSmeltedEvent<'_>) {
+        NeoForge::EVENT_BUS.post::<PlayerEvent::ItemSmeltedEvent>(event);
+    }
+
+    fn anvil_update(&self, _host: mod_api::HostSide<'_>, event: &mut mod_api::AnvilUpdateEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::AnvilUpdateEvent>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn grindstone_place(&self, _host: &mut dyn ServerHost, event: &mut mod_api::GrindstonePlaceEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::GrindstoneEvent::OnPlaceItem>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn grindstone_take(&self, _host: &mut dyn ServerHost, event: &mut mod_api::GrindstoneTakeEvent<'_>) -> mod_api::Flow {
+        NeoForge::EVENT_BUS.post::<forge::event::GrindstoneEvent::OnTakeItem>(event);
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
