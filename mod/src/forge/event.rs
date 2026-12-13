@@ -383,6 +383,7 @@ pub mod tick {
 }
 
 pub mod entity {
+    //! `event.entity`.
     /// Server-side breeding before a baby is created.
     pub struct BabyEntitySpawnEvent;
     pub struct BabyEntitySpawnArgs<'a> {
@@ -407,7 +408,6 @@ pub mod entity {
         type Args<'a> = BabyEntitySpawnArgs<'a>;
         fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
     }
-    //! `event.entity`.
 
     pub struct ProjectileImpactArgs<'a> {
         pub host: &'a mut dyn mod_api::ServerHost,
