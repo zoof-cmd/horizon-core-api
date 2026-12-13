@@ -24,6 +24,14 @@ impl Event<Registration> {
     }
 }
 static TREES: Mutex<Vec<Arc<Node>>> = Mutex::new(Vec::new());
+type ServerCommand = dyn Fn(&mut dyn mod_api::ServerHost, &[&str], &[(&str, Value)]) -> String + Send + Sync;
+static SERVER: Mutex<Vec<(&'static str, Arc<ServerCommand>)>> = Mutex::new(Vec::new());
+/// Attach a host-aware executor to a registered command root. It runs only after
+/// the normal tree has accepted the arguments and permission level.
+pub fn server_executor(root: &'static str,
+    execute: impl Fn(&mut dyn mod_api::ServerHost, &[&str], &[(&str, Value)]) -> String + Send + Sync + 'static) {
+    SERVER.lock().unwrap_or_else(|e| e.into_inner()).push((root, Arc::new(execute)));
+}
 
 pub(crate) fn register(event: &mut mod_api::RegisterCommandsEvent<'_>) {
     let mut dispatcher = Dispatcher::default();
@@ -56,6 +64,12 @@ pub(crate) fn run(host: &mut dyn mod_api::ServerHost, event: &mut mod_api::RunMo
     for tree in trees.iter() {
         match tree.execute_with_feedback(&literals, &args, event.source.permission().level()) {
             Ok((_, lines)) => {
+                let executor = SERVER.lock().unwrap_or_else(|e| e.into_inner()).iter()
+                    .find(|(root, _)| literals.first() == Some(root)).map(|(_, f)| f.clone());
+                if let Some(execute) = executor {
+                    let feedback = execute(host, &literals, &args);
+                    let _ = host.commands().feedback(mod_api::Text::literal(feedback));
+                }
                 for line in lines { let _ = host.commands().feedback(mod_api::Text::literal(line)); }
                 return mod_api::Flow::Cancel;
             }

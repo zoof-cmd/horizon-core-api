@@ -104,6 +104,12 @@ static STARTUP: pure::setup::Startup = pure::setup::Startup::new();
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn entity_tick_listened(&self, _: &dyn mod_api::Host, event: &mut mod_api::EntityTickListenedEvent) {
+        event.listened |= accessories::listens();
+    }
+    fn entity_tick_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityTickPostEvent<'_>) {
+        if let Some(entity) = host.entity(event.entity) { accessories::tick(host, entity); }
+    }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         config::sync::register(r);
     }
@@ -580,6 +586,20 @@ impl Hooks for HorizonCoreApi {
         let mut args = RightClickArgs { host: host.reborrow(), hand: event.click.hand, stack: Some(event.click.stack), pos: None,
             cancelled, cancellation_result: *event.cancellation_result };
         NeoForge::EVENT_BUS.post::<RightClickItem>(&mut args);
+        if !args.cancelled {
+            if let mod_api::HostSide::Server(h) = &mut args.host {
+                if let Some(player) = h.player(event.click.player) {
+                    if let Some(living) = h.living(player.entity()) {
+                        if let Ok(inv) = accessories::Inventory::of(&**h, living) {
+                            if inv.equip_hand(*h, event.click.hand, None, Some(event.click.stack.item())).is_ok() {
+                                args.cancelled = true;
+                                args.cancellation_result = mod_api::InteractionResult::Success;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         *event.cancellation_result = args.cancellation_result;
         event.cancelled = args.cancelled;
         if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }

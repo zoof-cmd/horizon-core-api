@@ -65,6 +65,51 @@ pub struct Inventory {
     holder: Holder,
 }
 impl Inventory {
+    /// Move one real stack unit. An optional item argument only checks the hand.
+    pub fn equip_hand(&self, host: &mut dyn ServerHost, hand: Hand, requested: Option<&str>,
+        expected: Option<ItemKey>) -> Result<SlotContext, Error> {
+        let held = self.entity.hand_item(host, hand).ok_or(Error::InvalidStack)?;
+        if expected.is_some_and(|k| k != held.item()) { return Err(Error::InvalidStack); }
+        let mut unit = held.clone();
+        unit.set_count(1).map_err(|_| Error::InvalidStack)?;
+        let data = DATA.get(host, self.holder)?;
+        for slot in self.layout(host)? {
+            if requested.is_some_and(|id| id != slot.id && Some(id) != slot.id.strip_prefix("curios/")) { continue; }
+            for index in 0..slot.count.min(1024) as usize {
+                if read(host, &data, &slot.id, index)?.is_some() { continue; }
+                let result = self.exchange(host, &slot.id, index, Some(unit.clone()), |h, old| {
+                    if old.is_some() { return Err(Error::Stale); }
+                    let current = self.entity.hand_item(h, hand).ok_or(Error::Stale)?;
+                    if current.count() != held.count() || !current.same_item(&held) || !current.same_components(&held) {
+                        return Err(Error::Stale);
+                    }
+                    if self.entity.set_hand_item(h, hand, current.shrink(1)).map_err(|_| Error::InvalidStack)? {
+                        Ok(())
+                    } else { Err(Error::Stale) }
+                });
+                match result {
+                    Ok(_) => return Ok(self.context(&slot, index)),
+                    Err(Error::Veto) => continue,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        Err(Error::InvalidSlot)
+    }
+    pub fn unequip(&self, host: &mut dyn ServerHost, player: PlayerRef, id: &str) -> Result<(), Error> {
+        if player.entity() != self.entity.entity() { return Err(Error::Stale); }
+        let slot = self.layout(host)?.into_iter().find(|s| s.id == id || s.id.strip_prefix("curios/") == Some(id))
+            .ok_or(Error::InvalidSlot)?;
+        let data = DATA.get(host, self.holder)?;
+        for i in 0..slot.count.min(1024) as usize {
+            if read(host, &data, &slot.id, i)?.is_none() { continue; }
+            self.exchange(host, &slot.id, i, None, |h, old| {
+                player.give_stack(h, old.ok_or(Error::Stale)?.clone()).map_err(|_| Error::InvalidStack)
+            })?;
+            return Ok(());
+        }
+        Err(Error::InvalidStack)
+    }
     pub fn of(host: &dyn Host, entity: LivingRef) -> Result<Self, Error> {
         let e = entity.entity();
         let holder = if e.kind(host).ok_or(Error::Stale)?.id(host) == "minecraft:player" {
@@ -91,6 +136,7 @@ impl Inventory {
         if let Some(item) = &new {
             if !allowed(host, &ctx, &slot, item) { return Err(Error::Veto); }
         }
+        if host.transaction_current().is_some() { return Err(Error::Stale); }
         let mut data = DATA.get(host, self.holder)?;
         let old = read(host, &data, id, index)?;
         let wire_id = if slot.format == Format::Curios { id.replace('/', ":") } else { format!("trinkets:{id}") };
@@ -98,6 +144,7 @@ impl Inventory {
         let accepted = change(&mut host,
             |h| h.mod_slot_will_change(entity, &wire_id, index, false, old.clone(), new.clone(), "horizon_core_api"),
             |h| h.transaction(|h, _| {
+                if DATA.get(h, self.holder)? != data { return Err(Error::Stale); }
                 transfer(h, old.as_ref())?;
                 let key = key(id, index);
                 if let Some(item) = &new {
@@ -122,7 +169,11 @@ impl Inventory {
             for i in 0..slot.count.min(1024) as usize {
                 let Ok(Some(stack)) = read(host, &data, &slot.id, i) else { continue };
                 let Some(b) = behavior(slot.format, stack.item()) else { continue };
-                b.curio_tick(host, &self.context(&slot, i), &stack);
+                let ctx = self.context(&slot, i);
+                for (attr, modifier) in b.attribute_modifiers(&ctx, &stack) {
+                    LivingEntity::new(host, self.entity).replace_transient_modifier(&attr, modifier);
+                }
+                b.curio_tick(host, &ctx, &stack);
             }
         }
     }
@@ -133,6 +184,7 @@ pub(crate) fn tick(host: &mut dyn ServerHost, entity: EntityRef) {
         if let Ok(inventory) = Inventory::of(host, living) { inventory.tick(host); }
     }
 }
+pub(crate) fn listens() -> bool { !ITEMS.read().unwrap_or_else(|e| e.into_inner()).is_empty() }
 
 pub struct CuriosApi;
 pub struct TrinketsApi;
