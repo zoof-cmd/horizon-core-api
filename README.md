@@ -92,8 +92,13 @@ registration; their arguments are the Horizon registration context and SDK event
 are re-registered on every resource reload, after renderers resolve; they run after the vanilla
 layers and receive posed parts only when available, not a Java renderer object. Only SDK-supported
 living targets accept layers, and registered entity renderers only replace supported entity families.
-Model layer IDs must be mod-namespaced and unique. These are callbacks rather than Java's direct
-registration methods; see `SUPPORT` for the limitations.
+Model layer IDs must be mod-namespaced and unique. The direct methods
+`EntityRendererRegistry::register(id, factory)` and
+`EntityModelLayerRegistry::register_model_layer(id, provider)` queue providers for the startup
+hook; renderer factories take no Java context. NeoForge-shaped
+`forge::event::client::EntityRenderersEvent::{RegisterRenderers, RegisterLayerDefinitions, AddLayers}`
+are posted on `forge::ModBus::EVENT_BUS` after the Fabric callbacks. The bus is library-wide,
+not one bus per mod; see `SUPPORT` for further limitations.
 
 Status (2026-12-13): game-verified with `tools/attack-test.sh` (cancellation, ordinary damage, and receiving-cancelled override).
 

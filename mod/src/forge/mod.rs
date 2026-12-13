@@ -10,6 +10,7 @@ pub mod event;
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 
 static EVENT_BUS: EventBus = EventBus::new();
+static MOD_EVENT_BUS: EventBus = EventBus::new();
 
 /// NeoForge's `NeoForge` class: the game event bus.
 pub struct NeoForge;
@@ -17,6 +18,12 @@ pub struct NeoForge;
 impl NeoForge {
     /// `NeoForge.EVENT_BUS`.
     pub const EVENT_BUS: &'static EventBus = &EVENT_BUS;
+}
+
+/// Library-wide client mod bus. Register listeners before the corresponding client phase.
+pub struct ModBus;
+impl ModBus {
+    pub const EVENT_BUS: &'static EventBus = &MOD_EVENT_BUS;
 }
 
 /// NeoForge-shaped typed NBT component descriptor.

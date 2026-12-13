@@ -30,8 +30,13 @@ pub struct SupportEntry {
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "fabric::EntityRendererRegistry / EntityModelLayerRegistry / LivingEntityFeatureRendererRegistrationCallback", support: Support::Partial,
-        behaviour: "Register callbacks on EVENT before the client phase, not Java registry methods; SDK renderers cover only supported entity families, model ids reject vanilla and duplicates, and entity layers run after vanilla layers on supported living targets only. Layers are rebuilt on each resource reload; no Java renderer object is exposed.",
+        behaviour: "Renderer factories take no Java provider context; SDK renderers cover only supported entity families, model ids reject vanilla and duplicates, and entity layers run after vanilla layers on supported living targets only. Layers are rebuilt on each resource reload; no Java renderer object is exposed.",
         unblocked_by: "SDK support for additional entity families, renderer objects and Java registration semantics.",
+    },
+    SupportEntry {
+        api: "forge::event::client::EntityRenderersEvent", support: Support::Partial,
+        behaviour: "Posted on the library-wide ModBus after Fabric callbacks, not on per-mod Java buses. SDK registration contexts and registries replace Java objects; AddLayers runs again on each reload and only supports certain living targets.",
+        unblocked_by: "SDK renderer context and additional entity render routes; per-mod bus ownership.",
     },
     SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,

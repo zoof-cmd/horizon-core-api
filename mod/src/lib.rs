@@ -130,14 +130,20 @@ impl Hooks for HorizonCoreApi {
 
     fn register_entity_renderers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
         for callback in client::ENTITY_RENDERERS.listeners() { callback(context, event); }
+        use forge::event::client::{EntityRenderersEvent, RegisterRenderersArgs};
+        forge::ModBus::EVENT_BUS.post::<EntityRenderersEvent::RegisterRenderers>(&mut RegisterRenderersArgs { context, renderers: &mut *event.renderers });
     }
 
     fn register_layer_definitions(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterLayerDefinitionsEvent<'_>) {
         for callback in client::LAYER_DEFINITIONS.listeners() { callback(context, event); }
+        use forge::event::client::{EntityRenderersEvent, RegisterLayerDefinitionsArgs};
+        forge::ModBus::EVENT_BUS.post::<EntityRenderersEvent::RegisterLayerDefinitions>(&mut RegisterLayerDefinitionsArgs { context, layers: &mut *event.layers });
     }
 
     fn register_entity_layers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterEntityLayersEvent<'_>) {
         for callback in client::ENTITY_LAYERS.listeners() { callback(context, event); }
+        use forge::event::client::{AddLayersArgs, EntityRenderersEvent};
+        forge::ModBus::EVENT_BUS.post::<EntityRenderersEvent::AddLayers>(&mut AddLayersArgs { context, layers: &mut *event.layers });
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {

@@ -2,6 +2,37 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+/// Client-side registration events posted on `forge::ModBus::EVENT_BUS`.
+pub mod client {
+    pub struct RegisterRenderersArgs<'a> {
+        pub context: &'a mod_api::RegistrationContext,
+        pub renderers: &'a mut dyn mod_api::EntityRenderers,
+    }
+    pub struct RegisterLayerDefinitionsArgs<'a> {
+        pub context: &'a mod_api::RegistrationContext,
+        pub layers: &'a mut Vec<(String, mod_api::LayerDefinition)>,
+    }
+    pub struct AddLayersArgs<'a> {
+        pub context: &'a mod_api::RegistrationContext,
+        pub layers: &'a mut dyn mod_api::EntityLayers,
+    }
+    #[allow(non_snake_case)]
+    pub mod EntityRenderersEvent {
+        pub struct RegisterRenderers;
+        impl crate::forge::BusEvent for RegisterRenderers {
+            type Args<'a> = super::RegisterRenderersArgs<'a>;
+        }
+        pub struct RegisterLayerDefinitions;
+        impl crate::forge::BusEvent for RegisterLayerDefinitions {
+            type Args<'a> = super::RegisterLayerDefinitionsArgs<'a>;
+        }
+        pub struct AddLayers;
+        impl crate::forge::BusEvent for AddLayers {
+            type Args<'a> = super::AddLayersArgs<'a>;
+        }
+    }
+}
+
 pub mod tick {
     //! `event.tick`.
 
