@@ -6,6 +6,8 @@
 //! ```
 
 pub mod event;
+mod channel;
+pub use channel::{NetworkRegistry,SimpleChannel,MessageBuilder,PlayerTarget};
 pub use mod_api::{IPayloadContext, RegisterPayloadHandlersEvent};
 
 /// NeoForge-shaped distributors; return values describe local queueing only.

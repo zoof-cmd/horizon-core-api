@@ -1,4 +1,23 @@
 use horizon_core_api_pure::bytebuf::Error;
+use horizon_core_api_pure::payload::Messages;
+
+#[test]
+fn legacy_channel_dispatch() {
+    assert!(Messages::<()>::new("2", |s| s == "1", |_| true).is_err());
+    let mut messages = Messages::new("2", |_| true, |s| s == "2").unwrap();
+    messages.add(300, C::VAR_INT, "number").unwrap();
+    assert!(messages.add(300, C::BOOL, "duplicate").is_err());
+    assert!(messages.add(1, C::INT, "same type").is_err());
+    messages.add(1, C::BOOL, "flag").unwrap();
+    let bytes = messages.encode(&42i32).unwrap();
+    assert_eq!(bytes, [172, 2, 42]);
+    let (handler, body) = messages.route(bytes).unwrap();
+    assert_eq!(*handler, "number");
+    assert_eq!(C::VAR_INT.decode_frame(body), Ok(42));
+    assert!(messages.route(vec![0]).is_err());
+    assert!(messages.route(vec![128]).is_err());
+    assert!(messages.route(vec![1; MAX_FRAME + 1]).is_err());
+}
 use horizon_core_api_pure::payload::{Direction, PayloadType};
 
 #[test]

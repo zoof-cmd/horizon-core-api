@@ -31,7 +31,76 @@ impl<T> Clone for PayloadType<T> {
 }
 
 use super::stream_codec::StreamCodec;
+use super::{bytebuf::FriendlyByteBuf, stream_codec::MAX_FRAME};
 use std::any::Any;
+use std::any::TypeId;
+
+/// One Rust message type per nonnegative discriminator.
+pub struct Messages<H> {
+    version: String,
+    codecs: BTreeMap<TypeId, (i32, Box<dyn Any + Send + Sync>)>,
+    handlers: BTreeMap<i32, H>,
+}
+impl<H> Messages<H> {
+    pub fn new(
+        version: &str,
+        client: impl FnOnce(&str) -> bool,
+        server: impl FnOnce(&str) -> bool,
+    ) -> Result<Self, String> {
+        if version.trim().is_empty() || !client(version) || !server(version) {
+            return Err("protocol version rejected".into());
+        }
+        Ok(Self {
+            version: version.into(),
+            codecs: BTreeMap::new(),
+            handlers: BTreeMap::new(),
+        })
+    }
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+    pub fn add<M: 'static>(
+        &mut self,
+        id: i32,
+        codec: StreamCodec<M>,
+        handler: H,
+    ) -> Result<(), String> {
+        if id < 0 || self.handlers.contains_key(&id) {
+            return Err(format!("invalid or duplicate discriminator {id}"));
+        }
+        let key = TypeId::of::<M>();
+        if self.codecs.contains_key(&key) {
+            return Err("duplicate message type".into());
+        }
+        self.codecs.insert(key, (id, Box::new(codec)));
+        self.handlers.insert(id, handler);
+        Ok(())
+    }
+    pub fn encode<M: 'static>(&self, value: &M) -> Result<Vec<u8>, String> {
+        let (id, codec) = self
+            .codecs
+            .get(&TypeId::of::<M>())
+            .ok_or("unknown message type")?;
+        let codec = codec
+            .downcast_ref::<StreamCodec<M>>()
+            .ok_or("wrong message type")?;
+        let mut buf = FriendlyByteBuf::bounded(MAX_FRAME);
+        buf.write_var_int(*id);
+        buf.write_bytes(&codec.encode_frame(value).map_err(|e| format!("{e:?}"))?);
+        buf.finish().map_err(|e| format!("{e:?}"))
+    }
+    pub fn route(&self, frame: Vec<u8>) -> Result<(&H, Vec<u8>), String> {
+        if frame.len() > MAX_FRAME {
+            return Err("oversized message".into());
+        }
+        let mut buf = FriendlyByteBuf::from_bytes(frame);
+        let id = buf.read_var_int().map_err(|e| format!("{e:?}"))?;
+        Ok((
+            self.handlers.get(&id).ok_or("unknown discriminator")?,
+            buf.unread().to_vec(),
+        ))
+    }
+}
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 

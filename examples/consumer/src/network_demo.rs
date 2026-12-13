@@ -19,6 +19,15 @@ pub fn register(r: &mut dyn Registrar) {
         Ok(())
     }).expect("counter receiver");
     registry.install(r, "1").expect("counter registration");
+    let mut channel = horizon_core_api::forge::NetworkRegistry::new_simple_channel(
+        "hca_consumer:legacy", "1", |v| v == "1", |v| v == "1",
+    ).expect("legacy version");
+    channel.message_builder::<bool>(0)
+        .encoder(ByteBufCodecs::BOOL.encode)
+        .decoder(ByteBufCodecs::BOOL.decode)
+        .consumer_main_thread(|_flag, _cx| Ok(()))
+        .add().expect("legacy flag");
+    channel.install(r).expect("legacy registration");
     network::register(r, "1", |payloads| {
         let pong = ClientPlayNetworking::register_typed_receiver::<VarInt>(payloads, PayloadId("hca_consumer:pong".into()), |value, _| {
             PONG.store(value.0, Ordering::Release);

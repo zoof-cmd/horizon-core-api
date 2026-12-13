@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::NetworkRegistry / SimpleChannel", support: Support::Partial,
+        behaviour: "Required bidirectional play declaration with exact SDK version. Discriminator dispatch on the main thread; version predicates validate locally.",
+        unblocked_by: "Negotiation hooks for custom remote version predicates.",
+    },
+    SupportEntry {
         api: "network::ItemStackCodecs / ByteBufCodecs::COMPOUND_TAG", support: Support::Partial,
         behaviour: "Explicit Host for named item NBT, no provenance. Network NBT limited to 2 MiB (trusted 8 MiB), subject to smaller frame limits.",
         unblocked_by: "Registry-aware vanilla item and component wire codecs.",

@@ -172,6 +172,13 @@ at 2 and 8 MiB respectively. Import `network::ItemStackCodecs` for
 `ItemStack::{STREAM_CODEC,OPTIONAL_STREAM_CODEC}`. Like `write_item/read_item`
 these take a host, resolve names via NBT and omit provenance; empty is End.
 This is not the vanilla numeric stack wire layout.
+
+`forge::NetworkRegistry::new_simple_channel` accepts local version checks;
+SDK negotiation requires an exact match. Register unique message types and
+VarInt IDs before `install(r)` (see `examples/consumer/src/network_demo.rs`).
+Handlers run on the main thread for both directions; check context before acting.
+Retain the channel for `send(host, PacketDistributor::PLAYER.with(player), &msg)`
+and `send_to_server(host, &msg)`. The ID counts toward the 4096-byte limit.
 These adapters are build-only; the existing
 SDK typed ping/pong remains the only game-verified networking fixture.
 `network::{CustomPacketPayload,PayloadType}` provide typed channel identifiers;
