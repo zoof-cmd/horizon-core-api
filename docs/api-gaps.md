@@ -273,3 +273,51 @@ the renderer needs client entity removal and world replacement notifications at 
 and `Minecraft.setLevel` (ID plus world identity); submit alone only allows age and inactivity heuristics.
 The corpus contains no recognized GeckoLib markers. A Mixin count of 14 motivates case-by-case phase analysis,
 not a blanket hook or generic injection facility.
+
+## Client input and screen phases requiring a fork hook
+
+- Fabric `ScreenEvents.BEFORE_INIT` and NeoForge `ScreenEvent.Init.Pre` need a
+  pre-initialization hook at the screen's init call, before its widgets are built;
+  the pinned SDK's `screen_init_post` observes opening or rectangle changes at most
+  once per frame and cannot provide this phase.
+- `Screens.getButtons` / screen initialization widget editing needs a host boundary
+  exposing the current screen's widget collection with insertion and removal at
+  initialization. `ScreenView` supplies identity and bounds, not the widget list.
+- Fabric `ClientLifecycleEvents.CLIENT_STOPPING` needs a hook before the integrated
+  server stops. SDK `client_stopping` instead runs after the world is left and saved.
+
+Client hooks including keyboard, mouse, screen pre-input, world render stages,
+particle providers and fog exist in the pinned SDK. Their adapters and limitations
+are documented in the support matrix; an SDK hook alone is not an adapter.
+
+### Further client boundaries in the pinned SDK
+
+- Fabric `WorldRenderEvents.AFTER_ENTITIES` needs a world render extraction/draw
+  phase after entity and block-entity rendering. The SDK stages jump from
+  `AfterOpaqueBlocks` (before entities) to `AfterTranslucentBlocks`; neither
+  is that phase. `BLOCK_OUTLINE` can suppress the eligible default highlight via
+  `block_highlight`, but custom outline drawing needs its draw context.
+- Fabric `BlockRenderLayerMap.putBlock/putBlocks` needs an owner-accessible block
+  render-layer registration applied when terrain models are baked and routed to
+  solid/cutout/translucent passes. The SDK exposes model `render_type` data and
+  terrain draw APIs, not an equivalent dynamic block-to-layer map.
+- Fabric item `ColorProviderRegistry.ITEM` and NeoForge item tint registration
+  need a way for a library to register a consuming mod's owned tint-source id
+  and dispatch its per-stack `item_tint_source` callback. The SDK validates the
+  source id against the registering mod; Core API's own collection hook has
+  Core API's identity, not its consumer's.
+- `ScreenEvent.Opening.setNewScreen` needs SDK replacement ownership to be
+  delegated to the actual consuming mod. `screen_opening` attributes
+  `ModScreen` to the answering mod (Core API here), so the adapter only cancels.
+- Fabric play-connection `INIT` needs a pre-join client play-handler creation
+  phase with handler/connection context. The SDK login notification fires after
+  player and level identity have been initialized; it cannot substitute for INIT.
+- Fabric `ScreenKeyboardEvents.AFTER_KEY_PRESS`, `AFTER_KEY_RELEASE` and
+  `AFTER_CHAR_TYPED` need a post-handler hook for both handled and unhandled
+  input, retaining the original screen even if it closes. The SDK's matching
+  post hooks only run for input no screen handled; those are exposed as the
+  narrower NeoForge-shaped post events instead.
+- NeoForge `ViewportEvent.ComputeCameraAngles` needs a single hook carrying
+  mutable yaw, pitch and roll together after vanilla camera positioning. The SDK
+  exposes `camera_pose` and then `camera_roll` as separate phases, exposed
+  separately in Core API rather than pretending they are one event.

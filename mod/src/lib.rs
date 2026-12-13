@@ -25,6 +25,14 @@ pub mod config;
 pub mod entity_menu;
 pub mod menu;
 pub mod client;
+pub mod key_mapping;
+pub mod screens;
+pub mod screen_input;
+pub mod menu_screens;
+pub mod world_render;
+pub mod particles;
+pub mod colors;
+pub mod client_lifecycle;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -282,6 +290,158 @@ impl Hooks for HorizonCoreApi {
         menu::extra(event.player, event.pos)
     }
 
+    fn screen_key_pressed_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyPressedPostEvent<'_>) -> mod_api::Flow { screen_input::key_pressed_post(host, event) }
+    fn screen_key_released_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyReleasedPostEvent<'_>) -> mod_api::Flow { screen_input::key_released_post(host, event) }
+    fn screen_char_typed_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenCharTypedPostEvent<'_>) -> mod_api::Flow { screen_input::char_typed_post(host, event) }
+    fn screen_mouse_button_pressed_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPostEvent<'_>) { screen_input::mouse_pressed_post(host, event); }
+    fn screen_mouse_button_released_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonReleasedPostEvent<'_>) { screen_input::mouse_released_post(host, event); }
+    fn screen_mouse_scrolled_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseScrolledPostEvent<'_>) { screen_input::mouse_scrolled_post(host, event); }
+    fn screen_mouse_dragged_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseDraggedPostEvent<'_>) { screen_input::mouse_dragged_post(host, event); }
+
+    fn screen_opening(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenOpeningEvent<'_>) -> Option<mod_api::ScreenOpening> {
+        use forge::event::screen::{OpeningArgs, ScreenEvent};
+        let mut args = OpeningArgs { host, current: event.current, new: event.new, cancelled: false };
+        NeoForge::EVENT_BUS.post::<ScreenEvent::Opening>(&mut args);
+        if args.cancelled { Some(mod_api::ScreenOpening::Cancel) } else { None }
+    }
+    fn screen_render_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPreEvent<'_>) -> mod_api::Flow {
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        let mut args = RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<ScreenEvent::Render::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn screen_render_background(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderBackgroundEvent<'_>) {
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        post::<ScreenEvent::Render::Background>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
+    }
+    fn screen_render_foreground(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderForegroundEvent<'_>) {
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        post::<ScreenEvent::Render::Foreground>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
+    }
+
+    fn block_highlight(&self, host: &dyn ClientHost, event: &mut mod_api::BlockHighlightEvent) -> mod_api::Flow {
+        if event.cancelled || world_render::BLOCK_OUTLINE.any_listener(|callback| matches!(callback(host, event), mod_api::Flow::Cancel) || event.cancelled) {
+            mod_api::Flow::Cancel
+        } else {
+            mod_api::Flow::Continue
+        }
+    }
+
+    fn render_player_pre(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPreEvent<'_>) -> mod_api::Flow {
+        use forge::render::{PlayerPreArgs, RenderPlayerEvent};
+        let mut args = PlayerPreArgs { host, player: event.player, who: event.who, draw: event.draw, hidden: event.hidden, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<RenderPlayerEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn render_player_post(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPostEvent<'_>) {
+        use forge::render::{PlayerPostArgs, RenderPlayerEvent};
+        post::<RenderPlayerEvent::Post>(PlayerPostArgs { host, player: event.player, who: event.who, parts: event.parts, draw: event.draw });
+    }
+    fn render_hand(&self, host: &dyn ClientHost, event: &mut mod_api::RenderHandEvent<'_, '_>) -> mod_api::Flow {
+        use forge::render::{HandArgs, RenderHandEvent};
+        let mut args = HandArgs { host, hand: event.render.hand, translation: &mut event.render.translation, rotation: &mut event.render.rotation, scale: &mut event.render.scale, draw: event.draw, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<RenderHandEvent>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn compute_fov_modifier(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeFovModifierEvent<'_>) {
+        use forge::viewport::{ComputeFovModifierEvent, FovArgs};
+        post::<ComputeFovModifierEvent>(FovArgs { host, player: event.player, base: event.base, modifier: &mut event.modifier });
+    }
+    fn compute_fog_color(&self, host: &dyn ClientHost, event: &mut mod_api::ComputeFogColorEvent<'_>) {
+        use forge::viewport::{ComputeFogColor, FogColorArgs};
+        post::<ComputeFogColor>(FogColorArgs { host, partial: event.partial, camera: event.camera, fog_type: event.fog_type, rgb: event.rgb });
+    }
+    fn camera_pose(&self, host: &dyn ClientHost, event: &mut mod_api::CameraPoseEvent<'_>) {
+        use forge::viewport::{CameraPose, CameraPoseArgs};
+        post::<CameraPose>(CameraPoseArgs { host, partial: event.partial, position: event.position, yaw: &mut event.yaw, pitch: &mut event.pitch });
+    }
+    fn camera_roll(&self, host: &dyn ClientHost, event: &mut mod_api::CameraRollEvent) {
+        use forge::viewport::{CameraRoll, CameraRollArgs};
+        post::<CameraRoll>(CameraRollArgs { host, partial: event.partial, roll: &mut event.roll });
+    }
+
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientSetupEvent) {
+        for callback in client_lifecycle::STARTED.listeners() { callback(&mut *host); }
+    }
+    fn client_player_logging_in(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingInEvent) {
+        for callback in client_lifecycle::JOIN.listeners() { callback(&mut *host, event); }
+    }
+    fn client_player_logging_out(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingOutEvent) {
+        for callback in client_lifecycle::DISCONNECT.listeners() { callback(&mut *host, event); }
+    }
+
+    fn register_block_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterBlockTintSourcesEvent<'_>) {
+        for callback in colors::REGISTER_BLOCK.listeners() { callback(context, event); }
+        post::<colors::RegisterBlockTintSources>(colors::BlockArgs { context, sources: event.sources });
+    }
+
+    fn register_particle_providers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterParticleProvidersEvent<'_>) {
+        for callback in particles::REGISTER.listeners() { callback(context, event); }
+        post::<particles::RegisterParticleProviders>(particles::RegisterArgs { context, providers: event.providers });
+    }
+
+    fn render_level_stage(&self, host: &dyn ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
+        for callback in world_render::STAGE.listeners() { callback(host, event); }
+        if event.stage == mod_api::RenderLevelStage::AfterLevel {
+            for callback in world_render::LAST.listeners() { callback(host, event); }
+        }
+        post::<world_render::RenderLevelStageEventBus>(world_render::RenderLevelStageArgs {
+            host, stage: event.stage, view: event.view, draw: event.draw,
+        });
+    }
+
+    fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> mod_api::Flow { screen_input::key_pressed(host, event) }
+    fn screen_key_released_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenKeyReleasedPreEvent<'_>) -> mod_api::Flow { screen_input::key_released(host, event) }
+    fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenCharTypedPreEvent<'_>) -> mod_api::Flow { screen_input::char_typed(host, event) }
+    fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_pressed(host, event) }
+    fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_released(host, event) }
+    fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_scrolled(host, event) }
+    fn screen_mouse_dragged_pre(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>) -> mod_api::Flow { screen_input::mouse_dragged(host, event) }
+
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenInitPostEvent<'_>) {
+        for callback in screens::AFTER_INIT.listeners() { callback(host, event); }
+        post::<forge::event::screen::ScreenEvent::Init::Post>(forge::event::screen::InitArgs { host, event });
+    }
+
+    fn screen_closing(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenClosingEvent<'_>) {
+        for callback in screens::REMOVE.listeners() { callback(host, event); }
+        post::<forge::event::screen::ScreenEvent::Closing>(forge::event::screen::ClosingArgs { host, event });
+    }
+
+    fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
+        use forge::input::{InputEvent, KeyArgs};
+        post::<InputEvent::Key>(KeyArgs { host, event });
+    }
+
+    fn mouse_button_pre(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPreEvent) -> mod_api::Flow {
+        use forge::input::{InputEvent, MouseButtonPreArgs};
+        let cancelled = event.cancelled;
+        let mut args = MouseButtonPreArgs { host, event, cancelled };
+        NeoForge::EVENT_BUS.post::<InputEvent::MouseButton::Pre>(&mut args);
+        let cancelled = args.cancelled;
+        event.cancelled = cancelled;
+        if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn mouse_button_post(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseButtonPostEvent) {
+        use forge::input::{InputEvent, MouseButtonPostArgs};
+        post::<InputEvent::MouseButton::Post>(MouseButtonPostArgs { host, event });
+    }
+
+    fn mouse_scrolling(&self, host: &mut dyn ClientHost, event: &mut mod_api::MouseScrollingEvent) -> mod_api::Flow {
+        use forge::input::{InputEvent, MouseScrollingArgs};
+        let cancelled = event.cancelled;
+        let mut args = MouseScrollingArgs { host, event, cancelled };
+        NeoForge::EVENT_BUS.post::<InputEvent::MouseScrollingEvent>(&mut args);
+        let cancelled = args.cancelled;
+        event.cancelled = cancelled;
+        if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel
@@ -382,6 +542,8 @@ impl Hooks for HorizonCoreApi {
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
         for callback in client::SCREEN_RENDER_POST.listeners() { callback(host, event); }
+        use forge::event::screen::{RenderArgs, ScreenEvent};
+        post::<ScreenEvent::Render::Post>(RenderArgs { host, screen: event.screen, draw: event.draw, cancelled: false });
     }
 
     fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {

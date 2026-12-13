@@ -21,6 +21,72 @@ NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.wor
 
 Register listeners once, from your mod's `register` hook (see `examples/consumer`).
 
+NeoForge `ScreenEvent::Opening` can cancel but cannot redirect to a consumer-owned
+screen: SDK replacement ownership belongs to Core API. `ScreenEvent::Render`
+exposes pre, background, foreground and post; cancelling pre skips stock drawing,
+background and foreground, but post still runs.
+
+`fabric::KeyBindingHelper::register_key_binding` uses the consuming mod's registrar and
+mod id with an SDK `KeyRegistration`; its returned `key_mapping::KeyMapping` exposes
+`is_pressed`, `was_pressed` and `consume_click` through a client host. The supplied owner
+must match the registering mod. Horizon queues repeats as clicks only with no screen open,
+and drops queued clicks on screen opening; the conflict context and modifiers also apply.
+This wrapper has not yet been verified in game.
+For NeoForge-shaped setup, construct `forge::client::RegisterKeyMappingsEvent::new`
+inside the consumer's own registration hook and call `register`. It is an explicit
+registration context, not an automatically dispatched mod-bus event.
+`forge::input::InputEvent` exposes the SDK's noncancellable key event, cancellable
+mouse-button pre, mouse-button post, and cancellable gameplay scrolling on
+`NeoForge::EVENT_BUS`. Raw key events include repeats and consumed shortcuts;
+scrolling is after accumulation and only on the gameplay path, not screen scroll.
+`fabric::ScreenEvents` exposes global `AFTER_INIT`, `REMOVE` and `AFTER_RENDER`
+observations; filter using the screen identity in each event. `AFTER_INIT` is
+observed at most once per frame, and `REMOVE` runs before replacement rather than
+being a per-screen-instance callback. NeoForge `ScreenEvent::Init::Post` and
+`Closing` share these SDK phases. Fabric callbacks run before the NeoForge bus.
+Screen keyboard and mouse pre-input listeners are global observations as well.
+Fabric-shaped listeners return `Flow::Cancel` to prevent the action; NeoForge-shaped
+pre-input listeners may set or clear `cancelled`. SDK screen input excludes some
+loading, connection, dialog and prompt screens. Key press and character input are
+separate: cancelling one does not cancel the other.
+NeoForge screen input post phases are also exposed. Post keys/characters run
+only for input the screen did not handle; mouse posts do not report handled or
+double-click state and do not fire if the screen closed during handling.
+`fabric::HandledScreens::register` and `forge::client::RegisterMenuScreensEvent`
+attach a `MenuPart` through the consuming mod's registrar. The SDK asks for a
+`Screen` layout for a content-owned, blockless menu; it is not a general screen
+factory. All declared container slots must be positioned. Block-owned menus use
+their block screen hooks, and recipe-book menus may use frozen layouts.
+`world_render::STAGE` receives Horizon's five `render_level_stage` phases;
+`fabric::WorldRenderEvents::LAST` selects `AfterLevel`. Both run during view
+extraction rather than at draw time. Submitted geometry is subject to the SDK's
+shared limits and shader/transparency stage fallbacks.
+`WorldRenderEvents::BLOCK_OUTLINE` runs at `block_highlight` only for eligible
+outlines after HUD/game-mode checks; it can cancel the default outline but does
+not provide Fabric's replacement-rendering context.
+Particle provider registration is exposed as `fabric::ParticleFactoryRegistry::EVENT`
+and `forge::client::RegisterParticleProvidersEvent` on the event bus. These register
+SDK tick providers with declarative spawn/sprite data, not Java particle factories;
+callbacks receive the Core API's registration context, not the consumer's context.
+`fabric::ColorProviderRegistry::BLOCK` and NeoForge
+`RegisterColorHandlersEvent::BlockTintSources` register SDK block tint layers.
+They are not Java block-color callbacks: world tint sources run on mesher threads,
+without a Host, and the registration context belongs to Core API.
+`fabric::ClientLifecycleEvents::CLIENT_STARTED` runs at SDK `client_setup`, after
+the initial resource load. `ClientPlayConnectionEvents::JOIN` and `DISCONNECT`
+use client-player login/logout; logout's player identity can be absent. Callbacks
+receive SDK hosts/events, not Java network handlers. `CLIENT_STOPPING` is not
+exposed: the SDK's stopping phase is later than Fabric's.
+`forge::viewport` exposes `ComputeFovModifierEvent` and `ViewportEvent` fog,
+camera pose and roll phases. Horizon asks pose and roll separately, not as one
+NeoForge camera-angles event; fog changes RGB only, and invalid FOV modifiers
+are rejected by the SDK. Camera edits do not move the hand or player aim.
+`forge::render::RenderPlayerEvent::{Pre,Post}` and `RenderHandEvent` use the
+corresponding SDK phases. The hand adapter exposes hand, pose and draw context,
+not all NeoForge hand/player state; its drawing pose stack is distinct from the
+default-hand pose. Cancelled player pre skips player post; cancelled hand drawing
+retains geometry the listeners already submitted.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |

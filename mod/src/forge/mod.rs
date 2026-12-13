@@ -10,6 +10,10 @@ pub use crate::menu::{IMenuTypeExtension, MenuProvider, SimpleMenuProvider};
 pub use crate::menu::{AbstractContainerMenu, Slot, DataSlot, ContainerData};
 pub use crate::menu::MenuScreens;
 pub use crate::transfer::{SimpleContainer, ItemStackHandler};
+pub mod client;
+pub mod input;
+pub mod viewport;
+pub mod render;
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 pub use crate::pure::deferred_register::DeferredRegister;

@@ -73,6 +73,76 @@ pub mod client {
     }
 }
 
+pub mod input { pub use crate::forge::input::*; }
+
+pub mod screen {
+    use mod_api::{ClientHost, DrawContext, ScreenClosingEvent, ScreenInitPostEvent, ScreenView};
+    pub struct OpeningArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub current: &'a ScreenView<'a>,
+        pub new: &'a ScreenView<'a>,
+        pub cancelled: bool,
+    }
+    pub struct RenderArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub screen: &'a ScreenView<'a>,
+        pub draw: &'a mut dyn DrawContext,
+        pub cancelled: bool,
+    }
+    pub struct InitArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub event: &'a ScreenInitPostEvent<'a>,
+    }
+    pub struct ClosingArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub event: &'a ScreenClosingEvent<'a>,
+    }
+    #[allow(non_snake_case)]
+    pub mod ScreenEvent {
+        pub use crate::screen_input::{KeyPressedPre, KeyReleasedPre, CharTypedPre, MousePressedPre, MouseReleasedPre, MouseScrolledPre, MouseDraggedPre};
+        #[allow(non_snake_case)]
+        pub mod KeyPressed { pub use crate::screen_input::{KeyPressedPre as Pre, KeyPressedPost as Post}; }
+        #[allow(non_snake_case)]
+        pub mod KeyReleased { pub use crate::screen_input::{KeyReleasedPre as Pre, KeyReleasedPost as Post}; }
+        #[allow(non_snake_case)]
+        pub mod CharacterTyped { pub use crate::screen_input::{CharTypedPre as Pre, CharTypedPost as Post}; }
+        #[allow(non_snake_case)]
+        pub mod MouseButtonPressed { pub use crate::screen_input::{MousePressedPre as Pre, MousePressedPost as Post}; }
+        #[allow(non_snake_case)]
+        pub mod MouseButtonReleased { pub use crate::screen_input::{MouseReleasedPre as Pre, MouseReleasedPost as Post}; }
+        #[allow(non_snake_case)]
+        pub mod MouseScrolled { pub use crate::screen_input::{MouseScrolledPre as Pre, MouseScrolledPost as Post}; }
+        #[allow(non_snake_case)]
+        pub mod MouseDragged { pub use crate::screen_input::{MouseDraggedPre as Pre, MouseDraggedPost as Post}; }
+        pub struct Opening;
+        impl crate::forge::BusEvent for Opening {
+            type Args<'a> = super::OpeningArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        #[allow(non_snake_case)]
+        pub mod Render {
+            pub struct Pre;
+            impl crate::forge::BusEvent for Pre {
+                type Args<'a> = super::super::RenderArgs<'a>;
+                fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+            }
+            pub struct Background;
+            impl crate::forge::BusEvent for Background { type Args<'a> = super::super::RenderArgs<'a>; }
+            pub struct Foreground;
+            impl crate::forge::BusEvent for Foreground { type Args<'a> = super::super::RenderArgs<'a>; }
+            pub struct Post;
+            impl crate::forge::BusEvent for Post { type Args<'a> = super::super::RenderArgs<'a>; }
+        }
+        #[allow(non_snake_case)]
+        pub mod Init {
+            pub struct Post;
+            impl crate::forge::BusEvent for Post { type Args<'a> = super::super::InitArgs<'a>; }
+        }
+        pub struct Closing;
+        impl crate::forge::BusEvent for Closing { type Args<'a> = super::ClosingArgs<'a>; }
+    }
+}
+
 pub mod tick {
     //! `event.tick`.
 
