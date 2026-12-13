@@ -122,4 +122,6 @@ registered range/select/tint ids are valid namespaced ids outside `minecraft:`
 and unique; it does **not** associate the id with the registering mod. Its
 callbacks are global. Therefore consumer-namespaced tint sources can be
 registered through Core API; each consumer must use a unique id, and a collision
-with a separate mod is only detectable by the SDK.
+with a separate mod is only detectable by the SDK. The SDK's global value
+callback does not report whether this library's registration was accepted:
+an evaluator can still run for a colliding id registered by another mod.

@@ -35,6 +35,7 @@ some vanilla layers. Fabric's `HudRenderCallback` currently runs at
 uses the existing SDK layer-registration callback.
 `register_above` rejects duplicate ids already collected by Core API, but its
 return value cannot report later SDK rejection or a collision from another mod.
+Choose a unique id: a callback may otherwise draw into another mod's layer.
 `fabric::ItemTooltipCallback::EVENT` and `forge::ItemTooltipEvent` share the
 existing item-tooltip hook; Fabric callbacks run before the event bus.
 `tooltips::register_image` attaches an image provider to an item via its own
@@ -56,6 +57,8 @@ per-item `ItemProperties` registrations or direct Java item-color callbacks.
 `ColorProviderRegistry::ITEM.register` registers a JSON tint-source id. Both
 return false for a duplicate id registered through these helpers; SDK rejection
 or collisions with separately registered mods are not reflected in that result.
+Choose an id unique to your mod: callbacks are global, so an evaluator can still
+run for a colliding id even if the SDK rejects this library's registration.
 `screens::Screen` wires init, render and keyboard/mouse callbacks for an SDK
 mod-screen shell opened by `screens::open`. Init is an observed post-init phase
 and rendering is post-screen; state survives reopening. `ButtonBuilder` builds

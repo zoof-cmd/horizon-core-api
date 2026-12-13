@@ -40,7 +40,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::ItemProperties / fabric::ColorProviderRegistry::register_item_source", support: Support::Partial,
-        behaviour: "The SDK registers namespaced resource-defined range/select properties and item tint source types; it does not reproduce legacy per-item ItemProperties or direct Java item-color callbacks. Model JSON must name the source.",
+        behaviour: "The SDK registers namespaced resource-defined range/select properties and item tint source types; model JSON must name the source. Evaluators are global and can still run on an id colliding with a separately registered mod. No legacy per-item predicate or direct Java item-color callback.",
         unblocked_by: "Legacy per-item predicate and Java-style direct item-color registration in the SDK.",
     },
     SupportEntry {
