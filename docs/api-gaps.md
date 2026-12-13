@@ -632,6 +632,15 @@ relative to `crates/horizon-mod-vocab/src/` at the pinned SDK commit.
 | `ScreenEvent::{Opening,Render}` | `hooks/screen_opening.rs` has `answered_by = "mod"`; the library cannot redirect on behalf of another owner. `hooks/screen_render_stages.rs` and `screen_render_post.rs` fire Post even after cancelled Pre. Need delegated screen ownership and Java-equivalent render phase context/order. |
 | `ScreenEvents::{AFTER_INIT,REMOVE,AFTER_RENDER}` | `hooks/screen_init_post.rs` is a frame observation, `screen_closing.rs` precedes replacement, and `screen_render_post.rs` runs after tooltips. Need actual init/remove sites and stable per-instance identity for Fabric's per-screen event lifecycle. |
 
+### Pinned SDK audit: input and standalone widgets
+
+| Support row | Checked SDK boundary and remaining requirement |
+| --- | --- |
+| `ScreenKeyboardEvents / ScreenMouseEvents` | `hooks/screen_*_pre.rs` and `screen_input_post.rs` use global screen snapshots and omit some screens and handled post events. Need original per-instance screen and complete Java input-phase coverage. |
+| `KeyBindingHelper::register_key_binding` | `host/client_input.rs` supplies owner-bound `is_down` and `consume_click`; presses/repeats queue only without a screen and opening one clears them. Need equivalent GUI click semantics and implicit consumer-owned registration. `host/keys.rs` addresses registry keys, not controls. |
+| `screens::Screen / ButtonBuilder / EditBox` | `host/screens.rs::mod_screen_open` and `client/widgets.rs::{Widgets,Button,TextField}` provide a shell and separately routed widget group. `WidgetActions` adds button actions for an explicitly routed group; arbitrary existing screen widget insertion and automatic callbacks still need screen-owned widget access and input routing at initialization. |
+| `screens::AbstractSliderButton` | `client/widgets.rs::Widget` admits only Button and TextField; `host/draw.rs` offers drawing, not insertion of a custom widget into focus/navigation/narration. Need an SDK extensible widget/slider boundary. |
+
 - SDK evidence: `hooks/screen_init_post.rs` observes opening or rectangle changes;
   `hooks/screen_closing.rs` runs before replacement; `hooks/screen_render_stages.rs`
   and `screen_render_post.rs` provide render phases but Post still fires after

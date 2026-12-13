@@ -150,6 +150,10 @@ name = "key_identity"
 path = "key_identity.rs"
 
 [[test]]
+name = "widget_actions"
+path = "widget_actions.rs"
+
+[[test]]
 name = "slider"
 path = "slider.rs"
 

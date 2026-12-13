@@ -321,7 +321,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "fabric::KeyBindingHelper::register_key_binding", support: Support::Partial,
         behaviour: "The consumer supplies its own registrar and mod id; is_down/is_pressed and consume_click/was_pressed use the owner-bound SDK mapping. The host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
-        unblocked_by: "An owner-bound key handle and Java-equivalent GUI click semantics in the SDK.",
+        unblocked_by: "Registration under the consuming mod's own identity without an explicit registrar and Java-equivalent GUI click semantics.",
     },
     SupportEntry {
         api: "fabric::ClientModInitializer / fabric::DedicatedServerModInitializer / forge::FMLCommonSetupEvent / forge::FMLClientSetupEvent / forge::FMLDedicatedServerSetupEvent / forge::FMLLoadCompleteEvent", support: Support::Partial,
@@ -445,8 +445,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "screens::Screen / screens::ButtonBuilder / screens::EditBox", support: Support::Partial,
-        behaviour: "SDK mod-screen shell only, opened in supported gameplay contexts. Init is observed at most once per frame; render is post-screen. Widget groups report outcomes instead of Button callbacks. Screen state persists across openings.",
-        unblocked_by: "Full screen lifecycle and widget callback registration in the SDK.",
+        behaviour: "SDK mod-screen shell only, opened in supported gameplay contexts. Init is observed at most once per frame; render is post-screen. WidgetActions can invoke button callbacks when the caller routes widget outcomes; screen state persists across openings.",
+        unblocked_by: "Full screen lifecycle and automatic screen-owned widget registration, focus and input dispatch.",
     },
     SupportEntry {
         api: "screens::AbstractSliderButton", support: Support::Partial,

@@ -24,6 +24,31 @@ static SCREEN_IDS: crate::pure::gui::IdClaims = crate::pure::gui::IdClaims::new(
 
 pub use mod_api::client::widgets::{Outcome, TextField as EditBox, WidgetId, Widgets};
 
+/// Button actions for exactly one `Widgets` group. Route each input outcome
+/// through `handle` yourself; SDK screens do not call this automatically.
+#[derive(Default)]
+pub struct WidgetActions {
+    buttons: crate::pure::widget_actions::ButtonActions<WidgetId>,
+}
+impl WidgetActions {
+    pub fn add_renderable_widget(
+        &mut self,
+        widgets: &mut Widgets,
+        button: mod_api::client::widgets::Button,
+        on_press: impl FnMut() + Send + 'static,
+    ) -> WidgetId {
+        let id = widgets.add_button(button);
+        self.buttons.insert(id, on_press);
+        id
+    }
+    /// Returns whether the SDK widget group handled the input, even if there
+    /// is no callback for it. Only Pressed invokes a registered action.
+    pub fn handle(&mut self, outcome: Outcome) -> bool {
+        if let Outcome::Pressed(id) = outcome { self.buttons.press(&id); }
+        outcome.handled()
+    }
+}
+
 /// A builder for the SDK's button description. Presses arrive through `Widgets` outcomes.
 pub struct Button;
 impl Button {
