@@ -12,6 +12,11 @@ struct KapibaraMod;
 impl Hooks for KapibaraMod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         mod_item_groups::register_item_groups(r);
+        horizon_core_api::fabric::LootTableEvents::MODIFY.register(|event| {
+            if event.id == "kapibaramod:blocks/orangewood_wood" {
+                println!("kapibaramod: loot_table_load {} {}", event.id, event.table);
+            }
+        });
     }
     fn blocks(&self, _cx: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         mod_blocks::register_mod_blocks(event);
