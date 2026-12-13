@@ -1,6 +1,18 @@
 use horizon_core_api_pure::geckolib::{AnimationStage, Playback, RawAnimation};
 
 #[test]
+fn defaults_are_ready_to_play_and_extend() {
+    use horizon_core_api_pure::geckolib::DefaultAnimations as D;
+    let mut p = Playback::default();
+    p.set_animation(D::ATTACK_BITE.then_loop("misc.idle"));
+    assert_eq!(p.advance(0.0, |_| Some(4.0)).unwrap().name, "attack.bite");
+    assert_eq!(p.advance(4.0, |_| Some(4.0)).unwrap().name, "misc.idle");
+    assert_eq!(D::WALK, RawAnimation::begin().then_loop("move.walk"));
+    assert_eq!(D::DIVE, RawAnimation::begin().then_play_and_hold("move.dive"));
+    assert_eq!(D::ATTACK_BITE.stages().len(), 1);
+}
+
+#[test]
 fn builder_preserves_stages_and_modes() {
     let animation = RawAnimation::begin().then_play("intro").then_loop("idle")
         .then_wait(7).then_play_and_hold("finish");
