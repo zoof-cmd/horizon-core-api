@@ -28,3 +28,23 @@ Item behavior:
 * **Library:** `MyosotisBlock` and `PottedMyosotisBlock` need player-break
   drops with custom coordinate data. `PlantEssenceBlock` needs matching
   block properties; current registrations are template approximations.
+
+Event handler:
+
+* **Fork:** `LivingDamageEvent.Pre` in the integration exposes `LevelRandomHost`,
+  not a `ServerHost` that can read the victim's active effects and inventory or
+  resolve the causing player. Fragility damage and pearl damage rules are
+  therefore not wired; the existing hook's phase must be retained.
+* **Library:** breeding, conversion, death and knockback handlers still need
+  their corresponding pearl transitions and force logic. JEI is intentionally
+  omitted; the NeoForge configuration screen has no per-mod screen factory in
+  the pinned SDK.
+
+## Manual verification plan
+
+Install the port and Horizon Core API together. Set `glassHeartRadius` to two,
+place a heart, apply an explicitly configured lingering potion, and compare
+players inside and outside its area before and after a world reload. Hold the
+aquatic pearl selected and check water breathing; switch slots and let it
+expire. Verify the fragility effect with `/effect`. These checks have not been
+run, and unported behavior above cannot yet pass parity checks.

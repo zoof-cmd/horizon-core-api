@@ -19,3 +19,5 @@ impl Item for AquaticPearlItem {
 pub fn register(registrar: &mut dyn mod_api::Registrar) {
     horizon_core_api::items::register(registrar, "vertigoes:aquatic_pearl", AquaticPearlItem);
 }
+
+// TODO(Library): port the remaining pearl, ring, flower and force item behaviors.
