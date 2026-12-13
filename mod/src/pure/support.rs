@@ -320,7 +320,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::KeyBindingHelper::register_key_binding", support: Support::Partial,
-        behaviour: "The consumer supplies its own registrar and mod id; the host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
+        behaviour: "The consumer supplies its own registrar and mod id; is_down/is_pressed and consume_click/was_pressed use the owner-bound SDK mapping. The host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
         unblocked_by: "An owner-bound key handle and Java-equivalent GUI click semantics in the SDK.",
     },
     SupportEntry {

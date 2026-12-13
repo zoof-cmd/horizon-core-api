@@ -146,6 +146,10 @@ name = "message_phase"
 path = "message_phase.rs"
 
 [[test]]
+name = "key_identity"
+path = "key_identity.rs"
+
+[[test]]
 name = "slider"
 path = "slider.rs"
 

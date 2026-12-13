@@ -620,6 +620,23 @@ not a blanket hook or generic injection facility.
 
 ## Client input and screen phases requiring a fork hook
 
+- SDK evidence: `hooks/screen_init_post.rs` observes opening or rectangle changes;
+  `hooks/screen_closing.rs` runs before replacement; `hooks/screen_render_stages.rs`
+  and `screen_render_post.rs` provide render phases but Post still fires after
+  cancelled Pre. They are not exact per-instance Fabric init/remove phases.
+- `host/screens.rs` offers snapshots and a mod-screen shell, not a mutable
+  current-screen widget collection. `client/widgets.rs` implements standalone
+  `Widgets`, `Button`, and `TextField` with explicit input routing and outcomes;
+  it has no general `AbstractWidget` or arbitrary screen `addRenderableWidget`
+  boundary. A fork must expose that screen-owned collection during init, plus
+  callback/focus/narration integration for arbitrary widgets.
+- `host/client_input.rs` provides owner-bound `is_down` and `consume_click`:
+  the latter queues repeats only while no screen is open, and opening a screen
+  clears the queue. `host/keys.rs` is for registry keys, not key mappings.
+- `hooks/item_tooltip.rs`, `render_tooltip_gather_components.rs`,
+  `render_tooltip_pre.rs`, `tooltip_component*.rs`, and `host/draw.rs`
+  expose the narrower tooltip boundaries described below; arbitrary component
+  factories and full crossbow/hidden tooltip coverage require fork support.
 - Fabric `ScreenEvents.BEFORE_INIT` and NeoForge `ScreenEvent.Init.Pre` need a
   pre-initialization hook at the screen's init call, before its widgets are built;
   the pinned SDK's `screen_init_post` observes opening or rectangle changes at most
