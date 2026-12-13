@@ -152,3 +152,7 @@ path = "resource_key.rs"
 [[test]]
 name = "wood"
 path = "wood.rs"
+
+[[test]]
+name = "pose"
+path = "pose.rs"

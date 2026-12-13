@@ -3,7 +3,8 @@ use mod_api::{BlockEntityDrawContext, EntityRenderState, KeyframeAnimation, Mode
 use crate::bedrock::{self, animation::{Animation, AnimationFile}, geo::Geometry, molang::MolangContext};
 pub use crate::pure::geckolib::*;
 use crate::network::{self, PayloadId, ToClient};
-use crate::block_render::{BlockEntityRenderer, RenderBlockEntity, draw_bedrock_model};
+use crate::block_render::{BlockEntityRenderer, RenderBlockEntity, draw_bedrock_in_pose};
+use crate::render_primitives::{Axis, DrawPoseStack};
 
 pub struct GeoBlockRenderer {
     entity: &'static dyn GeoBlockEntity,
@@ -42,8 +43,12 @@ impl BlockEntityRenderer for GeoBlockRenderer {
         self.entity.manager(BlockInstance::new(dimension, be.pos), Some(age))
             .lock().unwrap_or_else(|e| e.into_inner())
             .update(state, &self.assets.animations, &mut BlockQueries(age), |pose| bedrock::apply_pose(&mut model, pose));
-        draw.rotate_about([0., 1., 0.], facing_rotation(facing.as_deref().unwrap_or("north")), [0.5, 0., 0.5]);
-        draw_bedrock_model(draw, &model, &self.assets.sprite, self.origin, self.scale, 0xffffff);
+        let mut poses = DrawPoseStack::new(draw);
+        poses.push_pose();
+        poses.translate(0.5, 0., 0.5);
+        poses.mul_pose(Axis::YP.rotation_degrees(facing_rotation(facing.as_deref().unwrap_or("north"))));
+        poses.translate(-0.5, 0., -0.5);
+        draw_bedrock_in_pose(&mut poses, &model, &self.assets.sprite, self.origin, self.scale, 0xffffff);
     }
 }
 
@@ -97,10 +102,14 @@ impl GeoEntityRenderer {
             .update(state, &self.animations, ctx, |pose| bedrock::apply_pose(&mut model, pose));
 
         let transform = LivingTransform::new(entity.yaw, entity.living.map(|l| (l.body_rot, l.scale, l.age_scale)));
-        draw.rotate_about([0., 1., 0.], transform.yaw_degrees, [0.; 3]);
-        draw.scale(transform.scale);
-        draw.translate(transform.translation);
-        if !draw.model_part(&model, &self.sprite, 0xFFFFFF) {
+        let mut poses = DrawPoseStack::new(draw);
+        poses.push_pose();
+        poses.mul_pose(Axis::YP.rotation_degrees(transform.yaw_degrees));
+        let [sx, sy, sz] = transform.scale;
+        poses.scale(sx, sy, sz);
+        let [x, y, z] = transform.translation;
+        poses.translate(x, y, z);
+        if !poses.draw().model_part(&model, &self.sprite, 0xFFFFFF) {
             return Err(format!("model sprite not found: {}", self.sprite));
         }
         Ok(())

@@ -514,6 +514,16 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Per-registry SDK lookup adapters and verified loaders.",
     },
     SupportEntry {
+        api: "render_primitives::{MultiBufferSource,VertexConsumer,RenderType}", support: Support::Partial,
+        behaviour: "Only untextured world-space line pairs with uniform endpoint colour are submitted; UV, normals, light, overlay, gradients and entity materials are rejected. Captured attributes do not imply the SDK can render them.",
+        unblocked_by: "SDK general material and per-vertex rendering with overlay, normals and light.",
+    },
+    SupportEntry {
+        api: "render_primitives::{PoseStack,LevelRenderer,ItemRenderer,BlockRenderDispatcher}", support: Support::Partial,
+        behaviour: "PoseStack is independent pure math; DrawPoseStack mirrors operations to SDK draws and exposes matrices relative to the unknown initial SDK pose. Line boxes submit world-space untextured lines, not Java buffers. Item/block use the SDK's current draw pose and its narrower model/context API. Java light packing differs from SDK draw-light packing.",
+        unblocked_by: "SDK general matrix/vertex buffer bridge, complete Java render state and material support.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

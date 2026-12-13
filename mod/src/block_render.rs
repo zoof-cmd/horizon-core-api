@@ -24,14 +24,18 @@ pub struct BlockEntityRenderers<'a>(&'a mut dyn Registrar);
 /// Returns the SDK sprite lookup result. No animation or model cloning per frame.
 pub fn draw_bedrock_model(draw: &mut dyn BlockEntityDrawContext, model: &ModelPart,
     sprite: &str, origin: [f32; 3], scale: f32, tint: u32) -> bool {
-    draw.push();
-    draw.translate(origin);
-    draw.scale([-scale, -scale, scale]);
+    let mut poses = crate::bedrock::DrawPoseStack::new(draw);
+    poses.push_pose();
+    draw_bedrock_in_pose(&mut poses, model, sprite, origin, scale, tint)
+}
+
+pub(crate) fn draw_bedrock_in_pose(poses: &mut crate::bedrock::DrawPoseStack<'_>, model: &ModelPart,
+    sprite: &str, [x, y, z]: [f32; 3], scale: f32, tint: u32) -> bool {
+    poses.translate(x, y, z);
+    poses.scale(-scale, -scale, scale);
     // Bedrock ground is at y=24 model pixels in the baked Java pose.
-    draw.translate([0.0, -1.5, 0.0]);
-    let drawn = draw.model_part(model, sprite, tint);
-    draw.pop();
-    drawn
+    poses.translate(0.0, -1.5, 0.0);
+    poses.draw().model_part(model, sprite, tint)
 }
 
 impl<'a> BlockEntityRenderers<'a> {

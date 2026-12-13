@@ -5,6 +5,7 @@
 //! with [`apply_animation`] after `reset_all_poses`. Conversions are documented in
 //! `pure::bedrock::bake`; animation values use the same axes as the bones they move.
 pub use crate::pure::bedrock::{animation, bake, geo, molang};
+pub use crate::render_primitives::{DrawPoseStack, PoseStack};
 use animation::Animation;
 use crate::pure::geckolib::{BonePose, Pose};
 use mod_api::{ModelPart, ModelPolygon, ModelVertex, PartPose};

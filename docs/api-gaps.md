@@ -223,6 +223,15 @@ establish Java parity.
 | `Brain`, `MemoryModuleType`, `Sensor` | Expose scoped memory registration/read/write, expiry and sensor evaluation around the mob brain's tick. `mob_set_brain_target` is only a target operation, not a general brain or sensor API. |
 | Custom `PathfinderMob`, `Animal`, `Monster` subclasses | SDK entity definitions copy supported vanilla templates; general arbitrary mob factories and behavior overrides need construction, spawn/category and lifecycle hooks. Existing `EntityPart::register_goals` attaches behavior to supported mob types, not a Java subclass. |
 
+## Render primitive gaps: fork hooks needed
+
+| Java API | Required SDK boundary |
+| --- | --- |
+| `MultiBufferSource`, `VertexConsumer`, entity `RenderType` | Arbitrary vertex submission with per-vertex position, color, UV, normal, packed overlay and light, plus material/texture, blending and ordering. `BlockEntityDrawContext::quad` accepts only four corners, one sprite/UV rectangle and one RGB tint; world lines/quads have separate untextured semantics. Do not silently drop attributes. |
+| `RenderType.create`, `RegisterShadersEvent`, `CoreShaders` | Arbitrary Java shader stages, vertex formats and pipeline state are not exposed. SDK `register_render_pipelines` is a restricted WGSL fragment pipeline with fixed vertex stage/primitive and no depth writes; add the missing engine-owned vertex/pipeline capabilities for parity. |
+| `PoseStack` used with renderer buffers | `DrawPoseStack` mirrors transforms to SDK draws, but its readable matrices are relative to the unknown initial SDK pose. Arbitrary existing matrices and full initial pose/normal readback need SDK matrix access; general vertex buffers remain unavailable. |
+| `ItemRenderer.renderStatic`, `BlockRenderDispatcher.renderSingleBlock` | SDK `draw.item` and `draw.block` cover narrower contexts; add full Java item model context/lighting/overlay and block-state render data where required. |
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.

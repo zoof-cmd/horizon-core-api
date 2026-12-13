@@ -537,6 +537,32 @@ trying to access a mob temporarily held out for ticking.
 sets the bit: it is **not** Java `tame(player)` and does not set an owner or
 run advancements, attribute changes or particles.
 
+### Render primitives
+
+Bedrock model drawing and both Geo renderers use `DrawPoseStack` over the same
+`PoseStack` as vertex transforms. Bone animation remains local to `ModelPart`.
+
+`render_primitives::{PoseStack, Axis, Quaternionf, Matrix4f}` provide game-free
+post-multiplied transform math. Normal matrices are inverse-transpose and
+`None` for singular transforms. The pure stack does not change SDK draws.
+`DrawPoseStack::new(draw)` mirrors operations to the SDK; `last()` is relative
+to the unknown initial SDK pose. Use `draw()` for rendering only, never for
+external transform changes. Unclosed pushes are popped on drop; changes at the
+root remain on the SDK context. Quaternion rotations are normalized, and
+non-finite or zero quaternions are rejected without changing either stack.
+`LevelRenderer::render_line_box` submits twelve untextured world-space lines;
+`ItemRenderer::render_static` and `BlockRenderDispatcher::render_single_block`
+delegate to the SDK item and block helpers using its current pose. They do not
+provide Java's general vertex buffers or all render-state semantics.
+`LightTexture` uses Java bit placement; SDK draw light uses a different layout,
+so do not pass the Java packed value directly to `draw.set_light`.
+Pure math is tested; the draw adapters are build-only.
+`MultiBufferSource` / `VertexConsumer` capture Java-shaped vertex attributes.
+`submit_lines` supports only untextured line pairs with matching endpoint
+colours; it refuses UV, normal, light, overlay, gradients and non-line
+`RenderType`s rather than silently dropping them. Positions are transformed by
+the supplied pure pose; submission uses world coordinates.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.
