@@ -58,3 +58,11 @@ impl LootTableEvents {
     pub const REPLACE: &'static Event<crate::loot::Replace> = &crate::loot::REPLACE;
     pub const MODIFY: &'static Event<crate::loot::Modify> = &crate::loot::MODIFY;
 }
+
+/// Register an entity's default attributes from the consumer's own registration hook.
+pub struct FabricDefaultAttributeRegistry;
+impl FabricDefaultAttributeRegistry {
+    pub fn register(registrar: &mut dyn mod_api::Registrar, id: &str, template: &str, attributes: Vec<(String, f64)>) -> Result<(), mod_api::EntityAttributeError> {
+        registrar.declare_entity_attributes(id, template, attributes)
+    }
+}

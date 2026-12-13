@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::FabricDefaultAttributeRegistry / forge::EntityAttributeCreationEvent / forge::EntityAttributeModificationEvent", support: Support::Partial,
+        behaviour: "Helpers require the consumer's own registrar during registration; no posted Java event. Creation starts from a required vanilla template; modifications affect defaults, not live entities.",
+        unblocked_by: "SDK-owned per-mod attribute event phases and arbitrary initial attribute sets.",
+    },
+    SupportEntry {
         api: "fabric::LootTableEvents::{REPLACE,MODIFY} / forge::event::LootTableLoadEvent", support: Support::Partial,
         behaviour: "Callbacks mutate server-side loot-table JSON at load or reload; replacement listeners return true to claim a table, false discards their edits. Fabric replacements run before modifiers, then NeoForge listeners. Java source metadata and registries are not provided.",
         unblocked_by: "SDK data-load context exposing Java-equivalent source metadata and registries.",

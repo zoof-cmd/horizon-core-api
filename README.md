@@ -60,6 +60,13 @@ bus. Keep the original `random_sequence` when replacing a table. Java source
 metadata and registry access are not exposed by these wrappers; these
 callbacks are not game-verified.
 
+`fabric::FabricDefaultAttributeRegistry::register` and the NeoForge-named
+`EntityAttributeCreationEvent::put` / `EntityAttributeModificationEvent::add`
+take the consumer's own `Registrar` in its registration hook. Creation
+requires a vanilla template; modifications affect future instances, not live
+entities. These are registrar helpers, not posted NeoForge bus events, and
+have not been game-verified.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

@@ -110,8 +110,9 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   The relevant construction phases need fork hooks if no data-driven route
   exists.
 * `FabricDefaultAttributeRegistry` and NeoForge attribute creation/modification
-  need the entity type's default attribute construction phase; item attribute
-  tooltips and modifiers do not supply it. Generic `DeferredRegister` /
+  use the consumer's registrar during its own registration, not a shared
+  event phase. The initial set starts from a required vanilla template;
+  existing live entities are not updated. Generic `DeferredRegister` /
   `Registry.register` cannot be backed by the pure catalog alone: each
   registry needs an actual SDK registration method and its own phase.
 

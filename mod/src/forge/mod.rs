@@ -24,3 +24,17 @@ pub use crate::components::DataComponentType;
 
 /// SDK's typed data-map contract and its server-side read helpers.
 pub use mod_api::{DataMap, DataMapEntry, DataMapError, DataMapType, data_map_entries, data_map_value};
+
+/// Entity attribute registration via the consumer's own SDK registrar.
+pub struct EntityAttributeCreationEvent;
+impl EntityAttributeCreationEvent {
+    pub fn put(registrar: &mut dyn mod_api::Registrar, id: &str, template: &str, attributes: Vec<(String, f64)>) -> Result<(), mod_api::EntityAttributeError> {
+        registrar.declare_entity_attributes(id, template, attributes)
+    }
+}
+pub struct EntityAttributeModificationEvent;
+impl EntityAttributeModificationEvent {
+    pub fn add(registrar: &mut dyn mod_api::Registrar, id: &str, attributes: Vec<(String, Option<f64>)>) -> Result<(), mod_api::EntityAttributeError> {
+        registrar.modify_entity_attributes(id, attributes)
+    }
+}
