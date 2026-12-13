@@ -39,6 +39,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK player clone inventory retention decision.",
     },
     SupportEntry {
+        api: "transfer::simulate_insert / transfer::move_exact", support: Support::Partial,
+        behaviour: "Transactions require supplied handlers. RegisterCapabilitiesEvent is unavailable for block entity, entity and item providers.",
+        unblocked_by: "SDK registration and engine lookup hooks for item, fluid and energy providers.",
+    },
+    SupportEntry {
         api: "fabric::FabricLoader::is_mod_loaded / forge::ModList::is_loaded", support: Support::Stub,
         behaviour: "Always false. Host::on is a user preference, not evidence that a mod is installed.",
         unblocked_by: "A public installed-mod query from the SDK.",

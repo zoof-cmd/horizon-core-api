@@ -183,6 +183,11 @@ Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greetin
 
 ### Transactional transfers
 
+`transfer` operates on handlers supplied by the caller. The pinned SDK has no
+`RegisterCapabilitiesEvent` equivalent for publishing item, fluid or energy
+providers on block entities, entities or items. See [required fork hooks](docs/api-gaps.md#capability-providers-needed-from-the-fork).
+
+
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 
 Status (2026-12-13): game-verified with `tools/transfer-test.sh` (two chest slots, simulation, insufficient-source rollback and exact move).

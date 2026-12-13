@@ -4,6 +4,20 @@ Survey date: 2026-12-13. This is an engineering shortlist, not a representative 
 
 ## Method and limitations
 
+### Capability providers: needed from the fork
+
+NeoForge posts `RegisterCapabilitiesEvent` on the mod bus during loading.
+The fork needs a registration sink for `register_block_entity`, `register_entity`
+and `register_item` and must consult those providers at `Level.getCapability`,
+`Entity.getCapability` and `ItemStack.getCapability` equivalents. Resolve by
+target type and context (including the requested block face), in registration
+order until a provider returns a handler. Invalidate cached block lookups when
+the provider changes. This applies to `ItemHandler`, `FluidHandler` and `EnergyStorage`.
+
+On SDK `83fb8bb`, `ResourceHandler` and `host/fluids_energy.rs` allow operations
+on existing storage. Neither supplies a callback for engine discovery of arbitrary
+mod providers. A private map in `transfer` would be invisible to game lookups.
+
 ### Player components: needed from the fork
 
 Expose the actual inventory retention decision at `ServerPlayer.restoreFrom`
