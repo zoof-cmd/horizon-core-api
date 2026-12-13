@@ -6,6 +6,7 @@
 //! ```
 
 pub mod event;
+pub use crate::menu::{IMenuTypeExtension, MenuProvider, SimpleMenuProvider};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 

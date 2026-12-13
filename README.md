@@ -126,6 +126,16 @@ own file; the screenshots show the expected orientation, a 45° cube, and Molang
 The conversion rules come from Blockbench's Bedrock import and Java export and are documented in
 `mod/src/pure/bedrock/bake.rs`. Vanilla sprites are named without a namespace (`entity/pig/pig_temperate`).
 
+### Opening content menus
+
+Declare `data/demo/horizon/menu/machine.json` with e.g. `{"slots":3}`. Use
+`menu::open_block_menu(host, player, pos, |buf| buf.push(tier))` for an existing
+block provider. Its mod menu receives up to 32 KiB via the first answering
+`menu_extra_data` hook. Read with `fabric::ExtendedScreenHandlerType::create("demo:machine",
+|bytes| bytes.first().copied()).opening_data(host)` (Forge: `IMenuTypeExtension`).
+For a standalone window, `menu::open_menu` takes a `SimpleMenuProvider` and writer.
+Its `pos` is a client hint only; slots are initially empty, not bound to a block.
+
 ### Menus bound to an entity
 
 `entity_menu::open(host, player, entity, menu, title, extra, options)` opens a mod menu for an entity, as a horse's
