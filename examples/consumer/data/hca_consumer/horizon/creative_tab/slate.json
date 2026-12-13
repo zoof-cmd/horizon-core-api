@@ -1,0 +1,5 @@
+{
+  "title": "Slate",
+  "icon": "hca_consumer:slate_shard",
+  "items": ["hca_consumer:slate_tile", "hca_consumer:slate_shard"]
+}

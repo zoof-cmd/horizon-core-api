@@ -73,6 +73,8 @@ pub use transfer::{Capabilities, IItemHandler, ItemHandlerHelper, LevelCapabilit
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 pub use crate::pure::deferred_register::DeferredRegister;
+pub use crate::registry::{DeferredHolder, RegistryObject, Registries, RegisterEvent};
+pub use crate::registry as registries;
 
 impl DeferredRegister<mod_api::Item> {
     /// Apply during the declaring consumer mod's own `Hooks::items` callback.

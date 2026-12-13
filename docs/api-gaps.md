@@ -403,6 +403,14 @@ Expose `MinecraftServer.reloadResources` completion with success/failure and
 server host, including failures before apply. `datapack_sync` lacks a join flag
 and the NeoForge broadcast call with no player on reload. `MinecraftServer.execute`
 and `getTickCount` need access to the real executor and server counter for exact timing.
+## Registry hooks needed in the fork
+
+`DeferredHolder.get()` can currently expose the submitted declaration only.
+For a live registry value the SDK needs a successful admission notification
+after namespace validation, with an owner and resolved entry. Code registration
+for menus, sounds, particles, effects, potions and tabs needs per-kind collection
+hooks before registry freeze. Attachment descriptors have no registry lookup.
+See [registry phases](registry-phases.md) for current alternatives.
 
 ## Recommended next ten tasks
 

@@ -407,12 +407,16 @@ requires a vanilla template; modifications affect future instances, not live
 entities. These are registrar helpers, not posted NeoForge bus events, and
 have not been game-verified.
 
-`forge::DeferredRegister<T>` collects namespaced declaration factories in
-order. In the consumer's own `blocks` or `items` SDK hook, call
-`register.apply_blocks(event)` or `register.apply_items(event)`; each factory
-receives its full id and must construct an SDK `Block` or `Item`. The SDK
-validates namespace ownership and content. This is not a Java deferred holder
-or automatic event subscription.
+Use `registry::DeferredRegister::create(Registries::BLOCK, "demo")` and
+`register_block("lamp", "minecraft:stone")`. Keep the returned `DeferredHolder`
+and attach the batch once with `register_on(&forge::MOD_BUS)`. Forward each
+owner hook to `registry::blocks`, `items`, `component_types` or `register`.
+`id()` and `key()` are available immediately; `get()` panics until submission.
+The SDK checks final content admission later. `RegistryObject::of` looks up
+the shared holder in the batch before subscription. `fabric::Registry::register`
+and `register_reference` take a mutable owner batch and a qualified id.
+The original `forge::DeferredRegister::create(namespace)` and `apply_*` remain
+available. See [registration phases](docs/registry-phases.md).
 
 Biome modifications can be declared through
 `fabric::BiomeModifications::register` or `forge::register_biome_modifier`

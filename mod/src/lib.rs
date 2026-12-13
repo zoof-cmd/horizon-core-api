@@ -26,6 +26,7 @@ pub mod item_render;
 pub mod tags;
 pub mod blocks;
 pub mod recipes;
+pub mod registry;
 pub mod spawning;
 pub mod entity_types;
 pub mod items;
