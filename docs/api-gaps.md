@@ -80,6 +80,19 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ### Villager and content data: SDK 83fb8bb
 
+`wood::sign_blocks` makes standing/wall or ceiling/wall hanging sign
+declarations from vanilla templates; an equivalent content file is
+`data/<namespace>/horizon/block/<name>.json` with `template`, `wood_type`
+and `wall_block` (the wall block has `item: false`). Backgrounds live at
+`assets/<namespace>/textures/gui/signs/<wood>.png` and
+`assets/<namespace>/textures/gui/hanging_signs/<wood>.png`. Doors, trapdoors,
+buttons and pressure plates can copy vanilla block templates, retaining the
+template's behavior and sounds, but the pinned SDK has not been shown to
+register arbitrary Java `WoodType`/`BlockSetType` sound or behavior sets.
+Independent registries and attachment to those blocks need SDK support.
+`Boat.Type`/`TerraformBoatType` require an engine boat-type registration,
+entity behavior and rendering boundary; sign `wood_type` is not one.
+
 Profession registration is owner-sensitive: SDK
 `register_villager_professions` records the active mod, so the consumer must
 invoke `villagers::VillagerProfession::register` from its own hook. A
@@ -90,6 +103,13 @@ independent POI registration matching Fabric's ticket and search distance.
 `extend_poi_types` separately extends vanilla POIs after block resolution and
 at reload; it does not create an independent POI. The Core API does not proxy
 either owner-sensitive hook.
+
+`VillagerType.byBiome` in the pinned engine maps biome facts to the fixed
+vanilla type numbers in `horizon-client/src/mobs/spawning.rs::villager_type`;
+there is no exposed custom biome-to-type registration in the inspected SDK.
+A fork registry and lookup hook at spawn/finalize and client synchronization of
+the type identity are needed for custom villager types. Profession texture
+resources alone do not create one.
 
 `resource_key::ResourceKey<T>` represents a resource identity, not an engine
 registration. The conventional data locations are
@@ -103,6 +123,14 @@ registration. The conventional data locations are
 explicitly supports trim materials and patterns; support for loading and using
 every other listed registry has not yet been verified. Assets and any client
 registry synchronization are separate requirements.
+
+The pinned engine's painting loader reads only
+`data/minecraft/painting_variant` and the vanilla placeable tag, and its
+banner loader reads only `data/minecraft/banner_pattern` and vanilla tags.
+Do not assume a mod-namespace `ResourceKey` makes these entries load. Supporting
+mod namespaces and pack overlays at painting and banner registry load is fork
+work. The keys' `data_path` reports the conventional Java path, not evidence
+that Horizon admits that namespace.
 
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 

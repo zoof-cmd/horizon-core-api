@@ -38,6 +38,12 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
+`wood::sign_blocks(&SignPlan::new(standing, wall, wood, hanging))` returns
+two SDK `Block` declarations for the consumer's own `blocks` hook. It links
+wall placement and selects the sign editor's `wood_type` texture; the caller
+still supplies models, textures, tags and loot. It does not register a Java
+`WoodType` or `BlockSetType`. This adapter has not been game-verified.
+
 `villagers::VillagerProfession::register` takes the SDK's borrowed
 `VillagerProfessions` registrar in the **consumer's own**
 `register_villager_professions` hook. Its `ProfessionDefinition` includes

@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "wood::sign_blocks", support: Support::Partial,
+        behaviour: "Creates two SDK block declarations from oak sign templates; wood_type selects sign editor textures, and wall placement is linked. The caller registers blocks and supplies resources and tags; no Java WoodType registration, per-wood sound set or boat.",
+        unblocked_by: "SDK wood and block-set registries with independent sounds and boat types.",
+    },
+    SupportEntry {
         api: "villagers::VillagerProfession / fabric::PointOfInterestHelper / forge::PoiTypes", support: Support::Partial,
         behaviour: "Profession registration uses the consumer's own SDK load-scoped registrar, with workstation selectors and work sound. PointOfInterestHelper constructs a workstation within a profession, not an independently registered POI. PoiTypes is an identity alias; vanilla POIs can be extended through the SDK separately.",
         unblocked_by: "SDK standalone POI registration with Java ticket/range semantics and cross-mod registration phases.",

@@ -48,3 +48,7 @@ path = "trinkets.rs"
 [[test]]
 name = "resource_key"
 path = "resource_key.rs"
+
+[[test]]
+name = "wood"
+path = "wood.rs"

@@ -9,3 +9,4 @@ pub mod catalog;
 pub mod entity_menu;
 pub mod trinkets;
 pub mod resource_key;
+pub mod wood;

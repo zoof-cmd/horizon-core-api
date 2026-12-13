@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod villagers;
+pub mod wood;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
