@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ServerPlayNetworking::send / ClientPlayNetworking::send / forge::PacketDistributor", support: Support::Partial,
+        behaviour: "Requires SDK typed direction tokens and hosts. Returns explicit queue or per-recipient errors; this is not remote delivery confirmation or Java payload registration.",
+        unblocked_by: "Java payload type and codec registration adapters over the SDK negotiation boundary.",
+    },
+    SupportEntry {
+        api: "network::{FriendlyByteBuf,StreamCodec,ByteBufCodecs}", support: Support::Partial,
+        behaviour: "Game-free primitive codecs only; no registry-aware item or NBT encoding, composite builder, or automatic SDK PayloadCodec integration.",
+        unblocked_by: "Registry-aware item/NBT support and a bounded Java codec-to-transport bridge.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

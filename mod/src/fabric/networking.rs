@@ -4,6 +4,20 @@ use super::Event;
 use mod_api::ServerHost;
 use std::sync::Arc;
 
+/// Fabric-shaped sends over the SDK's negotiated play payload tokens.
+pub struct ServerPlayNetworking;
+impl ServerPlayNetworking {
+    pub fn send<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef, token: &mod_api::ToClient<T>, value: &T) -> Result<mod_api::PayloadAccepted, mod_api::PayloadSendError> {
+        token.send(host, player, value)
+    }
+}
+pub struct ClientPlayNetworking;
+impl ClientPlayNetworking {
+    pub fn send<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ClientHost, token: &mod_api::ToServer<T>, value: &T) -> Result<mod_api::PayloadAccepted, mod_api::PayloadSendError> {
+        token.send(host, value)
+    }
+}
+
 /// A join or disconnect listener: the server, the player's UUID and name.
 pub type ConnectionCallback = dyn Fn(&mut dyn ServerHost, u128, &str) + Send + Sync;
 

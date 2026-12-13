@@ -6,6 +6,27 @@
 //! ```
 
 pub mod event;
+pub use mod_api::{IPayloadContext, RegisterPayloadHandlersEvent};
+
+/// NeoForge-shaped distributors; return values describe local queueing only.
+pub struct PacketDistributor;
+impl PacketDistributor {
+    pub fn send_to_player<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef, token: &mod_api::ToClient<T>, value: &T) -> Result<mod_api::PayloadAccepted, mod_api::PayloadSendError> {
+        token.send(host, player, value)
+    }
+    pub fn send_to_server<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ClientHost, token: &mod_api::ToServer<T>, value: &T) -> Result<mod_api::PayloadAccepted, mod_api::PayloadSendError> {
+        token.send(host, value)
+    }
+    pub fn send_to_all_players<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ServerHost, token: &mod_api::ToClient<T>, value: &T) -> Result<Vec<(mod_api::PlayerRef, Result<mod_api::PayloadAccepted, mod_api::PayloadSendError>)>, mod_api::PayloadSendError> {
+        token.send_to_all(host, value)
+    }
+    pub fn send_to_players_tracking_entity<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ServerHost, entity: mod_api::EntityRef, token: &mod_api::ToClient<T>, value: &T) -> Result<Vec<(mod_api::PlayerRef, Result<mod_api::PayloadAccepted, mod_api::PayloadSendError>)>, mod_api::PayloadSendError> {
+        token.send_tracking_entity(host, entity, value)
+    }
+    pub fn send_to_players_near<T: mod_api::PayloadCodec>(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef, center: [f64; 3], radius: f64, exclude: Option<mod_api::PlayerRef>, token: &mod_api::ToClient<T>, value: &T) -> Result<Vec<(mod_api::PlayerRef, Result<mod_api::PayloadAccepted, mod_api::PayloadSendError>)>, mod_api::PayloadSendError> {
+        token.send_near(host, level, center, radius, exclude, value)
+    }
+}
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 

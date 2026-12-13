@@ -55,6 +55,15 @@ Numbers are distinct repositories out of 15 containing at least one listed marke
 
 The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `feature/camera-detached` branches of `zoof-cmd/horizon` are **not** capabilities of the pinned SDK. Recheck merge and version before relying on them.
 
+## Java networking adapters: remaining work
+
+| Java API | Boundary and needed work |
+| --- | --- |
+| Fabric `PayloadTypeRegistry.play_s2c/play_c2s` and global receivers | SDK freezes payload declarations, codecs and handlers together during `Registrar::payload_handlers`; separate Fabric type registration and receiver installation are not yet adapted. Build a registration-phase coordinator without accepting late receivers silently. |
+| `StreamCodec` / `FriendlyByteBuf` item and NBT, composite 1–6 | Pure primitive codecs exist but are not connected to SDK `PayloadCodec`. Add registry-aware item and bounded network-NBT codecs and composite adapters; avoid confusing SDK's derived wire layout with arbitrary Java bytes. |
+| Legacy `SimpleChannel` | No Java-style message discriminator/encoder/decoder registration facade is implemented. It needs an explicit negotiated framing and dispatch adapter over SDK payload declarations, including duplicate ID and protocol checks. |
+| `ServerPlayNetworking` context `server().execute` | SDK `IPayloadContext::enqueue_work` exists and handles network/main executor differences. A Fabric-shaped context wrapper is not yet provided; do not call world hosts from the network executor. |
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.

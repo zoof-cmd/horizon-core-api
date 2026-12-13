@@ -8,3 +8,5 @@ pub mod support;
 pub mod catalog;
 pub mod entity_menu;
 pub mod trinkets;
+pub mod bytebuf;
+pub mod stream_codec;
