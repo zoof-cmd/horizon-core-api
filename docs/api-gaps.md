@@ -1,5 +1,14 @@
 # Java mod API gaps: survey and priorities
 
+### Rendering — fork hooks needed
+
+`BlockEntityWithoutLevelRenderer.renderByItem` / `IClientItemExtensions.getCustomRenderer`
+need a per-stack callback during client item submission (GUI, dropped, held and
+display contexts), with display transform, pose, buffers, packed light and overlay.
+`register_special_model_renderer` only extracts posed/tinted pack models for a
+JSON-selected type. `block_entity_submit` offers a combined drawing context for
+placed entities but no separate overlay.
+
 ### Block entities — fork hooks needed
 
 `PlayerBlockBreakEvents.AFTER` needs a confirmed player break, not `break_block`

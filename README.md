@@ -23,6 +23,12 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 
 ## What exists (0.1.0)
 
+In one-time setup call `fabric::BuiltinItemRendererRegistry::INSTANCE.register("example:dial", renderer)`
+with an `Arc` implementing `item_render::BlockEntityWithoutLevelRenderer` (SDK `SpecialModelRenderer`).
+`extract` returns pack model parts. Select the **model type** in `assets/example/items/dial.json`:
+`{"model":{"type":"minecraft:special","base":"example:item/dial","model":{"type":"example:dial"}}}`.
+There is no direct per-item buffer callback.
+
 `block_render::BlockEntityRenderers::new(r).register(&kind, provider)` attaches a
 renderer during native registration. NeoForge spelling: `EntityRenderersEvent::RegisterRenderers::new(r)`
 and `.register_block_entity_renderer(...)`. The provider runs lazily on client use.

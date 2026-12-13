@@ -11,6 +11,7 @@ mod networking;
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
+pub use crate::item_render::BuiltinItemRendererRegistry;
 pub use crate::interaction::{UseBlockCallback, UseItemCallback, AttackEntityCallback};
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.

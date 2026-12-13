@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::BuiltinItemRendererRegistry / IClientItemExtensions::get_custom_renderer", support: Support::Partial,
+        behaviour: "Special model type registration and resource model extraction, no arbitrary item draw context.",
+        unblocked_by: "Per-item renderer selection and client submission hook with pose and buffers.",
+    },
+    SupportEntry {
         api: "forge::EntityRenderersEvent::RegisterRenderers", support: Support::Partial,
         behaviour: "Native registration adapter with lazy provider. Combined pose/draw context; no overlay.",
         unblocked_by: "Dedicated client registration event and overlay input on block_entity_submit.",
