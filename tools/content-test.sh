@@ -16,6 +16,7 @@ echo 'PASS: custom data map value loaded'
 vanilla="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
 grep -Fq 'minecraft:diamond' <<< "$vanilla" || fail "expected vanilla diamond in server inventory, got: $vanilla"
 echo 'PASS: vanilla item visible in server inventory'
+echo "DIAG: client inventory after vanilla give: $("$ctl" inventory)"
 "$ctl" command 'give @p hca_consumer:probe 1' >/dev/null
 inventory="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
 grep -Fq 'hca_consumer:probe' <<< "$inventory" || fail "expected probe in server inventory, got: $inventory; client: $("$ctl" inventory)"
