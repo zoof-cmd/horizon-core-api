@@ -118,7 +118,7 @@ impl Hooks for Consumer {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
-        r.menu_part("hca_consumer:cow", entity_menu_demo::CowMenu);
+        horizon_core_api::fabric::HandledScreens::register(r, "hca_consumer:cow", entity_menu_demo::cow_screen);
         network_demo::register(r);
         // Registration may run more than once (each side, each world); listeners are added once.
         static LISTEN: Once = Once::new();

@@ -145,6 +145,11 @@ and validity; `menu::still_valid` adds a distance gate to the engine's answer.
 Initialize `ContainerData::publish` on block-entity creation/load, then `DataSlot(i).write`
 for changes. Horizon broadcasts up to 256 transient integers to viewers.
 
+Use `forge::MenuScreens::register` or `fabric::HandledScreens::register` in
+registration for a standalone menu's layout (see `examples/consumer`).
+Use `register_block` with the machine's block entity type for a block-owned layout.
+The machine factory also runs on the server to determine slot visibility.
+
 ### Menus bound to an entity
 
 `entity_menu::open(host, player, entity, menu, title, extra, options)` opens a mod menu for an entity, as a horse's

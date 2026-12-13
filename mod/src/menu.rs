@@ -6,6 +6,40 @@ pub use crate::pure::menu::*;
 use crate::pure::event::Event;
 use mod_api::{BlockEntityRef, BlockEntityDataError, HostTransaction, ItemPlace, ItemResource, ItemStack, MenuRef};
 use std::sync::Arc;
+use mod_api::{BlockEntityPart, MenuPart, MenuScreenEvent, Registrar, Screen, ScreenEvent};
+
+pub struct MenuScreens;
+pub type HandledScreens = MenuScreens;
+
+struct MenuLayout(fn(&dyn ClientHost) -> Screen);
+
+#[mod_api::horizon_part]
+impl MenuPart for MenuLayout {
+    fn menu_screen(&self, host: &dyn ClientHost, _: &mut MenuScreenEvent<'_>) -> Option<Screen> {
+        Some((self.0)(host))
+    }
+}
+
+struct BlockLayout(fn(&dyn mod_api::Host) -> Screen);
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for BlockLayout {
+    fn screen(&self, host: &dyn mod_api::Host, _: &mut ScreenEvent<'_>) -> Option<Screen> {
+        Some((self.0)(host))
+    }
+}
+
+impl MenuScreens {
+    /// Standalone menus must place all slots declared in the content JSON.
+    pub fn register(r: &mut dyn Registrar, menu: &str, layout: fn(&dyn ClientHost) -> Screen) {
+        r.menu_part(menu, MenuLayout(layout));
+    }
+    /// A machine layout is queried on both sides: hidden slots affect server routing.
+    pub fn register_block(r: &mut dyn Registrar, kind: &mod_api::BlockEntityTypeKey,
+        layout: fn(&dyn mod_api::Host) -> Screen) -> Result<(), mod_api::BlockEntityPartError> {
+        r.block_entity_part(kind, BlockLayout(layout))
+    }
+}
 
 pub type Click = dyn Fn(&mut dyn ServerHost, &mod_api::MenuClickedEvent) + Send + Sync;
 pub type Close = dyn Fn(&mut dyn ServerHost, &mod_api::MenuClosedEvent) + Send + Sync;
