@@ -1,4 +1,37 @@
 use horizon_core_api_pure::geckolib::{AnimationStage, Playback, RawAnimation};
+use horizon_core_api_pure::{bedrock::{animation, molang::MolangContext}, geckolib::{AnimationController, AnimationState, DefaultAnimations as D}};
+
+struct Queries;
+impl MolangContext for Queries {
+    fn query(&self, _: &str) -> f64 { -1. }
+    fn variable(&self, _: &str) -> f64 { 0. }
+    fn set_variable(&mut self, _: &str, _: f64) {}
+    fn random(&mut self) -> f64 { 0. }
+}
+
+#[test]
+fn predicate_blends_all_channels_and_advances_local_time() {
+    let file = animation::parse(r#"{"format_version":"1.8.0","animations":{
+        "misc.idle":{"animation_length":2,"bones":{"arm":{"rotation":[10,0,0]},"leg":{"scale":[3,1,1]}}},
+        "move.walk":{"animation_length":2,"bones":{"arm":{"rotation":[90,0,0],"position":[4,"query.anim_time",0]}}}
+    }}"#).unwrap();
+    let mut c = AnimationController::new("move", 4, |s| {
+        assert_eq!(s.partial_tick, 0.5);
+        s.set_and_continue(if s.is_moving() { D::WALK } else { D::IDLE })
+    });
+    c.set_animation_speed(2.).unwrap();
+    let state = |t, moving| AnimationState::new(17, t, moving);
+    c.update(state(0.5, false), &file, &mut Queries);
+    c.update(state(4.5, false), &file, &mut Queries);
+    c.update(state(5.5, true), &file, &mut Queries);
+    let pose = c.update(state(7.5, true), &file, &mut Queries);
+    assert_eq!(pose["arm"].rotation[0], 50.);
+    assert_eq!(pose["arm"].position[0], 2.);
+    assert_eq!(pose["leg"].scale[0], 2.);
+    let pose = c.update(state(14.5, true), &file, &mut Queries);
+    assert_eq!(pose["arm"].position[1], 0.5);
+    assert!(!pose.contains_key("leg"));
+}
 
 #[test]
 fn defaults_are_ready_to_play_and_extend() {

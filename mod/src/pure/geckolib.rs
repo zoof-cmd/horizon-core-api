@@ -1,5 +1,7 @@
 //! Game-independent GeckoLib-style animation descriptions.
 use std::borrow::Cow;
+use std::collections::BTreeMap;
+use super::bedrock::{animation::{Animation, AnimationFile, Bone}, molang::MolangContext};
 
 /// One stage in an animation sequence.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,5 +129,146 @@ impl Playback {
             self.stage += 1;
             self.time = 0.0;
         }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PlayState { Continue, Stop }
+
+/// Input to a controller predicate. Age includes the partial tick.
+pub struct AnimationState {
+    pub entity_id: u32,
+    pub age: f32,
+    pub is_moving: bool,
+    pub partial_tick: f32,
+    request: Option<RawAnimation>,
+}
+impl AnimationState {
+    pub fn new(entity_id: u32, age: f32, is_moving: bool) -> Self {
+        Self { entity_id, age, is_moving, partial_tick: age.fract(), request: None }
+    }
+    pub fn is_moving(&self) -> bool { self.is_moving }
+    pub fn set_animation(&mut self, animation: RawAnimation) { self.request = Some(animation); }
+    pub fn set_and_continue(&mut self, animation: RawAnimation) -> PlayState {
+        self.set_animation(animation);
+        PlayState::Continue
+    }
+}
+
+/// Relative offsets in file coordinates (rotation in degrees).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BonePose {
+    pub rotation: [f32; 3],
+    pub position: [f32; 3],
+    pub scale: [f32; 3],
+}
+impl Default for BonePose {
+    fn default() -> Self { Self { rotation: [0.; 3], position: [0.; 3], scale: [1.; 3] } }
+}
+impl BonePose {
+    pub fn sample(bone: &Bone, t: f32, ctx: &mut dyn MolangContext) -> Self {
+        let mut pose = Self::default();
+        if let Some(c) = &bone.rotation { pose.rotation = c.sample_with(t, ctx); }
+        if let Some(c) = &bone.position { pose.position = c.sample_with(t, ctx); }
+        if let Some(c) = &bone.scale { pose.scale = c.sample_with(t, ctx); }
+        pose
+    }
+    fn blend(self, to: Self, weight: f32) -> Self {
+        let mix = |a: [f32; 3], b: [f32; 3]| std::array::from_fn(|i| a[i] + (b[i] - a[i]) * weight);
+        Self { rotation: mix(self.rotation, to.rotation), position: mix(self.position, to.position),
+            scale: mix(self.scale, to.scale) }
+    }
+}
+pub type Pose = BTreeMap<String, BonePose>;
+
+struct ClipContext<'a>(f32, &'a mut dyn MolangContext);
+impl MolangContext for ClipContext<'_> {
+    fn query(&self, name: &str) -> f64 {
+        if name == "query.anim_time" { self.0.into() } else { self.1.query(name) }
+    }
+    fn variable(&self, name: &str) -> f64 { self.1.variable(name) }
+    fn set_variable(&mut self, name: &str, value: f64) { self.1.set_variable(name, value); }
+    fn random(&mut self) -> f64 { self.1.random() }
+}
+fn resolve<'a>(file: &'a AnimationFile, name: &str) -> Option<&'a Animation> {
+    file.animations.iter().find(|(key, _)| key == name).map(|(_, clip)| clip)
+}
+
+type Predicate = Box<dyn FnMut(&mut AnimationState) -> PlayState + Send>;
+/// Keep one controller per entity. K is only needed for the legacy SDK clip path.
+pub struct AnimationController<K = ()> {
+    native: Option<(K, i32)>,
+    pub name: String,
+    predicate: Predicate,
+    playback: Playback,
+    last_age: Option<f32>,
+    pub transition_length: u32,
+    transition_left: f32,
+    source: Pose,
+    pose: Pose,
+    frame: Option<PlaybackFrame>,
+}
+impl<K> Default for AnimationController<K> {
+    fn default() -> Self {
+        Self { native: None, name: String::new(), predicate: Box::new(|_| PlayState::Continue),
+            playback: Playback::default(), last_age: None, transition_length: 0, transition_left: 0.,
+            source: Pose::new(), pose: Pose::new(), frame: None }
+    }
+}
+impl<K: Eq> AnimationController<K> {
+    pub fn play(&mut self, key: K, tick: i32) {
+        if self.selected() != Some(&key) { self.native = Some((key, tick)); }
+    }
+    pub fn selected(&self) -> Option<&K> { self.native.as_ref().map(|(key, _)| key) }
+    pub fn start_tick(&self) -> Option<i32> { self.native.as_ref().map(|(_, tick)| *tick) }
+    pub fn stop(&mut self) {
+        self.native = None;
+        self.set_animation(RawAnimation::begin());
+    }
+    pub fn set_animation_speed(&mut self, speed: f32) -> Result<(), &'static str> {
+        self.playback.set_speed(speed)
+    }
+    pub fn set_animation(&mut self, animation: RawAnimation) {
+        if self.playback.animation == animation { return; }
+        self.playback.set_animation(animation);
+        self.frame = None;
+        self.last_age = None;
+        self.transition_left = self.transition_length as f32;
+        if self.transition_length > 0 { self.source.clone_from(&self.pose); }
+    }
+    pub fn frame(&self) -> Option<&PlaybackFrame> { self.frame.as_ref() }
+}
+impl AnimationController {
+    pub fn new(name: impl Into<String>, transition_length: u32,
+        predicate: impl FnMut(&mut AnimationState) -> PlayState + Send + 'static) -> Self {
+        Self { name: name.into(), transition_length, predicate: Box::new(predicate), ..Self::default() }
+    }
+    /// Blend from the last displayed pose to the first frame, then start the new clock.
+    pub fn update(&mut self, mut state: AnimationState, file: &AnimationFile, ctx: &mut dyn MolangContext) -> &Pose {
+        if !state.age.is_finite() { return &self.pose; }
+        if (self.predicate)(&mut state) == PlayState::Stop { self.stop(); }
+        else if let Some(animation) = state.request { self.set_animation(animation); }
+        let delta = self.last_age.replace(state.age).map_or(0., |last| (state.age - last).max(0.));
+        let blend = delta.min(self.transition_left);
+        self.transition_left -= blend;
+        self.frame = self.playback.advance(delta - blend, |name| Some(resolve(file, name)?.animation_length * 20.));
+        self.pose.clear();
+        if let Some(frame) = &self.frame {
+            if let Some(clip) = resolve(file, &frame.name) {
+                let t = frame.time_ticks / 20.;
+                let mut local = ClipContext(t, ctx);
+                for (name, bone) in &clip.bones {
+                    self.pose.insert(name.clone(), BonePose::sample(bone, t, &mut local));
+                }
+            }
+        }
+        if self.transition_left > 0. && self.transition_length > 0 {
+            let weight = 1. - self.transition_left / self.transition_length as f32;
+            for name in self.source.keys() { self.pose.entry(name.clone()).or_default(); }
+            for (name, pose) in &mut self.pose {
+                *pose = self.source.get(name).copied().unwrap_or_default().blend(*pose, weight);
+            }
+        } else { self.source.clear(); }
+        &self.pose
     }
 }
