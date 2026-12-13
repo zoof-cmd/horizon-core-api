@@ -2,6 +2,31 @@ use horizon_core_api_pure::geckolib::{AnimationStage, Playback, RawAnimation};
 use horizon_core_api_pure::{bedrock::{animation, molang::MolangContext}, geckolib::{AnimationController, AnimationState, DefaultAnimations as D}};
 
 struct Queries;
+
+#[test]
+fn wire_trigger_interrupts_restarts_and_releases_predicate() {
+    use horizon_core_api_pure::geckolib::TriggerMessage;
+    let file = animation::parse(r#"{"format_version":"1.8.0","animations":{
+        "misc.idle":{"animation_length":2,"bones":{}},
+        "attack.swing":{"animation_length":1,"bones":{}}
+    }}"#).unwrap();
+    let mut c = AnimationController::new("body", 0, |s| s.set_and_continue(D::IDLE))
+        .triggerable_anim("hit", D::ATTACK_SWING);
+    let wire = TriggerMessage { entity_id: 21, controller: "body", name: "hit" }.encode().unwrap();
+    let msg = TriggerMessage::decode(&wire).unwrap();
+    assert_eq!(msg.entity_id, 21);
+    assert!(TriggerMessage::decode("21\0body\0hit\0x").is_none());
+    assert!(!c.trigger_anim("other", "hit"));
+    assert!(!c.trigger_anim("body", "unknown"));
+    for t in [1., 5.] {
+        assert!(c.trigger_anim(msg.controller, msg.name));
+        c.update(AnimationState::new(21, t, false), &file, &mut Queries);
+        assert_eq!(c.frame().unwrap().name, "attack.swing");
+        assert_eq!(c.frame().unwrap().time_ticks, 0.);
+    }
+    c.update(AnimationState::new(21, 25., false), &file, &mut Queries);
+    assert_eq!(c.frame().unwrap().name, "misc.idle");
+}
 impl MolangContext for Queries {
     fn query(&self, _: &str) -> f64 { -1. }
     fn variable(&self, _: &str) -> f64 { 0. }

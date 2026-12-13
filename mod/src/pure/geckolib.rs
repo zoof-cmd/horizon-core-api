@@ -207,12 +207,15 @@ pub struct AnimationController<K = ()> {
     source: Pose,
     pose: Pose,
     frame: Option<PlaybackFrame>,
+    triggers: BTreeMap<String, RawAnimation>,
+    triggered: bool,
 }
 impl<K> Default for AnimationController<K> {
     fn default() -> Self {
         Self { native: None, name: String::new(), predicate: Box::new(|_| PlayState::Continue),
             playback: Playback::default(), last_age: None, transition_length: 0, transition_left: 0.,
-            source: Pose::new(), pose: Pose::new(), frame: None }
+            source: Pose::new(), pose: Pose::new(), frame: None,
+            triggers: BTreeMap::new(), triggered: false }
     }
 }
 impl<K: Eq> AnimationController<K> {
@@ -222,6 +225,7 @@ impl<K: Eq> AnimationController<K> {
     pub fn selected(&self) -> Option<&K> { self.native.as_ref().map(|(key, _)| key) }
     pub fn start_tick(&self) -> Option<i32> { self.native.as_ref().map(|(_, tick)| *tick) }
     pub fn stop(&mut self) {
+        self.triggered = false;
         self.native = None;
         self.set_animation(RawAnimation::begin());
     }
@@ -239,6 +243,18 @@ impl<K: Eq> AnimationController<K> {
     pub fn frame(&self) -> Option<&PlaybackFrame> { self.frame.as_ref() }
 }
 impl AnimationController {
+    pub fn triggerable_anim(mut self, name: impl Into<String>, animation: RawAnimation) -> Self {
+        self.triggers.insert(name.into(), animation);
+        self
+    }
+    pub fn trigger_anim(&mut self, controller: &str, name: &str) -> bool {
+        if self.name != controller { return false; }
+        let Some(animation) = self.triggers.get(name).cloned() else { return false; };
+        self.stop();
+        self.set_animation(animation);
+        self.triggered = true;
+        true
+    }
     pub fn new(name: impl Into<String>, transition_length: u32,
         predicate: impl FnMut(&mut AnimationState) -> PlayState + Send + 'static) -> Self {
         Self { name: name.into(), transition_length, predicate: Box::new(predicate), ..Self::default() }
@@ -246,12 +262,19 @@ impl AnimationController {
     /// Blend from the last displayed pose to the first frame, then start the new clock.
     pub fn update(&mut self, mut state: AnimationState, file: &AnimationFile, ctx: &mut dyn MolangContext) -> &Pose {
         if !state.age.is_finite() { return &self.pose; }
-        if (self.predicate)(&mut state) == PlayState::Stop { self.stop(); }
-        else if let Some(animation) = state.request { self.set_animation(animation); }
+        if !self.triggered {
+            if (self.predicate)(&mut state) == PlayState::Stop { self.stop(); }
+            else if let Some(animation) = state.request.take() { self.set_animation(animation); }
+        }
         let delta = self.last_age.replace(state.age).map_or(0., |last| (state.age - last).max(0.));
         let blend = delta.min(self.transition_left);
         self.transition_left -= blend;
         self.frame = self.playback.advance(delta - blend, |name| Some(resolve(file, name)?.animation_length * 20.));
+        if self.triggered && self.frame.is_none() &&
+            !matches!(self.playback.animation.stages().get(self.playback.stage), Some(AnimationStage::Wait(_))) {
+            self.stop();
+            return self.update(state, file, ctx);
+        }
         self.pose.clear();
         if let Some(frame) = &self.frame {
             if let Some(clip) = resolve(file, &frame.name) {
@@ -270,5 +293,26 @@ impl AnimationController {
             }
         } else { self.source.clear(); }
         &self.pose
+    }
+}
+
+/// Wire representation inside a typed play-to-client String payload.
+pub struct TriggerMessage<'a> {
+    pub entity_id: u32,
+    pub controller: &'a str,
+    pub name: &'a str,
+}
+impl<'a> TriggerMessage<'a> {
+    pub fn encode(&self) -> Option<String> {
+        self.valid().then(|| format!("{}\0{}\0{}", self.entity_id, self.controller, self.name))
+    }
+    pub fn decode(value: &'a str) -> Option<Self> {
+        let (id, rest) = value.split_once('\0')?;
+        let (controller, name) = rest.split_once('\0')?;
+        let msg = Self { entity_id: id.parse().ok()?, controller, name };
+        msg.valid().then_some(msg)
+    }
+    fn valid(&self) -> bool {
+        !self.name.is_empty() && [self.name, self.controller].iter().all(|s| s.len() <= 256 && !s.contains('\0'))
     }
 }
