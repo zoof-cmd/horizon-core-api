@@ -21,9 +21,14 @@ impl Properties {
     }
     pub fn rarity(mut self, value: Rarity) -> Self { self.rarity = Some(value); self }
     pub fn fire_resistant(mut self) -> Self { self.fire_resistant = true; self }
+    /// The second argument is the absolute saturation in the food component.
     pub fn food(mut self, nutrition: u32, saturation: f32, always_eat: bool) -> Self {
         self.food = Some((nutrition, saturation, always_eat));
         self
+    }
+    /// Convert Fabric 1.21 `FoodComponent.Builder.saturationModifier` to absolute saturation.
+    pub fn food_with_modifier(self, nutrition: u32, modifier: f32, always_eat: bool) -> Self {
+        self.food(nutrition, nutrition as f32 * modifier * 2.0, always_eat)
     }
     pub fn validate(&self) -> Result<(), &'static str> {
         if self.durability.is_some_and(|n| n == 0 || n > i32::MAX as u32) {

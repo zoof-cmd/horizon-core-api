@@ -2,7 +2,7 @@ use horizon_core_api::items::{Properties, set_component};
 use mod_api::{Item, Tag};
 
 pub fn orange_fruit(item: &mut Item) {
-    Properties::new().food(4, 4.0 * 2.0 * 1.2, true).apply(item).expect("fixed orange food values");
+    Properties::new().food_with_modifier(4, 1.2, true).apply(item).expect("fixed orange food values");
     let effects = [
         ("minecraft:regeneration", 400, 1),
         ("minecraft:resistance", 6000, 0),
