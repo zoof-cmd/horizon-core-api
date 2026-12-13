@@ -6,6 +6,8 @@
 //! ```
 
 pub mod event;
+pub mod transfer;
+pub use transfer::{Capabilities, IItemHandler, ItemHandlerHelper, LevelCapabilities};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 

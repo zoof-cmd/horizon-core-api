@@ -165,6 +165,13 @@ Use `ItemVariant::of(&stack)` and `StorageUtil::r#move(&from, &to, filter, max, 
 with `Transaction::open_outer(host)`. Call `tx.commit()` on success; dropping
 rolls back. Inside an existing SDK transaction the journal nests.
 
+With `forge::{Capabilities, LevelCapabilities, IItemHandler}`, use
+`level.get_capability(host, &Capabilities::ItemHandler::BLOCK, pos, side)`.
+The same lookup accepts `FluidHandler::BLOCK` and `EnergyStorage::BLOCK`.
+`insert_item` returns the remainder (`None` if fully inserted); `extract_item`
+returns the extracted stack. `ItemHandlerHelper::insert_item_stacked` tries
+compatible slots first. Simulation aborts the entire journal.
+
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 
