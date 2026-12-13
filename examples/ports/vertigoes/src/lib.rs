@@ -24,7 +24,7 @@ impl Hooks for Vertigoes {
     fn block_drops(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockDropsEvent<'_>) -> mod_api::Flow {
         myosotis::drops(level, event)
     }
-    fn living_knockback(&self, _: &dyn mod_api::LevelHost, event: &mut mod_api::LivingKnockbackEvent<'_>) -> mod_api::Flow {
+    fn living_knockback(&self, _: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingKnockbackEvent<'_>) -> mod_api::Flow {
         events::knockback(event)
     }
     fn baby_entity_spawn(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::BabyEntitySpawnEvent<'_>) -> mod_api::Flow {

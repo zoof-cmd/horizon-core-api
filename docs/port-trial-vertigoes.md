@@ -1,57 +1,79 @@
-# Vertigoes port trial — work in progress
+# NeoForge port trial: Vertigoes
 
-`FragilityEffect` maps to `data/vertigoes/horizon/mob_effect/fragility.json`,
-with the original harmful classification and colour. Its damage behavior
-belongs to `VertigoesEventHandler`, not to the effect class.
+[Vertigoes 1.21.1](https://github.com/damoc1es/vertigoes-mod/tree/e67d11bc2f41ed5e1a5c3024d19b9f031533d23d)
+has 23 Java files and no mixins. Its [Apache-2.0 license](https://github.com/damoc1es/vertigoes-mod/blob/e67d11bc2f41ed5e1a5c3024d19b9f031533d23d/LICENSE)
+is included in the [port](../examples/ports/vertigoes), together with a notice.
+The selection exercises registration, configuration, a block entity and events.
 
-* **Library:** fixed brewing recipes — after `api-deepen` merges; potion
-  registry — according to `fork-plan.md`. `FragilityPotion`, the three
-  `VelocityPotion` variants and four brewing mixes are not registered here.
+## Direct mappings
 
-Glass Heart limitations:
+* `Vertigoes` uses `DeferredRegister` for four blocks and eight non-block items;
+  the three block items are attached to their blocks. These are declarations,
+  not a claim that all original behaviors were ported.
+* `Config` uses `ModConfigSpec` for the ten upstream options. Glass Heart reads
+  `glassHeartRadius` (default four, range 0–30).
+* `FragilityEffect` uses a content declaration with the original harmful
+  category and colour; its damage handler is not implemented.
+* Glass Heart uses `BlockEntityType::Builder`, saved compound data and a
+  server ticker. Every 40 world ticks it applies the chosen effect or
+  regeneration II to nearby players. A lingering potion with a standalone
+  custom effect can select the effect.
+* `AquaticPearlItem.inventoryTick` grants water breathing while selected.
+  Plant Pearl has a 16× mining rule for Plant Essence.
+* `MyosotisBlock.playerDestroy` and `PottedMyosotisBlock.playerDestroy`
+  use SDK `block_drops` to put position and dimension on the flower drop
+  when a player broke either block.
+* `LivingDeathEvent` uses the integration event bus for drowned/villager kill
+  progress, villager kill disabling animal pearls, and drowning in a swamp.
+  SDK `baby_entity_spawn` advances animal progress and `living_knockback`
+  gives the force item minimum strength 2. These direct SDK hooks are used
+  because the integration has no corresponding event wrappers.
 
-* **Fork:** resolve a potion's base registry effects, in order before custom
-  effects, for `PotionContents.getAllEffects`. This port currently accepts
-  only explicitly supplied `custom_effects` with no base potion.
-* **Fork:** expose the current server tick rate to calculate the original
-  effect duration; the port uses 200 ticks, matching the default 20 TPS.
-* **Library/Fork:** waterlogging, non-colliding shape and glass light level
-  are not yet reproduced by the registration-only block declaration.
+## Adaptations and API ownership
 
-Item behavior:
+| Java behavior | Status and owner |
+|---|---|
+| `RegisterBrewingRecipesEvent`, Fragility/Velocity potions | **Library:** fixed recipes after `api-deepen` merges; potion registry according to `fork-plan.md`. Not ported here. |
+| PotionContents base effects at `GlassHeartBlock.useItemOn` | **Fork:** expose registry resolution of the base potion effects at `PotionContents.getAllEffects`. Only standalone custom effects are accepted. |
+| `tickRateManager.tickrate` | **Fork:** expose the server rate for effect duration; Glass Heart uses 200 ticks. |
+| `BabyEntitySpawnEvent` | **Library:** add a NeoForge-shaped event wrapper. **Fork:** `Animal.spawnChildFromBreeding` coverage does not include turtles, frogs, sniffers or armadillos in the SDK. |
+| `LivingConversionEvent.Post` | **Fork:** expose zombie villager `conversionStarter` at `ZombieVillager.finishConversion` so the responsible player's death pearl can be disabled; not ported. |
+| `LivingDeathEvent` category checks | **Fork:** expose the killed entity's `MobCategory` at `LivingEntity.die`; animal/water-category disable rules are not ported except villager. Ender dragon's separate death path is not hooked. |
+| `LivingKnockBackEvent` | **Library:** add the event-bus adapter. SDK direct hook uses the current push source and held-item snapshot, not necessarily the victim's `getLastDamageSource`; runtime parity is unverified. |
+| Player damage handlers | **Fork:** at `LivingDamageEvent.Pre`, expose victim effects, inventory and causing player through the level-scoped host. Not ported. |
+| Plant Pearl `BlockItem.useOn` | **Fork:** accept a supplied stack with the real player's `UseOnContext`; the SDK substitute uses a fake actor with different permissions and attribution. Not ported. |
+| Other pearl uses and behavior | **Library:** not ported. |
+| Myosotis insertion in a flower pot | **Library:** not ported. Break drops are implemented as above. |
+| Compromise Ring, Unstoppable Force and Ender Myosotis item use | **Library:** not ported; only the force knockback event is partially implemented. |
+| Flower/Plant Essence properties and Glass Heart waterlogging/shape/light | **Library/Fork:** template registrations approximate the original; exact property support needs separate verification. |
+| `IConfigScreenFactory`, JEI plugin | **Fork:** config screen needs a per-mod factory at the Mods Configure button. JEI integration is intentionally omitted. |
 
-* `AquaticPearlItem.inventoryTick` maps to `items::Item::inventory_tick` and
-  gives water breathing for 260 ticks while the pearl is selected.
-* **Fork:** Plant Pearl's `BlockItem.useOn` needs a supplied stack and the real
-  player's `UseOnContext`; the SDK operation substitutes a fake actor and hit
-  position. The fake-actor workaround is not used because its protection checks
-  and attribution differ from the real player.
-* Plant Pearl's 16× Plant Essence mining speed uses a `minecraft:tool` rule.
-  **Library:** verify effective component defaults and mining behavior in game.
-* **Library:** implement aquatic water placement, the
-  Compromise Ring timer, Unstoppable Force and Ender
-  Myosotis use and the pearl tooltips. They are not yet ported.
-* Player-break drops from `MyosotisBlock` and `PottedMyosotisBlock` receive
-  coordinate and dimension custom data via the SDK `block_drops` hook.
-  **Library:** flower-pot insertion remains to be implemented.
-  `PlantEssenceBlock` needs matching properties; registration is an approximation.
+Only upstream `assets/vertigoes` and `data/vertigoes` were copied; the extra
+Fragility declaration is new. Vanilla namespace resources are excluded.
 
-Event handler:
+## Verification
 
-* **Fork:** `LivingDamageEvent.Pre` in the integration exposes `LevelRandomHost`,
-  not a `ServerHost` that can read the victim's active effects and inventory or
-  resolve the causing player. Fragility damage and pearl damage rules are
-  therefore not wired; the existing hook's phase must be retained.
-* **Library:** breeding, conversion, death and knockback handlers still need
-  their corresponding pearl transitions and force logic. JEI is intentionally
-  omitted; the NeoForge configuration screen has no per-mod screen factory in
-  the pinned SDK.
+`build.yml` packages and builds the port with the library and consumer; this
+does not prove game behavior. Install both mods, set `glassHeartRadius=2`,
+place a heart, select a standalone custom lingering-potion effect, and compare
+players inside/outside the area before and after a world reload. Break a placed
+and a potted myosotis and inspect the flower's custom data. Breed animals and
+kill drowned/villagers with a primal pearl; inspect progress and replacement.
+Check force knockback, water breathing, and Plant Essence mining. These checks
+have not been run; unported behaviors cannot pass parity tests.
 
-## Manual verification plan
+## Class accounting
 
-Install the port and Horizon Core API together. Set `glassHeartRadius` to two,
-place a heart, apply an explicitly configured lingering potion, and compare
-players inside and outside its area before and after a world reload. Hold the
-aquatic pearl selected and check water breathing; switch slots and let it
-expire. Verify the fragility effect with `/effect`. These checks have not been
-run, and unported behavior above cannot yet pass parity checks.
+Of the 23 upstream Java files, **1 fully mapped**, **13 partially mapped**,
+and **9 not ported**, counting class behavior rather than names:
+
+* Fully: `FragilityEffect`.
+* Partially: `Config`, `Vertigoes`, `GlassHeartBlock`, `GlassHeartBlockEntity`,
+  `MyosotisBlock`, `PottedMyosotisBlock`, `PlantEssenceBlock`, `AnimalPearlItem`,
+  `AquaticPearlItem`, `PrimalPearlItem`, `PlantPearlItem`, `DeathPearlItem`,
+  `VertigoesEventHandler`.
+* Not ported: `Const`, `VertigoesClient`, `FragilityPotion`, `VelocityPotion`,
+  `CompromiseRingItem`, `EnderMyosotisItem`, `UnstoppableForceItem`,
+  `PearlItem`, `VertigoesPluginJEI`. Some literal constants are inlined; they
+  do not count as a port of `Const`. The event handler's force check alone
+  does not implement `UnstoppableForceItem`.
