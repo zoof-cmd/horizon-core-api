@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod attack_demo;
 mod entity_menu_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
@@ -37,6 +38,7 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    attack_demo::register();
     // Fixture: cap damage to pigs at one health point. Other species keep vanilla damage.
     use horizon_core_api::forge::event::entity::living::LivingDamageEvent;
     NeoForge::EVENT_BUS.add_listener::<LivingDamageEvent::Pre>(|e| {
