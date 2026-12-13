@@ -29,6 +29,21 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "server_ui::ServerBossEvent", support: Support::Partial,
+        behaviour: "Uses a named persistent custom boss bar, not an ephemeral mob bar. Progress is quantized to one million units; caller updates health and tracking. Players persist across sessions.",
+        unblocked_by: "SDK transient mob boss events and floating-point progress.",
+    },
+    SupportEntry {
+        api: "server_ui::Scoreboard / PlayerTeam", support: Support::Partial,
+        behaviour: "SDK team creation, colour and joining only; scoreboard objectives, scores, display slots and friendly-fire writes are not exposed.",
+        unblocked_by: "SDK scoreboard objective, score, display-slot and friendly-fire host methods.",
+    },
+    SupportEntry {
+        api: "displays::spawn", support: Support::Partial,
+        behaviour: "Uses summon in the current level; during a transaction the returned entity id may not resolve before commit.",
+        unblocked_by: "A deferred, authoritative display spawn result.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

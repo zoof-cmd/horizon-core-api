@@ -21,6 +21,18 @@ NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| { /* e.host, e.wor
 
 Register listeners once, from your mod's `register` hook (see `examples/consumer`).
 
+`server_ui::ServerBossEvent` uses the SDK's saved custom boss bars: callers
+choose a unique id, update health and manage viewers. These bars and their
+memberships persist across sessions, unlike ephemeral mob bars. Progress uses
+one million integer steps. `server_ui::Scoreboard` exposes SDK team creation,
+colour and membership, and `send_action_bar` targets a player.
+
+`displays::spawn` summons a display in the current server level; use
+`Display::from_entity` to edit its text, item, block, transformation or
+billboard. Spawn ids may not resolve until a transaction commits.
+Score objectives, friendly fire, title/subtitle packets and transient boss
+bars need SDK operations; see `docs/api-gaps.md`.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |

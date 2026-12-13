@@ -1,5 +1,18 @@
 # Java mod API gaps: survey and priorities
 
+## Server UI: fork host operations needed
+
+- `Scoreboard.addObjective`, score access/update, and
+  `setDisplayObjective` need server scoreboard objective and display-slot
+  operations; `PlayerTeam.setAllowFriendlyFire` needs a team write. The SDK
+  scoreboard host currently exposes teams and membership, not these calls.
+- Server titles need targeted title text, subtitle and timing packet writes
+  at `ServerPlayer.connection.send`; `title_request` controls the client main
+  menu and is not the in-game title API. The SDK does expose an action bar.
+- An ephemeral mob-owned `ServerBossEvent` needs a transient boss-bar host
+  operation; SDK `create_boss_bar` creates a saved, named custom bar. Its
+  player membership persists across sessions, unlike a mob tracking list.
+
 Survey date: 2026-12-13. This is an engineering shortlist, not a representative popularity study or a Java compatibility promise. Compare the exact, scenario-scoped statuses in [java-porting.md](java-porting.md); SDK hooks and Core API adapters are different layers.
 
 ## Method and limitations
