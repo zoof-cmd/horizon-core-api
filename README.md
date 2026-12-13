@@ -34,6 +34,11 @@ registration context, not an automatically dispatched mod-bus event.
 mouse-button pre, mouse-button post, and cancellable gameplay scrolling on
 `NeoForge::EVENT_BUS`. Raw key events include repeats and consumed shortcuts;
 scrolling is after accumulation and only on the gameplay path, not screen scroll.
+`fabric::ScreenEvents` exposes global `AFTER_INIT`, `REMOVE` and `AFTER_RENDER`
+observations; filter using the screen identity in each event. `AFTER_INIT` is
+observed at most once per frame, and `REMOVE` runs before replacement rather than
+being a per-screen-instance callback. NeoForge `ScreenEvent::Init::Post` and
+`Closing` share these SDK phases. Fabric callbacks run before the NeoForge bus.
 
 ## What exists (0.1.0)
 

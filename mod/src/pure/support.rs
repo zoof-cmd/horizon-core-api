@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ScreenEvents::{AFTER_INIT,REMOVE,AFTER_RENDER}", support: Support::Partial,
+        behaviour: "Global observations filtered by SDK screen id, not per-screen-instance events. Init observes opening or rectangle changes at most once per frame; remove is the pre-replacement closing phase.",
+        unblocked_by: "Stable screen-instance handles and exact init and removal phases in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::KeyBindingHelper::register_key_binding", support: Support::Partial,
         behaviour: "The consumer supplies its own registrar and mod id; the host queues clicks only without a screen and clears them on screen opening. Repeat presses count.",
         unblocked_by: "An owner-bound key handle and Java-equivalent GUI click semantics in the SDK.",

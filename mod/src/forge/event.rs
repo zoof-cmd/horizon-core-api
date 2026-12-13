@@ -2,6 +2,28 @@
 //!
 //! NeoForge's nested classes (`ServerTickEvent.Post`) are modules here (`ServerTickEvent::Post`).
 
+pub mod screen {
+    use mod_api::{ClientHost, ScreenClosingEvent, ScreenInitPostEvent};
+    pub struct InitArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub event: &'a mut ScreenInitPostEvent<'a>,
+    }
+    pub struct ClosingArgs<'a> {
+        pub host: &'a dyn ClientHost,
+        pub event: &'a mut ScreenClosingEvent<'a>,
+    }
+    #[allow(non_snake_case)]
+    pub mod ScreenEvent {
+        #[allow(non_snake_case)]
+        pub mod Init {
+            pub struct Post;
+            impl crate::forge::BusEvent for Post { type Args<'a> = super::super::InitArgs<'a>; }
+        }
+        pub struct Closing;
+        impl crate::forge::BusEvent for Closing { type Args<'a> = super::ClosingArgs<'a>; }
+    }
+}
+
 pub mod tick {
     //! `event.tick`.
 

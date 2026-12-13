@@ -12,6 +12,14 @@ pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
 
+/// Screen lifecycle observations. Filter by the SDK's screen identity in each callback.
+pub struct ScreenEvents;
+impl ScreenEvents {
+    pub const AFTER_INIT: &'static Event<crate::screens::AfterInit> = &crate::screens::AFTER_INIT;
+    pub const REMOVE: &'static Event<crate::screens::Remove> = &crate::screens::REMOVE;
+    pub const AFTER_RENDER: &'static Event<crate::client::ScreenRenderPostEventCallback> = &crate::client::SCREEN_RENDER_POST;
+}
+
 /// Register using the consuming mod's own registrar, not the library's registrar.
 pub struct KeyBindingHelper;
 impl KeyBindingHelper {

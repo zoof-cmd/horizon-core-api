@@ -15,6 +15,7 @@ pub mod components;
 pub mod entity_menu;
 pub mod client;
 pub mod key_mapping;
+pub mod screens;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -52,6 +53,16 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenInitPostEvent<'_>) {
+        for callback in screens::AFTER_INIT.listeners() { callback(host, event); }
+        post::<forge::event::screen::ScreenEvent::Init::Post>(forge::event::screen::InitArgs { host, event });
+    }
+
+    fn screen_closing(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenClosingEvent<'_>) {
+        for callback in screens::REMOVE.listeners() { callback(host, event); }
+        post::<forge::event::screen::ScreenEvent::Closing>(forge::event::screen::ClosingArgs { host, event });
+    }
+
     fn input_key(&self, host: &mut dyn ClientHost, event: &mut mod_api::InputKeyEvent<'_>) {
         use forge::input::{InputEvent, KeyArgs};
         post::<InputEvent::Key>(KeyArgs { host, event });
