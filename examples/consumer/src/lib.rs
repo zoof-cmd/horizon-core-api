@@ -5,6 +5,7 @@
 //! counts, and so does every 600th tick. Equal pairs show both layers see every tick.
 
 mod pig;
+mod block_render_demo;
 mod client_demo;
 mod transfer_demo;
 mod lifecycle_demo;
@@ -124,6 +125,7 @@ impl Hooks for Consumer {
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         horizon_core_api::fabric::HandledScreens::register(r, "hca_consumer:cow", entity_menu_demo::cow_screen);
+        block_render_demo::register(r);
         network_demo::register(r);
         ore_demo::register(r);
         // Registration may run more than once (each side, each world); listeners are added once.

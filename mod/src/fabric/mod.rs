@@ -167,6 +167,7 @@ impl KeyBindingHelper {
 
 pub use crate::loader::FabricLoader;
 pub use crate::pure::setup::{ModInitializer, ClientModInitializer, DedicatedServerModInitializer};
+pub use crate::item_render::BuiltinItemRendererRegistry;
 pub use crate::interaction::{UseBlockCallback, UseItemCallback, AttackEntityCallback};
 
 pub struct ItemColorRegistry;

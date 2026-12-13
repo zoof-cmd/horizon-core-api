@@ -3,6 +3,67 @@ use mod_api::{BlockEntityDrawContext, EntityRenderState, KeyframeAnimation, Mode
 use crate::bedrock::{self, animation::{Animation, AnimationFile}, geo::Geometry, molang::MolangContext};
 pub use crate::pure::geckolib::*;
 use crate::network::{self, PayloadId, ToClient};
+use crate::block_render::{BlockEntityRenderer, RenderBlockEntity, draw_bedrock_model};
+
+pub struct GeoBlockRenderer {
+    entity: &'static dyn GeoBlockEntity,
+    assets: GeoEntityRenderer,
+    pub origin: [f32; 3],
+    pub scale: f32,
+}
+impl GeoBlockRenderer {
+    pub fn new(entity: &'static dyn GeoBlockEntity, geometry: &Geometry, animations: AnimationFile,
+        sprite: impl Into<String>) -> Result<Self, bedrock::bake::BakeError> {
+        Ok(Self { entity, assets: GeoEntityRenderer::new(geometry, animations, sprite)?,
+            origin: [0.5, 0., 0.5], scale: 1. })
+    }
+}
+
+struct BlockQueries(f32);
+impl MolangContext for BlockQueries {
+    fn query(&self, name: &str) -> f64 {
+        if name == "query.anim_time" { f64::from(self.0) / 20. } else { 0. }
+    }
+    fn variable(&self, _: &str) -> f64 { 0. }
+    fn set_variable(&mut self, _: &str, _: f64) {}
+    fn random(&mut self) -> f64 { 0. }
+}
+impl BlockEntityRenderer for GeoBlockRenderer {
+    fn on_chunk_unloaded(&self, dimension: &str, pos: [i32; 3]) {
+        self.entity.get_animatable_instance_cache().remove(BlockInstance::new(dimension, pos));
+    }
+    fn render(&self, be: RenderBlockEntity<'_>, partial: f32, draw: &mut dyn BlockEntityDrawContext, _: u32) {
+        let dimension = be.host.dimension();
+        let facing = be.host.level(dimension).and_then(|level| level.block_property(be.host, be.pos, "facing"));
+        let age = draw.game_time() as f32 + partial;
+        let mut state = AnimationState::new(0, age, false);
+        state.partial_tick = partial;
+        let mut model = self.assets.model.clone();
+        self.entity.manager(BlockInstance::new(dimension, be.pos), Some(age))
+            .lock().unwrap_or_else(|e| e.into_inner())
+            .update(state, &self.assets.animations, &mut BlockQueries(age), |pose| bedrock::apply_pose(&mut model, pose));
+        draw.rotate_about([0., 1., 0.], facing_rotation(facing.as_deref().unwrap_or("north")), [0.5, 0., 0.5]);
+        draw_bedrock_model(draw, &model, &self.assets.sprite, self.origin, self.scale, 0xffffff);
+    }
+}
+
+pub struct BlockTriggerChannel(ToClient<String>);
+impl BlockTriggerChannel {
+    pub fn register(r: &mut dyn mod_api::Registrar, id: PayloadId, block: &'static dyn GeoBlockEntity) -> Self {
+        network::register(r, "1", |payloads| {
+            Self(payloads.play_to_client_typed::<String>(id, move |wire, _| {
+                let msg = BlockTriggerMessage::decode(&wire).ok_or("invalid block animation trigger")?;
+                block.trigger_anim(msg.at, msg.controller, msg.name);
+                Ok(())
+            }))
+        })
+    }
+    pub fn send(&self, host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef,
+        at: BlockInstance, controller: &str, name: &str) -> Result<(), String> {
+        let wire = BlockTriggerMessage { at, controller, name }.encode().ok_or("invalid block animation trigger")?;
+        self.0.send(host, player, &wire).map(drop).map_err(|e| format!("{e:?}"))
+    }
+}
 
 /// Bake at resource load and share across instances. Each submission starts in bind pose.
 pub struct GeoEntityRenderer {

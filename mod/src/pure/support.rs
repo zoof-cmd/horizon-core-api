@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "geckolib::GeoBlockEntity", support: Support::Partial,
+        behaviour: "Cache eviction on client chunk unload, clock rewind and idle expiry. A quick replacement at the same position may reuse animation state.",
+        unblocked_by: "Per-copy removal hook covering client replacements and world teardown.",
+    },
+    SupportEntry {
         api: "forge::ModConfig::register", support: Support::Partial,
         behaviour: "Owner registers in register_configs. STARTUP loads with COMMON. SERVER reads an existing world override or global fallback; sync at play join and reload (256 KiB per mod). Corrections are in memory.",
         unblocked_by: "Early SDK config phase, scoped world config writes and pre-play config delivery.",
@@ -332,6 +337,16 @@ pub const SUPPORT: &[SupportEntry] = &[
         api: "fabric::SoundEvent / forge::SoundEvent", support: Support::Partial,
         behaviour: "The descriptor names a variable-range sound; it does not register a Java sound registry entry. Playback queues a server level broadcast; actual audio requires client resources.",
         unblocked_by: "SDK sound registry declaration phase and registry-backed handles.",
+    },
+    SupportEntry {
+        api: "fabric::BuiltinItemRendererRegistry / IClientItemExtensions::get_custom_renderer", support: Support::Partial,
+        behaviour: "Special model type registration and resource model extraction, no arbitrary item draw context.",
+        unblocked_by: "Per-item renderer selection and client submission hook with pose and buffers.",
+    },
+    SupportEntry {
+        api: "forge::EntityRenderersEvent::RegisterRenderers", support: Support::Partial,
+        behaviour: "Native registration adapter with lazy provider. Combined pose/draw context; no overlay.",
+        unblocked_by: "Dedicated client registration event and overlay input on block_entity_submit.",
     },
     SupportEntry {
         api: "forge::PlayerInteractEvent::EntityInteractSpecific / fabric::AttackEntityCallback", support: Support::Partial,

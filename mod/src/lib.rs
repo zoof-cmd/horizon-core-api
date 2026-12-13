@@ -21,6 +21,8 @@ pub mod strippable;
 pub mod tillable;
 pub use pure::fuel;
 pub mod block_entity;
+pub mod block_render;
+pub mod item_render;
 pub mod tags;
 pub mod blocks;
 pub mod recipes;
@@ -566,6 +568,10 @@ impl Hooks for HorizonCoreApi {
         for callback in mob_effect::APPLY_EFFECT_TICK.listeners() { callback(host, event); }
     }
 
+    fn register_special_model_renderer(&self, _: &mod_api::RegistrationContext,
+        event: &mut mod_api::RegisterSpecialModelRendererEvent<'_>) {
+        item_render::install(event);
+    }
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::player::PlayerInteractEvent::*;
         let cancelled = event.cancelled || interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled);

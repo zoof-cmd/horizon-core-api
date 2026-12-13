@@ -140,6 +140,26 @@ not integrated into SDK `Widgets` focus or narration.
 
 ## What exists (0.1.0)
 
+In one-time setup call `fabric::BuiltinItemRendererRegistry::INSTANCE.register("example:dial", renderer)`
+with an `Arc` implementing `item_render::BlockEntityWithoutLevelRenderer` (SDK `SpecialModelRenderer`).
+`extract` returns pack model parts. Select the **model type** in `assets/example/items/dial.json`:
+`{"model":{"type":"minecraft:special","base":"example:item/dial","model":{"type":"example:dial"}}}`.
+There is no direct per-item buffer callback.
+
+`block_render::BlockEntityRenderers::new(r).register(&kind, provider)` attaches a
+renderer during native registration. NeoForge spelling: `EntityRenderersEvent::RegisterRenderers::new(r)`
+and `.register_block_entity_renderer(...)`. The provider runs lazily on client use.
+`BlockEntityRenderer::render` gets synced NBT, partial tick, the combined pose/draw
+context and packed light. No overlay is exposed. Off-screen rendering bypasses
+frustum culling only; chunk visibility and cached view distance still apply.
+The consumer's `hca_consumer:pig_plinth` demonstrates `GeoBlockEntity` and `GeoBlockRenderer`
+with a looping `nod` and a triggerable `spin`. Try `/setblock ~ ~ ~2 hca_consumer:pig_plinth`.
+Controllers share baked assets but keep separate state per dimension and position.
+Horizontal `facing` rotates the model around the block center. Register `BlockTriggerChannel`
+on both sides and keep the returned handle to call `send(host, player, at, "head", "spin")`
+on the server, with `at = BlockInstance::new(dimension, pos)`. Client chunk unload clears
+the entry; quick replacements without unload may reuse it until clock rewind or idle expiry.
+
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
 Light is constant; sound copies a vanilla block. Add new properties with
