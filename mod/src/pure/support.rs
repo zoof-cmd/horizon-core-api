@@ -31,7 +31,12 @@ pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "fabric::ServerPlayNetworking::send / ClientPlayNetworking::send / forge::PacketDistributor", support: Support::Partial,
         behaviour: "Requires SDK typed direction tokens and hosts. Returns explicit queue or per-recipient errors; this is not remote delivery confirmation or Java payload registration.",
-        unblocked_by: "Java payload type and codec registration adapters over the SDK negotiation boundary.",
+        unblocked_by: "Remote delivery acknowledgements from the SDK.",
+    },
+    SupportEntry {
+        api: "fabric::PayloadTypeRegistry / register_global_receiver", support: Support::Partial,
+        behaviour: "Separate type and receiver registration until install; each direction requires a handler. Late registration returns an error.",
+        unblocked_by: "Runtime handler replacement after SDK negotiation.",
     },
     SupportEntry {
         api: "network::{FriendlyByteBuf,StreamCodec,ByteBufCodecs}", support: Support::Partial,

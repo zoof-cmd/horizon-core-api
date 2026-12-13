@@ -154,18 +154,19 @@ Status (2026-12-13): game-verified with `tools/attach-test.sh` (player login cou
 re-exports the SDK's `RegisterPayloadHandlersEvent` and `IPayloadContext`.
 Registration happens during `Hooks::register`; the SDK context supplies the
 connection-derived player, `enqueue_work` and `reply`.
-The Fabric-shaped `register_global_receiver` methods register a typed payload
-and its handler together through the SDK registrar; unlike Fabric they do not
-install or replace a receiver independently after type registration.
+Create `fabric::PayloadTypeRegistry::default()`, retain endpoints returned by
+`play_c2s()/play_s2c().register(ty, codec)` for `send_frame`, then call
+`register_global_receiver(&mut registry, ty, handler)` and `registry.install(r, version)`.
+Missing, duplicate and late receivers return errors. Direct SDK registration
+uses `register_typed_receiver` (formerly `register_global_receiver`).
 
 `network::{FriendlyByteBuf,ByteBufCodecs,StreamCodec}` are game-free packet
 primitives. Use `network::receiver(codec, handler)` and `codec.encode_frame(&value)`
 with typed `Vec<u8>` SDK tokens (4096 bytes maximum, exact consumption).
 Only the envelope is fingerprinted: bump the protocol version on layout changes.
 UTF uses Java UTF-16 code-unit limits. `Composite`
-supports tuples of one to six field codecs. Item and NBT
-codecs and independent Java receiver-registration APIs are not
-implemented. See `docs/api-gaps.md`. These adapters are build-only; the existing
+supports tuples of one to six field codecs. See `docs/api-gaps.md`.
+These adapters are build-only; the existing
 SDK typed ping/pong remains the only game-verified networking fixture.
 `network::{CustomPacketPayload,PayloadType}` provide typed channel identifiers;
 they do not themselves register, negotiate or send a payload.

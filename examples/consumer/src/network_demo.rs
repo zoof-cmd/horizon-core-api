@@ -9,12 +9,22 @@ static SENT: AtomicBool = AtomicBool::new(false);
 static PONG: AtomicI32 = AtomicI32::new(0);
 
 pub fn register(r: &mut dyn Registrar) {
+    use horizon_core_api::fabric::PayloadTypeRegistry;
+    use network::{ByteBufCodecs, PayloadType};
+    let mut registry = PayloadTypeRegistry::default();
+    let id = PayloadType::new("hca_consumer:counter");
+    registry.play_c2s().register(id, ByteBufCodecs::VAR_INT).expect("counter type");
+    ServerPlayNetworking::register_global_receiver(&mut registry, id, |n, _| {
+        if n < 0 { return Err("negative counter".into()); }
+        Ok(())
+    }).expect("counter receiver");
+    registry.install(r, "1").expect("counter registration");
     network::register(r, "1", |payloads| {
-        let pong = ClientPlayNetworking::register_global_receiver::<VarInt>(payloads, PayloadId("hca_consumer:pong".into()), |value, _| {
+        let pong = ClientPlayNetworking::register_typed_receiver::<VarInt>(payloads, PayloadId("hca_consumer:pong".into()), |value, _| {
             PONG.store(value.0, Ordering::Release);
             Ok(())
         });
-        let ping = ServerPlayNetworking::register_global_receiver::<VarInt>(payloads, PayloadId("hca_consumer:ping".into()), move |value, cx| {
+        let ping = ServerPlayNetworking::register_typed_receiver::<VarInt>(payloads, PayloadId("hca_consumer:ping".into()), move |value, cx| {
             let next = value.0.checked_add(1).ok_or("ping overflow")?;
             pong.reply(cx, &VarInt(next)).map(drop).map_err(|e| format!("{e:?}"))
         });

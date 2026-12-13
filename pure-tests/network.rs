@@ -1,17 +1,47 @@
 use horizon_core_api_pure::bytebuf::Error;
+use horizon_core_api_pure::payload::{Direction, PayloadType};
+
+#[test]
+fn registration_validates_before_sealing() {
+    let mut d = Direction::<u32, StreamCodec<i32>>::default();
+    let ty = PayloadType::new("demo:x");
+    let endpoint = d.register(ty, C::INT).unwrap();
+    assert!(d.register(ty, C::VAR_INT).is_err());
+    assert!(d.close().is_err());
+    assert!(d
+        .receive(PayloadType::<bool>::new("demo:x"), |_| C::INT)
+        .is_err());
+    d.receive(ty, |c| c).unwrap();
+    assert!(d.receive(ty, |c| c).is_err());
+    let (slot, codec) = d.close().unwrap().remove(ty.id()).unwrap();
+    assert_eq!(codec.encode_frame(&1).unwrap(), [0, 0, 0, 1]);
+    slot.set(7).unwrap();
+    assert_eq!(endpoint.token(), Ok(&7));
+    assert!(d.receive(ty, |c| c).is_err());
+    assert!(d.register(ty, C::INT).is_err());
+}
 use horizon_core_api_pure::stream_codec::{ByteBufCodecs as C, StreamCodec, MAX_FRAME};
 
 #[test]
 fn custom_frames_are_exact_and_bounded() {
     let codec = StreamCodec::new(
-        |b, v: &Vec<u8>| { b.write_bytes(v); Ok(()) },
+        |b, v: &Vec<u8>| {
+            b.write_bytes(v);
+            Ok(())
+        },
         |b| Ok(b.read_bytes(b.remaining())?.to_vec()),
     );
     let full = vec![42; MAX_FRAME];
-    assert_eq!(codec.decode_frame(codec.encode_frame(&full).unwrap()), Ok(full));
+    assert_eq!(
+        codec.decode_frame(codec.encode_frame(&full).unwrap()),
+        Ok(full)
+    );
     let large = vec![0; MAX_FRAME + 1];
     assert_eq!(codec.encode_frame(&large), Err(Error::Length));
     assert_eq!(codec.decode_frame(large), Err(Error::Length));
-    assert_eq!(C::VAR_INT.decode_frame(vec![1,2]), Err(Error::TrailingBytes));
+    assert_eq!(
+        C::VAR_INT.decode_frame(vec![1, 2]),
+        Err(Error::TrailingBytes)
+    );
     assert_eq!(C::VAR_INT.decode_frame(vec![128]), Err(Error::EndOfInput));
 }
