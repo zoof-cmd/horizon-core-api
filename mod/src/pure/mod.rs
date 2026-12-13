@@ -2,6 +2,7 @@
 //! (`pure-tests/`). The `fabric` and `forge` layers are thin names over it.
 
 pub mod bedrock;
+pub use bedrock::json;
 pub mod block_transform;
 pub mod deferred_register;
 pub mod bus;

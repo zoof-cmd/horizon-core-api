@@ -1,5 +1,5 @@
 use crate::teleport_helper::{TeleportLocation, valid_name};
-use horizon_core_api::pure::bedrock::json::{parse, Value};
+use horizon_core_api::json::{parse, Value};
 use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 
 pub type Places = BTreeMap<(Option<u128>, String), TeleportLocation>;

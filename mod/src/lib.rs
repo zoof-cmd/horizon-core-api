@@ -12,6 +12,8 @@
 
 pub mod interaction;
 pub mod commands;
+/// Strict JSON reader for config and translation resources, also available without the SDK.
+pub use pure::bedrock::json;
 pub mod messages;
 pub mod entity_events;
 pub mod world;

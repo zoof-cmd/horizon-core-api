@@ -22,6 +22,10 @@ name = "pure"
 path = "tests.rs"
 
 [[test]]
+name = "neoteleport"
+path = "neoteleport.rs"
+
+[[test]]
 name = "world"
 path = "world.rs"
 
