@@ -32,21 +32,24 @@ event!(ClientReceive, mod_api::ClientChatReceivedEvent<'_>, ());
 pub(crate) fn server(event: &mut mod_api::ServerChatEvent<'_>) -> mod_api::Flow {
     if ALLOW_SERVER.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
     for f in SERVER.listeners() { f(event); }
-    let mut args = event;
+    let mut args = crate::forge::event::ChatArgs { cancelled: event.cancelled };
     crate::forge::NeoForge::EVENT_BUS.post::<crate::forge::event::ServerChatEvent>(&mut args);
+    event.cancelled = args.cancelled;
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
 }
 pub(crate) fn send(event: &mut mod_api::ClientChatEvent<'_>) -> mod_api::Flow {
     if ALLOW_SEND.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
     for f in SEND.listeners() { f(event); }
-    let mut args = event;
+    let mut args = crate::forge::event::ChatArgs { cancelled: event.cancelled };
     crate::forge::NeoForge::EVENT_BUS.post::<crate::forge::event::ClientChatEvent>(&mut args);
+    event.cancelled = args.cancelled;
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
 }
 pub(crate) fn receive(event: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Flow {
     if ALLOW_RECEIVE.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
     for f in RECEIVE.listeners() { f(event); }
-    let mut args = event;
+    let mut args = crate::forge::event::ChatArgs { cancelled: event.cancelled };
     crate::forge::NeoForge::EVENT_BUS.post::<crate::forge::event::ClientChatReceivedEvent>(&mut args);
+    event.cancelled = args.cancelled;
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
 }

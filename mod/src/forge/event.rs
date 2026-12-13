@@ -7,18 +7,19 @@ impl crate::forge::BusEvent for RegisterCommandsEvent {
     type Args<'a> = crate::commands::Dispatcher;
 }
 pub struct ServerChatEvent;
+pub struct ChatArgs { pub cancelled: bool }
 impl crate::forge::BusEvent for ServerChatEvent {
-    type Args<'a> = &'a mut mod_api::ServerChatEvent<'a>;
+    type Args<'a> = ChatArgs;
     fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
 }
 pub struct ClientChatEvent;
 impl crate::forge::BusEvent for ClientChatEvent {
-    type Args<'a> = &'a mut mod_api::ClientChatEvent<'a>;
+    type Args<'a> = ChatArgs;
     fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
 }
 pub struct ClientChatReceivedEvent;
 impl crate::forge::BusEvent for ClientChatReceivedEvent {
-    type Args<'a> = &'a mut mod_api::ClientChatReceivedEvent<'a>;
+    type Args<'a> = ChatArgs;
     fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
 }
 
