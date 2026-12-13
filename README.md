@@ -197,6 +197,25 @@ template entities and processors are unavailable. Writes are not transactional.
 Native `ChunkGenerator` and `BiomeSource` registrations are supported. Cross-level teleport returns
 SDK request acceptance; player arrival is deferred and cancellation may still report acceptance.
 
+## Game tests
+
+The offscreen scripts use `tools/lib/harness.sh` and an isolated temporary
+home/world. Run on the game-test machine with the pinned SDK installed; these
+scripts are not run in CI. `HCA_KEEP=1` preserves the run directory.
+
+| Script | Assertions |
+| --- | --- |
+| `tools/commands-test.sh` | Ping reply and non-integer command rejection. |
+| `tools/config-test.sh` | Integrated client's server-config value and file reload; **not remote network synchronization**. |
+| `tools/entity-events-test.sh` | Cow join, death and drops. Other player lifecycle markers exist but are not asserted here. |
+| `tools/gameplay-test.sh` | SavedData survives an isolated world restart. |
+| `tools/content-test.sh` | Custom-item fuel and compost behavior. |
+| `tools/world-items-test.sh` | Item inventory tick, fluid block and bucket, recipe grant. |
+
+These are new, unverified game scenarios: a green build or shell syntax check
+does not mean they passed in-game. See the other `tools/*-test.sh` scripts for
+existing lifecycle, interaction, attachment, transfer and rendering coverage.
+
 ## Rules
 
 `fabric::ItemGroupEvents::modify_entries_event(tab)` uses the client-side
