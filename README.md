@@ -61,6 +61,20 @@ library may have any licence; changes to the library itself stay open.
 
 ### Server, worlds and combat
 
+### Render primitives
+
+`render_primitives::{PoseStack, Axis, Quaternionf, Matrix4f}` provide game-free
+post-multiplied transform math. Normal matrices are inverse-transpose and
+`None` for singular transforms. **This stack does not change the SDK draw pose**:
+use `BlockEntityDrawContext::{push,pop,translate,scale,rotate_about}` for draws.
+`LevelRenderer::render_line_box` submits twelve untextured world-space lines;
+`ItemRenderer::render_static` and `BlockRenderDispatcher::render_single_block`
+delegate to the SDK item and block helpers using its current pose. They do not
+provide Java's general vertex buffers or all render-state semantics.
+`LightTexture` uses Java bit placement; SDK draw light uses a different layout,
+so do not pass the Java packed value directly to `draw.set_light`.
+Pure math is tested; the draw adapters are build-only.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

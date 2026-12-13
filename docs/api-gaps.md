@@ -55,6 +55,15 @@ Numbers are distinct repositories out of 15 containing at least one listed marke
 
 The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `feature/camera-detached` branches of `zoof-cmd/horizon` are **not** capabilities of the pinned SDK. Recheck merge and version before relying on them.
 
+## Render primitive gaps: fork hooks needed
+
+| Java API | Required SDK boundary |
+| --- | --- |
+| `MultiBufferSource`, `VertexConsumer`, entity `RenderType` | Arbitrary vertex submission with per-vertex position, color, UV, normal, packed overlay and light, plus material/texture, blending and ordering. `BlockEntityDrawContext::quad` accepts only four corners, one sprite/UV rectangle and one RGB tint; world lines/quads have separate untextured semantics. Do not silently drop attributes. |
+| `RenderType.create`, `RegisterShadersEvent`, `CoreShaders` | Arbitrary Java shader stages, vertex formats and pipeline state are not exposed. SDK `register_render_pipelines` is a restricted WGSL fragment pipeline with fixed vertex stage/primitive and no depth writes; add the missing engine-owned vertex/pipeline capabilities for parity. |
+| `PoseStack` used with renderer buffers | Bridge a caller's full matrix and normal matrix to SDK draw submission; current draw context has its own internal transform stack and no matrix setter. |
+| `ItemRenderer.renderStatic`, `BlockRenderDispatcher.renderSingleBlock` | SDK `draw.item` and `draw.block` cover narrower contexts; add full Java item model context/lighting/overlay and block-state render data where required. |
+
 ## Extracted event registrations
 
 Simple regex extracted `@SubscribeEvent` method parameter types and `*Events.*.register` calls, counting each mod once per event. These are recognized examples, not a complete event inventory: `addListener`, static imports, alternative method signatures and Kotlin can be missed. Setup events describe registration, not gameplay activity.

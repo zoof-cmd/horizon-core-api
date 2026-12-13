@@ -1,0 +1,30 @@
+use horizon_core_api_pure::pose::{Axis, PoseStack};
+use horizon_core_api_pure::render_primitives::{LightTexture, OverlayTexture, line_box};
+fn close(a:[f32;3],b:[f32;3]) { for i in 0..3 { assert!((a[i]-b[i]).abs()<1e-5, "{a:?} != {b:?}"); } }
+#[test]
+fn post_multiplication_and_stack_restore() {
+    let mut p=PoseStack::new(); p.translate(3.,0.,0.); p.mul_pose(Axis::YP.rotation_degrees(90.));
+    close(p.last().pose().transform_point([1.,0.,0.]),[3.,0.,-1.]);
+    p.push_pose(); p.scale(2.,3.,4.); close(p.last().pose().transform_point([1.,0.,0.]),[3.,0.,-2.]);
+    assert!(p.pop_pose()); close(p.last().pose().transform_point([1.,0.,0.]),[3.,0.,-1.]);
+    assert!(!p.pop_pose());
+    let mut reverse=PoseStack::new(); reverse.mul_pose(Axis::YP.rotation_degrees(90.)); reverse.translate(3.,0.,0.);
+    close(reverse.last().pose().transform_point([1.,0.,0.]),[0.,0.,-4.]);
+}
+#[test]
+fn lighting_constants_and_twelve_edges() {
+    assert_eq!(LightTexture::pack(15,15),LightTexture::FULL_BRIGHT);
+    assert_eq!(LightTexture::pack(2,3),0x00300020);
+    assert_eq!(OverlayTexture::pack(0,10),OverlayTexture::NO_OVERLAY);
+    let lines = line_box([0.,0.,0.],[1.,2.,3.]);
+    assert_eq!(lines.len(),12);
+    for (a,b) in lines { assert_eq!((0..3).filter(|&i| a[i] != b[i]).count(),1); }
+}
+#[test]
+fn normals_use_inverse_transpose_and_singular_is_explicit() {
+    let mut p=PoseStack::new(); p.mul_pose(Axis::ZP.rotation_degrees(90.)); p.scale(2.,3.,4.);
+    close(p.last().normal().unwrap().transform([1.,0.,0.]),[0.,0.5,0.]);
+    p.scale(0.,1.,1.); assert!(p.last().normal().is_none());
+    let mut negative=PoseStack::new(); negative.mul_pose(Axis::YN.rotation_degrees(90.));
+    close(negative.last().pose().transform_point([1.,0.,0.]),[0.,0.,1.]);
+}
