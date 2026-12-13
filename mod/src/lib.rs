@@ -14,6 +14,7 @@ pub mod interaction;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
+pub mod client_fx;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;

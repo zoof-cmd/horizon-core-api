@@ -38,6 +38,33 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 
 ## Rules
 
+Client FX: `client_fx::SimpleSoundInstance` builds SDK `SoundPlay` requests;
+`SoundManager::play` queues one local play and returns the SDK `SoundRef`.
+The SDK handle supplies state, stop, fade, pitch and position control; queued
+playback and fades apply on the audio update. `Music` / `MusicLayer` are SDK
+types, selected through the consumer's `music` / `music_layers` hooks rather
+than a general `MusicManager`. Tickable following sounds require the consumer
+to update the retained handle from a client tick and stop it on entity removal.
+`linear_volume` is only curve arithmetic, not an audio scheduler.
+
+`fabric::ParticleFactoryRegistry::register` forwards an SDK
+`ParticleProvider` to the registrar in the **consumer's own**
+`register_particle_providers` hook. The SDK provider ticks shared provider code
+over `ModParticle`: age/previous position are set first; motion and frame are
+the provider's responsibility, with four per-particle state values and no
+world/host access in the tick. Sprite frames and spawn values come from
+`assets/<namespace>/particles/<path>.json`; referenced textures belong under
+`assets/<namespace>/textures/particle/`. Register the particle key through the
+SDK registrar and submit `ParticleOptions` with `client_fx::add_particle`.
+Submission is local and does not guarantee visibility. `sprite_for_age` is
+pure frame-index arithmetic, not a live sprite atlas.
+
+`client_fx::set_overlay_message` uses `ClientHost::show_action_bar`, replacing
+the local action bar for its normal 60 ticks. Existing Fabric client tick events
+run also while paused and on the title screen. Full custom toasts, local title
+writes and Java particle class/render-type parity are not implied. These
+client FX adapters have not been game-verified; see `docs/api-gaps.md`.
+
 - Only this library hooks into the game. Mods that use it declare no mixins; CI checks this, and the
   library's own mixin count is a ratchet (`mixins-baseline.txt`). A missing hook goes into the
   `zoof-cmd/horizon` fork first; a mixin is a temporary measure with a support row saying why.

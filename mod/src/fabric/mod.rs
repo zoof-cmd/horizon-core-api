@@ -10,6 +10,7 @@ mod networking;
 
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
+pub use crate::client_fx::ParticleFactoryRegistry;
 pub use networking::ServerPlayConnectionEvents;
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
