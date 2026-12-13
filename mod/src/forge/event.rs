@@ -9,8 +9,45 @@ impl crate::forge::BusEvent for TagsUpdatedEvent {
 }
 pub struct ItemStackedOnOtherArgs<'a> {
     pub context: &'a dyn mod_api::LoopContext,
-    pub event: &'a mut mod_api::StackedOnOther<'a>,
+    pub event: &'a mut (dyn StackedAccess + 'a),
     pub cancelled: bool,
+}
+/// Borrowed slot operations, without exposing the SDK's private slot trait.
+pub trait StackedAccess {
+    fn player(&self) -> Option<u128>;
+    fn player_entity_id(&self) -> Option<i32>;
+    fn slot(&self) -> usize;
+    fn container(&self) -> usize;
+    fn container_slot(&self) -> usize;
+    fn primary(&self) -> bool;
+    fn carried(&self) -> Option<&mod_api::ItemStack>;
+    fn set_carried(&mut self, stack: Option<mod_api::ItemStack>);
+    fn clicked_item(&self) -> Option<mod_api::ItemStack>;
+    fn may_place(&self, stack: &mod_api::ItemStack) -> bool;
+    fn may_pickup(&self) -> bool;
+    fn allow_modification(&self) -> bool;
+    fn safe_insert(&mut self, stack: Option<mod_api::ItemStack>, count: u32) -> Option<mod_api::ItemStack>;
+    fn safe_take(&mut self, count: u32, max: u32) -> Option<mod_api::ItemStack>;
+    fn cancellation_result(&self) -> bool;
+    fn set_cancellation_result(&mut self, result: bool);
+}
+impl StackedAccess for mod_api::StackedOnOther<'_> {
+    fn player(&self) -> Option<u128> { self.player }
+    fn player_entity_id(&self) -> Option<i32> { self.player_entity_id }
+    fn slot(&self) -> usize { self.slot }
+    fn container(&self) -> usize { self.container }
+    fn container_slot(&self) -> usize { self.container_slot }
+    fn primary(&self) -> bool { self.primary }
+    fn carried(&self) -> Option<&mod_api::ItemStack> { self.carried.get() }
+    fn set_carried(&mut self, stack: Option<mod_api::ItemStack>) { self.carried.set(stack); }
+    fn clicked_item(&self) -> Option<mod_api::ItemStack> { self.clicked.item() }
+    fn may_place(&self, stack: &mod_api::ItemStack) -> bool { self.clicked.may_place(stack) }
+    fn may_pickup(&self) -> bool { self.clicked.may_pickup() }
+    fn allow_modification(&self) -> bool { self.clicked.allow_modification() }
+    fn safe_insert(&mut self, stack: Option<mod_api::ItemStack>, count: u32) -> Option<mod_api::ItemStack> { self.clicked.safe_insert(stack, count) }
+    fn safe_take(&mut self, count: u32, max: u32) -> Option<mod_api::ItemStack> { self.clicked.safe_take(count, max) }
+    fn cancellation_result(&self) -> bool { self.cancellation_result }
+    fn set_cancellation_result(&mut self, result: bool) { self.cancellation_result = result; }
 }
 pub struct ItemStackedOnOtherEvent;
 impl crate::forge::BusEvent for ItemStackedOnOtherEvent {

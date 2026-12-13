@@ -109,27 +109,31 @@ impl Hooks for HorizonCoreApi {
         for callback in entity_events::STOP_TRACKING.listeners() { callback(&mut args); }
         NeoForge::EVENT_BUS.post::<forge::event::TrackingEvent::StopTracking>(&mut args);
     }
-    fn living_entity_use_item_start(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemStartEvent<'_>) -> mod_api::Flow {
+    fn living_entity_use_item_start(&self, mut host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemStartEvent<'_>) -> mod_api::Flow {
+        let host = match &mut host { mod_api::HostSide::Server(h) => mod_api::HostSide::Server(&mut **h), mod_api::HostSide::Client(h) => mod_api::HostSide::Client(&mut **h) };
         let mut args = forge::event::UseItemArgs { host, stack: event.stack, entity: event.entity, hand: event.hand, duration: event.duration, cancelled: event.cancelled };
         NeoForge::EVENT_BUS.post::<forge::event::LivingEntityUseItemEvent::Start>(&mut args);
         event.duration = args.duration;
         event.cancelled = args.cancelled;
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
-    fn living_entity_use_item_tick(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemTickEvent<'_>) -> mod_api::Flow {
+    fn living_entity_use_item_tick(&self, mut host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemTickEvent<'_>) -> mod_api::Flow {
+        let host = match &mut host { mod_api::HostSide::Server(h) => mod_api::HostSide::Server(&mut **h), mod_api::HostSide::Client(h) => mod_api::HostSide::Client(&mut **h) };
         let mut args = forge::event::UseItemArgs { host, stack: event.stack, entity: event.entity, hand: event.hand, duration: event.duration, cancelled: event.cancelled };
         NeoForge::EVENT_BUS.post::<forge::event::LivingEntityUseItemEvent::Tick>(&mut args);
         event.duration = args.duration;
         event.cancelled = args.cancelled;
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
-    fn living_entity_use_item_stop(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemStopEvent<'_>) -> mod_api::Flow {
+    fn living_entity_use_item_stop(&self, mut host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemStopEvent<'_>) -> mod_api::Flow {
+        let host = match &mut host { mod_api::HostSide::Server(h) => mod_api::HostSide::Server(&mut **h), mod_api::HostSide::Client(h) => mod_api::HostSide::Client(&mut **h) };
         let mut args = forge::event::UseItemArgs { host, stack: event.stack, entity: event.entity, hand: event.hand, duration: event.duration, cancelled: event.cancelled };
         NeoForge::EVENT_BUS.post::<forge::event::LivingEntityUseItemEvent::Stop>(&mut args);
         event.cancelled = args.cancelled;
         if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
-    fn living_entity_use_item_finish(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+    fn living_entity_use_item_finish(&self, mut host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        let host = match &mut host { mod_api::HostSide::Server(h) => mod_api::HostSide::Server(&mut **h), mod_api::HostSide::Client(h) => mod_api::HostSide::Client(&mut **h) };
         post::<forge::event::LivingEntityUseItemEvent::Finish>(forge::event::UseItemFinishArgs { host, stack: event.stack, entity: event.entity, hand: event.hand, duration: event.duration, result: event.result });
     }
     fn item_stacked_on_other(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::ItemStackedOnOtherEvent<'_, '_>) -> mod_api::Flow {
