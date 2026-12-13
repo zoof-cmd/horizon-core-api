@@ -32,7 +32,10 @@ event!(ClientReceive, mod_api::ClientChatReceivedEvent<'_>, ());
 pub(crate) fn server(event: &mut mod_api::ServerChatEvent<'_>) -> mod_api::Flow {
     if ALLOW_SERVER.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
     for f in SERVER.listeners() { f(event); }
-    let mut args = crate::forge::event::ChatArgs { cancelled: event.cancelled };
+    let mut args = crate::forge::event::ServerChatArgs {
+        player_id: event.player_id, player: event.player, username: event.username,
+        raw_text: event.raw_text, message: event.message, cancelled: event.cancelled,
+    };
     crate::forge::NeoForge::EVENT_BUS.post::<crate::forge::event::ServerChatEvent>(&mut args);
     event.cancelled = args.cancelled;
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
@@ -40,7 +43,9 @@ pub(crate) fn server(event: &mut mod_api::ServerChatEvent<'_>) -> mod_api::Flow 
 pub(crate) fn send(event: &mut mod_api::ClientChatEvent<'_>) -> mod_api::Flow {
     if ALLOW_SEND.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
     for f in SEND.listeners() { f(event); }
-    let mut args = crate::forge::event::ChatArgs { cancelled: event.cancelled };
+    let mut args = crate::forge::event::ClientChatArgs {
+        original_message: event.original_message, message: event.message, cancelled: event.cancelled,
+    };
     crate::forge::NeoForge::EVENT_BUS.post::<crate::forge::event::ClientChatEvent>(&mut args);
     event.cancelled = args.cancelled;
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
@@ -48,7 +53,10 @@ pub(crate) fn send(event: &mut mod_api::ClientChatEvent<'_>) -> mod_api::Flow {
 pub(crate) fn receive(event: &mut mod_api::ClientChatReceivedEvent<'_>) -> mod_api::Flow {
     if ALLOW_RECEIVE.any_listener(|f| !f(event)) { return mod_api::Flow::Cancel; }
     for f in RECEIVE.listeners() { f(event); }
-    let mut args = crate::forge::event::ChatArgs { cancelled: event.cancelled };
+    let mut args = crate::forge::event::ClientChatReceivedArgs {
+        system: event.system, overlay: event.overlay, sender: event.sender,
+        message: event.message, cancelled: event.cancelled,
+    };
     crate::forge::NeoForge::EVENT_BUS.post::<crate::forge::event::ClientChatReceivedEvent>(&mut args);
     event.cancelled = args.cancelled;
     if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }

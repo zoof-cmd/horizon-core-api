@@ -7,19 +7,38 @@ impl crate::forge::BusEvent for RegisterCommandsEvent {
     type Args<'a> = crate::commands::Dispatcher;
 }
 pub struct ServerChatEvent;
-pub struct ChatArgs { pub cancelled: bool }
+pub struct ServerChatArgs<'a> {
+    pub player_id: i32,
+    pub player: u128,
+    pub username: &'a str,
+    pub raw_text: &'a str,
+    pub message: &'a mut mod_api::Text,
+    pub cancelled: bool,
+}
+pub struct ClientChatArgs<'a> {
+    pub original_message: &'a str,
+    pub message: &'a mut String,
+    pub cancelled: bool,
+}
+pub struct ClientChatReceivedArgs<'a> {
+    pub system: bool,
+    pub overlay: bool,
+    pub sender: u128,
+    pub message: &'a mut mod_api::Text,
+    pub cancelled: bool,
+}
 impl crate::forge::BusEvent for ServerChatEvent {
-    type Args<'a> = ChatArgs;
+    type Args<'a> = ServerChatArgs<'a>;
     fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
 }
 pub struct ClientChatEvent;
 impl crate::forge::BusEvent for ClientChatEvent {
-    type Args<'a> = ChatArgs;
+    type Args<'a> = ClientChatArgs<'a>;
     fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
 }
 pub struct ClientChatReceivedEvent;
 impl crate::forge::BusEvent for ClientChatReceivedEvent {
-    type Args<'a> = ChatArgs;
+    type Args<'a> = ClientChatReceivedArgs<'a>;
     fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
 }
 
