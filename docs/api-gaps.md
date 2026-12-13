@@ -264,6 +264,15 @@ Automatic `FluidInteractionRegistry` reactions need a contact hook at
 `fluid_place_block` only sees block placements the engine has already proposed;
 `fluid_tick` has a read-only level context and cancelling it suppresses rescheduling.
 
+## Registry hooks needed in the fork
+
+`DeferredHolder.get()` can currently expose the submitted declaration only.
+For a live registry value the SDK needs a successful admission notification
+after namespace validation, with an owner and resolved entry. Code registration
+for menus, sounds, particles, effects, potions and tabs needs per-kind collection
+hooks before registry freeze. Attachment descriptors have no registry lookup.
+See [registry phases](registry-phases.md) for current alternatives.
+
 ## Recommended next ten tasks
 
 ### World facade: fork hooks needed

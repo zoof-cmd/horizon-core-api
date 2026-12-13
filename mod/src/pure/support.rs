@@ -155,8 +155,14 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "forge::DeferredRegister", support: Support::Partial,
-        behaviour: "Ordered factories produce declarations for the consumer's own SDK registration hook; no automatic subscription, registry holders or arbitrary Java object registration.",
-        unblocked_by: "Per-consumer registration integration and typed deferred SDK handles.",
+        behaviour: "Typed registry::DeferredRegister binds submitted declarations in owner-forwarded hooks. SDK content admission can still fail later.",
+        unblocked_by: "SDK post-admission registry handles and owner-aware event forwarding.",
+    },
+    SupportEntry {
+        api: "registry::Registries / fabric::Registry",
+        support: Support::Partial,
+        behaviour: "Menu, sound, particle, mob effect, potion, creative tab and attachment references expose keys only. Fabric registration uses an owner batch. Generated block items share the block id.",
+        unblocked_by: "SDK code declaration and resolution phases for each registry; attachments currently use descriptors.",
     },
     SupportEntry {
         api: "fabric::TillableBlockRegistry", support: Support::Partial,
@@ -490,7 +496,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "forge::event::RegisterEvent", support: Support::Partial,
-        behaviour: "Only the data-component type registration phase is exposed, as a list of names; no generic Java registry event.",
+        behaviour: "Legacy game-bus event covers component types. Use forge::RegisterEvent<T> on the mod bus for typed owner-forwarded phases.",
         unblocked_by: "Additional typed SDK registration phases and adapters.",
     },
     SupportEntry {
