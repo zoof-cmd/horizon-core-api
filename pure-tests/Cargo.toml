@@ -36,3 +36,7 @@ path = "bedrock_smoke.rs"
 [[test]]
 name = "bedrock_bake"
 path = "bedrock_bake.rs"
+
+[[test]]
+name = "entity_menu"
+path = "entity_menu.rs"
