@@ -61,6 +61,17 @@ library may have any licence; changes to the library itself stay open.
 
 ### Server, worlds and combat
 
+`world::Level::new(side, level_ref)` borrows a callback host; use `Level::server(host, level_ref)`
+on the server. `set_block` accepts `UPDATE_ALL` or combined masks and rejects unsupported bits.
+`play_sound` only accepts `None` for the excluded player. Server `send_particles` returns success,
+not a recipient count; `get_entities` only sees the SDK's entity walk. Use `spawn_mob` for mobs.
+
+`world::Player` (`ServerPlayer`) and `LivingEntity` borrow server hosts. Inventory and hand reads
+are snapshots; `add_item` drops overflow, `drop` returns refused stacks, XP points are unsigned.
+Import `world::ItemStackExt` for `is`, `get_count`, `copy`, `is_empty` and typed `has` (successful
+decode). SDK `shrink` consumes the stack and returns `None` when exhausted. `ItemStack::hurt_and_break`
+targets live equipment only. See `examples/consumer/src/world_demo.rs`.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

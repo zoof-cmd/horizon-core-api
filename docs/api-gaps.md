@@ -78,6 +78,21 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 
 ## Recommended next ten tasks
 
+### World facade: fork hooks needed
+
+| Java call | Missing host operation |
+|---|---|
+| `Level.playSound(except, ...)` | `level_play_sound` cannot exclude a listener. `Some` is refused. |
+| `Level.getEntitiesOfClass` / `getEntities` | No Java class hierarchy or complete spatial walk (e.g. paintings); filter returned handles instead. |
+| `ServerLevel.addFreshEntity` | No general insertion of an already constructed entity; use `level_spawn_mob` for mobs. |
+| `ServerLevel.sendParticles` | Host returns submission status, not recipient count. |
+| `Level.setBlock` | No client write or arbitrary update bits (e.g. 8). |
+| `Player.getInventory` / `addItem` / `drop` | Slot snapshots, no live insertion returning leftovers; `player_give_stack` drops overflow. Toss exposes refusal, not the spawned entity. |
+| `Player.giveExperiencePoints` | No signed point delta, only unsigned grants. |
+| `ItemStack.has` / `hurtAndBreak` | Typed decoding does not establish effective default component presence. `living_hurt_and_break` takes an equipped slot, not an arbitrary detached stack. |
+
+### Priorities
+
 Order combines measured marker frequency with engineering impact and dependencies; it is not a strict frequency sort. Estimates are relative engineering size, not calendar commitments: **S** = one narrow adapter/test, **M** = several related contracts/tests, **L** = cross-layer work or unresolved engine dependency. No estimate assumes an existing game test proves broader parity.
 
 1. **Accessory inventory provider — L, fork + library.** Curios 4 and Trinkets 3 (overlap possible): establish slot storage, placement/pickup, persistence and lifecycle; use candidate fork branch only after it lands in the pinned SDK. Wire existing pure definitions and equip callbacks; test real equipment and reload.
