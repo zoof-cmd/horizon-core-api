@@ -6,6 +6,9 @@
 //! ```
 
 mod lifecycle;
+pub mod transfer;
+pub use crate::energy::{TransactionalEnergy as EnergyStorage, EnergyStorageUtil};
+pub use transfer::{InventoryStorage, ItemStorage, ItemVariant, Storage, StorageUtil, Transaction};
 mod networking;
 
 pub use crate::pure::event::Event;
@@ -101,7 +104,7 @@ impl LivingEntityFeatureRendererRegistrationCallback {
 
 pub use crate::menu::ExtendedScreenHandlerType;
 pub use crate::menu::HandledScreens;
-pub use crate::transfer::{SimpleInventory, InventoryStorage};
+pub use crate::transfer::{SimpleInventory, InventoryStorage as LocalInventoryStorage};
 
 /// Screen lifecycle observations. Filter by the SDK's screen identity in each callback.
 pub struct ScreenEvents;

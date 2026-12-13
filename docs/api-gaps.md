@@ -111,6 +111,11 @@ Expose `PlayerAdvancements.award(advancement, criterion)` with normal reward,
 toast and listener processing. `PlayerRef::trigger_criterion` grants matching
 mod criteria; replacing the entire player's advancement JSON is not an
 equivalent operation. Expose a typed single-advancement progress lookup too.
+### Container wrapping: needed from the fork
+
+Fabric `InventoryStorage.of(container, side)` can wrap a detached Java inventory.
+For non-block inventories the fork needs a sided journal adapter from a container
+handle to a resource handler. Block inventories use `LevelRef::capability`.
 
 We selected 15 recognizable content mods, including accessory users, with permitted root `LICENSE` terms. Selection is purposive, not random or weighted by downloads; some smaller projects are included to cover Fabric and accessories. The table below fixes each repository and revision. We inspected the root license, not a legal clearance for all assets, dependencies or subdirectories: **check those rights separately before porting**. Supplementaries and Team Abnormals candidates had custom restrictions; Aether and Create had separately restricted assets and were excluded.
 

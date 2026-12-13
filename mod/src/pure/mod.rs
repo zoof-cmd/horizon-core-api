@@ -9,6 +9,7 @@ pub mod bus;
 pub mod setup;
 pub mod cca;
 pub mod saved;
+pub mod energy;
 pub mod event;
 pub mod fuel;
 pub mod support;

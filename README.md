@@ -981,7 +981,7 @@ Status (2026-12-13): game-verified with `tools/reload-test.sh` (packaged greetin
 ### Local containers and world storage
 
 `forge::ItemStackHandler` / `SimpleContainer` and `fabric::SimpleInventory`
-share fixed-size slots. Wrap a local inventory with `fabric::InventoryStorage::of`
+share fixed-size slots. Wrap a local inventory with `fabric::LocalInventoryStorage::of`
 for amount-based operations. Local simulation makes no writes. Use
 `transfer::item_stack(host, &stack)` to preserve item identity, components and
 stack limits. `serialize_nbt` and `deserialize_nbt` on an `ItemResource` inventory
@@ -1020,6 +1020,29 @@ two adjacent standalone liquid blocks and replaces the first. No automatic sprea
 `transfer` operates on handlers supplied by the caller. The pinned SDK has no
 `RegisterCapabilitiesEvent` equivalent for publishing item, fluid or energy
 providers on block entities, entities or items. See [required fork hooks](docs/api-gaps.md#capability-providers-needed-from-the-fork).
+`fabric::ItemStorage::SIDED.find(host, level, pos, side)` resolves SDK `ITEMS`.
+`InventoryStorage::of(host, (level, pos), side)` accepts block containers only.
+Use `ItemVariant::of(&stack)` and `StorageUtil::r#move(&from, &to, filter, max, &mut tx)?`
+with `Transaction::open_outer(host)`. Call `tx.commit()` on success; dropping
+rolls back. Inside an existing SDK transaction the journal nests.
+
+With `forge::{Capabilities, LevelCapabilities, IItemHandler}`, use
+`level.get_capability(host, &Capabilities::ItemHandler::BLOCK, pos, side)`.
+The same lookup accepts `FluidHandler::BLOCK` and `EnergyStorage::BLOCK`.
+`insert_item` returns the remainder (`None` if fully inserted); `extract_item`
+returns the extracted stack. `ItemHandlerHelper::insert_item_stacked` tries
+compatible slots first. Simulation aborts the entire journal.
+
+`forge::IEnergyStorage` adds simulated receive/extract to SDK energy handlers.
+Wrap an energy capability in `fabric::EnergyStorage(cap)` for transactional
+`insert`, `extract` and `EnergyStorageUtil::r#move`. Units are SDK `u32`.
+For a block's local state use `forge::EnergyStorage::new(capacity, max_receive, max_extract)`
+and save `serialize_nbt()` in its NBT. `deserialize_nbt` clamps to capacity.
+Local buffers are separate from SDK journalled handlers.
+
+Consumer fixture: put a diamond block at `174 150 164` in the Overworld
+with chests directly above and below. `item_relay.rs` moves one item down
+every 20 game ticks while the marker is present.
 
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.

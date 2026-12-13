@@ -159,7 +159,7 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "Resolved component presence and detached stack durability processing.",
     },
     SupportEntry {
-        api: "fabric::InventoryStorage", support: Support::Partial,
+        api: "fabric::LocalInventoryStorage", support: Support::Partial,
         behaviour: "Local slots support simulation but do not join SDK transactions. Use transfer::HandlerStorage for journalled world storage.",
         unblocked_by: "An adapter that journals arbitrary local slot mutations in the host transaction.",
     },
@@ -598,6 +598,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         api: "server::MinecraftServer", support: Support::Partial,
         behaviour: "Tasks run at the next observed server tick start; tick_count counts observed ticks. Pending tasks are discarded on stop.",
         unblocked_by: "Direct SDK server executor and authoritative tick counter.",
+    },
+    SupportEntry {
+        api: "fabric::InventoryStorage::of / fabric::Transaction::open_outer", support: Support::Partial,
+        behaviour: "Block containers by level and position; SDK transactions nest in any existing host journal.",
+        unblocked_by: "A journalled arbitrary container adapter and top-level-only transaction open.",
     },
     SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,

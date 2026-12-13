@@ -50,6 +50,10 @@ name = "worldgen"
 path = "worldgen.rs"
 
 [[test]]
+name = "energy"
+path = "energy.rs"
+
+[[test]]
 name = "bedrock_json"
 path = "bedrock_json.rs"
 
