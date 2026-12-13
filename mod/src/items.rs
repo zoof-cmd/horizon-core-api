@@ -10,6 +10,8 @@ pub trait Item: Send + Sync + 'static {
     fn inventory_tick(&self, _host: &mut dyn mod_api::ServerHost, _event: &mut mod_api::InventoryTickEvent<'_>) {}
     fn hurt_enemy(&self, _host: &mut dyn mod_api::ServerHost, _event: &mut mod_api::HurtEnemyEvent<'_>) {}
     fn get_use_duration(&self, _host: &dyn mod_api::Host, _event: &mut mod_api::UseDurationEvent<'_>) {}
+    fn get_use_animation(&self, _host: &dyn mod_api::ClientHost, _event: &mut mod_api::UseAnimationEvent<'_>) {}
+    fn item_bar(&self, _host: &dyn mod_api::ClientHost, _event: &mut mod_api::ItemBarEvent<'_>) {}
     fn append_hover_text(&self, _host: &dyn mod_api::ClientHost, _event: &mut mod_api::TooltipEvent<'_>) {}
 }
 
@@ -30,6 +32,12 @@ impl<P: Item> ItemPart for ItemAdapter<P> {
     }
     fn use_duration(&self, host: &dyn mod_api::Host, event: &mut mod_api::UseDurationEvent<'_>) {
         self.0.get_use_duration(host, event);
+    }
+    fn use_animation(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::UseAnimationEvent<'_>) {
+        self.0.get_use_animation(host, event);
+    }
+    fn item_bar(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ItemBarEvent<'_>) {
+        self.0.item_bar(host, event);
     }
     fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::TooltipEvent<'_>) {
         self.0.append_hover_text(host, event);
@@ -138,6 +146,12 @@ pub trait ItemStackExt {
     /// The game validates the damage against the effective maximum on write-back.
     fn set_damage_value(&mut self, damage: u32);
     fn is_valid_repair_item(&self, host: &dyn Host, material: &ItemStack) -> bool;
+    /// Effective foil, including item-specific SDK rules.
+    fn is_foil(&self, host: &dyn Host) -> bool;
+    /// Effective vanilla bar before client-side item-bar Parts.
+    fn default_item_bar(&self, host: &dyn Host) -> Option<mod_api::ItemBar>;
+    /// Effective SDK use duration, including the item Part.
+    fn use_duration(&self, host: &dyn Host) -> Option<i32>;
 }
 
 impl ItemStackExt for ItemStack {
@@ -157,4 +171,7 @@ impl ItemStackExt for ItemStack {
     fn is_valid_repair_item(&self, host: &dyn Host, material: &ItemStack) -> bool {
         ItemResource::of(self).repairable(host, &ItemResource::of(material))
     }
+    fn is_foil(&self, host: &dyn Host) -> bool { ItemResource::of(self).foil(host) }
+    fn default_item_bar(&self, host: &dyn Host) -> Option<mod_api::ItemBar> { ItemResource::of(self).bar(host) }
+    fn use_duration(&self, host: &dyn Host) -> Option<i32> { ItemResource::of(self).use_duration(host) }
 }
