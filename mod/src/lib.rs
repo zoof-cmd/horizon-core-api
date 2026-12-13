@@ -21,6 +21,7 @@ pub mod menu_screens;
 pub mod world_render;
 pub mod particles;
 pub mod colors;
+pub mod client_lifecycle;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -58,6 +59,16 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientSetupEvent) {
+        for callback in client_lifecycle::STARTED.listeners() { callback(&mut *host); }
+    }
+    fn client_player_logging_in(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingInEvent) {
+        for callback in client_lifecycle::JOIN.listeners() { callback(&mut *host, event); }
+    }
+    fn client_player_logging_out(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingOutEvent) {
+        for callback in client_lifecycle::DISCONNECT.listeners() { callback(&mut *host, event); }
+    }
+
     fn register_block_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterBlockTintSourcesEvent<'_>) {
         for callback in colors::REGISTER_BLOCK.listeners() { callback(context, event); }
         post::<colors::RegisterBlockTintSources>(colors::BlockArgs { context, sources: event.sources });

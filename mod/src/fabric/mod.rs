@@ -54,6 +54,15 @@ pub struct ColorProviderRegistry;
 impl ColorProviderRegistry {
     pub const BLOCK: &'static Event<crate::colors::RegisterBlockCallback> = &crate::colors::REGISTER_BLOCK;
 }
+pub struct ClientLifecycleEvents;
+impl ClientLifecycleEvents {
+    pub const CLIENT_STARTED: &'static Event<crate::client_lifecycle::StartedCallback> = &crate::client_lifecycle::STARTED;
+}
+pub struct ClientPlayConnectionEvents;
+impl ClientPlayConnectionEvents {
+    pub const JOIN: &'static Event<crate::client_lifecycle::JoinCallback> = &crate::client_lifecycle::JOIN;
+    pub const DISCONNECT: &'static Event<crate::client_lifecycle::DisconnectCallback> = &crate::client_lifecycle::DISCONNECT;
+}
 
 /// Register using the consuming mod's own registrar, not the library's registrar.
 pub struct KeyBindingHelper;

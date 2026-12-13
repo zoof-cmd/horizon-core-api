@@ -61,6 +61,11 @@ callbacks receive the Core API's registration context, not the consumer's contex
 `RegisterColorHandlersEvent::BlockTintSources` register SDK block tint layers.
 They are not Java block-color callbacks: world tint sources run on mesher threads,
 without a Host, and the registration context belongs to Core API.
+`fabric::ClientLifecycleEvents::CLIENT_STARTED` runs at SDK `client_setup`, after
+the initial resource load. `ClientPlayConnectionEvents::JOIN` and `DISCONNECT`
+use client-player login/logout; logout's player identity can be absent. Callbacks
+receive SDK hosts/events, not Java network handlers. `CLIENT_STOPPING` is not
+exposed: the SDK's stopping phase is later than Fabric's.
 
 ## What exists (0.1.0)
 

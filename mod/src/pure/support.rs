@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ClientLifecycleEvents::CLIENT_STARTED / fabric::ClientPlayConnectionEvents", support: Support::Partial,
+        behaviour: "Started uses client_setup after resources apply; join/logout use SDK player login/logout and provide host plus SDK events rather than Java handler/sender. Logout player identity may be absent.",
+        unblocked_by: "Full Fabric client lifecycle and networking context in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::ColorProviderRegistry::BLOCK / forge::RegisterColorHandlersEvent::BlockTintSources", support: Support::Partial,
         behaviour: "Registers per-block SDK tint layers, not Java's block color callback API. SDK queries a world source on mesher threads with no Host; Core API's registration context is supplied.",
         unblocked_by: "A Java-compatible color provider context and per-consumer registration context.",
