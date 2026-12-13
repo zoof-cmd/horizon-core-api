@@ -132,3 +132,7 @@ path = "slider.rs"
 [[test]]
 name = "fluids"
 path = "fluids.rs"
+
+[[test]]
+name = "goals"
+path = "goals.rs"

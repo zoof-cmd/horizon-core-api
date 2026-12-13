@@ -33,3 +33,4 @@ pub mod payload;
 pub mod gui;
 pub mod chat_formatting;
 pub mod slider;
+pub mod goal;

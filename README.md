@@ -443,6 +443,28 @@ components rather than `FoodProperties.Builder`. Register
 `LivingRef::apply_consume_effect` to apply one loaded effect without eating.
 Neither callback is game-verified.
 
+### Mob AI
+
+`mob_ai` re-exports the SDK `Goal`, `GoalFlags`, `GoalContext` and
+`GoalRegistrar`: implement `EntityPart::register_goals` in the **consumer**,
+then call `add_goal` or `add_target_goal`. The engine constructs one goal per
+mob and schedules it beside vanilla goals. `VanillaGoals` builds supported
+`GoalSpec`s for `MobRef::add_goal` / `add_target_goal`; these are live-mob
+operations, not construction-time `GoalRegistrar` entries.
+
+`pure::goal::GoalSelector` is a separately testable model, **not connected**
+to the engine. Goal contexts provide the ticking mob and a read-only world
+snapshot; other entities may lack equipment/effects. Build-only.
+
+`mob_ai::PathfinderMob` wraps an existing SDK `MobRef` with navigation, move,
+look, jump and target methods. Refusals are preserved (`is_done` returns
+`None` for an unavailable handle); normal AI can replace a path or movement
+wish on its next tick. Inside a goal use `GoalContext` operations instead of
+trying to access a mob temporarily held out for ticking.
+`TamableAnimal` exposes SDK tame state and owner UUID, but `set_tamed` only
+sets the bit: it is **not** Java `tame(player)` and does not set an owner or
+run advancements, attribute changes or particles.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

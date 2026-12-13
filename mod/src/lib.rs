@@ -63,6 +63,7 @@ pub mod sound;
 pub mod mob_effect;
 pub mod content_effects;
 pub mod fluids;
+pub mod mob_ai;
 pub mod fabric;
 pub mod forge;
 pub mod pure;

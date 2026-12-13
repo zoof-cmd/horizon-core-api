@@ -45,6 +45,7 @@ pub use crate::saved::{SavedData, DataStorage, Factory, LevelData};
 pub use crate::fluids::{FluidType, Properties as FluidProperties, IClientFluidTypeExtensions};
 pub use crate::fluids::{FluidTank, FluidStack, IFluidHandler};
 pub use crate::fluids::FluidInteractionRegistry;
+pub use crate::mob_ai::{Goal, GoalContext, GoalFlags, GoalRegistrar, GoalSpec, VanillaGoals};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 pub use crate::pure::deferred_register::DeferredRegister;
