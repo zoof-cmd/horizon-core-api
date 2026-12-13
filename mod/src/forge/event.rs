@@ -64,6 +64,28 @@ pub mod entity {
     //! `event.entity`.
 
     pub mod living {
+        /// Server-side pre-death decision. Cancellation does not heal the entity.
+        pub struct DeathArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mut mod_api::LivingDeathEvent<'a>,
+            pub cancelled: bool,
+        }
+        pub struct LivingDeathEvent;
+        impl crate::forge::BusEvent for LivingDeathEvent {
+            type Args<'a> = DeathArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
+        /// Editable whole death-drop list, before item entities are spawned.
+        pub struct DropsArgs<'a> {
+            pub host: &'a mut dyn mod_api::ServerHost,
+            pub event: &'a mut mod_api::LivingDropsEvent<'a>,
+            pub cancelled: bool,
+        }
+        pub struct LivingDropsEvent;
+        impl crate::forge::BusEvent for LivingDropsEvent {
+            type Args<'a> = DropsArgs<'a>;
+            fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+        }
         /// After armor and magic, before absorption. Listeners may adjust new damage and cooldown.
         pub struct DamagePreArgs<'a> {
             pub entity: i32,

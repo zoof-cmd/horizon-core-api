@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod entity_events;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
@@ -51,6 +52,24 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{DeathArgs, LivingDeathEvent};
+        let cancelled = entity_events::ALLOW_DEATH.any_listener(|listener| !listener(&mut *host, event));
+        let mut args = DeathArgs { host, event, cancelled };
+        NeoForge::EVENT_BUS.post::<LivingDeathEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathPostEvent<'_>) {
+        for listener in entity_events::AFTER_DEATH.listeners() { listener(&mut *host, event); }
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
+        use forge::event::entity::living::{DropsArgs, LivingDropsEvent};
+        let mut args = DropsArgs { host, event, cancelled: false };
+        NeoForge::EVENT_BUS.post::<LivingDropsEvent>(&mut args);
+        if args.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
     fn right_click_item(&self, mut host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
         if interaction::RIGHT_CLICK_ITEM.any_listener(|listener| matches!(listener(&mut host, event), mod_api::Flow::Cancel) || event.cancelled) {
             mod_api::Flow::Cancel

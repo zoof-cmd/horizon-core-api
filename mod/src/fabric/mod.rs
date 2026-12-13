@@ -12,6 +12,13 @@ pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
 
+/// Server death phases; the pinned SDK excludes the ender dragon.
+pub struct ServerLivingEntityEvents;
+impl ServerLivingEntityEvents {
+    pub const ALLOW_DEATH: &'static Event<crate::entity_events::AllowDeath> = &crate::entity_events::ALLOW_DEATH;
+    pub const AFTER_DEATH: &'static Event<crate::entity_events::AfterDeath> = &crate::entity_events::AFTER_DEATH;
+}
+
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;
 impl UseEntityCallback {

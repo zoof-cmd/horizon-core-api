@@ -61,6 +61,14 @@ library may have any licence; changes to the library itself stay open.
 
 ### Server, worlds and combat
 
+`fabric::ServerLivingEntityEvents::{ALLOW_DEATH, AFTER_DEATH}` and
+`forge::event::entity::living::LivingDeathEvent` use `living_death` and
+`living_death_post`. Fabric vetoes run first. The SDK excludes the dragon;
+post-death reports only damage type and attacker, and cancelling does not heal.
+These adapters are not yet game-verified.
+`forge::event::entity::living::LivingDropsEvent` exposes the SDK's editable
+collected drop list and cancellation before spawn, not experience drops.
+
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.
 Starting is before play; started requires a successful world open. Stopped can also follow failed startup.

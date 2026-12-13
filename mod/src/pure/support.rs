@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::ServerLivingEntityEvents::{ALLOW_DEATH,AFTER_DEATH} / forge::LivingDeathEvent", support: Support::Partial,
+        behaviour: "Server mobs and players only; the ender dragon is not reported. AFTER_DEATH exposes a damage type and attacker rather than the complete damage source. Fabric vetoes run before the NeoForge bus; cancellation does not restore health.",
+        unblocked_by: "Dragon death phases and complete post-death damage source in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",
