@@ -12,6 +12,7 @@
 
 pub mod interaction;
 pub mod loot;
+pub mod fuel;
 pub mod components;
 pub mod entity_menu;
 pub mod client;
@@ -114,6 +115,14 @@ impl Hooks for HorizonCoreApi {
         }
         for callback in loot::MODIFY.listeners() { callback(event); }
         NeoForge::EVENT_BUS.post::<forge::event::LootTableLoadEvent>(event);
+    }
+
+    fn modify_default_components(&self, _context: &dyn mod_api::DataLoadContext, event: &mut mod_api::ModifyDefaultComponentsEvent<'_>) {
+        if let Some(ticks) = fuel::ticks(event.item) {
+            if let Ok(value) = format!(r#"{{"burn_time":{ticks},"speed_multiplier":1.0}}"#).parse() {
+                event.components.insert("minecraft:cooking_fuel".into(), value);
+            }
+        }
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {

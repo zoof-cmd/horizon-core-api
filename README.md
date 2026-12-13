@@ -52,6 +52,11 @@ registry folders omit `minecraft/`, other registries include their namespace.
 Maps reload with server data and are not synchronized to clients. This adapter
 has not been game-verified.
 
+`fabric::FuelRegistry::add(item_id, ticks)` applies `minecraft:cooking_fuel`
+to the item's defaults via `modify_default_components`. Register before item
+defaults load; later registration and tags are not supported. The speed
+multiplier is 1. This adapter has not been game-verified.
+
 `fabric::LootTableEvents::{REPLACE, MODIFY}` and
 `forge::event::LootTableLoadEvent` mutate the SDK's table JSON on each server
 load or reload. A replacement listener returns true to claim the table; false

@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::FuelRegistry", support: Support::Partial,
+        behaviour: "Item ids only; adds minecraft:cooking_fuel to item defaults during the owning load. Register before defaults load; late changes and tags are not applied. Speed multiplier is 1.",
+        unblocked_by: "SDK tag-aware fuel registration and an explicit reloadable fuel registry.",
+    },
+    SupportEntry {
         api: "fabric::BiomeModifications / forge::BiomeModifier", support: Support::Partial,
         behaviour: "SDK declarative biome operations on named biomes and tags, registered through the consumer's registrar or JSON; no arbitrary Java selectors or custom modifier implementations.",
         unblocked_by: "SDK extensible biome modifier callbacks and selector context.",

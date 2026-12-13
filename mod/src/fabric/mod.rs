@@ -74,3 +74,8 @@ impl BiomeModifications {
         registrar.declare_biome_modifier(id, modifier)
     }
 }
+
+pub struct FuelRegistry;
+impl FuelRegistry {
+    pub fn add(item: impl Into<String>, ticks: u32) { crate::fuel::register(item, ticks); }
+}
