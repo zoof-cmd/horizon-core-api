@@ -41,6 +41,8 @@ What a call does less than its namesake is listed in the support matrix, `mod/sr
 See [the 26.3 porting guide](docs/java-porting.md#world-generation-263) for `worldgen::Feature`,
 placed features and NeoForge JSON. Fabric `BiomeModifications::add_feature` accepts IDs and tags
 at registration, rather than arbitrary predicates. SDK builds and pure tests do not exercise generation in game.
+`StructureTemplateManager` loads transformed `.nbt` snapshots and writes blocks and block-entity data;
+template entities and processors are unavailable. Writes are not transactional.
 
 ## Rules
 

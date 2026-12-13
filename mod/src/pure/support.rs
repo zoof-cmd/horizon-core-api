@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "worldgen::StructureTemplateManager::place_in_world", support: Support::Partial,
+        behaviour: "Replays transformed blocks and block entity data only; no template entities or processors. Failures can leave earlier writes.",
+        unblocked_by: "SDK access to the engine's complete template placement operation.",
+    },
+    SupportEntry {
         api: "fabric::BiomeModifications::add_feature", support: Support::Partial,
         behaviour: "Registration takes a modifier ID and biome IDs/tags. No arbitrary Java biome predicate.",
         unblocked_by: "A biome modification callback over resolved biome entries before generation settings freeze.",

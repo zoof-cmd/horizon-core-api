@@ -1,6 +1,20 @@
 use horizon_core_api_pure::worldgen::*;
 
 #[test]
+fn templates_keep_absolute_order_and_stop_after_failed_write() {
+    let key = ResourceKey::<StructureTemplate>::new("demo:huts/red").unwrap();
+    assert_eq!(key.data_path(), "data/demo/structure/huts/red.nbt");
+    let mut seen = Vec::new();
+    let result = place_snapshot([10, -7, 6, 5], |x| {
+        seen.push(x);
+        if x == 6 { Err("unloaded") } else { Ok(true) }
+    });
+    assert_eq!(result, Err("unloaded"));
+    assert_eq!(seen, [10, -7, 6]);
+    assert_eq!(place_snapshot([false, true, true], Ok::<_, ()>), Ok(2));
+}
+
+#[test]
 fn biome_selection_preserves_tag_references_for_pack_resolution() {
     let ids = ["#minecraft:is_overworld", "demo:forest"];
     assert_eq!(BiomeSelector::matching(ids).unwrap().into_ids(), ids);

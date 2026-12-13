@@ -51,3 +51,24 @@ impl BiomeSelector {
 }
 pub enum Biome {}
 impl Registry for Biome { const DIRECTORY: &'static str = "worldgen/biome"; }
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Structure {}
+impl Registry for Structure { const DIRECTORY: &'static str = "worldgen/structure"; }
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum TemplatePool {}
+impl Registry for TemplatePool { const DIRECTORY: &'static str = "worldgen/template_pool"; }
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum StructureTemplate {}
+impl Registry for StructureTemplate {
+    const DIRECTORY: &'static str = "structure";
+    const EXTENSION: &'static str = "nbt";
+}
+
+/// Visit the SDK snapshot in its original placement order. Stop on the first failed write.
+pub fn place_snapshot<B, E>(blocks: impl IntoIterator<Item = B>, mut write: impl FnMut(B) -> Result<bool, E>)
+    -> Result<usize, E> {
+    let mut changed = 0;
+    for block in blocks { changed += usize::from(write(block)?); }
+    Ok(changed)
+}

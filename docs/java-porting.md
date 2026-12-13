@@ -47,6 +47,23 @@ the same modification twice. Example:
 {"type":"neoforge:add_features","biomes":"#minecraft:is_overworld","step":"underground_ores","features":"demo:tin"}
 ```
 
+### Structures
+
+`register_structure_type(r, "tower", ty)` registers an SDK `StructureType` (generation point,
+piece loading, after-place) and its `StructurePiece` implementations. Use that type ID in
+`data/<ns>/worldgen/structure/tower.json`. Add weighted structure IDs and placement rules in
+`worldgen/structure_set/<id>.json` under the same namespace for natural generation.
+
+For a data-only jigsaw use `type: "minecraft:jigsaw"` and `start_pool: "demo:huts"` in the
+structure, with generation step, biomes, start height, size and distance limits. Put the pool at
+`data/demo/worldgen/template_pool/huts.json`; its weighted `minecraft:single_pool_element`
+entries reference e.g. `location: "demo:huts/red"` → `data/demo/structure/huts/red.nbt`.
+Use `minecraft:empty` as the terminating fallback. The engine resolves pool links.
+
+On the server `StructureTemplateManager::get(host, &key, at, rotation, mirror)` resolves the
+palette and transforms the snapshot. `place_in_world(host, level, snapshot, flags)` writes absolute
+positions and block-entity data in order. It returns the number changed; errors can leave partial writes.
+
 ## GeckoLib entities
 
 A GeckoLib entity's `GeoModel` names three files: geometry, texture and animations. Keep the files and port the
