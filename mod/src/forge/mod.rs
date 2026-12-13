@@ -18,3 +18,6 @@ impl NeoForge {
     /// `NeoForge.EVENT_BUS`.
     pub const EVENT_BUS: &'static EventBus = &EVENT_BUS;
 }
+
+/// NeoForge-shaped typed NBT component descriptor.
+pub use crate::components::DataComponentType;

@@ -188,3 +188,16 @@ phase. `PlayerBlockBreakEvents::AFTER` and `CANCELED` are **stubs**: registratio
 accepted but no notification fires. A pre-destruction hook cannot prove success or see
 all earlier cancellations. See `SUPPORT` for the precise gaps; none of these new
 adapters has yet been game-verified.
+
+### Item data components
+
+`fabric::DataComponentType<T>` and `forge::DataComponentType<T>` are the same small
+NBT-backed descriptor for SDK `ItemStack::get`, `set` and `remove`. Register its
+namespaced id during `fabric::DataComponentRegistry::EVENT` or the component-type
+subset of `forge::event::RegisterEvent` from a mod's `register` callback, before the
+SDK's component-type phase. The callbacks run on both sides. This is not Java's
+arbitrary codec, network codec or generic registry API: the host registers NBT types,
+and stack reads see the explicit patch, not effective item defaults. Do not assume
+`set` on a detached `ItemStack` writes an inventory; place the changed stack through
+an appropriate host operation. Names and values still need valid namespace and NBT
+for the game. Persistence and client tooltip use require a game fixture.

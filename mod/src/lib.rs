@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod components;
 pub mod entity_menu;
 pub mod client;
 pub mod curios;
@@ -93,6 +94,11 @@ impl Hooks for HorizonCoreApi {
         NeoForge::EVENT_BUS.post::<BlockEvent::BreakEvent>(&mut args);
         event.cancelled = args.cancelled;
         if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn component_types(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::ComponentTypesEvent<'_>) {
+        for listener in components::COMPONENT_TYPES.listeners() { listener(context, event); }
+        post::<forge::event::RegisterEvent>(forge::event::RegisterComponentTypesArgs { context, types: event.types });
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {

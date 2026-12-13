@@ -214,3 +214,13 @@ pub mod block {
         }
     }
 }
+
+/// Component-type subset of NeoForge's registry event, before content loads.
+pub struct RegisterComponentTypesArgs<'a> {
+    pub context: &'a mod_api::RegistrationContext,
+    pub types: &'a mut Vec<String>,
+}
+pub struct RegisterEvent;
+impl crate::forge::BusEvent for RegisterEvent {
+    type Args<'a> = RegisterComponentTypesArgs<'a>;
+}

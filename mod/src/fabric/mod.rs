@@ -29,3 +29,10 @@ impl PlayerBlockBreakEvents {
     /// Stub: the SDK does not expose Fabric's cancelled-break phase.
     pub const CANCELED: &'static Event<crate::interaction::BlockBreakNotification> = &crate::interaction::CANCELED_BLOCK_BREAK;
 }
+
+/// Fabric-shaped component descriptor and registration callback.
+pub use crate::components::DataComponentType;
+pub struct DataComponentRegistry;
+impl DataComponentRegistry {
+    pub const EVENT: &'static Event<crate::components::RegisterComponentTypes> = &crate::components::COMPONENT_TYPES;
+}

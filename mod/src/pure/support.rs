@@ -49,6 +49,16 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "A host interaction hook that stops entity interaction on FAIL.",
     },
     SupportEntry {
+        api: "fabric::DataComponentType / forge::DataComponentType", support: Support::Partial,
+        behaviour: "NBT-backed component descriptors only; stack access sees the explicit patch, not the effective default. Registration takes names in the component-types hook; codec/network behavior is the SDK's NBT contract, not Java codec parity.",
+        unblocked_by: "SDK support for effective component defaults and broader codec/network semantics.",
+    },
+    SupportEntry {
+        api: "forge::event::RegisterEvent", support: Support::Partial,
+        behaviour: "Only the data-component type registration phase is exposed, as a list of names; no generic Java registry event.",
+        unblocked_by: "Additional typed SDK registration phases and adapters.",
+    },
+    SupportEntry {
         api: "fabric::Event::register(phase, ..)",
         support: Support::Stub,
         behaviour: "No event phases: listeners run in registration order; there is no addPhaseOrdering.",
