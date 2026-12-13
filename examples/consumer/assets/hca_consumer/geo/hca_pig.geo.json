@@ -1,0 +1,16 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [{
+    "description": { "identifier": "geometry.hca_pig", "texture_width": 64, "texture_height": 64 },
+    "bones": [
+      { "name": "body", "pivot": [0, 13, 0], "cubes": [{ "origin": [-5, 9, -8], "size": [10, 8, 16], "uv": [28, 8] }] },
+      { "name": "head", "parent": "body", "pivot": [0, 8, -8], "cubes": [{ "origin": [-4, 4, -16], "size": [8, 8, 8], "uv": [0, 0] }] },
+      { "name": "pole", "parent": "body", "pivot": [0, 17, 4], "cubes": [{ "origin": [-1, 17, 3], "size": [2, 12, 2], "uv": [28, 8] }] },
+      { "name": "hat", "parent": "body", "pivot": [0, 17, -2], "cubes": [{ "origin": [-3, 17, -5], "size": [6, 6, 6], "pivot": [0, 17, -2], "rotation": [0, 45, 0], "uv": [28, 8] }] },
+      { "name": "leg0", "parent": "body", "pivot": [-3, 9, -5], "cubes": [{ "origin": [-5, 0, -7], "size": [4, 9, 4], "uv": [0, 16] }] },
+      { "name": "leg1", "parent": "body", "pivot": [3, 9, -5], "cubes": [{ "origin": [1, 0, -7], "size": [4, 9, 4], "uv": [0, 16] }] },
+      { "name": "leg2", "parent": "body", "pivot": [-3, 9, 5], "cubes": [{ "origin": [-5, 0, 3], "size": [4, 9, 4], "uv": [0, 16] }] },
+      { "name": "leg3", "parent": "body", "pivot": [3, 9, 5], "cubes": [{ "origin": [1, 0, 3], "size": [4, 9, 4], "uv": [0, 16] }] }
+    ]
+  }]
+}

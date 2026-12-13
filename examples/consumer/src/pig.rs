@@ -2,9 +2,10 @@ use horizon_core_api::bedrock::{self, animation::Animation, molang::MolangContex
 use mod_api::{BlockEntityDrawContext, EntityRenderState, EntityRenderer, ModelPart};
 use std::sync::OnceLock;
 
-const GEO: &str = include_str!("../assets/hca_pig.geo.json");
-const ANIMATION: &str = include_str!("../assets/hca_pig.animation.json");
-const SPRITE: &str = "minecraft:entity/pig/pig";
+const GEO: &str = include_str!("../assets/hca_consumer/geo/hca_pig.geo.json");
+const ANIMATION: &str = include_str!("../assets/hca_consumer/animations/hca_pig.animation.json");
+// Vanilla sprites are named without the namespace; 26.x splits the pig texture by variant.
+const SPRITE: &str = "entity/pig/pig_temperate";
 
 struct PigAssets {
     model: ModelPart,
@@ -41,15 +42,18 @@ impl EntityRenderer for PigRenderer {
     fn submit(&self, entity: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
         let assets = assets()?;
         let mut model = assets.model.clone();
+
         let elapsed = entity.age / 20.0;
         if let Some(t) = bedrock::animation::play_time(assets.animation.loop_mode.clone(), assets.animation.animation_length, elapsed) {
             bedrock::apply_animation(&mut model, &assets.animation, t, &mut PigMolang(elapsed));
         }
         let (yaw, scale) = entity.living.map_or((entity.yaw, 1.0), |living| (living.body_rot, living.scale * living.age_scale));
         draw.rotate_about([0.0, 1.0, 0.0], 180.0 - yaw, [0.0; 3]);
-        draw.scale([scale, -scale, -scale]);
-        draw.translate([0.0, -1.3135, 0.0]);
-        if !draw.model_part(&model, SPRITE, 0xFFFFFF) {
+        // LivingEntityRenderer: turn to the body, mirror X and Y, lift the 24-texel root to the feet.
+        draw.scale([-scale, -scale, scale]);
+        draw.translate([0.0, -1.501, 0.0]);
+        let drew = draw.model_part(&model, SPRITE, 0xFFFFFF);
+        if !drew {
             return Err(format!("pig sprite not found: {SPRITE}"));
         }
         Ok(())

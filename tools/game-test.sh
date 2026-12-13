@@ -10,7 +10,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 launcher="${HORIZON_LAUNCHER_DATA:-$HOME/.local/share/ElyHorizon/horizon}"
-version="${1:-$(ls "$launcher/sdk" | sort | tail -1)}"
+version="${1:-$(ls "$launcher/sdk" | grep '^nightly-' | sort | tail -1)}"
 commit="$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$launcher/sdk/$version/horizon-prebuilt.json")"
 t="${HCA_TEST_DIR:-/tmp/hca-test}"
 mixins_sha=4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81
