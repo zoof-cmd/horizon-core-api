@@ -334,6 +334,16 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK sound registry declaration phase and registry-backed handles.",
     },
     SupportEntry {
+        api: "fabric::BuiltinItemRendererRegistry / IClientItemExtensions::get_custom_renderer", support: Support::Partial,
+        behaviour: "Special model type registration and resource model extraction, no arbitrary item draw context.",
+        unblocked_by: "Per-item renderer selection and client submission hook with pose and buffers.",
+    },
+    SupportEntry {
+        api: "forge::EntityRenderersEvent::RegisterRenderers", support: Support::Partial,
+        behaviour: "Native registration adapter with lazy provider. Combined pose/draw context; no overlay.",
+        unblocked_by: "Dedicated client registration event and overlay input on block_entity_submit.",
+    },
+    SupportEntry {
         api: "forge::PlayerInteractEvent::EntityInteractSpecific / fabric::AttackEntityCallback", support: Support::Partial,
         behaviour: "Server claim/cancel only; no client prediction or custom swing result.",
         unblocked_by: "Both-side interaction hooks with a result channel.",

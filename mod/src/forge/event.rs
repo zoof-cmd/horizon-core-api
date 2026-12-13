@@ -701,3 +701,7 @@ pub struct LootTableLoadEvent;
 impl crate::forge::BusEvent for LootTableLoadEvent {
     type Args<'a> = mod_api::LootTableLoadEvent<'a>;
 }
+#[allow(non_snake_case)]
+pub mod EntityRenderersEvent {
+    pub use crate::block_render::BlockEntityRenderers as RegisterRenderers;
+}
