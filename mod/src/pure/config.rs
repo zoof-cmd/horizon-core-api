@@ -50,7 +50,12 @@ impl<T: ConfigData> ConfigData for Vec<T> {
     fn encode(self) -> Value { Value::Array(self.into_iter().map(T::encode).collect::<Array>()) }
 }
 
-type Snapshot = Arc<RwLock<Vec<Value>>>;
+#[derive(Default)]
+struct Values {
+    local: Vec<Value>,
+    remote: Option<Vec<Value>>,
+}
+type Snapshot = Arc<RwLock<Values>>;
 type Check = Arc<dyn Fn(&Value) -> bool + Send + Sync>;
 
 #[derive(Clone)]
@@ -63,13 +68,16 @@ pub struct ConfigValue<T> {
 
 impl<T: ConfigData> ConfigValue<T> {
     pub fn get(&self) -> T {
-        (self.decode)(&self.values.read().expect("config lock")[self.index]).expect("validated config")
+        let values = self.values.read().expect("config lock");
+        (self.decode)(&values.remote.as_ref().unwrap_or(&values.local)[self.index]).expect("validated config")
     }
     /// Reject invalid edits without changing the live value.
     pub fn set(&self, value: T) -> bool {
         let value = value.encode();
         if !(self.check)(&value) { return false; }
-        self.values.write().expect("config lock")[self.index] = value;
+        let mut values = self.values.write().expect("config lock");
+        if values.remote.is_some() { return false; }
+        values.local[self.index] = value;
         true
     }
 }
@@ -126,9 +134,9 @@ impl Builder {
         let check: Check = Arc::new(move |v| T::read(v).is_some_and(|t| valid(&t)));
         let value = default.encode();
         assert!(check(&value), "invalid config default for {name}");
-        let index = self.values.read().expect("config lock").len();
+        let index = self.values.read().expect("config lock").local.len();
         self.insert(name, Some((index, check.clone())));
-        self.values.write().expect("config lock").push(value);
+        self.values.write().expect("config lock").local.push(value);
         ConfigValue { values: self.values.clone(), index, check, decode: T::read }
     }
     pub fn define<T: ConfigData>(&mut self, name: &str, default: T) -> ConfigValue<T> {
@@ -145,7 +153,7 @@ impl Builder {
         self.checked(name, default, move |items| items.iter().all(&valid))
     }
     pub fn build(self) -> ModConfigSpec {
-        let defaults = self.values.read().expect("config lock").clone();
+        let defaults = self.values.read().expect("config lock").local.clone();
         ModConfigSpec { entries: self.entries, defaults, values: self.values }
     }
 }
@@ -163,11 +171,24 @@ impl ModConfigSpec {
         self.entries.iter().find(|e| e.path == path).map(|e| &e.meta)
     }
     pub fn reset(&self) {
-        self.values.write().expect("config lock").clone_from(&self.defaults);
+        self.values.write().expect("config lock").local.clone_from(&self.defaults);
     }
     /// Replace missing or invalid values with defaults, returning the affected paths.
     /// Syntax errors leave the previous snapshot intact. Unknown keys are not exported.
     pub fn correct(&self, text: &str) -> Result<Vec<Vec<String>>, TomlError> {
+        self.load(text, false)
+    }
+    /// A read-only session overlay. File serialization always uses local values.
+    pub fn apply_remote(&self, text: &str) -> Result<Vec<Vec<String>>, TomlError> {
+        self.load(text, true)
+    }
+    pub fn is_remote(&self) -> bool {
+        self.values.read().expect("config lock").remote.is_some()
+    }
+    pub fn disconnect(&self) -> bool {
+        self.values.write().expect("config lock").remote.take().is_some()
+    }
+    fn load(&self, text: &str, remote: bool) -> Result<Vec<Vec<String>>, TomlError> {
         let doc = text.parse::<DocumentMut>()?;
         let mut next = self.defaults.clone();
         let mut fixed = Vec::new();
@@ -182,11 +203,12 @@ impl ModConfigSpec {
                 fixed.push(entry.path.clone());
             }
         }
-        *self.values.write().expect("config lock") = next;
+        let mut values = self.values.write().expect("config lock");
+        if remote { values.remote = Some(next); } else { values.local = next; }
         Ok(fixed)
     }
     pub fn defaults_toml(&self) -> String { self.render(&self.defaults) }
-    pub fn to_toml(&self) -> String { self.render(&self.values.read().expect("config lock")) }
+    pub fn to_toml(&self) -> String { self.render(&self.values.read().expect("config lock").local) }
     fn render(&self, values: &[Value]) -> String {
         let mut doc = DocumentMut::new();
         for entry in &self.entries {

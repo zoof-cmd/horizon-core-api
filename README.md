@@ -167,7 +167,11 @@ static OPTIONS: LazyLock<(ModConfig, ConfigValue<i32>)> = LazyLock::new(|| {
 Horizon checks ownership, so call `register` on every collection from the consumer's hook.
 Horizon creates missing `config/<modid>-{client,common,server,startup}.toml` files.
 SERVER prefers an existing `<world>/serverconfig/<modid>-server.toml` before world startup.
-STARTUP loads with COMMON and ignores reloads. No automatic remote sync or config screen.
+STARTUP loads with COMMON and ignores reloads. SERVER values are public to peers:
+the optional play channel sends a snapshot at `player_logged_in` and on successful
+file reload (up to 256 KiB TOML per mod, subject to SDK limits). A remote client
+validates it against its SERVER schema and uses it read-only until `client_player_logging_out`.
+Local exports never include remote values. Integrated play shares the server's handles.
 Listen for `ModConfigEvent::{Loading,Reloading,Unloading}` on `NeoForge::EVENT_BUS`;
 filter by `args.config.mod_id` and kind. Invalid values revert to defaults in memory;
 syntax errors retain the last snapshot without posting. `save_global(host.config_files())`

@@ -83,8 +83,8 @@ NeoForge STARTUP needs an early config kind before ordinary registration. Horizo
 and correction at SERVER load, expose a scoped writable `serverconfig` file at
 `config_loading` before `server_about_to_start`; the current world override is read-only
 and missing files are created in `config/`. `instance_dir` and `world_dir` are World
-phase paths, not Config-phase services. Separate library work: negotiated SERVER
-sync at login, update and disconnect; a play payload alone does not cover that lifecycle.
+phase paths, not Config-phase services. SERVER sync uses play join and file reload;
+it does not guarantee delivery before play as a configuration-phase task would.
 
 ## Recommended next ten tasks
 

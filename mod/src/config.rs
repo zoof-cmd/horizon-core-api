@@ -2,6 +2,7 @@
 pub use crate::pure::config::*;
 use mod_api::{Config, ConfigFileError, ConfigFiles, ConfigKind, ConfigPath, RegisterConfigsEvent};
 use std::sync::Mutex;
+pub(crate) mod sync;
 
 pub struct ModConfig {
     pub mod_id: &'static str,
@@ -51,22 +52,26 @@ pub mod ModConfigEvent {
     impl BusEvent for Unloading { type Args<'a> = super::ConfigArgs<'a>; }
 }
 
-pub(crate) fn dispatch(id: &str, file: &str, kind: ConfigKind, text: Option<&str>, reload: bool) {
+pub(crate) fn dispatch(id: &str, file: &str, kind: ConfigKind, text: Option<&str>, reload: bool) -> Option<&'static ModConfig> {
     let config = CONFIGS.lock().expect("config registry").iter().copied()
         .find(|c| c.mod_id == id && c.sdk_kind() == kind && c.file() == file);
-    let Some(config) = config else { return };
+    let config = config?;
     let Some(text) = text else {
         crate::post::<ModConfigEvent::Unloading>(ConfigArgs { config, corrected: &[] });
         config.spec.reset();
-        return;
+        return None;
     };
-    if reload && config.kind == ConfigType::STARTUP { return; }
+    if reload && config.kind == ConfigType::STARTUP { return None; }
     match config.spec.correct(text) {
         Ok(corrected) => {
             let args = ConfigArgs { config, corrected: &corrected };
             if reload { crate::post::<ModConfigEvent::Reloading>(args); }
             else { crate::post::<ModConfigEvent::Loading>(args); }
+            Some(config)
         }
-        Err(error) => eprintln!("Invalid config {file}, retaining previous values: {error}"),
+        Err(error) => {
+            eprintln!("Invalid config {file}, retaining previous values: {error}");
+            None
+        }
     }
 }

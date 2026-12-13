@@ -1,6 +1,31 @@
 use horizon_core_api_pure::config::*;
 
 #[test]
+fn server_overlay_is_volatile_and_reloads_without_losing_local_values() {
+    let mut builder = Builder::new();
+    let count = builder.define_in_range("count", 5, 1, 10);
+    let spec = builder.build();
+    count.set(2);
+    let local = spec.to_toml();
+    spec.apply_remote("count=7").unwrap();
+    assert!(spec.is_remote());
+    assert!(!count.set(3));
+    assert_eq!(count.get(), 7);
+    assert!(spec.apply_remote("count=[").is_err());
+    assert_eq!(count.get(), 7);
+    spec.apply_remote("count=9").unwrap();
+    assert_eq!(count.get(), 9);
+    assert_eq!(spec.to_toml(), local);
+    assert!(spec.disconnect());
+    assert_eq!(count.get(), 2);
+    assert!(!spec.disconnect());
+    assert_eq!(spec.apply_remote("count=20").unwrap(), [["count"]]);
+    assert_eq!(count.get(), 5);
+    spec.disconnect();
+    assert_eq!(count.get(), 2);
+}
+
+#[test]
 fn corrections_and_edits_use_inclusive_ranges() {
     let mut b = ModConfigSpec::builder();
     let limit = b.define_in_range("limit", 5, 1, 10);

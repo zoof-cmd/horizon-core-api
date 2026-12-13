@@ -52,14 +52,25 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        config::sync::register(r);
+    }
+
+    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientPlayerLoggingOutEvent<'_>) {
+        config::sync::logout();
+    }
+
     fn config_loading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigLoadingEvent<'_>) {
         let c = event.config;
         config::dispatch(&c.mod_id, &c.file, c.kind, Some(&c.text), false);
     }
 
-    fn config_reloading(&self, _: mod_api::HostSide<'_>, event: &mut mod_api::ConfigReloadingEvent<'_>) {
+    fn config_reloading(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::ConfigReloadingEvent<'_>) {
         let c = event.config;
-        config::dispatch(&c.mod_id, &c.file, c.kind, Some(&c.text), true);
+        let loaded = config::dispatch(&c.mod_id, &c.file, c.kind, Some(&c.text), true);
+        if let (mod_api::HostSide::Server(host), Some(config)) = (host, loaded) {
+            config::sync::broadcast(host, config);
+        }
     }
 
     fn config_unloading(&self, _: &mut dyn ServerHost, event: &mut mod_api::ConfigUnloadingEvent<'_>) {
@@ -157,6 +168,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_starting(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartingEvent) {
+        config::sync::hosting(true);
         fabric::ServerLifecycleEvents::SERVER_STARTING.invoke(&mut *host);
         post::<forge::event::server::ServerStartingEvent>(host);
     }
@@ -172,6 +184,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_stopped(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        config::sync::hosting(false);
         fabric::ServerLifecycleEvents::SERVER_STOPPED.invoke(&mut *host);
         post::<forge::event::server::ServerStoppedEvent>(host);
     }
@@ -222,6 +235,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        config::sync::join(host, event.player);
         fabric::ServerPlayConnectionEvents::JOIN.invoke(&mut *host, event.player, event.name);
         post::<PlayerEvent::PlayerLoggedInEvent>(PlayerArgs { host, player: event.player, name: event.name });
     }
