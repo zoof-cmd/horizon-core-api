@@ -25,6 +25,8 @@ Register listeners once, from your mod's `register` hook (see `examples/consumer
 items, text tooltips, clipping and 2D translation. Its pose has no scale/rotation,
 has an eight-entry limit and is shared across listeners; balance pushes and clips.
 Text drawing takes plain strings, and `render_item` omits count decorations.
+Styled text can instead use `draw_component` / `draw_centered_component`,
+with the latter measuring through the client host.
 `forge::RegisterGuiLayersEvent` on the event bus provides `register_above`,
 including `VanillaGuiLayers::HOTBAR`; `RenderGuiLayerEvent::Pre` can hide a
 vanilla or mod layer. Horizon still fires Post after cancellation and groups
@@ -40,6 +42,7 @@ image Parts are item-bound, not general Java tooltip-component factories.
 cancellable gathering and pre-render phases. The SDK draws text before images
 even if their gathered elements are interleaved; pre exposes the anchor before
 the tooltip positioner applies offsets.
+`RenderTooltipEvent::Texture` selects the SDK tooltip style or fallback colours.
 `component::Component` wraps SDK `Text` with `literal`, `translatable`,
 `with_style(ChatFormatting)` and `append`; translations remain unresolved until
 the game displays them. `into_text` passes it to SDK APIs.
@@ -47,6 +50,10 @@ the game displays them. `into_text` passes it to SDK APIs.
 model properties and tint sources; `CONDITION` handles conditional properties.
 The item's resource JSON must name the namespaced source. These are not legacy
 per-item `ItemProperties` registrations or direct Java item-color callbacks.
+`ItemProperties::register` is a range-source convenience, and
+`ColorProviderRegistry::ITEM.register` registers a JSON tint-source id. Both
+return false for a duplicate id registered through these helpers; SDK rejection
+or collisions with separately registered mods are not reflected in that result.
 `screens::Screen` wires init, render and keyboard/mouse callbacks for an SDK
 mod-screen shell opened by `screens::open`. Init is an observed post-init phase
 and rendering is post-screen; state survives reopening. `ButtonBuilder` builds

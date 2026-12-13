@@ -57,6 +57,12 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn render_tooltip_texture(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipTextureEvent<'_>) {
+        post::<tooltips::RenderTooltipEvent::Texture>(tooltips::TextureArgs {
+            host, stack: event.stack, texture: event.texture, background: &mut event.background,
+            border_top: &mut event.border_top, border_bottom: &mut event.border_bottom,
+        });
+    }
     fn screen_init_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenInitPostEvent<'_>) {
         for cb in screens::INIT.listeners() { cb(host, event); }
     }

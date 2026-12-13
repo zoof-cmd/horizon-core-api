@@ -14,6 +14,15 @@ impl<'a> GuiGraphics<'a> {
         let x = center_x - self.draw.text_width(text) / 2.0;
         self.draw.text(text, [x, y], argb, shadow);
     }
+    /// Draw a styled or translatable SDK component without flattening it.
+    pub fn draw_component(&mut self, text: &Text, x: i32, y: i32, argb: u32, shadow: bool) -> Result<(), TextFormError> {
+        self.draw.gui_paint(&[GuiDraw::Text { text: text.clone(), x, y, color: argb, shadow }])
+    }
+    /// Measure using the client's language and font before drawing.
+    pub fn draw_centered_component(&mut self, host: &dyn mod_api::ClientHost, text: &Text, center_x: i32, y: i32, argb: u32, shadow: bool) -> Result<(), TextFormError> {
+        let width = host.text_width(text)?;
+        self.draw_component(text, center_x.saturating_sub(width / 2), y, argb, shadow)
+    }
     pub fn fill(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, argb: u32) {
         self.draw.fill(crate::pure::gui::fill_rect(x0, y0, x1, y1), argb);
     }

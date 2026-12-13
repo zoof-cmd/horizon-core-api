@@ -32,8 +32,18 @@ pub struct PreArgs<'a> {
     pub place: &'a mut mod_api::TooltipPlace,
     pub cancelled: bool,
 }
+pub struct TextureArgs<'a> {
+    pub host: &'a dyn ClientHost,
+    pub stack: Option<&'a ItemStack>,
+    pub texture: &'a mut Option<mod_api::Identifier>,
+    pub background: &'a mut u32,
+    pub border_top: &'a mut u32,
+    pub border_bottom: &'a mut u32,
+}
 #[allow(non_snake_case)]
 pub mod RenderTooltipEvent {
+    pub struct Texture;
+    impl crate::forge::BusEvent for Texture { type Args<'a> = super::TextureArgs<'a>; }
     pub struct GatherComponents;
     impl crate::forge::BusEvent for GatherComponents {
         type Args<'a> = super::GatherArgs<'a>;
