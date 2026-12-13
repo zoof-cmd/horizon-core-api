@@ -17,3 +17,14 @@ Glass Heart limitations:
   effect duration; the port uses 200 ticks, matching the default 20 TPS.
 * **Library/Fork:** waterlogging, non-colliding shape and glass light level
   are not yet reproduced by the registration-only block declaration.
+
+Item behavior:
+
+* `AquaticPearlItem.inventoryTick` maps to `items::Item::inventory_tick` and
+  gives water breathing for 260 ticks while the pearl is selected.
+* **Library:** implement Plant Pearl block placement, its mining speed, aquatic
+  water placement, the Compromise Ring timer, Unstoppable Force and Ender
+  Myosotis use and the pearl tooltips. They are not yet ported.
+* **Library:** `MyosotisBlock` and `PottedMyosotisBlock` need player-break
+  drops with custom coordinate data. `PlantEssenceBlock` needs matching
+  block properties; current registrations are template approximations.
