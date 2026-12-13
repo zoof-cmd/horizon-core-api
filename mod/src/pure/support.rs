@@ -34,6 +34,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "A creative tab build hook exposing the mutable complete entries and visibility/ordering controls.",
     },
     SupportEntry {
+        api: "forge::event::BuildCreativeModeTabContentsEvent", support: Support::Partial,
+        behaviour: "Client-side append-only additions after Fabric callbacks; existing entries, insertion positions and per-entry visibility are unavailable.",
+        unblocked_by: "A creative tab build hook exposing mutable complete entries and visibility/ordering controls.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

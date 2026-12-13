@@ -118,6 +118,7 @@ impl Hooks for HorizonCoreApi {
 
     fn build_creative_mode_tab_contents(&self, host: &dyn ClientHost, event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) {
         for callback in client::CREATIVE_TAB_CONTENTS.listeners() { callback(host, event); }
+        NeoForge::EVENT_BUS.post::<forge::event::BuildCreativeModeTabContentsEvent>(event);
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
