@@ -296,10 +296,10 @@ impl Geometry {
 pub fn find<'a>(models: &'a [Geometry], identifier: &str) -> Option<&'a Geometry> {
     Geometry::find(models, identifier)
 }
-fn geometry(v: &Value, p: &str) -> Result<Geometry, GeoError> {
+fn geometry(v: &Value, p: &str, legacy_identifier: Option<&str>) -> Result<Geometry, GeoError> {
     object(v, p)?;
-    let d = required(v, "description", p)?;
-    let dp = format!("{p}.description");
+    let d = if legacy_identifier.is_some() { v } else { required(v, "description", p)? };
+    let dp = if legacy_identifier.is_some() { p.to_owned() } else { format!("{p}.description") };
     object(d, &dp)?;
     let width = optional(d, "visible_bounds_width", &dp, number)?;
     let height = optional(d, "visible_bounds_height", &dp, number)?;
@@ -337,9 +337,12 @@ fn geometry(v: &Value, p: &str) -> Result<Geometry, GeoError> {
         }
     }
     let g = Geometry {
-        identifier: text(required(d, "identifier", &dp)?, &format!("{dp}.identifier"))?,
-        texture_width: optional(d, "texture_width", &dp, number)?.unwrap_or(64.),
-        texture_height: optional(d, "texture_height", &dp, number)?.unwrap_or(64.),
+        identifier: match legacy_identifier {
+            Some(id) => id.to_owned(),
+            None => text(required(d, "identifier", &dp)?, &format!("{dp}.identifier"))?,
+        },
+        texture_width: optional(d, if legacy_identifier.is_some() { "texturewidth" } else { "texture_width" }, &dp, number)?.unwrap_or(64.),
+        texture_height: optional(d, if legacy_identifier.is_some() { "textureheight" } else { "texture_height" }, &dp, number)?.unwrap_or(64.),
         visible_bounds: bounds,
         bones,
     };
@@ -349,6 +352,9 @@ fn geometry(v: &Value, p: &str) -> Result<Geometry, GeoError> {
     Ok(g)
 }
 /// Parse geometry models from a Bedrock JSON document.
+///
+/// The 1.8.0 top-level `geometry.*` names and texture dimensions follow
+/// Blockbench's `bedrock_old` importer.
 pub fn parse_geo(input: &str) -> Result<Vec<Geometry>, GeoError> {
     let root = json::parse(input).map_err(|e| GeoError {
         path: format!("line {} column {}", e.line, e.column),
@@ -363,6 +369,16 @@ pub fn parse_geo(input: &str) -> Result<Vec<Geometry>, GeoError> {
     let parts: Vec<_> = version.split('.').collect();
     let parsed: Option<Vec<u32>> = parts.iter().map(|p| p.parse().ok()).collect();
     match parsed.as_deref() {
+        Some([1, 8, 0]) => {
+            let models: Vec<_> = object(&root, "$")?.iter()
+                .filter(|(key, _)| key.starts_with("geometry."))
+                .map(|(key, value)| geometry(value, key, Some(key)))
+                .collect::<Result<_, _>>()?;
+            if models.is_empty() {
+                return Err(err("$", "missing geometry.* model"));
+            }
+            return Ok(models);
+        }
         Some([major, minor, patch]) if (*major, *minor, *patch) >= (1, 12, 0) => (),
         Some([_, _, _]) => {
             return Err(err(
@@ -377,6 +393,6 @@ pub fn parse_geo(input: &str) -> Result<Vec<Geometry>, GeoError> {
     array(list, p)?
         .iter()
         .enumerate()
-        .map(|(i, v)| geometry(v, &format!("{p}[{i}]")))
+        .map(|(i, v)| geometry(v, &format!("{p}[{i}]"), None))
         .collect()
 }

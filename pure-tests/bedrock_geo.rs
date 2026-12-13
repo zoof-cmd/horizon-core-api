@@ -65,13 +65,20 @@ fn failures_have_paths() {
         .message
         .contains("cycle")
     );
-    assert!(
-        parse_geo(r#"{"format_version":"1.8.0","geometry.old":{}}"#)
-            .unwrap_err()
-            .message
-            .contains("not supported")
-    );
     assert!(parse_geo("{").unwrap_err().path.contains("line"));
+}
+
+#[test]
+fn legacy_geometry() {
+    let models = parse_geo(r#"{"format_version":"1.8.0","geometry.old":{"texturewidth":128,"textureheight":32,"bones":[{"name":"root","pivot":[1,2,3],"rotation":[4,5,6],"mirror":true,"cubes":[{"origin":[0,0,0],"size":[1,2,3],"uv":[4,5]}]}]},"geometry.second":{"bones":[]}}"#).unwrap();
+    assert_eq!(models.len(), 2);
+    assert_eq!(models[0].identifier, "geometry.old");
+    assert_eq!((models[0].texture_width, models[0].texture_height), (128., 32.));
+    let b = &models[0].bones[0];
+    assert_eq!(b.pivot, [1.,2.,3.]);
+    assert_eq!(b.rotation, [4.,5.,6.]);
+    assert!(b.mirror);
+    assert_eq!(b.cubes[0].uv, Uv::Box { offset: [4.,5.] });
 }
 
 #[test]
