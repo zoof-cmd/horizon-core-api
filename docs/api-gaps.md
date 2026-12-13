@@ -102,7 +102,10 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
 * `FuelRegistry` uses `modify_default_components` to set
   `minecraft:cooking_fuel` on existing item defaults. `CompostingChanceRegistry`
   has no wrapper yet: the engine reads item default component
-  `minecraft:compostable.layers`, a value provider. `compost_item` is a
+  `minecraft:compostable.layers`, a value provider. A mod-owned item's
+  `data/<namespace>/horizon/item/<name>.json` can declare `components`;
+  editing an existing item's defaults requires `modify_default_components`.
+  `compost_item` is a
   notification and cannot register the chance; the provider shape and
   Fabric's empty-composter semantics need validation before adapting it.
 * `FlammableBlockRegistry`: SDK `fire_odds` is a scoped block-Part callback,
@@ -118,8 +121,13 @@ SDK vocabulary contains `register_particle_providers`, `loot_table_load`, `can_p
   scraping. Verify packaging and map-value format before relying on it.
 * `TradeOfferHelper`, `VillagerTradesEvent` and `WandererTradesEvent` need
   the offer-list construction phase, not the SDK's `player_trade` or
-  `trade_select` notifications. The relevant construction phases need fork
-  hooks if no data-driven route exists.
+  `trade_select` notifications. The engine loads data-pack
+  `data/<namespace>/villager_trade/<name>.json`,
+  `data/<namespace>/trade_set/<name>.json` and
+  `data/<namespace>/tags/villager_trade/<name>.json`: trade and set files
+  replace by id, while tags merge unless `replace` is true. Prefer tags where
+  the desired existing set references one. Dynamic Java offer-list callbacks
+  still need a fork hook at the offer-list construction phase.
 * `BiomeModifications` / `BiomeModifier` can use SDK
   `Registrar::declare_biome_modifier` or
   `data/<namespace>/neoforge/biome_modifier/<name>.json`. Built-in operations
