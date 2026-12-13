@@ -17,6 +17,7 @@ pub mod catalog;
 pub mod config;
 pub mod auto_config;
 pub mod fluids;
+pub mod codec;
 pub mod entity_menu;
 pub mod menu;
 pub mod inventory;

@@ -172,3 +172,7 @@ path = "abilities.rs"
 [[test]]
 name = "enchantments"
 path = "enchantments.rs"
+
+[[test]]
+name = "codec"
+path = "codec.rs"

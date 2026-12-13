@@ -332,6 +332,12 @@ Automatic `FluidInteractionRegistry` reactions need a contact hook at
 - Java `StructureTemplate.placeInWorld` needs an SDK server operation at the template placement
   phase with processor list, entity spawning and shape/liquid settings. `structure_template` returns
   transformed blocks and block-entity NBT only. Replaying those writes is not the full placement pipeline.
+## Server reload and execution: fork hooks needed
+
+Expose `MinecraftServer.reloadResources` completion with success/failure and
+server host, including failures before apply. `datapack_sync` lacks a join flag
+and the NeoForge broadcast call with no player on reload. `MinecraftServer.execute`
+and `getTickCount` need access to the real executor and server counter for exact timing.
 
 ## Recommended next ten tasks
 

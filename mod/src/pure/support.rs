@@ -589,6 +589,17 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "SDK write-back semantics matching NeoForge's fixed-size list and cancellation.",
     },
     SupportEntry {
+        api: "fabric::ServerLifecycleEvents::{END_DATA_PACK_RELOAD,SYNC_DATA_PACK_CONTENTS} / forge::OnDatapackSyncEvent",
+        support: Support::Partial,
+        behaviour: "Successful apply reported at next tick only. Sync has one recipient per call, no join/reload flag, no empty-server sync.",
+        unblocked_by: "Reload completion with result and server host; sync reason and broadcast phase.",
+    },
+    SupportEntry {
+        api: "server::MinecraftServer", support: Support::Partial,
+        behaviour: "Tasks run at the next observed server tick start; tick_count counts observed ticks. Pending tasks are discarded on stop.",
+        unblocked_by: "Direct SDK server executor and authoritative tick counter.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

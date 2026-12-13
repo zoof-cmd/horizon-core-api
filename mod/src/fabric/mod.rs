@@ -207,6 +207,7 @@ impl HudLayerRegistrationCallback {
 }
 pub use crate::fluids::{FluidRenderHandler, FluidRenderHandlerRegistry};
 pub use crate::fluids::{FluidVariant, FluidConstants, SingleFluidStorage};
+pub use crate::resources::{ResourceManagerHelper, IdentifiableResourceReloadListener, SERVER_DATA, CLIENT_RESOURCES};
 
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;

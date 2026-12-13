@@ -58,6 +58,7 @@ pub mod bedrock;
 pub mod worldgen;
 pub mod network;
 pub mod resources;
+pub mod server;
 pub mod attachments;
 pub mod entity_data;
 pub mod entity_nbt;
@@ -530,6 +531,7 @@ impl Hooks for HorizonCoreApi {
     fn client_player_logging_out(&self, host: &mut dyn ClientHost, event: &mut mod_api::ClientPlayerLoggingOutEvent) {
         for callback in client_lifecycle::DISCONNECT.listeners() { callback(&mut *host, event); }
         config::sync::logout();
+        resources::sync::clear(true);
     }
 
     fn register_block_tint_sources(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterBlockTintSourcesEvent<'_>) {
@@ -600,8 +602,10 @@ impl Hooks for HorizonCoreApi {
         if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
-    fn server_about_to_start(&self, _: &mut dyn ServerHost, event: &mut mod_api::ServerAboutToStartEvent) {
+    fn server_about_to_start(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerAboutToStartEvent) {
         if event.dedicated { STARTUP.start(&forge::MOD_BUS, true); }
+        server::start();
+        post::<forge::event::server::ServerAboutToStartEvent>(host);
     }
 
     fn enchant_effect(&self, host: &mut dyn ServerHost, event: &mut mod_api::EnchantEffectEvent<'_>) {
@@ -714,7 +718,14 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn add_server_reload_listeners(&self, host: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
+        server::track(event);
         for callback in resources::SERVER_RELOAD_LISTENERS.listeners() { callback(host, event); }
+        post::<forge::event::AddReloadListenerEvent>(event.listeners);
+    }
+
+    fn add_client_reload_listeners(&self, _: &dyn ClientHost, event: &mut mod_api::AddClientReloadListenersEvent<'_>) {
+        for callback in resources::CLIENT_RELOAD_LISTENERS.listeners() { callback(event); }
+        post::<forge::event::RegisterClientReloadListenersEvent>(event.listeners);
     }
 
     fn mod_slot_will_change(&self, host: &dyn mod_api::Host, event: &mut mod_api::ModSlotWillChangeEvent<'_>) -> mod_api::Flow {
@@ -783,6 +794,13 @@ impl Hooks for HorizonCoreApi {
         if cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
+    fn datapack_sync(&self, host: &mut dyn ServerHost, event: &mut mod_api::DatapackSyncEvent<'_>) {
+        for callback in server::SYNC.listeners() { callback(host, event.player); }
+        post::<forge::event::OnDatapackSyncEvent>(forge::event::SyncArgs {
+            host, player: event.player, recipe_types: event.recipe_types,
+        });
+    }
+
     fn server_starting(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartingEvent) {
         config::sync::hosting(true);
         fabric::ServerLifecycleEvents::SERVER_STARTING.invoke(&mut *host);
@@ -795,12 +813,15 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_stopping(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
+        server::stop();
         fabric::ServerLifecycleEvents::SERVER_STOPPING.invoke(&mut *host);
         post::<forge::event::server::ServerStoppingEvent>(host);
     }
 
     fn server_stopped(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         config::sync::hosting(false);
+        server::stop();
+        resources::sync::clear(false);
         fabric::ServerLifecycleEvents::SERVER_STOPPED.invoke(&mut *host);
         post::<forge::event::server::ServerStoppedEvent>(host);
     }
@@ -844,6 +865,7 @@ impl Hooks for HorizonCoreApi {
         #[allow(unreachable_patterns)]
         match event.phase {
             ServerTickPhase::ServerTickStart { world_running } => {
+                server::tick(host);
                 fabric::ServerTickEvents::START_SERVER_TICK.invoke(&mut *host);
                 post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
             }
