@@ -103,6 +103,10 @@ let (_, walk) = &clips.animations[0];
 if let Some(t) = bedrock::animation::play_time(walk.loop_mode.clone(), walk.animation_length, age / 20.0) {
     bedrock::apply_animation(&mut model, walk, t, &mut my_molang_context);
 }
+// Store a cursor per entity and animation; reset it on restart or animation change.
+for event in cursor.advance(walk, age / 20.0, walk.loop_mode.clone()) {
+    // Handle event.kind (sound, particle or instruction) in the mod.
+}
 draw.model_part(&model, "mymod:entity/thing", 0xFFFFFF);
 ```
 
@@ -113,8 +117,9 @@ keyframes with `pre`/`post`, Bedrock
 `lerp_mode` and GeckoLib's `vector`/`easing`/`easingArgs` (every GeckoLib easing; unknown names fall back to linear
 as GeckoLib does); `loop` true, false and `hold_on_last_frame`; Molang with `math.*`, queries and variables through a
 `MolangContext` you fill (GeckoLib sets `query.anim_time`). Not supported: texture meshes, mesh polygons with
-different vertex normals (ModelPart has one normal per polygon), and non-explicit mesh index formats; sound, particle
-and timeline events are parsed but not played. Unsupported meshes fail with a JSON path rather than being ignored.
+different vertex normals (ModelPart has one normal per polygon), and non-explicit mesh index formats. Sound, particle
+and timeline events are emitted by `animation::events_between` or `EventCursor`; the mod handles playback. Pass
+unwrapped elapsed time and fully consume each iterator. Unsupported meshes fail with a JSON path rather than being ignored.
 
 Status (2026-12-13): **game-verified** with `tools/model-test.sh`: the consumer replaces the pig's model with its
 own file; the screenshots show the expected orientation, a 45° cube, and Molang and keyframed motion between frames.

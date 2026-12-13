@@ -1,4 +1,4 @@
-use horizon_core_api_pure::bedrock::animation::{parse, play_time, Channel, Easing, EasingDirection, EasingFamily, EventKind, Expr, LoopMode};
+use horizon_core_api_pure::bedrock::animation::{parse, play_time, events_between, Channel, Easing, EasingDirection, EasingFamily, EventKind, EventCursor, Expr, KeyframeEventKind, LoopMode};
 
 fn document(channel: &str) -> String {
     [r#"{"format_version":"1.8.0","animations":{"walk":{"bones":{"leg":{"rotation":"#, channel, "}}}}}"].concat()
@@ -50,6 +50,82 @@ fn playback() {
     assert_eq!(play_time(LoopMode::Loop, 2.0, 2.5), Some(0.5));
     assert_eq!(play_time(LoopMode::Loop, 0.0, 2.5), Some(0.0));
     assert_eq!(play_time(LoopMode::HoldOnLastFrame, 2.0, 3.0), Some(2.0));
+}
+
+fn event_animation() -> horizon_core_api_pure::bedrock::animation::Animation {
+    parse(r#"{"format_version":"1","animations":{"a":{"animation_length":2,
+      "sound_effects":{"0":{"effect":"start","locator":"head"},"2":{"effect":"end"}},
+      "particle_effects":{"1":{"effect":"dust","locator":"foot","pre_effect_script":"x=1;"}},
+      "timeline":{"1":["first","second"]}}}}"#).unwrap().animations.remove(0).1
+}
+
+#[test]
+fn event_payload_first_frame_and_order() {
+    let a = event_animation();
+    let events: Vec<_> = events_between(&a, None, 1., LoopMode::Once).collect();
+    assert_eq!(events.len(), 4);
+    assert_eq!(events[0].kind, KeyframeEventKind::Sound { effect: Some("start".into()), locator: Some("head".into()) });
+    assert_eq!(events[1].kind, KeyframeEventKind::Particle { effect: Some("dust".into()), locator: Some("foot".into()), pre_effect_script: Some("x=1;".into()) });
+    assert_eq!(events[2].kind, KeyframeEventKind::Instruction("first".into()));
+    assert_eq!(events[3].kind, KeyframeEventKind::Instruction("second".into()));
+    assert!(events[1..].iter().all(|e| e.time == 1.));
+    assert_eq!(events_between(&a, None, 0., LoopMode::Once).count(), 1);
+    assert_eq!(events_between(&a, Some(0.), 0., LoopMode::Once).count(), 0);
+}
+
+#[test]
+fn event_loop_boundaries_and_multiple_cycles() {
+    let a = event_animation();
+    let times = |from, to| events_between(&a, Some(from), to, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>();
+    assert_eq!(times(1.5, 2.), vec![2., 0.]);
+    assert_eq!(times(2., 2.), vec![]);
+    assert_eq!(times(1.5, 6.1), vec![2.,0.,1.,1.,1.,2.,0.,1.,1.,1.,2.,0.]);
+}
+
+#[test]
+fn event_cursor_stops_resets_and_handles_invalid_time() {
+    let a = event_animation();
+    for mode in [LoopMode::Once, LoopMode::HoldOnLastFrame] {
+        let mut cursor = EventCursor::default();
+        assert_eq!(cursor.advance(&a, 0., mode.clone()).count(), 1);
+        assert_eq!(cursor.advance(&a, 3., mode.clone()).count(), 4);
+        assert_eq!(cursor.advance(&a, 4., mode.clone()).count(), 0);
+        assert_eq!(cursor.advance(&a, f32::NAN, mode.clone()).count(), 0);
+        assert_eq!(cursor.advance(&a, 0., mode.clone()).count(), 0);
+        cursor.reset();
+        assert_eq!(cursor.advance(&a, 0., mode).count(), 1);
+    }
+}
+
+#[test]
+fn zero_length_does_not_repeat() {
+    let mut a = event_animation();
+    a.animation_length = 0.;
+    assert_eq!(events_between(&a, None, 10., LoopMode::Loop).count(), 1);
+    assert_eq!(events_between(&a, Some(0.), 10., LoopMode::Loop).count(), 0);
+}
+
+#[test]
+fn loop_cursor_uses_unwrapped_time_and_can_restart() {
+    let a = event_animation();
+    let mut cursor = EventCursor::default();
+    assert_eq!(cursor.advance(&a, 1.5, LoopMode::Loop).count(), 4);
+    assert_eq!(cursor.advance(&a, 4.5, LoopMode::Loop).map(|e| e.time).collect::<Vec<_>>(), vec![2., 0., 1., 1., 1., 2., 0.]);
+    assert_eq!(cursor.advance(&a, 4.5, LoopMode::Loop).count(), 0);
+    cursor.reset();
+    assert_eq!(cursor.advance(&a, 0., LoopMode::Loop).count(), 1);
+}
+
+#[test]
+fn event_bounds_and_invalid_inputs() {
+    let mut a = event_animation();
+    a.animation_length = 0.5;
+    for mode in [LoopMode::Once, LoopMode::HoldOnLastFrame] {
+        assert_eq!(events_between(&a, None, 4., mode.clone()).count(), 1);
+        assert_eq!(events_between(&a, Some(1.), 4., mode.clone()).count(), 0);
+        assert_eq!(events_between(&a, Some(1.), 0., mode.clone()).count(), 0);
+        assert_eq!(events_between(&a, None, f32::INFINITY, mode).count(), 0);
+    }
 }
 
 #[test]

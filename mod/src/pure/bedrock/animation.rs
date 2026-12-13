@@ -59,6 +59,98 @@ pub enum EventKind { Sound, Particle, Instruction }
 /// An event at a time in seconds.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnimationEvent { pub time: f32, pub kind: EventKind, pub effect: Option<String>, pub locator: Option<String>, pub script: Option<String> }
+/// An event delivered to the caller; fields absent in the source remain absent.
+#[derive(Debug, Clone, PartialEq)]
+pub enum KeyframeEventKind {
+    Sound { effect: Option<String>, locator: Option<String> },
+    Particle { effect: Option<String>, locator: Option<String>, pre_effect_script: Option<String> },
+    Instruction(String),
+}
+/// Event payload and its animation-local time in seconds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeyframeEvent { pub kind: KeyframeEventKind, pub time: f32 }
+
+/// Playback position for one entity and one animation instance.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EventCursor { pub last_t: Option<f32> }
+impl EventCursor {
+    /// Clear the position before starting or switching animations.
+    pub fn reset(&mut self) { self.last_t = None; }
+
+    /// Advance using unwrapped elapsed seconds. The cursor advances immediately:
+    /// consume the entire iterator to avoid losing events. Backward seeks emit
+    /// nothing and reposition the cursor; invalid inputs leave it unchanged.
+    pub fn advance<'a>(&mut self, animation: &'a Animation, t: f32, mode: LoopMode) -> impl Iterator<Item = KeyframeEvent> + 'a {
+        let previous = self.last_t;
+        if t.is_finite() && t >= 0. { self.last_t = Some(t); }
+        events_between(animation, previous, t, mode)
+    }
+}
+
+struct EventIter<'a> {
+    events: Vec<&'a AnimationEvent>,
+    previous: Option<f64>,
+    end: f64,
+    length: f64,
+    repeat: bool,
+    cycle: f64,
+    index: usize,
+    done: bool,
+}
+impl Iterator for EventIter<'_> {
+    type Item = KeyframeEvent;
+    fn next(&mut self) -> Option<Self::Item> {
+        while !self.done {
+            if self.index == self.events.len() {
+                let next_cycle = self.cycle + 1.;
+                if !self.repeat || next_cycle == self.cycle || next_cycle * self.length > self.end {
+                    self.done = true;
+                    continue;
+                }
+                self.cycle = next_cycle;
+                self.index = 0;
+                continue;
+            }
+            let event = self.events[self.index];
+            self.index += 1;
+            let at = self.cycle * self.length + f64::from(event.time);
+            if at > self.end || self.previous.is_some_and(|prev| at <= prev) { continue; }
+            let kind = match event.kind {
+                EventKind::Sound => KeyframeEventKind::Sound { effect: event.effect.clone(), locator: event.locator.clone() },
+                EventKind::Particle => KeyframeEventKind::Particle { effect: event.effect.clone(), locator: event.locator.clone(), pre_effect_script: event.script.clone() },
+                EventKind::Instruction => KeyframeEventKind::Instruction(event.script.clone().unwrap_or_default()),
+            };
+            return Some(KeyframeEvent { kind, time: event.time });
+        }
+        None
+    }
+}
+
+/// Yield events in chronological order over **unwrapped elapsed seconds**.
+///
+/// `prev_t = None` denotes the first frame and includes time zero; otherwise
+/// the interval is `(prev_t, t]`. The end and zero markers both fire at a loop
+/// boundary, in that order. Once/hold clamp to the end; zero-length loops fire
+/// only once. Backward seeks and invalid times emit nothing. Events outside
+/// `[0, animation_length]` are ignored. Reset the cursor to replay an animation.
+///
+/// GeckoLib's [`AnimationTimeline::getKeyframesForAnimation`](https://github.com/bernie-g/geckolib/blob/e1510b7cf7057b80a726864110b66c9e36d7272b/common/src/main/java/com/geckolib/animation/state/AnimationTimeline.java)
+/// includes initial markers and checks crossed keys; unlike its controller's
+/// clamped large steps, this iterator emits every crossed cycle. Output is lazy.
+pub fn events_between(animation: &Animation, prev_t: Option<f32>, t: f32, mode: LoopMode) -> impl Iterator<Item = KeyframeEvent> + '_ {
+    let length = f64::from(animation.animation_length);
+    let valid = length.is_finite() && length >= 0. && t.is_finite() && t >= 0.
+        && prev_t.is_none_or(|p| p.is_finite() && p >= 0. && p <= t);
+    let mut events: Vec<_> = animation.events.iter()
+        .filter(|e| e.time.is_finite() && e.time >= 0. && f64::from(e.time) <= length)
+        .collect();
+    events.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let repeat = mode == LoopMode::Loop && length > 0.;
+    let previous = prev_t.map(f64::from);
+    let cycle = if repeat { (previous.unwrap_or(0.) / length).floor() } else { 0. };
+    let done = !valid || events.is_empty();
+    EventIter { events, previous, end: f64::from(t), length, repeat, cycle, index: 0, done }
+}
 /// One named animation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Animation { pub loop_mode: LoopMode, pub animation_length: f32, pub bones: Vec<(String, Bone)>, pub events: Vec<AnimationEvent> }
