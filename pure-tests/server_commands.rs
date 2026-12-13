@@ -23,3 +23,12 @@ fn command_builders_validate_every_argument() {
     assert!(team_option("red", "friendlyFire", "true").is_some());
     assert!(team_option("red", "prefix", "true").is_none());
 }
+
+#[test]
+fn titles_escape_text_and_refuse_selectors() {
+    let lines = title_commands("Alex", "\"Hello\"\n", "a\\b", 10, 70, 20).unwrap();
+    assert_eq!(lines[0], "title Alex times 10 70 20");
+    assert_eq!(lines[1], r#"title Alex subtitle {"text":"a\\b"}"#);
+    assert_eq!(lines[2], r#"title Alex title {"text":"\"Hello\"\n"}"#);
+    assert!(title_commands("@a", "a", "b", 0, 0, 0).is_none());
+}

@@ -2,16 +2,17 @@
 
 ## Server UI: fork host operations needed
 
-- `Scoreboard.addObjective`, score access/update, and
-  `setDisplayObjective` need server scoreboard objective and display-slot
-  operations; `PlayerTeam.setAllowFriendlyFire` needs a team write. The SDK
-  scoreboard host currently exposes teams and membership, not these calls.
-- Server titles need targeted title text, subtitle and timing packet writes
-  at `ServerPlayer.connection.send`; `title_request` controls the client main
-  menu and is not the in-game title API. The SDK does expose an action bar.
-- An ephemeral mob-owned `ServerBossEvent` needs a transient boss-bar host
-  operation; SDK `create_boss_bar` creates a saved, named custom bar. Its
-  player membership persists across sessions, unlike a mob tracking list.
+- Scoreboard objectives, scores, display slots and additional team options use
+  console commands, not direct SDK scoreboard handles. Names are restricted to
+  safe literal tokens. Score reads parse English command feedback and can fail
+  if its format differs; `get_or_create_player_score` creates a facade, not an
+  entry until a write.
+- Server titles use console commands. The current adapter handles literal
+  `Text` only and explicitly refuses styled, translated or child components;
+  full component serialization needs an adapter for all SDK text forms.
+- The entity-bound boss-bar helper removes its saved custom bar on entity leave
+  and orderly server stop. A crash can leave it persisted; truly ephemeral
+  mob-owned bars require an SDK transient boss-bar operation.
 
 Survey date: 2026-12-13. This is an engineering shortlist, not a representative popularity study or a Java compatibility promise. Compare the exact, scenario-scoped statuses in [java-porting.md](java-porting.md); SDK hooks and Core API adapters are different layers.
 

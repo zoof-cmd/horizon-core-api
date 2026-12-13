@@ -35,8 +35,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "server_ui::Scoreboard / PlayerTeam", support: Support::Partial,
-        behaviour: "SDK team creation, colour and joining only; scoreboard objectives, scores, display slots and friendly-fire writes are not exposed.",
-        unblocked_by: "SDK scoreboard objective, score, display-slot and friendly-fire host methods.",
+        behaviour: "Team creation, colour and joining use SDK handles; objectives, score and other team changes use validated console commands. Score reads depend on English feedback; score facade creation does not create an entry.",
+        unblocked_by: "SDK typed scoreboard objective and score host methods.",
     },
     SupportEntry {
         api: "displays::spawn", support: Support::Partial,

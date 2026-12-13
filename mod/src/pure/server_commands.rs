@@ -56,3 +56,13 @@ pub fn team_text(team: &str, option: &str, value: &str) -> Option<String> {
     if !matches!(option, "prefix" | "suffix") { return None; }
     Some(format!("team modify {} {option} {}", token(team)?, json_literal(value)))
 }
+
+pub fn title_commands(player: &str, title: &str, subtitle: &str, fade_in: u32, stay: u32, fade_out: u32) -> Option<[String; 3]> {
+    let player = token(player)?;
+    if [fade_in, stay, fade_out].into_iter().any(|n| n > i32::MAX as u32) { return None; }
+    Some([
+        format!("title {player} times {fade_in} {stay} {fade_out}"),
+        format!("title {player} subtitle {}", json_literal(subtitle)),
+        format!("title {player} title {}", json_literal(title)),
+    ])
+}

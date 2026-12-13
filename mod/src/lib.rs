@@ -53,6 +53,9 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
+        server_ui::entity_left(host, event.dimension, event.entity);
+    }
     fn raid_state_change(&self, host: &mut dyn ServerHost, event: &mut mod_api::RaidStateChangeEvent<'_>) {
         post::<forge::event::RaidStateChangeEvent>(forge::event::RaidStateChangeArgs {
             host, raid: event.raid, pos: event.pos, state: event.state,
@@ -159,6 +162,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_stopping(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppingEvent) {
+        server_ui::remove_entity_bars(host);
         fabric::ServerLifecycleEvents::SERVER_STOPPING.invoke(&mut *host);
         post::<forge::event::server::ServerStoppingEvent>(host);
     }

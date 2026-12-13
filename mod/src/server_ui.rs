@@ -11,9 +11,21 @@ pub mod BossEvent {
 /// A persistent named custom boss bar; unlike Java's mob-owned bar this is saved.
 #[derive(Clone, Copy)]
 pub struct ServerBossEvent { bar: BossBarRef }
+static ENTITY_BARS: std::sync::Mutex<Vec<(String, i32, ServerBossEvent)>> = std::sync::Mutex::new(Vec::new());
 impl ServerBossEvent {
     pub fn existing(host: &dyn ServerHost, id: &str) -> Option<Self> {
         Some(Self { bar: host.boss_bar(id)? })
+    }
+    /// Creates a uniquely named custom bar and tracks it until the entity leaves its level.
+    /// `entity_id` and `dimension` must identify the entity owning this bar.
+    pub fn for_entity(host: &mut dyn ServerHost, mod_id: &str, uuid: u128, dimension: &str, entity_id: i32, name: Text, color: BossBarColor, overlay: BossBarOverlay) -> Result<Option<Self>, TextFormError> {
+        if mod_id.is_empty() || !mod_id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-' | b'.')) {
+            return Ok(None);
+        }
+        let id = format!("{mod_id}:boss/{uuid:032x}");
+        let Some(bar) = Self::new(host, &id, name, color, overlay)? else { return Ok(None) };
+        ENTITY_BARS.lock().unwrap_or_else(|e| e.into_inner()).push((dimension.to_owned(), entity_id, bar));
+        Ok(Some(bar))
     }
     /// The SDK requires a unique namespaced ID and creates a persistent custom bar.
     pub fn new(host: &mut dyn ServerHost, id: &str, name: Text, color: BossBarColor, overlay: BossBarOverlay) -> Result<Option<Self>, TextFormError> {
@@ -41,6 +53,23 @@ impl ServerBossEvent {
     }
     /// Remove the saved custom bar and invalidate this handle.
     pub fn remove(&self, host: &mut dyn ServerHost) -> bool { self.bar.remove(host) }
+}
+
+pub(crate) fn entity_left(host: &mut dyn ServerHost, dimension: &str, entity_id: i32) {
+    let bars = {
+        let mut tracked = ENTITY_BARS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut removed = Vec::new();
+        tracked.retain(|(dim, id, bar)| {
+            if dim == dimension && *id == entity_id { removed.push(*bar); false } else { true }
+        });
+        removed
+    };
+    for bar in bars { bar.remove(host); }
+}
+
+pub(crate) fn remove_entity_bars(host: &mut dyn ServerHost) {
+    let bars = std::mem::take(&mut *ENTITY_BARS.lock().unwrap_or_else(|e| e.into_inner()));
+    for (_, _, bar) in bars { bar.remove(host); }
 }
 
 pub use mod_api::{ScoreHolder, TeamColor, TeamError};
@@ -136,4 +165,25 @@ impl PlayerTeam {
 /// The SDK exposes an action bar, but not title/subtitle or their timing packets.
 pub fn send_action_bar(host: &mut dyn ServerHost, player: PlayerRef, message: Text) -> Result<bool, TextFormError> {
     player.action_bar(host, message)
+}
+
+#[derive(Debug)]
+pub enum TitleError { UnsupportedText, PlayerUnavailable, InvalidArgument, CommandFailed }
+
+/// Dispatch a literal title and subtitle; complex styled/translated trees are refused.
+pub fn send_title(host: &mut dyn ServerHost, player: PlayerRef, title: &Text, subtitle: &Text, fade_in: u32, stay: u32, fade_out: u32) -> Result<(), TitleError> {
+    fn literal(text: &Text) -> Option<&str> {
+        if text.style != Default::default() || !text.children.is_empty()
+            || !matches!(&text.metadata, mod_api::Tag::Compound(m) if m.is_empty()) { return None; }
+        match &text.content { mod_api::TextContent::Literal(s) => Some(s), _ => None }
+    }
+    let title = literal(title).ok_or(TitleError::UnsupportedText)?;
+    let subtitle = literal(subtitle).ok_or(TitleError::UnsupportedText)?;
+    let player = player.name(host).ok_or(TitleError::PlayerUnavailable)?;
+    let commands = crate::pure::server_commands::title_commands(&player, title, subtitle, fade_in, stay, fade_out)
+        .ok_or(TitleError::InvalidArgument)?;
+    for line in commands {
+        if !host.commands().run_command(&line) { return Err(TitleError::CommandFailed); }
+    }
+    Ok(())
 }
