@@ -3,6 +3,7 @@ mod glass_heart;
 mod config;
 mod items;
 mod myosotis;
+mod events;
 use horizon_core_api::forge::DeferredRegister;
 use mod_api::{Block, BlocksEvent, Hooks, Item, ItemsEvent, Registrar, RegistrationContext};
 
@@ -18,9 +19,16 @@ impl Hooks for Vertigoes {
         glass_heart::register(registrar);
         items::register(registrar);
         myosotis::register(registrar);
+        events::register(registrar);
     }
     fn block_drops(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::BlockDropsEvent<'_>) -> mod_api::Flow {
         myosotis::drops(level, event)
+    }
+    fn living_knockback(&self, _: &dyn mod_api::LevelHost, event: &mut mod_api::LivingKnockbackEvent<'_>) -> mod_api::Flow {
+        events::knockback(event)
+    }
+    fn baby_entity_spawn(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::BabyEntitySpawnEvent<'_>) -> mod_api::Flow {
+        events::breeding(host, event)
     }
     fn blocks(&self, _: &RegistrationContext, event: &mut BlocksEvent<'_>) {
         let mut blocks = DeferredRegister::<Block>::create("vertigoes");
