@@ -60,7 +60,7 @@ The prospective `feature/mod-inventory-slots`, `feature/render-state-data` and `
 | Java API | Boundary and needed work |
 | --- | --- |
 | Fabric `PayloadTypeRegistry.play_s2c/play_c2s` and global receivers | Separate registration before `install` → `Registrar::payload_handlers`. SDK freezes declarations at startup; runtime receiver replacement is unsupported. |
-| `StreamCodec` / `FriendlyByteBuf` item and NBT | Pure primitive and tuple codecs exist but are not connected to SDK `PayloadCodec`. Add registry-aware item and bounded network-NBT codecs and a transport bridge; avoid confusing SDK's derived wire layout with arbitrary Java bytes. |
+| `StreamCodec` / `FriendlyByteBuf` item and NBT | Typed SDK byte-list envelope; bounded SDK network NBT. Stacks use `to_nbt/from_nbt` with explicit Host. Java `ItemStack.STREAM_CODEC` parity needs SDK access to synchronized numeric item and component packet codecs at packet encode/decode. |
 | Legacy `SimpleChannel` | No Java-style message discriminator/encoder/decoder registration facade is implemented. It needs an explicit negotiated framing and dispatch adapter over SDK payload declarations, including duplicate ID and protocol checks. |
 | `ServerPlayNetworking` context `server().execute` | SDK `IPayloadContext::enqueue_work` exists and handles network/main executor differences. A Fabric-shaped context wrapper is not yet provided; do not call world hosts from the network executor. |
 

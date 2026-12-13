@@ -166,6 +166,12 @@ with typed `Vec<u8>` SDK tokens (4096 bytes maximum, exact consumption).
 Only the envelope is fingerprinted: bump the protocol version on layout changes.
 UTF uses Java UTF-16 code-unit limits. `Composite`
 supports tuples of one to six field codecs. See `docs/api-gaps.md`.
+`write_nbt/read_nbt` use SDK network tags. `COMPOUND_TAG` and
+`TRUSTED_COMPOUND_TAG` require compound roots and cap bytes and decode heap
+at 2 and 8 MiB respectively. Import `network::ItemStackCodecs` for
+`ItemStack::{STREAM_CODEC,OPTIONAL_STREAM_CODEC}`. Like `write_item/read_item`
+these take a host, resolve names via NBT and omit provenance; empty is End.
+This is not the vanilla numeric stack wire layout.
 These adapters are build-only; the existing
 SDK typed ping/pong remains the only game-verified networking fixture.
 `network::{CustomPacketPayload,PayloadType}` provide typed channel identifiers;

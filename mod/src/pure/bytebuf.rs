@@ -14,6 +14,7 @@ impl FriendlyByteBuf {
     }
     pub fn into_bytes(self) -> Vec<u8> { self.data }
     pub fn remaining(&self) -> usize { self.data.len() - self.cursor }
+    pub fn unread(&self) -> &[u8] { &self.data[self.cursor..] }
     pub fn write_bytes(&mut self, bytes: &[u8]) {
         if self.limit.is_some_and(|max| bytes.len() > max - self.data.len()) {
             self.overflow = true;

@@ -5,6 +5,9 @@ pub use crate::pure::bytebuf::{Error as ByteBufError, FriendlyByteBuf};
 pub use crate::pure::stream_codec::{ByteBufCodecs, StreamCodec, Composite, encode_optional, decode_optional, encode_list, decode_list};
 pub use crate::pure::payload::{CustomPacketPayload, PayloadType};
 pub use crate::pure::stream_codec::MAX_FRAME;
+mod nbt;
+pub use nbt::{ItemStackCodecs, RegistryCodec};
+pub use mod_api::ItemStack;
 
 /// Adapt a Java-shaped receiver to `play_*_typed::<Vec<u8>>`.
 /// Send `codec.encode_frame(&value)?` with the resulting SDK token.

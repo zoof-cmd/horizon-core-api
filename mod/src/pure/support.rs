@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "network::ItemStackCodecs / ByteBufCodecs::COMPOUND_TAG", support: Support::Partial,
+        behaviour: "Explicit Host for named item NBT, no provenance. Network NBT limited to 2 MiB (trusted 8 MiB), subject to smaller frame limits.",
+        unblocked_by: "Registry-aware vanilla item and component wire codecs.",
+    },
+    SupportEntry {
         api: "fabric::ServerPlayNetworking::send / ClientPlayNetworking::send / forge::PacketDistributor", support: Support::Partial,
         behaviour: "Requires SDK typed direction tokens and hosts. Returns explicit queue or per-recipient errors; this is not remote delivery confirmation or Java payload registration.",
         unblocked_by: "Remote delivery acknowledgements from the SDK.",
