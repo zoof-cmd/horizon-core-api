@@ -172,6 +172,13 @@ The same lookup accepts `FluidHandler::BLOCK` and `EnergyStorage::BLOCK`.
 returns the extracted stack. `ItemHandlerHelper::insert_item_stacked` tries
 compatible slots first. Simulation aborts the entire journal.
 
+`forge::IEnergyStorage` adds simulated receive/extract to SDK energy handlers.
+Wrap an energy capability in `fabric::EnergyStorage(cap)` for transactional
+`insert`, `extract` and `EnergyStorageUtil::r#move`. Units are SDK `u32`.
+For a block's local state use `forge::EnergyStorage::new(capacity, max_receive, max_extract)`
+and save `serialize_nbt()` in its NBT. `deserialize_nbt` clamps to capacity.
+Local buffers are separate from SDK journalled handlers.
+
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.
 

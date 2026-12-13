@@ -3,6 +3,7 @@
 
 pub mod bedrock;
 pub mod bus;
+pub mod energy;
 pub mod event;
 pub mod support;
 pub mod catalog;

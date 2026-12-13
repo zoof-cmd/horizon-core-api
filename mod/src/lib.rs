@@ -21,6 +21,7 @@ pub mod network;
 pub mod resources;
 pub mod attachments;
 pub mod transfer;
+pub mod energy;
 pub mod fabric;
 pub mod forge;
 pub mod pure;

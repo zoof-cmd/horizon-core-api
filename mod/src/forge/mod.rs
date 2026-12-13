@@ -7,6 +7,7 @@
 
 pub mod event;
 pub mod transfer;
+pub use crate::energy::{IEnergyStorage, EnergyStorage};
 pub use transfer::{Capabilities, IItemHandler, ItemHandlerHelper, LevelCapabilities};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
