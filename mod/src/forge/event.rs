@@ -203,6 +203,24 @@ pub mod entity {
     pub mod player {
         use mod_api::ServerHost;
 
+        pub struct CriticalHitArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub target_kind: &'a str,
+            pub vanilla_critical: bool,
+            pub critical: &'a mut bool,
+            pub damage_multiplier: &'a mut f32,
+        }
+        pub struct CriticalHitEvent;
+        impl crate::forge::BusEvent for CriticalHitEvent { type Args<'a> = CriticalHitArgs<'a>; }
+        pub struct CanPlayerSleepArgs<'a> {
+            pub host: &'a mut dyn ServerHost,
+            pub player: u128,
+            pub name: &'a str,
+            pub pos: [i32; 3],
+            pub problem: &'a mut Option<String>,
+        }
+        pub struct CanPlayerSleepEvent;
+        impl crate::forge::BusEvent for CanPlayerSleepEvent { type Args<'a> = CanPlayerSleepArgs<'a>; }
         /// An attack that reached the server; the acting player is available from the host.
         pub struct AttackArgs<'a> {
             pub host: &'a mut dyn ServerHost,

@@ -89,6 +89,10 @@ They are not game-verified.
 `LivingEvent::LivingJumpEvent`, `LivingFallEvent`, and `LivingHealEvent` run
 inside the entity tick with a loop context rather than a writable world host.
 Fall and heal support cancellation and amount changes. Not game-verified.
+`CriticalHitEvent` exposes the critical decision and multiplier for server
+melee damage to living target kinds, but not the target handle.
+`CanPlayerSleepEvent` can inspect or replace the first sleep problem. Both
+adapters are not game-verified.
 
 `fabric::ServerLifecycleEvents` exposes `SERVER_STARTING`, `SERVER_STARTED`, `SERVER_STOPPING`
 and `SERVER_STOPPED`. Their NeoForge counterparts live in `forge::event::server`.

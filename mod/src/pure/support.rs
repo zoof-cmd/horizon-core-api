@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::CriticalHitEvent", support: Support::Partial,
+        behaviour: "Server melee hits on living target kinds that deal damage; the SDK does not expose the target handle in this hook.",
+        unblocked_by: "Critical-hit target and attacker handles in the SDK.",
+    },
+    SupportEntry {
         api: "forge::LivingEvent::LivingJumpEvent / forge::LivingFallEvent / forge::LivingHealEvent", support: Support::Partial,
         behaviour: "The SDK supplies a loop context and entity ID, not a writable world host or Java entity object; callbacks run inside the tick.",
         unblocked_by: "A safe synchronous world host and richer entity handles at these phases.",

@@ -52,6 +52,14 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut mod_api::CriticalHitEvent<'_>) {
+        use forge::event::entity::player::{CriticalHitArgs, CriticalHitEvent};
+        post::<CriticalHitEvent>(CriticalHitArgs { host, target_kind: event.target_kind, vanilla_critical: event.vanilla_critical, critical: event.critical, damage_multiplier: event.damage_multiplier });
+    }
+    fn can_player_sleep(&self, host: &mut dyn ServerHost, event: &mut mod_api::CanPlayerSleepEvent<'_>) {
+        use forge::event::entity::player::{CanPlayerSleepArgs, CanPlayerSleepEvent};
+        post::<CanPlayerSleepEvent>(CanPlayerSleepArgs { host, player: event.player, name: event.name, pos: event.pos, problem: event.problem });
+    }
     fn living_jump(&self, context: &mod_api::LoopContext, event: &mut mod_api::LivingJumpEvent<'_>) {
         use forge::event::entity::living::{JumpArgs, LivingEvent};
         post::<LivingEvent::LivingJumpEvent>(JumpArgs { context, entity: event.entity, kind: event.kind });
