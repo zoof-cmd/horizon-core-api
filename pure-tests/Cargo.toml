@@ -42,5 +42,9 @@ name = "entity_menu"
 path = "entity_menu.rs"
 
 [[test]]
+name = "menu"
+path = "menu.rs"
+
+[[test]]
 name = "trinkets"
 path = "trinkets.rs"

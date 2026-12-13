@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::AbstractContainerMenu", support: Support::Partial,
+        behaviour: "Chest-style quick move is explicit, one pass per call. CLICKED covers standalone mod clicks only. Slot counts come from content JSON; integer data broadcasts require a mod block entity.",
+        unblocked_by: "General pre-click routing and data slots on standalone windows.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

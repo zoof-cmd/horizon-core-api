@@ -2,6 +2,72 @@
 use mod_api::{BlockEntityError, ClientHost, MenuKey, MenuReplace, OpenMenuError, PlayerRef, ServerHost, Text};
 use std::cell::RefCell;
 use crate::pure::entity_menu::MAX_EXTRA_LEN;
+pub use crate::pure::menu::*;
+use crate::pure::event::Event;
+use mod_api::{BlockEntityRef, BlockEntityDataError, HostTransaction, ItemPlace, ItemResource, ItemStack, MenuRef};
+use std::sync::Arc;
+
+pub type Click = dyn Fn(&mut dyn ServerHost, &mod_api::MenuClickedEvent) + Send + Sync;
+pub type Close = dyn Fn(&mut dyn ServerHost, &mod_api::MenuClosedEvent) + Send + Sync;
+pub static CLICKED: Event<Click> = Event::new();
+pub static CLOSED: Event<Close> = Event::new();
+impl Event<Click> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &mod_api::MenuClickedEvent) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
+impl Event<Close> {
+    pub fn register(&self, callback: impl Fn(&mut dyn ServerHost, &mod_api::MenuClosedEvent) + Send + Sync + 'static) {
+        self.register_arc(Arc::new(callback));
+    }
+}
+
+impl ContainerData {
+    pub fn read(host: &dyn mod_api::Host, entity: BlockEntityRef) -> Option<Self> {
+        entity.data_slots(host).map(Self)
+    }
+    /// Size once on creation/load; further changes can use `DataSlot::write`.
+    pub fn publish(&self, host: &mut dyn ServerHost, entity: BlockEntityRef) -> Result<bool, BlockEntityDataError> {
+        entity.set_data_slots(host, self.0.clone())
+    }
+}
+
+impl DataSlot {
+    pub fn write(self, host: &mut dyn ServerHost, entity: BlockEntityRef, value: i32) -> Result<bool, BlockEntityError> {
+        let Ok(index) = u32::try_from(self.0) else { return Ok(false) };
+        entity.set_data_slot(host, index, value)
+    }
+}
+
+/// Run one chest-style shift-click on a live menu. The SDK supplies effective
+/// per-slot caps and pickup checks. A stale or partial transfer rolls back.
+pub fn quick_move_stack(host: &mut dyn ServerHost, menu: MenuRef, container_slots: usize, source: usize) -> Option<ItemStack> {
+    let original = menu.slot(host, source)??;
+    if !menu.slot_gives(host, source)? { return None; }
+    let mut layout = AbstractContainerMenu::new(container_slots);
+    for index in 0..menu.slot_count(host)? {
+        let mut slot = Slot::new(menu.slot_holds(host, index, &original)?);
+        // slot_holds already accounts for item and component limits.
+        slot.stack = menu.slot(host, index)?.map(|s| Stack::new(ItemResource::of(&s), s.count(), u32::MAX));
+        layout.add_slot(slot);
+    }
+    let counts: Vec<_> = layout.slots.iter().map(|s| s.stack.as_ref().map_or(0, |v| v.count)).collect();
+    let moved = layout.quick_move_stack(source)?;
+    let left = layout.slots[source].stack.as_ref().map_or(0, |s| s.count);
+    host.transaction(|host, tx| {
+        let from = ItemPlace::MenuSlot { menu, slot: source };
+        let amount = moved.count - left;
+        if from.extract(host, tx, &moved.resource, amount) != amount { return Err(()); }
+        for (slot, target) in layout.slots.iter().enumerate() {
+            let Some(stack) = &target.stack else { continue };
+            let delta = stack.count.saturating_sub(counts[slot]);
+            if delta == 0 { continue; }
+            let to = ItemPlace::MenuSlot { menu, slot };
+            if to.insert(host, tx, &moved.resource, delta) != delta { return Err(()); }
+        }
+        Ok(original)
+    }).ok()
+}
 
 /// A menu id paired with the client decoder for the provider's opening bytes.
 pub struct ExtendedScreenHandlerType<T> {

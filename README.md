@@ -136,6 +136,15 @@ block provider. Its mod menu receives up to 32 KiB via the first answering
 For a standalone window, `menu::open_menu` takes a `SimpleMenuProvider` and writer.
 Its `pos` is a client hint only; slots are initially empty, not bound to a block.
 
+`menu::AbstractContainerMenu` is a local slot model. `add_slot` does not resize the
+JSON declaration. `menu::quick_move_stack(host, menu, machine_slots, index)` applies
+one chest-style transfer to a live `MenuRef` transactionally. `menu::CLICKED` is for
+standalone clicks the game did not move; filter by window and menu type before handling
+mode 1. `menu::CLOSED` observes close. Block menus retain the engine's own routing
+and validity; `menu::still_valid` adds a distance gate to the engine's answer.
+Initialize `ContainerData::publish` on block-entity creation/load, then `DataSlot(i).write`
+for changes. Horizon broadcasts up to 256 transient integers to viewers.
+
 ### Menus bound to an entity
 
 `entity_menu::open(host, player, entity, menu, title, extra, options)` opens a mod menu for an entity, as a horse's

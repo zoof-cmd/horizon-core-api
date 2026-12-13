@@ -180,8 +180,13 @@ impl Hooks for HorizonCoreApi {
         post::<LivingDamageEvent::Post>(DamageArgs { level, entity: event.entity, kind: event.kind, source: event.source, container: event.container });
     }
 
-    fn menu_closed(&self, _host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
+        for listener in menu::CLICKED.listeners() { listener(host, event); }
+    }
+
+    fn menu_closed(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
         entity_menu::closed(event.uuid, event.window);
+        for listener in menu::CLOSED.listeners() { listener(host, event); }
     }
 
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerTickEvent<'_>) {
