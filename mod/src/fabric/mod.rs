@@ -13,17 +13,17 @@ pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
 pub struct ColorProviderRegistry;
 impl ColorProviderRegistry {
-    pub fn register_item_source(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) {
-        crate::item_models::register_tint(id, evaluator);
+    pub fn register_item_source(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_tint(id, evaluator)
     }
 }
 pub struct ItemProperties;
 impl ItemProperties {
-    pub fn register_range(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) {
-        crate::item_models::register_range(id, evaluator);
+    pub fn register_range(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_range(id, evaluator)
     }
-    pub fn register_select(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelSelectPropertyEvent<'_>) + Send + Sync + 'static) {
-        crate::item_models::register_select(id, evaluator);
+    pub fn register_select(id: &str, evaluator: impl Fn(&dyn mod_api::ClientHost, &mut mod_api::ItemModelSelectPropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+        crate::item_models::register_select(id, evaluator)
     }
 }
 pub struct ItemTooltipCallback;

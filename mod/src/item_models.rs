@@ -1,6 +1,10 @@
 //! Item-model property and tint sources backed by the SDK's global client hooks.
 use mod_api::ClientHost;
 use std::sync::Arc;
+use crate::pure::gui::IdClaims;
+static RANGE_IDS: IdClaims = IdClaims::new();
+static SELECT_IDS: IdClaims = IdClaims::new();
+static TINT_IDS: IdClaims = IdClaims::new();
 
 macro_rules! registration_event {
     ($alias:ident, $static:ident, $sdk:ident) => {
@@ -33,23 +37,29 @@ value_event!(ConditionCallback, CONDITION, ItemModelPropertyEvent);
 value_event!(TintCallback, TINT, ItemTintSourceEvent);
 
 /// Register a `range_dispatch` property and its per-stack evaluator.
-pub fn register_range(id: &str, evaluator: impl Fn(&dyn ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) {
+pub fn register_range(id: &str, evaluator: impl Fn(&dyn ClientHost, &mut mod_api::ItemModelRangePropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+    if !RANGE_IDS.claim(id) { return false; }
     let registration_id = id.to_owned();
     REGISTER_RANGE.register(move |_, e| e.properties.push(registration_id.clone()));
     let id = id.to_owned();
     RANGE.register(move |host, e| { if e.property == id { evaluator(host, e); } });
+    true
 }
 /// Register a `select` property and its per-stack evaluator.
-pub fn register_select(id: &str, evaluator: impl Fn(&dyn ClientHost, &mut mod_api::ItemModelSelectPropertyEvent<'_>) + Send + Sync + 'static) {
+pub fn register_select(id: &str, evaluator: impl Fn(&dyn ClientHost, &mut mod_api::ItemModelSelectPropertyEvent<'_>) + Send + Sync + 'static) -> bool {
+    if !SELECT_IDS.claim(id) { return false; }
     let registration_id = id.to_owned();
     REGISTER_SELECT.register(move |_, e| e.properties.push(registration_id.clone()));
     let id = id.to_owned();
     SELECT.register(move |host, e| { if e.property == id { evaluator(host, e); } });
+    true
 }
 /// Register an item tint source and its per-stack evaluator.
-pub fn register_tint(id: &str, evaluator: impl Fn(&dyn ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) {
+pub fn register_tint(id: &str, evaluator: impl Fn(&dyn ClientHost, &mut mod_api::ItemTintSourceEvent<'_>) + Send + Sync + 'static) -> bool {
+    if !TINT_IDS.claim(id) { return false; }
     let registration_id = id.to_owned();
     REGISTER_TINT.register(move |_, e| e.sources.push(registration_id.clone()));
     let id = id.to_owned();
     TINT.register(move |host, e| { if e.source == id { evaluator(host, e); } });
+    true
 }

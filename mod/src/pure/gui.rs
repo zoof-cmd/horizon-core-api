@@ -1,4 +1,18 @@
 //! Coordinate conversion shared by GUI drawing adapters.
+use std::sync::Mutex;
+
+/// Names claimed by this library for one registry.
+pub struct IdClaims(Mutex<Vec<String>>);
+impl IdClaims {
+    pub const fn new() -> Self { Self(Mutex::new(Vec::new())) }
+    pub fn claim(&self, id: &str) -> bool {
+        let mut names = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if names.iter().any(|name| name == id) { return false; }
+        names.push(id.to_owned());
+        true
+    }
+}
+impl Default for IdClaims { fn default() -> Self { Self::new() } }
 
 /// Convert two fill corners to a normalized `[x, y, width, height]`.
 pub fn fill_rect(x0: i32, y0: i32, x1: i32, y1: i32) -> [f32; 4] {

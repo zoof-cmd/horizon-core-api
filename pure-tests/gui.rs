@@ -1,5 +1,6 @@
 use horizon_core_api_pure::gui::{fill_rect, scissor_rect};
 use horizon_core_api_pure::chat_formatting::ChatFormatting;
+use horizon_core_api_pure::gui::IdClaims;
 
 #[test]
 fn fill_normalizes_both_corner_orders() {
@@ -23,4 +24,13 @@ fn formatting_colors_are_vanilla_names_and_styles_are_not_colors() {
     assert_eq!(ChatFormatting::LightPurple.color_name(), Some("light_purple"));
     assert_eq!(ChatFormatting::Bold.color_name(), None);
     assert_eq!(ChatFormatting::Reset.color_name(), None);
+}
+
+#[test]
+fn ids_are_claimed_once_and_registries_are_independent() {
+    let range = IdClaims::new();
+    let tint = IdClaims::new();
+    assert!(range.claim("demo:value"));
+    assert!(!range.claim("demo:value"));
+    assert!(tint.claim("demo:value"));
 }
