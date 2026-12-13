@@ -1,4 +1,5 @@
 use horizon_core_api_pure::gui::{fill_rect, scissor_rect};
+use horizon_core_api_pure::chat_formatting::ChatFormatting;
 
 #[test]
 fn fill_normalizes_both_corner_orders() {
@@ -14,4 +15,12 @@ fn scissor_keeps_inverted_bounds_empty() {
 #[test]
 fn extreme_integer_corners_do_not_overflow() {
     assert!(fill_rect(i32::MIN, 0, i32::MAX, 1)[2] > i32::MAX as f32);
+}
+
+#[test]
+fn formatting_colors_are_vanilla_names_and_styles_are_not_colors() {
+    assert_eq!(ChatFormatting::DarkAqua.color_name(), Some("dark_aqua"));
+    assert_eq!(ChatFormatting::LightPurple.color_name(), Some("light_purple"));
+    assert_eq!(ChatFormatting::Bold.color_name(), None);
+    assert_eq!(ChatFormatting::Reset.color_name(), None);
 }

@@ -16,6 +16,8 @@ pub mod entity_menu;
 pub mod client;
 pub mod gui;
 pub mod hud;
+pub mod tooltips;
+pub mod component;
 pub mod curios;
 pub mod geckolib;
 pub mod bedrock;
@@ -53,6 +55,27 @@ struct HorizonCoreApi;
 
 #[mod_api::horizon_mod]
 impl Hooks for HorizonCoreApi {
+    fn render_tooltip_gather_components(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipGatherComponentsEvent<'_>) -> mod_api::Flow {
+        use tooltips::{GatherArgs, RenderTooltipEvent};
+        let mut args = GatherArgs {
+            host, stack: event.stack, screen_width: event.screen_width, screen_height: event.screen_height,
+            elements: event.elements, max_width: &mut event.max_width, cancelled: event.cancelled,
+        };
+        NeoForge::EVENT_BUS.post::<RenderTooltipEvent::GatherComponents>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+    fn render_tooltip_pre(&self, host: &dyn ClientHost, event: &mut mod_api::RenderTooltipPreEvent<'_>) -> mod_api::Flow {
+        use tooltips::{PreArgs, RenderTooltipEvent};
+        let mut args = PreArgs {
+            host, draw: event.draw, stack: event.stack, screen_width: event.screen_width, screen_height: event.screen_height,
+            elements: event.elements, place: event.place, cancelled: event.cancelled,
+        };
+        NeoForge::EVENT_BUS.post::<RenderTooltipEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn gui_layer_pre(&self, host: &dyn ClientHost, event: &mut mod_api::GuiLayerPreEvent<'_>) -> mod_api::Flow {
         let mut args = hud::LayerArgs { host, layer: event.layer, draw: event.draw, cancelled: event.cancelled };
         NeoForge::EVENT_BUS.post::<hud::RenderGuiLayerEvent::Pre>(&mut args);
@@ -128,6 +151,11 @@ impl Hooks for HorizonCoreApi {
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
         for callback in client::ITEM_TOOLTIP.listeners() { callback(host, event); }
+        post::<tooltips::ItemTooltipEvent>(tooltips::ItemTooltipArgs {
+            host, player: event.player, player_entity_id: event.player_entity_id,
+            stack: event.stack, display: event.display, advanced: event.advanced,
+            creative: event.creative, lines: event.lines,
+        });
     }
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {

@@ -11,6 +11,10 @@ mod networking;
 pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
+pub struct ItemTooltipCallback;
+impl ItemTooltipCallback {
+    pub const EVENT: &'static Event<crate::client::ItemTooltipEventCallback> = &crate::client::ITEM_TOOLTIP;
+}
 pub struct HudRenderCallback;
 impl HudRenderCallback {
     pub const EVENT: &'static Event<crate::hud::HudCallback> = &crate::hud::HUD_RENDER;

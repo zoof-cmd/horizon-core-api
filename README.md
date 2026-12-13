@@ -31,6 +31,18 @@ vanilla or mod layer. Horizon still fires Post after cancellation and groups
 some vanilla layers. Fabric's `HudRenderCallback` currently runs at
 `gui_render_post`, after screens and even with F1; `HudLayerRegistrationCallback`
 uses the existing SDK layer-registration callback.
+`fabric::ItemTooltipCallback::EVENT` and `forge::ItemTooltipEvent` share the
+existing item-tooltip hook; Fabric callbacks run before the event bus.
+`tooltips::register_image` attaches an image provider to an item via its own
+registrar. The SDK skips hidden tooltips and crossbow projectile sub-tooltips;
+image Parts are item-bound, not general Java tooltip-component factories.
+`forge::RenderTooltipEvent::{GatherComponents,Pre}` exposes the SDK's
+cancellable gathering and pre-render phases. The SDK draws text before images
+even if their gathered elements are interleaved; pre exposes the anchor before
+the tooltip positioner applies offsets.
+`component::Component` wraps SDK `Text` with `literal`, `translatable`,
+`with_style(ChatFormatting)` and `append`; translations remain unresolved until
+the game displays them. `into_text` passes it to SDK APIs.
 
 ## What exists (0.1.0)
 

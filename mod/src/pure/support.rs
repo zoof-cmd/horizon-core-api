@@ -29,6 +29,16 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::RenderTooltipEvent::{GatherComponents,Pre}", support: Support::Partial,
+        behaviour: "The SDK gathers text then images and draws all text before images, even if interleaved in elements. Pre receives an anchor before positioner offsets, not a final box position.",
+        unblocked_by: "An SDK tooltip renderer preserving arbitrary text/image order and exposing final placement.",
+    },
+    SupportEntry {
+        api: "fabric::ItemTooltipCallback / forge::ItemTooltipEvent / tooltips::register_image", support: Support::Partial,
+        behaviour: "SDK item tooltip omits hidden tooltips and crossbow projectile sub-tooltips. Image components are item-attached Parts with measured dimensions, not arbitrary Java ClientTooltipComponent factories.",
+        unblocked_by: "Full tooltip coverage and generic image-component factory registration in the SDK.",
+    },
+    SupportEntry {
         api: "fabric::HudRenderCallback / forge::RenderGuiLayerEvent", support: Support::Partial,
         behaviour: "HudRenderCallback uses gui_render_post after screens and even with F1; GUI layer post also fires after a cancelled layer, and SDK groups some vanilla layers. Registration callbacks run under Core API's context.",
         unblocked_by: "A matching post-HUD pre-screen callback and complete vanilla layer granularity in the SDK.",

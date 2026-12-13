@@ -7,6 +7,7 @@
 
 pub mod event;
 pub use crate::hud::{RegisterGuiLayersEvent, RenderGuiLayerEvent, VanillaGuiLayers};
+pub use crate::tooltips::{ItemTooltipEvent, RenderTooltipEvent};
 
 pub use crate::pure::bus::{BusEvent, EventBus, EventPriority};
 
