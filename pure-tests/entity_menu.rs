@@ -35,3 +35,13 @@ fn enforces_wire_limit_including_header() {
     oversized.push(0);
     assert_eq!(decode(&oversized), None);
 }
+
+#[test]
+fn distance_limit_is_inclusive_and_rejects_non_finite_values() {
+    use horizon_core_api_pure::entity_menu::within_distance;
+    assert!(within_distance([0.0; 3], [3.0, 4.0, 0.0], 5.0));
+    assert!(!within_distance([0.0; 3], [3.0, 4.0, 0.0], 4.9));
+    assert!(!within_distance([0.0; 3], [0.0; 3], -1.0));
+    assert!(!within_distance([f64::NAN, 0.0, 0.0], [0.0; 3], 8.0));
+    assert!(!within_distance([0.0; 3], [0.0; 3], f64::INFINITY));
+}

@@ -37,3 +37,13 @@ pub fn decode(data: &[u8]) -> Option<(u32, &[u8])> {
     }
     Some((id, &data[HEADER_LEN..]))
 }
+
+/// Whether two positions are at most `max_distance` apart, rejecting non-finite input.
+pub fn within_distance(a: [f64; 3], b: [f64; 3], max_distance: f64) -> bool {
+    if !max_distance.is_finite() || max_distance < 0.0 {
+        return false;
+    }
+    // hypot avoids overflowing the squared distance for large finite coordinates.
+    let distance = (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2]);
+    distance.is_finite() && distance <= max_distance
+}

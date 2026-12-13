@@ -11,6 +11,7 @@
 //! listed in [`pure::support::SUPPORT`].
 
 pub mod interaction;
+pub mod entity_menu;
 pub mod client;
 pub mod curios;
 pub mod geckolib;
@@ -138,6 +139,10 @@ impl Hooks for HorizonCoreApi {
         post::<LivingDamageEvent::Post>(DamageArgs { level, entity: event.entity, kind: event.kind, source: event.source, container: event.container });
     }
 
+    fn menu_closed(&self, _host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+        entity_menu::closed(event.uuid, event.window);
+    }
+
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerTickEvent<'_>) {
         #[allow(unreachable_patterns)]
         match event.phase {
@@ -146,6 +151,7 @@ impl Hooks for HorizonCoreApi {
                 post::<ServerTickEvent::Pre>(ServerTickArgs { host, world_running });
             }
             ServerTickPhase::ServerTickEnd { world_running } => {
+                entity_menu::tick(&mut *host);
                 fabric::ServerTickEvents::END_SERVER_TICK.invoke(&mut *host);
                 post::<ServerTickEvent::Post>(ServerTickArgs { host, world_running });
             }
