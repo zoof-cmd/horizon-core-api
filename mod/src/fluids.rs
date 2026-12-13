@@ -5,6 +5,30 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, RwLock};
 pub use mod_api::{FluidResource as FluidVariant, FluidStack};
 use mod_api::{HostTransaction, ResourceHandler, ServerHost};
+pub use mod_api::fluid_util::{try_pickup_world_fluid, try_place_fluid};
+
+/// Read the actual replacement decision, including vanilla fluid rules.
+pub fn can_be_replaced_with(host: &dyn mod_api::Host, level: mod_api::LevelRef,
+    pos: [i32; 3], incoming: FluidKey, direction: mod_api::Direction) -> Option<bool> {
+    level.fluid_can_be_replaced_with(host, pos, incoming, direction)
+}
+
+impl FluidInteractionRegistry {
+    /// Apply a rule between two standalone liquid blocks, by block id. Call from
+    /// a server callback with known positions. Never replace a waterlogged host.
+    pub fn try_interact(&self, host: &mut dyn ServerHost, level: mod_api::LevelRef,
+        pos: [i32; 3], neighbor: [i32; 3], flags: mod_api::BlockUpdateFlags)
+        -> Result<bool, mod_api::LevelWriteError> {
+        let Some(first) = level.block_state(host, pos) else { return Ok(false) };
+        let Some(second) = level.block_state(host, neighbor) else { return Ok(false) };
+        let a = first.block().id(host);
+        let b = second.block().id(host);
+        let Some(result) = self.result(&a, pos, &b, neighbor) else { return Ok(false) };
+        if host.fluid_key(&a).is_none() || host.fluid_key(&b).is_none() { return Ok(false); }
+        let Some(state) = host.block_state_id(result) else { return Ok(false) };
+        level.set_block(host, pos, state, flags)
+    }
+}
 
 pub trait IFluidHandler {
     fn fill(&mut self, stack: &FluidStack, simulate: bool) -> u32;

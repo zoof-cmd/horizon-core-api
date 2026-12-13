@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "forge::FluidInteractionRegistry", support: Support::Partial,
+        behaviour: "Explicit server checks of adjacent standalone liquid blocks, not automatic reactions during spread.",
+        unblocked_by: "SDK contact hook with both fluid states before replacement and neighbor updates.",
+    },
+    SupportEntry {
         api: "fluids::FlowingFluid / forge::FluidType / fabric::FluidRenderHandlerRegistry", support: Support::Partial,
         behaviour: "WorldFluid sets spread and bucket options; player swimming and model sprites use hooks. Density, viscosity, temperature, light, drowning and tint are metadata. Replacement is a local predicate.",
         unblocked_by: "Writable fluid-type properties, replacement check and dynamic model tint in the SDK.",

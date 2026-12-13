@@ -1,6 +1,18 @@
 use horizon_core_api_pure::fluids::*;
 
 #[test]
+fn interactions_are_directional_and_only_match_neighbors() {
+    let mut rules = FluidInteractionRegistry::default();
+    rules.add_interaction("demo:oil", "minecraft:lava", "demo:tar");
+    let result = |other| rules.result("demo:oil", [0; 3], "minecraft:lava", other);
+    assert_eq!(result([0, -1, 0]), Some("demo:tar"));
+    assert_eq!(result([0, 0, 0]), None);
+    assert_eq!(result([1, 1, 0]), None);
+    assert_eq!(result([i32::MIN; 3]), None);
+    assert_eq!(rules.result("minecraft:lava", [0; 3], "demo:oil", [1, 0, 0]), None);
+}
+
+#[test]
 fn conversion_never_rounds_up_or_overflows() {
     assert_eq!(to_droplets(1000), FluidConstants::BUCKET);
     assert_eq!(to_millibuckets(81_080), Some(1000));

@@ -175,6 +175,14 @@ is a local predicate, not an override of world spread.
 `fluids::to_millibuckets` rounds down and rejects overflow. Keep the remainder
 when bridging units. Local storage supports simulation, not SDK rollback.
 
+Horizon handles source pickup and placement with its generated bucket. For a
+capability-backed container use `fluids::try_pickup_world_fluid` or `try_place_fluid`;
+both operate on one whole bucket transactionally. `fluids::can_be_replaced_with`
+queries the world's actual replacement decision. For explicit contact checks use
+`forge::FluidInteractionRegistry::add_interaction("demo:oil", "minecraft:lava", "demo:tar")`
+on a registry instance, then call `try_interact` from a server callback. It checks
+two adjacent standalone liquid blocks and replaces the first. No automatic spread hook.
+
 ### Transactional transfers
 
 `transfer::simulate_insert` probes an insertion without committing; `move_exact` moves the requested amount atomically between slots.

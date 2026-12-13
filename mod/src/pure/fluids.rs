@@ -84,6 +84,23 @@ pub struct FluidRenderHandler {
 }
 pub type IClientFluidTypeExtensions = FluidRenderHandler;
 
+/// Directed contact rules. The block at the first position is the reaction site.
+#[derive(Default)]
+pub struct FluidInteractionRegistry {
+    rules: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+}
+
+impl FluidInteractionRegistry {
+    pub fn add_interaction(&mut self, fluid: &str, neighbor: &str, block: &str) {
+        self.rules.entry(fluid.into()).or_default().insert(neighbor.into(), block.into());
+    }
+    pub fn result(&self, fluid: &str, pos: [i32; 3], other: &str, neighbor: [i32; 3]) -> Option<&str> {
+        let distance: u64 = pos.into_iter().zip(neighbor).map(|(a, b)| u64::from(a.abs_diff(b))).sum();
+        if distance != 1 { return None; }
+        self.rules.get(fluid)?.get(other).map(String::as_str)
+    }
+}
+
 pub struct FluidConstants;
 impl FluidConstants {
     pub const BUCKET: u64 = 81_000;
