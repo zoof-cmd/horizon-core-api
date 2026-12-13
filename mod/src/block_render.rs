@@ -17,6 +17,21 @@ pub trait BlockEntityRenderer: Send + Sync + 'static {
 }
 
 pub struct BlockEntityRenderers<'a>(&'a mut dyn Registrar);
+
+/// Draw a previously baked Bedrock model with its feet at `origin` in block-local units.
+/// Returns the SDK sprite lookup result. No animation or model cloning per frame.
+pub fn draw_bedrock_model(draw: &mut dyn BlockEntityDrawContext, model: &ModelPart,
+    sprite: &str, origin: [f32; 3], scale: f32, tint: u32) -> bool {
+    draw.push();
+    draw.translate(origin);
+    draw.scale([-scale, -scale, scale]);
+    // Bedrock ground is at y=24 model pixels in the baked Java pose.
+    draw.translate([0.0, -1.5, 0.0]);
+    let drawn = draw.model_part(model, sprite, tint);
+    draw.pop();
+    drawn
+}
+
 impl<'a> BlockEntityRenderers<'a> {
     pub fn new(registrar: &'a mut dyn Registrar) -> Self { Self(registrar) }
     pub fn register<R: BlockEntityRenderer>(&mut self, kind: &BlockEntityTypeKey,

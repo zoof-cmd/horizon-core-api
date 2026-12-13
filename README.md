@@ -35,6 +35,9 @@ and `.register_block_entity_renderer(...)`. The provider runs lazily on client u
 `BlockEntityRenderer::render` gets synced NBT, partial tick, the combined pose/draw
 context and packed light. No overlay is exposed. Off-screen rendering bypasses
 frustum culling only; chunk visibility and cached view distance still apply.
+The consumer's `hca_consumer:pig_plinth` demonstrates `block_render::draw_bedrock_model`:
+bake once in the provider, then pass the model, sprite, local foot position, scale and
+RGB tint each frame. Try `/setblock ~ ~ ~2 hca_consumer:pig_plinth`.
 
 `blocks::BlockBehaviour::Properties::of().strength(2., 6.).sound("minecraft:stone")
 .light_level(8).no_occlusion().requires_correct_tool().build()` produces SDK `BlockProperties`.
