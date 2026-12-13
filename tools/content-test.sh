@@ -12,9 +12,13 @@ grep -Eq 'hca_consumer: content loot_loads=[1-9][0-9]*' <<< "$out" || fail "expe
 echo 'PASS: loot table load callback fired'
 grep -Fq 'hca_consumer: content data_map=Ok(Some(Int(42)))' <<< "$out" || fail "expected probe data map value 42, got: $out"
 echo 'PASS: custom data map value loaded'
-"$ctl" give hca_consumer:probe 1 >/dev/null
-inventory="$("$ctl" inventory)"
-grep -Fq 'hca_consumer:probe' <<< "$inventory" || fail "expected creative-tab fixture item after give, got: $inventory"
+"$ctl" command 'give @p minecraft:diamond 1' >/dev/null
+vanilla="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
+grep -Fq 'minecraft:diamond' <<< "$vanilla" || fail "expected vanilla diamond in server inventory, got: $vanilla"
+echo 'PASS: vanilla item visible in server inventory'
+"$ctl" command 'give @p hca_consumer:probe 1' >/dev/null
+inventory="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
+grep -Fq 'hca_consumer:probe' <<< "$inventory" || fail "expected probe in server inventory, got: $inventory; client: $("$ctl" inventory)"
 echo 'PASS: creative-tab fixture item is registered and giveable'
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null

@@ -15,12 +15,14 @@ grep -Fq 'hca_consumer: world-items facade level=ok creative=true count=3' <<< "
 echo 'PASS: level, player and item stack facade reads'
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
-"$ctl" command 'setblock 169 150 165 hca_consumer:test_fluid' >/dev/null
-block="$("$ctl" block 169 150 165)"
-grep -Fq 'hca_consumer:test_fluid' <<< "$block" || fail "expected custom fluid block, got: $block"
+placed="$("$ctl" command 'setblock 169 150 165 hca_consumer:test_fluid' 2>&1 || true)"
+"$ctl" command 'execute if block 169 150 165 hca_consumer:test_fluid run say hca_consumer: fluid server_present' >/dev/null
+"$ctl" wait 10 >/dev/null
+block="$("$ctl" messages 100)"
+grep -Fq 'hca_consumer: fluid server_present' <<< "$block" || fail "expected server fluid at 169 150 165; setblock: $placed; messages: $block; client: $("$ctl" block 169 150 165)"
 echo 'PASS: custom fluid block placed'
-"$ctl" give hca_consumer:test_fluid_bucket 1 >/dev/null
-bucket="$("$ctl" inventory)"
+"$ctl" command 'give @p hca_consumer:test_fluid_bucket 1' >/dev/null
+bucket="$("$ctl" command 'data get entity @p Inventory' 2>&1 || true)"
 grep -Fq 'hca_consumer:test_fluid_bucket' <<< "$bucket" || fail "expected custom fluid bucket in inventory, got: $bucket"
 echo 'PASS: custom bucket registered'
 recipe="$("$ctl" command 'recipe give @p hca_consumer:probe' 2>&1 || true)"

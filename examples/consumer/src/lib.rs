@@ -88,6 +88,7 @@ fn listen() {
     });
     ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
         reload_demo::join();
+        config_demo::join();
         world_items_demo::join();
         if let Err(error) = attachment_demo::join(host, player) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
@@ -111,6 +112,7 @@ fn listen() {
         saved_demo::tick(&mut *e.host);
         world_items_demo::tick(&mut *e.host);
         world_demo::tick(&mut *e.host);
+        config_demo::tick_server(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
             report(&mut *e.host);

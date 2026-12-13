@@ -18,26 +18,32 @@ cleanup_both() {
     hca_cleanup "$rc"
 }
 trap 'cleanup_both $?' EXIT
-mkdir -p "$t/home/config"
-printf 'probe = 17\n' > "$t/home/config/hca_consumer-server.toml"
+# hca_launch runs the game from $t; Horizon's global config is relative to
+# that working directory, not HORIZON_HOME (which selects the mod home).
+mkdir -p "$t/config"
+printf 'probe = 17\n' > "$t/config/hca_consumer-server.toml"
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 
 "$ctl" wait 60 >/dev/null
 out="$("$ctl" messages 100)"
+grep -Fq 'hca_consumer: config server server_probe=17' <<< "$out" || fail "expected server server_probe=17, got: $out"
+echo 'PASS: server loaded its config'
 grep -Fq 'hca_consumer: config client server_probe=17' <<< "$out" || fail "expected client server_probe=17, got: $out"
 echo 'PASS: integrated client reads server config'
 port=$((20000 + $$ % 30000))
 lan="$("$ctl" lan open "$port" commands 2>&1)" || fail "expected LAN server on port $port, got: $lan"
-guest_launch="$(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" launch --offscreen --no-pause --resources "$launcher/resources/$version" 2>&1)" || fail "guest launch failed: $guest_launch"
+guest_launch="$(cd "$guest_home" && HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" launch --offscreen --no-pause --resources "$launcher/resources/$version" 2>&1)" || fail "guest launch failed: $guest_launch"
 guest_connect="$(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" connect "127.0.0.1:$port" HcaGuest 2>&1)" || fail "guest connection failed: $guest_connect"
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait-ready 120 >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait 60 >/dev/null
 remote="$(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" messages 100)"
 grep -Fq 'hca_consumer: config client server_probe=17' <<< "$remote" || fail "expected remote client server_probe=17, got: $remote"
 echo 'PASS: remote client received server config'
-printf 'probe = 29\n' > "$t/home/config/hca_consumer-server.toml"
+printf 'probe = 29\n' > "$t/config/hca_consumer-server.toml"
 "$ctl" wait 100 >/dev/null
 out="$("$ctl" messages 100)"
+grep -Fq 'hca_consumer: config server server_probe=29' <<< "$out" || fail "expected reloaded server server_probe=29, got: $out"
+echo 'PASS: server reloaded its config'
 grep -Fq 'hca_consumer: config client server_probe=29' <<< "$out" || fail "expected reloaded client server_probe=29, got: $out"
 echo 'PASS: integrated client sees reloaded server config'
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait 60 >/dev/null
