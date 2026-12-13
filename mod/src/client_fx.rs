@@ -30,6 +30,32 @@ impl SoundManager {
     pub fn play(host: &dyn mod_api::ClientHost, sound: &SoundPlay, delay: u32) -> Option<SoundRef> {
         host.play_local_sound(sound, delay)
     }
+
+    pub fn stop(host: &dyn mod_api::ClientHost, sound: SoundRef) -> bool {
+        sound.stop(host)
+    }
+
+    /// Waiting includes queued/delayed plays and loop gaps; paused plays are Playing.
+    /// None means the host could not read the handle.
+    pub fn state(host: &dyn mod_api::ClientHost, sound: SoundRef) -> Option<SoundState> {
+        sound.state(host)
+    }
+}
+
+/// An explicitly ticked sound handle; the caller decides when to tick or stop.
+/// Moving the sound and fading to zero have the SDK's own queued semantics.
+pub struct TickableSoundInstance {
+    sound: SoundRef,
+}
+impl TickableSoundInstance {
+    pub fn new(sound: SoundRef) -> Self { Self { sound } }
+    pub fn tick(&self, host: &dyn mod_api::ClientHost, position: [f64; 3], volume: f32) -> bool {
+        self.sound.set_position(host, position) && self.sound.fade(host, volume, 1)
+    }
+    pub fn stop(&self, host: &dyn mod_api::ClientHost) -> bool {
+        self.sound.stop(host)
+    }
+    pub fn sound(&self) -> SoundRef { self.sound }
 }
 
 /// Call in the consumer's own `register_particle_providers` hook.

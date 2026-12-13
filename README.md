@@ -44,7 +44,9 @@ The SDK handle supplies state, stop, fade, pitch and position control; queued
 playback and fades apply on the audio update. `Music` / `MusicLayer` are SDK
 types, selected through the consumer's `music` / `music_layers` hooks rather
 than a general `MusicManager`. Tickable following sounds require the consumer
-to update the retained handle from a client tick and stop it on entity removal.
+to update `TickableSoundInstance` from a client tick and stop it on entity removal.
+Its one-tick fade to zero stops the sound, unlike a general volume setter;
+the caller must supply the current position and volume and handle failed updates.
 `linear_volume` is only curve arithmetic, not an audio scheduler.
 
 `fabric::ParticleFactoryRegistry::register` forwards an SDK
