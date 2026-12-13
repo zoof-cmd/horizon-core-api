@@ -28,6 +28,11 @@ before rewards; cancellation still damages the rod. Unlike NeoForge, the SDK
 allows changing the drop list itself. Invalid stack writes discard the entire
 event write-back, including cancellation and rod damage.
 
+`items::ItemStackExt` provides damageability, effective maximum damage,
+damage override access and repair-material checks over SDK item resources.
+`get_damage_value` reads the stack override, not an inherited damage default;
+the game validates written damage when it accepts the stack.
+
 ## What exists (0.1.0)
 
 | Fabric | NeoForge | Horizon hook |

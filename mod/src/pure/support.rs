@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "items::ItemStackExt", support: Support::Partial,
+        behaviour: "Damageability, effective maximum and repairability use SDK resources. Damage reads the numeric override, not an inherited prototype; writes are validated at the game boundary.",
+        unblocked_by: "SDK effective damage read and immediate stack validation.",
+    },
+    SupportEntry {
         api: "forge::event::GetEnchantmentLevelEvent", support: Support::Partial,
         behaviour: "Changes affect gameplay reads on both sides, not saved enchantments, tooltips, the anvil or grindstone.",
         unblocked_by: "A separate SDK boundary for modifying stored enchantments and non-gameplay reads.",
