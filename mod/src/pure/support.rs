@@ -29,6 +29,11 @@ pub struct SupportEntry {
 /// Every call that is not complete.
 pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
+        api: "fabric::EntityRendererRegistry / EntityModelLayerRegistry / LivingEntityFeatureRendererRegistrationCallback", support: Support::Partial,
+        behaviour: "Register callbacks on EVENT before the client phase, not Java registry methods; SDK renderers cover only supported entity families, model ids reject vanilla and duplicates, and entity layers run after vanilla layers on supported living targets only. Layers are rebuilt on each resource reload; no Java renderer object is exposed.",
+        unblocked_by: "SDK support for additional entity families, renderer objects and Java registration semantics.",
+    },
+    SupportEntry {
         api: "fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}", support: Support::Stub,
         behaviour: "Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome.",
         unblocked_by: "SDK hooks for successful player block destruction and its cancelled outcome.",

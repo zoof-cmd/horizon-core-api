@@ -128,6 +128,18 @@ impl Hooks for HorizonCoreApi {
         for callback in client::REGISTER_GUI_LAYERS.listeners() { callback(host, event); }
     }
 
+    fn register_entity_renderers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
+        for callback in client::ENTITY_RENDERERS.listeners() { callback(context, event); }
+    }
+
+    fn register_layer_definitions(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterLayerDefinitionsEvent<'_>) {
+        for callback in client::LAYER_DEFINITIONS.listeners() { callback(context, event); }
+    }
+
+    fn register_entity_layers(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::RegisterEntityLayersEvent<'_>) {
+        for callback in client::ENTITY_LAYERS.listeners() { callback(context, event); }
+    }
+
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
         use forge::event::entity::player::{AttackArgs, AttackEntityEvent};
         let mut cancelled = interaction::ATTACK_ENTITY.any_listener(|listener| matches!(listener(&mut *host, event), mod_api::Flow::Cancel) || event.cancelled);

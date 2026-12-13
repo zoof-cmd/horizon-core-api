@@ -12,6 +12,20 @@ pub use crate::pure::event::Event;
 pub use lifecycle::{ClientTickEvents, ServerLifecycleEvents, ServerTickEvents};
 pub use networking::ServerPlayConnectionEvents;
 
+/// Fabric-shaped registration callbacks; register listeners before the SDK client phase.
+pub struct EntityRendererRegistry;
+impl EntityRendererRegistry {
+    pub const EVENT: &'static Event<crate::client::EntityRenderersCallback> = &crate::client::ENTITY_RENDERERS;
+}
+pub struct EntityModelLayerRegistry;
+impl EntityModelLayerRegistry {
+    pub const EVENT: &'static Event<crate::client::LayerDefinitionsCallback> = &crate::client::LAYER_DEFINITIONS;
+}
+pub struct LivingEntityFeatureRendererRegistrationCallback;
+impl LivingEntityFeatureRendererRegistrationCallback {
+    pub const EVENT: &'static Event<crate::client::EntityLayersCallback> = &crate::client::ENTITY_LAYERS;
+}
+
 /// Fabric-shaped interaction callbacks. See `interaction` for SDK timing and return values.
 pub struct UseEntityCallback;
 impl UseEntityCallback {

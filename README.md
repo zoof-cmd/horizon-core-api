@@ -85,6 +85,16 @@ Status (2026-12-13): game-verified with `tools/damage-test.sh` (damage pre/post,
 
 Register `interaction::RIGHT_CLICK_ITEM`, `RIGHT_CLICK_BLOCK` or `ATTACK_ENTITY` from the consumer's registration hook. The first listener to return `mod_api::Flow::Cancel` (or set `event.cancelled`) stops this callback list. Item and block use run on client and server; restrict authoritative side effects to the server. For block use, set `*event.cancellation_result = mod_api::InteractionResult::Fail` before cancelling to prevent fall-through. Attack is server-only. The example consumer protects armor stands.
 
+Client renderer registration callbacks are available as `fabric::EntityRendererRegistry::EVENT`,
+`fabric::EntityModelLayerRegistry::EVENT`, and
+`fabric::LivingEntityFeatureRendererRegistrationCallback::EVENT`. Register listeners during mod
+registration; their arguments are the Horizon registration context and SDK event. Entity layers
+are re-registered on every resource reload, after renderers resolve; they run after the vanilla
+layers and receive posed parts only when available, not a Java renderer object. Only SDK-supported
+living targets accept layers, and registered entity renderers only replace supported entity families.
+Model layer IDs must be mod-namespaced and unique. These are callbacks rather than Java's direct
+registration methods; see `SUPPORT` for the limitations.
+
 Status (2026-12-13): game-verified with `tools/attack-test.sh` (cancellation, ordinary damage, and receiving-cancelled override).
 
 For a quick build check without downloading or linking the game, use `RUSTC=<SDK's exact rustc> tools/check-sdk.sh <installed SDK directory>`.
