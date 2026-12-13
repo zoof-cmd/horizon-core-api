@@ -19,8 +19,9 @@ echo 'PASS: level, player and item stack facade reads'
 block="$("$ctl" block 169 150 165)"
 grep -Fq 'hca_consumer:test_fluid' <<< "$block" || fail "expected custom fluid block, got: $block"
 echo 'PASS: custom fluid block placed'
-bucket="$("$ctl" command 'give @p hca_consumer:test_fluid_bucket 1' 2>&1 || true)"
-grep -Fq 'test_fluid_bucket' <<< "$bucket" || fail "expected custom fluid bucket in give result, got: $bucket"
+"$ctl" give hca_consumer:test_fluid_bucket 1 >/dev/null
+bucket="$("$ctl" inventory)"
+grep -Fq 'hca_consumer:test_fluid_bucket' <<< "$bucket" || fail "expected custom fluid bucket in inventory, got: $bucket"
 echo 'PASS: custom bucket registered'
 recipe="$("$ctl" command 'recipe give @p hca_consumer:probe' 2>&1 || true)"
 grep -Eiq 'gave 1 recipe' <<< "$recipe" || fail "expected recipe-give success for one recipe, got: $recipe"
