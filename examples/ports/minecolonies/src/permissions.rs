@@ -77,8 +77,8 @@ pub(crate) fn place(host: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceE
         permit(host, player, pos, action)
     };
     match &event.placement {
-        Placement::Single => if allowed(host, event.pos, event.state) { Flow::Continue } else { Flow::Cancel },
-        Placement::Multi(blocks) => if blocks.iter().all(|block| allowed(host, block.pos, block.state)) {
+        Placement::Single => if allowed(host, [event.pos.x, event.pos.y, event.pos.z], event.state) { Flow::Continue } else { Flow::Cancel },
+        Placement::Multi(blocks) => if blocks.iter().all(|block| allowed(host, [block.pos.x, block.pos.y, block.pos.z], block.state)) {
             Flow::Continue
         } else { Flow::Cancel },
         _ => Flow::Cancel,
