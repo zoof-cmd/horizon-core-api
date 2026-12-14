@@ -63,15 +63,7 @@ pub(crate) fn place(
     mut blueprint: Blueprint,
 ) -> Result<(), String> {
     if message.kind == 0 {
-        // TODO(Library) build_tool_placement::place: Java's creative handler
-        // also registers individual blueprint data with an existing building.
-        let _ = player.tell(
-            host,
-            mod_api::Text::literal(
-                "Complete paste: colony block registration is not yet supported",
-            ),
-        );
-        return structurize::build_tool::paste_complete(host, player, message, blueprint);
+        return crate::build_tool_creative::place(host, player, message, blueprint);
     }
     if message.kind != 2 {
         return Err("creative colony-building placement is not yet implemented".into());

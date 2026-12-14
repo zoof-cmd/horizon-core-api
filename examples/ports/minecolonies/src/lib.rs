@@ -9,6 +9,7 @@ pub use minecolonies_research;
 mod registry;
 mod block_entities;
 mod build_tool_orders;
+mod build_tool_creative;
 mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;

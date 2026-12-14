@@ -4,7 +4,7 @@ use minecolonies_colony::workorders::{WorkOrder, WorkOrderType};
 use mod_api::{Compound, Tag};
 use std::collections::HashSet;
 
-fn as_compound(value: serde_json::Value) -> Result<Compound, String> {
+pub(crate) fn as_compound(value: serde_json::Value) -> Result<Compound, String> {
     fn tag(value: serde_json::Value) -> Result<Tag, String> {
         Ok(match value {
             serde_json::Value::Bool(b) => Tag::Byte(i8::from(b)),
