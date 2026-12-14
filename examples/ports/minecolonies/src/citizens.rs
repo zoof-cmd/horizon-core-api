@@ -111,6 +111,17 @@ fn spawn_linked(
     Some(entity)
 }
 
+fn migrate_default_legacy(citizens: &mut [Compound], time: i64, colony: i32) -> bool {
+    let mut changed = false;
+    for citizen in citizens {
+        if citizen.contains_key(&"newhappinesshandler".into()) { continue; }
+        let id = match citizen.get(&"id".into()) { Some(Tag::Int(id)) => *id, _ => continue };
+        let mut rand = JavaRandom::new(time ^ i64::from(colony) ^ i64::from(id));
+        if crate::citizen::legacy_skills::migrate(citizen, 0, &mut rand) == Some(true) { changed = true; }
+    }
+    changed
+}
+
 /// Called every server level tick; Java processes settlers on the 500-tick colony pass.
 pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<HashMap<(LevelRef, i32), CitizenTimers>>) {
     if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
@@ -125,9 +136,20 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let Some(pos) = center(colony) else { continue };
         if host.block_entity(level, pos).is_none() { continue; }
         let Ok(mut citizens) = crate::colony_manager::ColonyManager::citizens(colony) else { continue };
+        // Java loads all citizens before putAll, so the citizen collection is
+        // empty while legacy skills are migrated. With the default happiness
+        // handler social happiness is 0/0 (NaN); Java's `(int) NaN` is zero.
+        // Saved custom happiness modifiers require the full live context.
+        if migrate_default_legacy(&mut citizens, time, id) {
+            crate::colony_manager::ColonyManager::set_citizens(&mut manager.colonies[i], citizens.clone());
+            if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
+                eprintln!("minecolonies: cannot save migrated citizen skills: {error:?}");
+                return;
+            }
+        }
         let Some(identities) = citizens.iter().map(crate::citizen::identity::Identity::read)
             .collect::<Option<Vec<_>>>() else { continue };
-        let Some(level_value) = crate::citizen::schedule::townhall_level(colony) else { continue };
+        let Some(level_value) = crate::citizen::schedule::townhall_level(&manager.colonies[i]) else { continue };
         let timer = timers.entry((level, id)).or_default();
         let Some(dimension) = level.dimension().id(host) else { continue };
         if crate::citizen::schedule::entity_check_due(&mut timer.entity_check) {
@@ -217,6 +239,24 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn migrates_default_legacy_skills_but_preserves_custom_happiness() {
+        let legacy: Compound = [
+            ("id".into(), Tag::Int(1)),
+            ("levelMap".into(), Tag::List(vec![Tag::Compound([
+                ("name".into(), Tag::String("builder".into())), ("level".into(), Tag::Int(20)),
+            ].into())])),
+        ].into();
+        let mut custom = legacy.clone();
+        custom.insert("id".into(), Tag::Int(2));
+        custom.insert("newhappinesshandler".into(), Tag::List(vec![]));
+        let mut citizens = vec![legacy, custom.clone()];
+        assert!(migrate_default_legacy(&mut citizens, 100, 4));
+        assert!(matches!(citizens[0].get(&"newSkills".into()), Some(Tag::Compound(_))));
+        assert_eq!(citizens[1], custom);
+        assert!(!migrate_default_legacy(&mut citizens, 100, 4));
+    }
+
     #[test]
     fn link_roundtrips_java_keys() {
         let link = CitizenLink { colony: 2, citizen: 3 };
