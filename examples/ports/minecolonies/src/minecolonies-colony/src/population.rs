@@ -476,6 +476,19 @@ impl Population {
         ctx: &mut PopulationContext,
         citizen_cap: Option<f64>,
     ) -> Option<i32> {
+        self.try_spawn_child_with_visitors(reg, bm, ctx, citizen_cap, &[])
+    }
+
+    /// Visitors also participate in `checkForBioParents`, though they are
+    /// never selected as the child's house parents.
+    pub fn try_spawn_child_with_visitors(
+        &mut self,
+        reg: &BuildingRegistry,
+        bm: &mut BuildingManager,
+        ctx: &mut PopulationContext,
+        citizen_cap: Option<f64>,
+        visitor_female: &[bool],
+    ) -> Option<i32> {
         let count = self.citizens.len() as i32;
         if !ctx.move_in
             || count >= self.max(citizen_cap)
@@ -483,12 +496,12 @@ impl Population {
         {
             return None;
         }
-        // Visitors count in Java too; the visitor manager is not part of this crate yet.
         let (f, m) = self
             .citizens
             .values()
             .fold((false, false), |(f, m), c| (f || c.female, m || !c.female));
-        if !(f && m) {
+        if !(f || visitor_female.iter().any(|female| *female))
+            || !(m || visitor_female.iter().any(|female| !*female)) {
             return None;
         }
         let home = Self::house_with_spare_bed(reg, bm)?;

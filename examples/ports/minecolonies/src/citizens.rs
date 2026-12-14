@@ -159,7 +159,8 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let mut rand = JavaRandom::new(time ^ i64::from(id));
         let child_timer = timer.child.get_or_insert_with(|| 6000 + rand.next_int(12000) as i32);
         let mut candidate = manager.colonies[i].clone();
-        if let Some((new_id, name, home)) = crate::citizen::reproduction::birth(&mut candidate, child_timer, &mut rand) {
+        let Ok(cap) = crate::research_effects::strength(host, id, "minecolonies:effects/citizencapaddition") else { continue };
+        if let Some((new_id, name, home)) = crate::citizen::reproduction::birth(&mut candidate, child_timer, &mut rand, cap) {
             let spawned = spawn_position(host, level, home)
                 .and_then(|spawn| spawn_linked(host, &dimension, spawn, id, new_id, &name).map(|entity| (entity, spawn)));
             if let Some((_, spawn)) = &spawned {

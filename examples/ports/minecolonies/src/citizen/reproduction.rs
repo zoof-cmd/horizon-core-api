@@ -27,7 +27,7 @@ fn move_in(colony: &Compound) -> Option<bool> {
 
 /// Rehydrate only the fields used by the pure population model. All changes
 /// are applied back to the original NBT in `housing::link_birth`.
-pub(crate) fn birth(colony: &mut Compound, timer: &mut i32, rand: &mut dyn Rand) -> Option<(i32, String, [i32; 3])> {
+pub(crate) fn birth(colony: &mut Compound, timer: &mut i32, rand: &mut dyn Rand, citizen_cap: Option<f64>) -> Option<(i32, String, [i32; 3])> {
     use minecolonies_colony::buildings::{Building, BuildingManager, BuildingRegistry, HiringMode};
     use minecolonies_colony::population::{living_module, Population, PopulationContext};
     use minecolonies_data::colony::Diseases;
@@ -62,11 +62,26 @@ pub(crate) fn birth(colony: &mut Compound, timer: &mut i32, rand: &mut dyn Rand)
         indexes.push((pos, index));
     }
     population.calculate_max(&registry, &buildings);
-    if !child_attempt_due(timer, saved.len() as i32, population.max(None), rand) { return None; }
-    // TODO(Port): connect research citizen cap and visitor genders.
+    if !child_attempt_due(timer, saved.len() as i32, population.max(citizen_cap), rand) { return None; }
+    let visitors = match colony.get(&"visitManager".into()) {
+        None => Vec::new(),
+        Some(Tag::Compound(manager)) => match manager.get(&"visitors".into()) {
+            None => Vec::new(),
+            Some(Tag::List(visitors)) => visitors.iter().map(|visitor| {
+                let Tag::Compound(visitor) = visitor else { return None };
+                match visitor.get(&"female".into()) {
+                    Some(Tag::Byte(female)) => Some(*female != 0),
+                    None => Some(false),
+                    _ => None,
+                }
+            }).collect::<Option<Vec<_>>>()?,
+            _ => return None,
+        },
+        _ => return None,
+    };
     let mut ctx = PopulationContext { names: &names, move_in: move_in(colony)?, auto_housing: true,
         overall_happiness: 5.0, initial_citizens: 4, rand };
-    let id = population.try_spawn_child(&registry, &mut buildings, &mut ctx, None)?;
+    let id = population.try_spawn_child_with_visitors(&registry, &mut buildings, &mut ctx, citizen_cap, &visitors)?;
     let child = population.citizens.get(&id)?;
     let find_parent = |name: &str| if name.is_empty() { None } else {
         population.citizens.values().find(|c| c.id != id && c.name == name && c.children.contains(&id))
@@ -152,7 +167,7 @@ mod tests {
             ("buildingManager".into(), Tag::Compound([("buildings".into(), Tag::List(vec![Tag::Compound(home)]))].into())),
         ].into();
         let mut timer = 500;
-        let (id, _, pos) = birth(&mut colony, &mut timer, &mut rng).unwrap();
+        let (id, _, pos) = birth(&mut colony, &mut timer, &mut rng, None).unwrap();
         assert_eq!((id, pos), (3, [4, 64, 5]));
         let people = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
         assert_eq!(people[2].get(&"child".into()), Some(&Tag::Byte(1)));
@@ -171,6 +186,38 @@ mod tests {
         let colony: Compound = [("townhall_settings".into(), Tag::Compound([
             ("settingslist".into(), Tag::List(vec![Tag::Compound(setting)]))].into()))].into();
         assert_eq!(move_in(&colony), Some(false));
+    }
+
+    #[test]
+    fn visitor_gender_allows_birth_when_citizens_have_one_gender() {
+        use minecolonies_colony::citizen::{CitizenData, NewCitizen};
+        let names = super::super::names::for_colony(&Compound::default()).unwrap();
+        let mut rng = JavaRandom::new(4);
+        let mut people = Vec::new();
+        for id in 1..=2 {
+            let mut citizen = CitizenData::new_civilian(&NewCitizen {
+                id, names: &names, name_taken: &|_| false, overall_happiness: 5.0,
+                citizen_count: (id - 1) as usize, initial_citizens: 4,
+            }, &mut rng);
+            citizen.name = format!("Parent {id}");
+            citizen.female = true;
+            people.push(Tag::Compound(super::super::new_citizen_nbt(&citizen).unwrap()));
+        }
+        let mut colony: Compound = [
+            ("citizens".into(), Tag::List(people)),
+            ("visitManager".into(), Tag::Compound([("visitors".into(), Tag::List(vec![
+                Tag::Compound([("female".into(), Tag::Byte(0))].into())
+            ]))].into())),
+            ("buildingManager".into(), Tag::Compound([("buildings".into(), Tag::List(vec![
+                Tag::Compound([
+                    ("type".into(), Tag::String("minecolonies:residence".into())),
+                    ("location".into(), Tag::Compound([("x".into(), Tag::Int(4)), ("y".into(), Tag::Int(64)), ("z".into(), Tag::Int(5))].into())),
+                    ("schematicLevel".into(), Tag::Int(4)),
+                    ("residents".into(), Tag::IntArray(vec![1, 2])),
+                ].into())
+            ]))].into())),
+        ].into();
+        assert!(birth(&mut colony, &mut 500, &mut rng, None).is_some());
     }
 
     #[test]
