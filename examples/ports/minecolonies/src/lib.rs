@@ -18,6 +18,7 @@ mod research_view;
 pub mod research_effects;
 mod quest_nbt;
 mod quest_delivery;
+mod quest_dialogue;
 mod quest_rewards;
 mod quest_snbt;
 mod quest_runtime;
@@ -59,6 +60,10 @@ impl mod_api::Hooks for MineColonies {
     }
     fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         research_data::clear();
+        quest_dialogue::clear_sessions();
+    }
+    fn player_logged_out(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::PlayerLoggedOutEvent<'_>) {
+        quest_dialogue::player_left(event.player);
     }
     fn arrow_loose(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::ArrowLooseEvent<'_>) -> mod_api::Flow {
         permissions::shoot_arrow(host)
@@ -69,6 +74,10 @@ impl mod_api::Hooks for MineColonies {
     fn entity_interact(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
         let mod_api::HostSide::Server(host) = host else { return None };
         if permissions::interact_entity(host, event.entity) == mod_api::Flow::Cancel {
+            Some(mod_api::InteractionResult::Consume)
+        } else if event.hand == mod_api::Hand::Main
+            && u32::try_from(event.entity).ok().is_some_and(|id|
+                host.players().acting_player().is_some_and(|player| quest_dialogue::open(host, player, id))) {
             Some(mod_api::InteractionResult::Consume)
         } else {
             None
@@ -107,6 +116,7 @@ impl mod_api::Hooks for MineColonies {
     fn client_tick_pre(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPreEvent) {
         townhall_manage::tick(host);
         build_window::tick(host);
+        quest_dialogue::tick(host);
     }
     fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         commands::register(event);
@@ -118,6 +128,7 @@ impl mod_api::Hooks for MineColonies {
         research_messages::register(r);
         research_view::register(r);
         quest_runtime::register(r);
+        quest_dialogue::register(r);
         build_request::register(r);
         build_window::register(r);
         hut_lifecycle::register(r);
@@ -161,6 +172,7 @@ impl mod_api::Hooks for MineColonies {
     }
     fn client_level_unload(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientLevelUnloadEvent<'_>) {
         research_view::clear();
+        quest_dialogue::clear();
         colony_view::clear();
         townhall_manage::clear();
         build_window::clear();

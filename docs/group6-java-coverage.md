@@ -6,18 +6,18 @@
 | `QuestJsonListener`, `QuestTemplate` | Вендорный разбор и reload-listener; шаблоны используются при тике квестов. |
 | `LocalResearchFactory`, `LocalResearchTree` | Адаптер записей `NType`/`Data`, дерева и Java-полей; сохранение в колонии и миграция старых записей ещё не подключены. |
 | `ResearchManager`, `ResearchEffectManager` | Прогресс назначенных исследователей подключён к 500-тиковому проходу и NBT колонии; эффекты вычисляются по завершённым исследованиям, но игровые модификаторы и автозапуск ещё не подключены. |
-| `QuestManager`, обработчики заданий и наград | 500-тиковый проход, триггеры и Java NBT подключены; диалоги сохраняются как отложенные взаимодействия. Игровое выполнение диалогов и событий целей ещё не подключено. |
+| `QuestManager`, обработчики заданий и наград | 500-тиковый проход, триггеры и Java NBT подключены; взаимодействие с гражданином открывает диалог BlockUI, ответы обрабатываются сервером. Часть событий целей ещё не подключена. |
 | `GlobalResearch`, `GlobalResearchBranch`, `GlobalResearchEffect`, `ResearchEffectCategory` | Модели и разбор в вендорном `minecolonies-research::global`. |
 | `LocalResearch` | Модель в `minecolonies-research::local`; Java-запись адаптируется в `research_nbt`. |
 | `GlobalResearchTreeMessage` | Сетевой протокол глобального дерева не подключён. |
 | `ColonyViewResearchManagerViewMessage` | Java-порядок id, dimension и NBT дерева; снимок отправляется подписанным игрокам, клиент хранит его до выгрузки мира. |
 | `TryResearchMessage` | Проверяются колония, права, расстояние, университет и требования; оплата из инвентаря игрока и запись исследования объединены транзакцией. Java сначала использует инвентарь университета: это пока не подключено. Сброс и синхронизация интерфейса не подключены. |
-| `QuestInstance`, `QuestParsingConstants` | Модели и разбор в `minecolonies-quests`; жизненный цикл в игре не подключён. |
+| `QuestInstance`, `QuestParsingConstants` | Модели и разбор в `minecolonies-quests`; открытие, ответы и сохранение прогресса подключены. |
 | `RandomQuestTriggerTemplate`, `StateQuestTriggerTemplate`, `CitizenQuestTriggerTemplate`, `UnlockQuestTriggerTemplate`, `QuestReputationTriggerTemplate`, `WorldDifficultyTriggerTemplate` | Вычисляются на тике через снимок колонии, граждан и генератор мира. TODO(Port) группа 5: обновление `colonyday` и обработка диалогов. |
 | `BooleanTriggerReturnData`, `CitizenTriggerReturnData` | Представлены в модели результатов вендорного менеджера; игровой адаптер отсутствует. |
 | `BreakBlockObjectiveTemplate`, `BuildBuildingObjectiveTemplate`, `DeliveryObjectiveTemplateTemplate`, `DialogueObjectiveTemplateTemplate`, `KillEntityObjectiveTemplateTemplate`, `PlaceBlockObjectiveTemplate`, `ResearchObjectiveTemplate` | Шаблоны в вендорном крейте; игровые события и сохранение прогресса не подключены. |
 | `IBreakBlockObjectiveTemplate`, `IBuildingUpgradeObjectiveTemplate`, `IKillEntityObjectiveTemplate`, `IPlaceBlockObjectiveTemplate`, `IResearchObjectiveTemplate` | Java-интерфейсы отдельно не портированы; в Rust используются типизированные варианты целей. |
-| `HappinessRewardTemplate`, `ItemRewardTemplate`, `QuestReputationRewardTemplate`, `RaidAdjustmentRewardTemplate`, `RelationshipRewardTemplate`, `ResearchCompleteRewardTemplate`, `SkillRewardTemplate`, `UnlockQuestRewardTemplate` | Вендорные модели наград; применение к игре и защита от повторной выдачи не подключены. |
+| `HappinessRewardTemplate`, `ItemRewardTemplate`, `QuestReputationRewardTemplate`, `RaidAdjustmentRewardTemplate`, `RelationshipRewardTemplate`, `ResearchCompleteRewardTemplate`, `SkillRewardTemplate`, `UnlockQuestRewardTemplate` | Модели наград, очередь и транзакционная выдача поддерживаемых предметов и навыков; неподключённые потребители сохраняются отложенно. |
 | `ICitizenQuestSideEffect`, `IQuestSideEffect`, `WorkerIdleSideEffect` | Игровые побочные эффекты не подключены. |
 
 Очередь `horizon:pending_quest_rewards` сохраняет адресата и параметры наград.
@@ -32,15 +32,17 @@ TODO(Port) группа 6: неизвестный SNBT сторонних дат
 исследования — группа 6. Репутация и разблокировка управляются QuestManager.
 События уничтожения блока игроком, смерти моба и успешной установки предметов
 для четырёх встроенных целей передаются квестам. TODO(Port) группа 6:
-установка блоков из сторонних датапаков, доставка и завершение исследования
+установка блоков из сторонних датапаков и завершение исследования
 пока не передаются целям квестов. Для построек есть
 `quest_runtime::on_building_level_changed`; TODO(Port) группа 4: вызывать его
 после завершения строительства или улучшения здания, в той же транзакции.
 
-Для доставки подготовлен серверный `quest_runtime::respond_delivery`: план
-изъятия проверяется целиком, затем списание и NBT колонии записываются в одной
-транзакции. TODO(Port) группа 6: окно диалога должно авторизовать взаимодействие
-с гражданином и вызвать эту функцию; до подключения окна доставка недоступна.
+Для доставки серверный `quest_runtime::respond_dialogue` формирует и целиком
+проверяет план изъятия, затем списание и NBT колонии записываются в одной
+транзакции. Окно диалога проверяет права, дистанцию, гражданина и актуальность
+серверной сессии перед вызовом обработчика. Окно поддерживает до четырёх
+ответов (максимум во встроенных квестах); сторонний диалог с большим числом
+ответов не открывается. Полный сценарий в запущенной игре ещё не проверен.
 
 ## Потребители исследовательских эффектов
 

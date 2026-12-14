@@ -42,6 +42,11 @@ static CITIZEN: AttachmentType<CitizenLink> = AttachmentType {
     codec: Some(AttachmentCodec { encode, decode }), copy_on_death: false, sync: false,
 };
 
+pub(crate) fn quest_identity(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> Option<(i32, i32)> {
+    let link = CITIZEN.get_existing(host, Holder::Entity(entity.id())).ok()??;
+    (link.colony > 0 && link.citizen > 0).then_some((link.colony, link.citizen))
+}
+
 fn center(colony: &Compound) -> Option<[i32; 3]> {
     let Tag::Compound(pos) = colony.get(&"center".into())? else { return None };
     let (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) =

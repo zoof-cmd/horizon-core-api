@@ -227,11 +227,58 @@ pub(crate) fn mob_died(host: &mut dyn ServerHost, e: &mod_api::MobDiedEvent<'_>)
     event(host, level, Action::Kill(player.uuid(), e.kind));
 }
 
-/// Process a delivery dialogue response. The caller must first authorize the
-/// player's interaction with the target citizen and colony.
-pub(crate) fn respond_delivery(
+enum DialogueInventory { Delivery(crate::quest_delivery::Delivery), Empty }
+impl minecolonies_quests::Inventory for DialogueInventory {
+    fn count(&self, item: &str, nbt: Option<&str>, any: bool) -> u32 {
+        match self { Self::Delivery(inv) => inv.count(item, nbt, any), Self::Empty => 0 }
+    }
+    fn take(&mut self, item: &str, nbt: Option<&str>, any: bool, qty: u32) -> bool {
+        match self { Self::Delivery(inv) => inv.take(item, nbt, any, qty), Self::Empty => false }
+    }
+}
+
+fn dialogue_manager(colony: &Compound, registry: &QuestRegistry) -> Result<QuestManager, String> {
+    let saved = match colony.get(&"quest_manager".into()) {
+        Some(Tag::Compound(saved)) => saved, _ => return Err("quest manager unavailable".into()),
+    };
+    let mut manager = crate::quest_nbt::load(registry, saved)?;
+    for citizen in crate::colony_manager::ColonyManager::citizens(colony).map_err(|e| format!("{e:?}"))? {
+        let Some(Tag::Int(id)) = citizen.get(&"id".into()) else { return Err("invalid citizen".into()) };
+        if manager.citizens.insert(*id, citizen_quests(&citizen)?).is_some() { return Err("duplicate citizen".into()); }
+    }
+    Ok(manager)
+}
+
+/// Build the first interaction using the actual inventory, without changing it.
+pub(crate) fn open_dialogue(host: &mut dyn ServerHost, player: mod_api::PlayerRef, colony_id: i32, citizen_id: i32)
+    -> Result<minecolonies_quests::Conversation, String> {
+    let registry = crate::research_data::quests().ok_or("quests unavailable")?;
+    let state = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut colonies = state.colonies.iter().filter(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id));
+    let colony = colonies.next().ok_or("colony unavailable")?;
+    if colonies.next().is_some() { return Err("duplicate colony".into()); }
+    let manager = dialogue_manager(colony, &registry)?;
+    let quests = manager.citizens.get(&citizen_id).ok_or("citizen unavailable")?;
+    for id in quests.available.iter().chain(&quests.participating) {
+        let Some(current) = manager.get(id) else { continue };
+        if current.player.is_some_and(|uuid| uuid != player.uuid()) { continue; }
+        let Some(objective) = registry.get(id).and_then(|t| t.objectives.get(current.objective)) else { continue };
+        let inv = match &objective.kind {
+            minecolonies_quests::ObjectiveKind::Delivery { item, nbt, any_nbt, .. } => {
+                let inventory = player.entity().capability(host, &mod_api::ENTITY_ITEMS, ()).ok_or("inventory unavailable")?;
+                DialogueInventory::Delivery(crate::quest_delivery::Delivery::snapshot(host, &*inventory, item, nbt.as_deref(), *any_nbt)?)
+            }
+            _ => DialogueInventory::Empty,
+        };
+        if let Some(conversation) = manager.open(&registry, id, citizen_id, &inv) { return Ok(conversation); }
+    }
+    Err("no quest interaction".into())
+}
+
+/// Caller must authorize the player's interaction with the target citizen.
+pub(crate) fn respond_dialogue(
     host: &mut dyn ServerHost, level: LevelRef, player: mod_api::PlayerRef,
-    colony_id: i32, citizen_id: i32, quest: &str, option: usize,
+    colony_id: i32, conversation: &mut minecolonies_quests::Conversation, option: usize,
 ) -> Result<minecolonies_quests::Reply, String> {
     if level.dimension().id(host).as_deref() != Some(host.dimension()) { return Err("wrong level".into()); }
     let registry = crate::research_data::quests().ok_or("quests unavailable")?;
@@ -254,18 +301,20 @@ pub(crate) fn respond_delivery(
             return Err("duplicate citizen id".into());
         }
     }
-    let current = manager.get(quest).ok_or("quest unavailable")?;
+    let current = manager.get(&conversation.quest).ok_or("quest unavailable")?;
     if current.player.is_some_and(|id| id != player.uuid()) { return Err("quest assigned to another player".into()); }
-    let objective = registry.get(quest).and_then(|t| t.objectives.get(current.objective)).ok_or("objective unavailable")?;
-    let minecolonies_quests::ObjectiveKind::Delivery { item, nbt, any_nbt, .. } = &objective.kind else {
-        return Err("not a delivery objective".into());
-    };
+    if current.objective != conversation.objective { return Err("stale dialogue".into()); }
+    let objective = registry.get(&conversation.quest).and_then(|t| t.objectives.get(current.objective)).ok_or("objective unavailable")?;
     let inventory = player.entity().capability(host, &mod_api::ENTITY_ITEMS, ()).ok_or("player inventory unavailable")?;
-    let mut delivery = crate::quest_delivery::Delivery::snapshot(host, &*inventory, item, nbt.as_deref(), *any_nbt)?;
-    let mut conversation = manager.open(&registry, quest, citizen_id, &delivery).ok_or("dialogue unavailable")?;
+    let mut delivery = match &objective.kind {
+        minecolonies_quests::ObjectiveKind::Delivery { item, nbt, any_nbt, .. } =>
+            DialogueInventory::Delivery(crate::quest_delivery::Delivery::snapshot(host, &*inventory, item, nbt.as_deref(), *any_nbt)?),
+        _ => DialogueInventory::Empty,
+    };
+    manager.open(&registry, &conversation.quest, conversation.citizen, &delivery).ok_or("dialogue unavailable")?;
     let result = level.with_random(host, |random| {
         let context = Context { colony, citizens: &citizens, global: &global, difficulty, random };
-        manager.respond(&registry, &context, &mut conversation, option, player.uuid(), &mut delivery)
+        manager.respond(&registry, &context, conversation, option, player.uuid(), &mut delivery)
     }).ok_or("level random unavailable")?;
     let events = manager.take_events();
     let mut staged = colony.clone();
@@ -296,7 +345,7 @@ pub(crate) fn respond_delivery(
     staged.insert("quest_manager".into(), Tag::Compound(crate::quest_nbt::save(&manager, &old)?));
     state.colonies[index] = staged;
     host.transaction(|host, tx| -> Result<(), String> {
-        delivery.extract(host, tx, &*inventory)?;
+        if let DialogueInventory::Delivery(delivery) = &delivery { delivery.extract(host, tx, &*inventory)?; }
         crate::colony_manager::write_level(host, state).map_err(|e| format!("{e:?}"))
     })?;
     Ok(result)

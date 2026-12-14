@@ -2,8 +2,12 @@
     <switch id="head" size="100% 100%" pos="0 0">
         <view id="interactionView">
             <gradient id="gradient" size="300 170" pos="20 0"/>
-            <text id="chat" size="250 100" color="white" pos="30 15"/>
+            <text id="chat" size="250 65" color="white" pos="30 15"/>
             <box id="responseOptions" size="270 70" pos="30 100" linewidth="0"/>
+            <button id="questOption0" size="250 16" pos="30 85"/>
+            <button id="questOption1" size="250 16" pos="30 103"/>
+            <button id="questOption2" size="250 16" pos="30 121"/>
+            <button id="questOption3" size="250 16" pos="30 139"/>
 
             <itemicon id="requestItem" size="32 32" pos="30 60"/>
         </view>
