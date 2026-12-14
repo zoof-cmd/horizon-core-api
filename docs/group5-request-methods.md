@@ -1,0 +1,111 @@
+# Система запросов: статусы Java-методов
+
+Перечень непосредственных методов; частичные порты и совпадения имён не означают совместимость.
+
+| Класс | Метод | Статус |
+|---|---|---|
+| `StandardRequestManager` | `assignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `createAndAssignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `createRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `deserialize` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `deserializeNBT` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `executeDeserializationStepOrMarkForUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getColony` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getCurrentVersion` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getDataStoreManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getFactoryController` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getPlayerResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getProviderHandler` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getProviderResolverAssignmentDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRequestForToken` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRequestHandler` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRequestIdentitiesDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRequestResolverIdentitiesDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRequestResolverRequestAssignmentDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRequestableTypeRequestResolverAssignmentDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getResolverForRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getResolverForToken` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getResolverHandler` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getRetryingRequestResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getTokenHandler` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getUpdateHandler` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `isDirty` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `log` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `markDirty` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `markForUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `onProviderAddedToColony` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `onProviderRemovedFromColony` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `onRequesterRemovedFromColony` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `overruleRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `reassignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `registerDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `reset` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `serialize` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `serializeNBT` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `setCurrentVersion` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `setDirty` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `setup` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `tick` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `updateIfRequired` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `updateRequestState` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `assignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `assignRequestDefault` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `cleanRequestData` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `createRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `getRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `getRequestOrNull` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `getRequestsMadeByRequester` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `isAssigned` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onChildRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestCancelledDirectly` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestCompleted` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestOverruled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestResolved` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `processDirectCancellationAndNotifyRequesterOf` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `processDirectCancellationOf` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `reassignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `registerRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `removeRequester` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `resolve` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `resolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `addRequestToResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `getRequestsAssignedToResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `getResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `getResolverForRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `isBeingRemoved` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `processResolverForRemoval` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `registerResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `registerResolvers` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeRequestFromResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeResolverInternal` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeResolverWithAssignedRequests` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeResolverWithoutAssignedRequests` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeResolvers` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ProviderHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ProviderHandler` | `getRegisteredResolvers` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ProviderHandler` | `processResolversForRemoval` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ProviderHandler` | `registerProvider` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ProviderHandler` | `removeProvider` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ProviderHandler` | `removeProviderInternal` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `attemptResolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `canResolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `getFollowupRequestForCompletion` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `getPriority` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `getRequestType` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `getSuitabilityMetric` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `isValid` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `onAssignedRequestBeingCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `onAssignedRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `onRequestAssigned` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `resolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestState` | `deserialize` | Частично: порядок состояний есть в модели; NBT/runtime не проверены |
+| `RequestState` | `serialize` | Частично: порядок состояний есть в модели; NBT/runtime не проверены |
+
+Методов: 103.
