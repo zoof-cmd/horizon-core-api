@@ -149,6 +149,37 @@ impl RequestNbt {
         Ok(true)
     }
 
+    /// Active job requests need Java's cancellation callbacks before the
+    /// store can be removed; leave the manager unchanged in that case.
+    pub fn remove_idle_job_store(&mut self, id: u128, kind: JobStoreKind) -> Result<bool, &'static str> {
+        let (type_id, suffix, secondary) = kind.metadata();
+        let Some(store) = self.store(id)? else { return Ok(false) };
+        let data = factory_data(store, type_id, suffix).ok_or("job store type mismatch")?;
+        if token_value(compound_field(data, "Token")?) != Some(id) {
+            return Err("job store token mismatch");
+        }
+        for key in ["List", secondary] {
+            match data.get(&key.into()) {
+                Some(Tag::List(items)) if items.is_empty() => {}
+                Some(Tag::List(_)) => return Err("job store has active requests"),
+                _ => return Err("invalid job store"),
+            }
+        }
+        let mut next = self.clone();
+        let Some(Tag::Compound(stores)) = next.original.get_mut(&"DataStores".into()) else { return Err("invalid store manager") };
+        let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").ok_or("invalid store manager")?;
+        let Some(Tag::List(entries)) = stores.get_mut(&"List".into()) else { return Err("invalid store list") };
+        let mut kept = Vec::with_capacity(entries.len());
+        for entry in entries.iter() {
+            let Tag::Compound(value) = entry else { return Err("invalid store entry") };
+            let token = token_value(compound_field(value, "Token")?).ok_or("invalid store token")?;
+            if token != id { kept.push(entry.clone()); }
+        }
+        *entries = kept;
+        *self = next;
+        Ok(true)
+    }
+
     /// `AbstractTokenFactory`: old named or numeric factory wrapper, with the
     /// two signed long words stored in the nested `Data` compound.
     pub fn token(&self, key: &str) -> Option<u128> {
@@ -705,6 +736,29 @@ mod tests {
         assert!(manager.ensure_job_store(crafter, JobStoreKind::Delivery).is_err());
         assert_eq!(manager.write(), before);
         assert_eq!(manager.write().get(&"future".into()), Some(&Tag::Long(42)));
+    }
+
+    #[test]
+    fn removes_only_idle_job_stores_and_preserves_unrelated_data() {
+        let original: Compound = [("DataStores".into(), factory(40, [
+            ("List".into(), Tag::List(vec![])), ("future".into(), Tag::Int(11)),
+        ].into()))].into();
+        let mut manager = RequestNbt::read(&original).unwrap();
+        manager.ensure_job_store(10, JobStoreKind::Crafter).unwrap();
+        manager.ensure_job_store(11, JobStoreKind::Delivery).unwrap();
+        let store = manager.store_mut(10).unwrap();
+        let data = factory_data_mut(store, 39, ".StandardRequestSystemCrafterJobDataStore").unwrap();
+        data.insert("AssignedList".into(), Tag::List(vec![token(42)]));
+        let before = manager.write();
+        assert!(manager.remove_idle_job_store(10, JobStoreKind::Crafter).is_err());
+        assert_eq!(manager.write(), before);
+        assert!(manager.remove_idle_job_store(11, JobStoreKind::Delivery).unwrap());
+        assert!(!manager.remove_idle_job_store(11, JobStoreKind::Delivery).unwrap());
+        assert!(manager.store(10).unwrap().is_some());
+        assert!(manager.store(11).unwrap().is_none());
+        let stores = compound_field(&manager.original, "DataStores").unwrap();
+        let data = factory_data(stores, 40, ".StandardDataStoreManager").unwrap();
+        assert_eq!(data.get(&"future".into()), Some(&Tag::Int(11)));
     }
 
     #[test]
