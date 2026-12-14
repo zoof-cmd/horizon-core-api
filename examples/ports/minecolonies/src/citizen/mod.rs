@@ -9,6 +9,7 @@ mod inventory;
 pub(crate) mod identity;
 mod decode;
 pub(crate) mod schedule;
+pub(crate) mod names;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {

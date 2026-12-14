@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use minecolonies_colony::citizen::{CitizenData, NewCitizen};
-use minecolonies_data::names::NameStyle;
 use minecolonies_data::rand::{JavaRandom, Rand};
 use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, HostBlockStates, LevelRef, ServerHost, Tag};
 
@@ -96,10 +95,9 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let Some(uuid) = entity.known_uuid(host) else { let _ = entity.discard(host); continue };
         let Some(mob) = host.mob(entity) else { let _ = entity.discard(host); continue };
         if !mob.set_persistence_required(host) { let _ = entity.discard(host); continue; }
-        let Ok(names_json) = serde_json::from_str(include_str!("../data/minecolonies/citizennames/english.json")) else {
+        let Some(names) = crate::citizen::names::for_colony(colony) else {
             let _ = entity.discard(host); continue;
         };
-        let Ok(names) = NameStyle::parse(&names_json) else { let _ = entity.discard(host); continue };
         let taken: Vec<String> = identities.iter().map(|c| c.name.clone()).collect();
         let female_count = identities.iter().filter(|c| c.female).count();
         let Some(citizen_id) = (1..=i32::MAX).find(|n| !identities.iter().any(|c| c.id == *n))
