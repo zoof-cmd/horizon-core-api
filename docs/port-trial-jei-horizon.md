@@ -112,16 +112,16 @@ machines appear because `datapack_sync` asks for their recipe types, not through
 ## Verification
 
 `build.yml` packages `jei_horizon-hmod`, enables it with `horizon_core_api` and the other
-five mods, and fails if any of them is left out or does not build. Unit tests cover the
-viewer index, search, recipe grouping and the fake-host hook paths on the host machine.
+five mods, and fails if any of them is left out or does not build. The port retains ten
+upstream unit tests, but the native build workflow does not run those tests.
 
-Automated game check: `tools/jei-horizon-test.sh` builds and launches the isolated profile,
-then checks four moments:
-
-1. joining asks for every recipe type and the first viewer build leaves the client in play;
-2. the inventory opens and JEI's overlay draws with the library's screen callbacks active;
-3. hovering a filled slot runs the tooltip capture behind `#tooltip` search;
-4. `/reload` re-sends recipes through the same server event while the overlay stays open.
+On `laptop-ts`, `tools/jei-horizon-test.sh` passed on commit `9aafb91` against
+`nightly-2026-12-13-83fb8bb` in 91 seconds. This is a smoke test: it checks that
+the client enters play, the inventory has slots, a populated slot can be hovered,
+and the inventory remains open after `/reload`. It does **not** assert that JEI
+rendered, its callbacks ran, recipes synchronized or the viewer rebuilt. The
+script's more specific PASS messages should not be interpreted as proof of those
+behaviours. Its successful-run cleanup removed the screenshots.
 
 Manual scenario for the parts the control socket cannot inject (`R`, `U`, `A`, `+`, wheel):
 
@@ -151,5 +151,5 @@ Manual scenario for the parts the control socket cannot inject (`R`, `U`, `A`, `
 | Host methods | 20: 2 through library functions, 18 SDK-direct with `TODO(Library)` |
 | Fork gaps | 0 |
 | Assets | 32 GUI textures with 21 `.mcmeta` files, `en_us.json`, MIT credits |
-| Unit tests | 10 upstream tests kept |
-| Game checks | 4 automated moments; the 7-step manual scenario above |
+| Unit tests | 10 upstream tests kept; not run in CI |
+| Game checks | Smoke test passed; JEI behaviour and the 7-step manual scenario remain unverified |

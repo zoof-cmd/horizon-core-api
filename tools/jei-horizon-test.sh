@@ -13,7 +13,7 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 # viewer on the next tick. A broken listener or a panicking build closes the client instead.
 "$ctl" screen | jq -e '.screen == "playing"' >/dev/null ||
     fail "client left play after joining: $("$ctl" screen)"
-echo "PASS: joined; recipe sync and the first viewer build did not crash the client"
+echo "PASS: client entered play"
 
 # The container screen runs the library's render and input callbacks around JEI's overlay.
 "$ctl" open-inventory >/dev/null
@@ -22,7 +22,7 @@ ui="$("$ctl" ui)"
 jq -e '[.widgets[] | select(.kind == "slot")] | length > 0' <<< "$ui" >/dev/null ||
     fail "inventory has no slots: $ui"
 "$ctl" screenshot "$t/inventory.png" >/dev/null
-echo "PASS: inventory opened; JEI's overlay drew with the screen hooks active"
+echo "PASS: inventory opened and has slots"
 
 # Hovering a filled slot drives the item tooltip hook that fills JEI's `#tooltip` search data.
 coords="$(jq -r '[.widgets[] | select(.kind == "slot" and .stack.item != "minecraft:air") | .bounds] | first | if . == null then empty else "\(.[0]+8) \(.[1]+8)" end' <<< "$ui")"
@@ -31,7 +31,7 @@ if [[ -n "$coords" ]]; then
     "$ctl" scroll-at "$x" "$y" 0 >/dev/null
     "$ctl" wait 5 >/dev/null
     "$ctl" screenshot "$t/tooltip.png" >/dev/null
-    echo "PASS: hovered an item with the tooltip hook active"
+    echo "PASS: hovered an inventory slot"
 else
     echo "DIAG: no filled inventory slot to hover"
 fi
@@ -43,5 +43,5 @@ fi
 "$ctl" screen | jq -e '.screen != "playing"' >/dev/null ||
     fail "inventory closed during reload: $("$ctl" screen)"
 "$ctl" screenshot "$t/reloaded.png" >/dev/null
-echo "PASS: /reload re-sent recipes; the viewer rebuilt with the screen still open"
-echo "PASS: jei_horizon test (4 checks; $version; screenshots in $t)"
+echo "PASS: inventory remained open after /reload command"
+echo "PASS: jei_horizon smoke test ($version; set HCA_KEEP=1 to retain screenshots in $t)"
