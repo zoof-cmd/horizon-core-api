@@ -12,6 +12,7 @@ mod rack;
 mod research_data;
 mod research_nbt;
 mod research_runtime;
+mod research_messages;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
@@ -98,6 +99,7 @@ impl mod_api::Hooks for MineColonies {
         commands::run(host, event)
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        research_messages::register(r);
         build_request::register(r);
         build_window::register(r);
         hut_lifecycle::register(r);
