@@ -24,7 +24,8 @@ impl JobEntry {
             "JobSwineHerder" | "JobCook" | "JobShepherd" | "JobFlorist" |
             "JobCowboy" | "JobCombatTraining" | "JobBeekeeper" | "JobPupil" |
             "JobStablemaster" | "JobArcherTraining" | "JobHealer" |
-            "JobTeacher" | "JobRabbitHerder" | "JobSmelter" | "JobPlaceholder")
+            "JobTeacher" | "JobRabbitHerder" | "JobSmelter" | "JobPlaceholder" |
+            "JobRanger" | "JobMarksman" | "JobKnight" | "JobHuscarl" | "JobDruid")
     }
 }
 
@@ -102,5 +103,9 @@ mod tests {
         assert!(get("minecolonies:miner").unwrap().has_base_nbt());
         assert!(!get("minecolonies:deliveryman").unwrap().has_base_nbt());
         assert!(!get("minecolonies:baker").unwrap().has_base_nbt());
+        for id in ["ranger", "marksman", "knight", "huscarl", "druid"] {
+            assert!(get(&format!("minecolonies:{id}")).unwrap().has_base_nbt());
+        }
+        assert!(!get("minecolonies:cavalry").unwrap().has_base_nbt());
     }
 }
