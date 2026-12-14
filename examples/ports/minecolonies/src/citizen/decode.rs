@@ -52,12 +52,32 @@ fn uuid(tag: &Tag) -> Option<String> {
     Some(crate::colony_manager::uuid_string(bits))
 }
 
+/// Load an old record only after its Java citizen-happiness value is known.
+/// The returned `original` contains the migrated `newSkills` and must be
+/// persisted atomically by the caller.
+pub(crate) fn read_with_happiness(
+    original: &Compound,
+    diseases: &Diseases,
+    rand: &mut dyn Rand,
+    make_name: &mut dyn FnMut(&mut dyn Rand, bool) -> String,
+    happiness: i32,
+) -> Option<LoadedCitizen> {
+    let mut migrated = original.clone();
+    super::legacy_skills::migrate(&mut migrated, happiness, rand)?;
+    read(&migrated, diseases, rand, make_name)
+}
+
 pub(crate) fn read(
     original: &Compound,
     diseases: &Diseases,
     rand: &mut dyn Rand,
     make_name: &mut dyn FnMut(&mut dyn Rand, bool) -> String,
 ) -> Option<LoadedCitizen> {
+    // Legacy skills depend on the citizen's live happiness. Do not silently
+    // turn them into level-one skills while that context is unavailable.
+    if original.contains_key(&"levelMap".into()) && !original.contains_key(&"newSkills".into()) {
+        return None;
+    }
     let inventory = Inventory::read(original)?;
     // Only fields understood by the pure model are converted. Opaque NBT,
     // including item components and chat handlers, stays in `original`.
@@ -158,5 +178,25 @@ mod tests {
         assert_eq!(loaded.model.job_status, minecolonies_colony::citizen::JobStatus::Stuck);
         assert_eq!(loaded.original, data);
         assert_eq!(super::super::new_citizen_nbt(&loaded.model).unwrap().get(&"activeNodeNode".into()), Some(&Tag::Byte(1)));
+    }
+
+    #[test]
+    fn legacy_skills_require_happiness_and_preserve_migrated_nbt() {
+        let data: Compound = [
+            ("id".into(), Tag::Int(2)),
+            ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())),
+            ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())),
+            ("levelMap".into(), Tag::List(vec![Tag::Compound([
+                ("name".into(), Tag::String("builder".into())), ("level".into(), Tag::Int(20)),
+            ].into())])),
+            ("future".into(), Tag::Long(11)),
+        ].into();
+        let mut rand = JavaRandom::new(8);
+        assert!(read(&data, &Diseases::default(), &mut rand, &mut |_, _| unreachable!()).is_none());
+        let migrated = read_with_happiness(&data, &Diseases::default(), &mut rand, &mut |_, _| unreachable!(), 5).unwrap();
+        assert!(matches!(migrated.original.get(&"newSkills".into()), Some(Tag::Compound(_))));
+        assert_eq!(migrated.original.get(&"future".into()), Some(&Tag::Long(11)));
     }
 }
