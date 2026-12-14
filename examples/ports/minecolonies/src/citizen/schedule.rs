@@ -7,7 +7,9 @@ pub(crate) fn townhall_level(colony: &Compound) -> Option<i32> {
     for entry in buildings {
         let Tag::Compound(building) = entry else { return None };
         if matches!(building.get(&"type".into()), Some(Tag::String(kind)) if kind.to_string_lossy() == "minecolonies:townhall") {
-            return match building.get(&"level".into()) {
+            // Java's AbstractSchematicProvider writes `level`. The port's
+            // creative-placement adapter currently writes `schematicLevel`.
+            return match building.get(&"level".into()).or_else(|| building.get(&"schematicLevel".into())) {
                 Some(Tag::Int(level)) => Some(*level),
                 None => Some(0),
                 _ => None,
@@ -68,6 +70,17 @@ mod tests {
         ].into()))].into();
         assert_eq!(townhall_level(&colony), Some(3));
         assert_eq!(townhall_level(&Compound::default()), None);
+    }
+
+    #[test]
+    fn reads_port_creative_placement_level_until_building_nbt_is_unified() {
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:townhall".into())),
+                ("schematicLevel".into(), Tag::Int(4)),
+            ].into())])),
+        ].into()))].into();
+        assert_eq!(townhall_level(&colony), Some(4));
     }
 
     #[test]
