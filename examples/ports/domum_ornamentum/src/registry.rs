@@ -475,6 +475,12 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             | "domum_ornamentum:squarepillar" => {
                 block.properties.hardness = Some(3.0);
                 block.properties.explosion_resistance = Some(1.0);
+                block.shapes = Some(mod_api::BlockShapes {
+                    properties: Vec::new(),
+                    values: Default::default(),
+                    default: Some(vec![[0.25, 0.0, 0.25, 0.75, 1.0, 0.75]]),
+                });
+                block.default_state.insert("column".into(), "full_pillar".into());
             }
             // PaperWallBlock
             "domum_ornamentum:blockpaperwall" | "domum_ornamentum:blocktiledpaperwall" => {
