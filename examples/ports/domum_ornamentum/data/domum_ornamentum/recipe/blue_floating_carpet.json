@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "group": "floating_carpets",
+  "ingredients": [
+    "minecraft:blue_wool",
+    "minecraft:blue_wool",
+    "#c:string"
+  ],
+  "result": {
+    "count": 3,
+    "id": "domum_ornamentum:blue_floating_carpet"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

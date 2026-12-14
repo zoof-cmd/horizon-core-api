@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "structurize:sceptergold",
+    "G": "#c:ingots/gold",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "GGG",
+    "GBG",
+    " S "
+  ],
+  "result": {
+    "id": "minecolonies:assistanthammer_gold"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

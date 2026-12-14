@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:feather",
+    "T": "structurize:sceptergold",
+    "X": "#minecraft:planks"
+  },
+  "pattern": [
+    "XTX",
+    "XBX",
+    "XBX"
+  ],
+  "result": {
+    "id": "minecolonies:blockhutschool"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

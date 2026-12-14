@@ -1,0 +1,10 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:durum"
+  ],
+  "result": {
+    "id": "minecolonies:raw_noodle"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

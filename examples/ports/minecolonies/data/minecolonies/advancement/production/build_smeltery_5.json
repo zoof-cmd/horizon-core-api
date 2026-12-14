@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "smeltery": {
+      "conditions": {
+        "hut_name": "smeltery",
+        "level": 5
+      },
+      "trigger": "minecolonies:complete_build_request"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.minecolonies.build.smeltery_5.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "minecolonies:blockhutsmeltery"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.minecolonies.build.smeltery_5.title"
+    }
+  },
+  "parent": "minecolonies:production/build_smeltery_3",
+  "requirements": [
+    [
+      "smeltery"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,0 +1,10 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:soybean"
+  ],
+  "result": {
+    "id": "minecolonies:soysauce"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

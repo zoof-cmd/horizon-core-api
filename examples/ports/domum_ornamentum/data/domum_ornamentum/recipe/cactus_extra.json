@@ -1,0 +1,18 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "minecraft:cactus",
+    "Z": "minecraft:cactus"
+  },
+  "pattern": [
+    "X X",
+    " Z ",
+    "X X"
+  ],
+  "result": {
+    "count": 4,
+    "id": "domum_ornamentum:cactus_extra"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

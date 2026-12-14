@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:durum",
+    "minecraft:beef"
+  ],
+  "result": {
+    "id": "minecolonies:meat_ravioli"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

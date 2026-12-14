@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "fields": {
+      "conditions": {},
+      "trigger": "minecolonies:max_fields"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.minecolonies.max_fields.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "minecolonies:blockhutfield"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.minecolonies.max_fields.title"
+    }
+  },
+  "parent": "minecolonies:production/build_farmer",
+  "requirements": [
+    [
+      "fields"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

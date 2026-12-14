@@ -1,0 +1,25 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 80
+        },
+        {
+          "name": "minecolonies:iron_scimitar",
+          "type": "minecraft:item",
+          "weight": 6
+        },
+        {
+          "name": "minecolonies:ancienttome",
+          "type": "minecraft:item",
+          "weight": 4
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:entities/drownedpirate"
+}

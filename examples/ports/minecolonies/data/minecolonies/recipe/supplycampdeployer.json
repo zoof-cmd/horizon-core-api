@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:chests"
+  },
+  "pattern": [
+    "   ",
+    "C C",
+    "CCC"
+  ],
+  "result": {
+    "id": "minecolonies:supplycampdeployer"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

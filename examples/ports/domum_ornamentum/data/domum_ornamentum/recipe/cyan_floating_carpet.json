@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "group": "floating_carpets",
+  "ingredients": [
+    "minecraft:cyan_wool",
+    "minecraft:cyan_wool",
+    "#c:string"
+  ],
+  "result": {
+    "count": 3,
+    "id": "domum_ornamentum:cyan_floating_carpet"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

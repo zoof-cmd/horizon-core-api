@@ -1,0 +1,22 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "quality": -1,
+          "type": "minecraft:empty",
+          "weight": 100
+        },
+        {
+          "name": "minecraft:glass_bottle",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 100
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:recipes/glass_bottle"
+}

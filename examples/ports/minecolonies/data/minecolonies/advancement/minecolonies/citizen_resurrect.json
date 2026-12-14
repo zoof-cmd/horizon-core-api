@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "resurrected": {
+      "conditions": {},
+      "trigger": "minecolonies:citizen_resurrect"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.minecolonies.citizen.resurrect.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "minecolonies:blockhutgraveyard"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.minecolonies.citizen.resurrect.title"
+    }
+  },
+  "parent": "minecolonies:minecolonies/citizen_bury",
+  "requirements": [
+    [
+      "resurrected"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

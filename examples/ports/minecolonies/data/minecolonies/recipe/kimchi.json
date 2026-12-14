@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:cabbage",
+    "minecolonies:cabbage",
+    "minecolonies:nether_pepper",
+    "minecolonies:onion",
+    "minecraft:carrot"
+  ],
+  "result": {
+    "id": "minecolonies:kimchi"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

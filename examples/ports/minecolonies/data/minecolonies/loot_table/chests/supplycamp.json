@@ -1,0 +1,56 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "condition": [
+            {
+              "chance": 0.01,
+              "type": "minecraft:random_chance"
+            }
+          ],
+          "modifier": [
+            {
+              "tag": "{Placement:\"instant\"}",
+              "type": "minecraft:set_custom_data"
+            },
+            {
+              "name": {
+                "translate": "item.minecolonies.supply.free",
+                "with": [
+                  {
+                    "translate": "item.minecolonies.supplycampdeployer"
+                  }
+                ]
+              },
+              "type": "minecraft:set_name"
+            }
+          ],
+          "name": "minecolonies:supplycampdeployer",
+          "type": "minecraft:item"
+        },
+        {
+          "condition": [
+            {
+              "chance": 0.1,
+              "type": "minecraft:random_chance"
+            }
+          ],
+          "modifier": [
+            {
+              "add": false,
+              "count": 4.0,
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecolonies:scroll_buff",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:chests/supplycamp",
+  "type": "minecraft:chest"
+}

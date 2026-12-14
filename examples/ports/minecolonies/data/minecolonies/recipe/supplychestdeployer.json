@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "#minecraft:boats"
+  },
+  "pattern": [
+    "   ",
+    "B B",
+    "BBB"
+  ],
+  "result": {
+    "id": "minecolonies:supplychestdeployer"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

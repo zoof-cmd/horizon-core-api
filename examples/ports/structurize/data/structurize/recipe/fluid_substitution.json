@@ -1,0 +1,17 @@
+{
+  "key": {
+    "S": "#c:rods/wooden",
+    "U": "minecraft:bucket",
+    "W": "#minecraft:logs"
+  },
+  "pattern": [
+    " WS",
+    "WUW",
+    "SW "
+  ],
+  "result": {
+    "count": 32,
+    "id": "structurize:blockfluidsubstitution"
+  },
+  "type": "minecraft:crafting_shaped"
+}

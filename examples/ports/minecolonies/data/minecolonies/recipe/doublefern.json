@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecraft:fern",
+    "minecraft:fern"
+  ],
+  "result": {
+    "id": "minecraft:large_fern"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

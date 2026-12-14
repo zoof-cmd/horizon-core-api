@@ -1,0 +1,15 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:mint",
+    "minecolonies:mint",
+    "minecolonies:mint",
+    "minecolonies:large_water_bottle",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "count": 2,
+    "id": "minecolonies:mint_jelly"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,10 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:large_soy_milk_bottle"
+  ],
+  "result": {
+    "id": "minecolonies:yogurt"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,18 @@
+{
+  "key": {
+    "C": "#minecraft:coals",
+    "I": "#c:ingots/iron",
+    "N": "#c:nuggets/iron",
+    "S": "#c:rods/wooden"
+  },
+  "pattern": [
+    "  I",
+    " SS",
+    "C N"
+  ],
+  "result": {
+    "count": 1,
+    "id": "structurize:caliper"
+  },
+  "type": "minecraft:crafting_shaped"
+}

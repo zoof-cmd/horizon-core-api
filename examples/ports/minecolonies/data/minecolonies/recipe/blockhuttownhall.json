@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "structurize:sceptergold",
+    "T": "structurize:sceptergold",
+    "X": "#minecraft:planks"
+  },
+  "pattern": [
+    "XTX",
+    "XBX",
+    "XXX"
+  ],
+  "result": {
+    "id": "minecolonies:blockhuttownhall"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

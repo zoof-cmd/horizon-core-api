@@ -1,0 +1,31 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "name": "minecraft:coal_ore",
+          "type": "minecraft:item",
+          "weight": 64
+        },
+        {
+          "name": "minecraft:copper_ore",
+          "type": "minecraft:item",
+          "weight": 48
+        },
+        {
+          "name": "minecraft:iron_ore",
+          "type": "minecraft:item",
+          "weight": 32
+        },
+        {
+          "name": "minecraft:gold_ore",
+          "type": "minecraft:item",
+          "weight": 16
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:miner/lucky_ore2"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:peas",
+    "minecolonies:garlic",
+    "minecraft:mutton",
+    "minecraft:potato"
+  ],
+  "result": {
+    "id": "minecolonies:mutton_dinner"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

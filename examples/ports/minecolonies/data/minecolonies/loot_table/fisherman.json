@@ -1,0 +1,45 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "name": "minecolonies:fisherman/junk",
+          "quality": -2,
+          "type": "minecraft:loot_table",
+          "weight": 10
+        },
+        {
+          "condition": [
+            {
+              "terms": [
+                {
+                  "tag": "minecraft:is_ocean",
+                  "type": "minecolonies:entity_in_biome_tag"
+                },
+                {
+                  "id": "minecolonies:effects/fishingtreasure",
+                  "type": "minecolonies:research_unlocked"
+                }
+              ],
+              "type": "minecraft:any_of"
+            }
+          ],
+          "name": "minecolonies:fisherman/treasure",
+          "quality": 2,
+          "type": "minecraft:loot_table",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:fisherman/fish",
+          "quality": -1,
+          "type": "minecraft:loot_table",
+          "weight": 85
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:fisherman",
+  "type": "minecraft:fishing"
+}

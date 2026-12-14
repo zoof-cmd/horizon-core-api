@@ -1,0 +1,45 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.035,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 40
+        },
+        {
+          "name": "minecraft:nether_wart",
+          "type": "minecraft:item",
+          "weight": 15
+        },
+        {
+          "name": "minecraft:quartz",
+          "type": "minecraft:item",
+          "weight": 15
+        },
+        {
+          "name": "minecraft:glowstone_dust",
+          "type": "minecraft:item",
+          "weight": 15
+        },
+        {
+          "name": "minecraft:blaze_powder",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:magma_cream",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:player_head",
+          "type": "minecraft:item",
+          "weight": 5
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:recipes/diamond/soul_sand"
+}

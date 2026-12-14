@@ -1,0 +1,17 @@
+{
+  "category": "building",
+  "key": {
+    "S": "minecraft:stick",
+    "W": "#minecraft:planks"
+  },
+  "pattern": [
+    "SSS",
+    "WWW",
+    "SSS"
+  ],
+  "result": {
+    "id": "domum_ornamentum:blockbarreldeco_onside"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

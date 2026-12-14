@@ -1,0 +1,32 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        },
+        {
+          "name": "minecraft:leather",
+          "quality": 5,
+          "type": "minecraft:item",
+          "weight": 15
+        },
+        {
+          "name": "minecraft:diamond_axe",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecolonies:ancienttome",
+          "type": "minecraft:item",
+          "weight": 50
+        }
+      ],
+      "rolls": 2.0
+    }
+  ],
+  "random_sequence": "minecolonies:entities/norsemenchief"
+}

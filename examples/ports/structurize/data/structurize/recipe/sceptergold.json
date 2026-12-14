@@ -1,0 +1,15 @@
+{
+  "key": {
+    "C": "#minecraft:stone_crafting_materials",
+    "S": "#c:rods/wooden"
+  },
+  "pattern": [
+    "  C",
+    " S ",
+    "S  "
+  ],
+  "result": {
+    "id": "structurize:sceptergold"
+  },
+  "type": "minecraft:crafting_shaped"
+}

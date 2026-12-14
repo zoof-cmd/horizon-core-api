@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecolonies:garlic",
+    "minecolonies:onion",
+    "minecolonies:durum",
+    "minecolonies:cheddar_cheese",
+    "minecraft:potato"
+  ],
+  "result": {
+    "id": "minecolonies:pierogi"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

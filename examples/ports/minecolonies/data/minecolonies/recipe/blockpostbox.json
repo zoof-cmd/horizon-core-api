@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "I": "#c:chests",
+    "S": "structurize:sceptergold",
+    "X": "#minecraft:planks"
+  },
+  "pattern": [
+    "XSX",
+    "III",
+    "XXX"
+  ],
+  "result": {
+    "id": "minecolonies:blockpostbox"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

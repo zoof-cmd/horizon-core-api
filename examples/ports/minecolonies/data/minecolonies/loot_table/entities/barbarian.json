@@ -1,0 +1,39 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 80
+        },
+        {
+          "name": "minecraft:diamond_axe",
+          "type": "minecraft:item"
+        },
+        {
+          "name": "minecraft:golden_axe",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "minecraft:iron_axe",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:stone_axe",
+          "type": "minecraft:item",
+          "weight": 6
+        },
+        {
+          "name": "minecolonies:ancienttome",
+          "type": "minecraft:item",
+          "weight": 3
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:entities/barbarian"
+}

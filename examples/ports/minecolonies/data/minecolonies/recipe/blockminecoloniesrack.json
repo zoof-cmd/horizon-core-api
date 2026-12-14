@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_nugget",
+    "S": "structurize:sceptergold",
+    "X": "#minecraft:planks"
+  },
+  "pattern": [
+    "XXX",
+    "ISI",
+    "XXX"
+  ],
+  "result": {
+    "id": "minecolonies:blockminecoloniesrack"
+  },
+  "show_notification": true,
+  "type": "minecraft:crafting_shaped"
+}

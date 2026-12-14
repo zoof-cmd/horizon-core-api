@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "lumberjack": {
+      "conditions": {
+        "hut_name": "lumberjack",
+        "level": 1
+      },
+      "trigger": "minecolonies:complete_build_request"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.minecolonies.build.lumberjack.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "minecolonies:blockhutlumberjack"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.minecolonies.build.lumberjack.title"
+    }
+  },
+  "parent": "minecolonies:production/root",
+  "requirements": [
+    [
+      "lumberjack"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

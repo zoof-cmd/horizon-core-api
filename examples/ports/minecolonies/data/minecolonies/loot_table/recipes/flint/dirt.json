@@ -1,0 +1,48 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 28
+        },
+        {
+          "name": "minecraft:wheat_seeds",
+          "type": "minecraft:item",
+          "weight": 50
+        },
+        {
+          "name": "minecraft:oak_sapling",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:birch_sapling",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:spruce_sapling",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:jungle_sapling",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:carrot",
+          "type": "minecraft:item"
+        },
+        {
+          "name": "minecraft:potato",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:recipes/flint/dirt"
+}

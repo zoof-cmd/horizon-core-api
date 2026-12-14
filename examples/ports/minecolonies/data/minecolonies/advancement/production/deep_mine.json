@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "mineshaft": {
+      "conditions": {},
+      "trigger": "minecolonies:deep_mine"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.minecolonies.deep_mine.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "minecraft:bedrock"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.minecolonies.deep_mine.title"
+    }
+  },
+  "parent": "minecolonies:production/build_miner",
+  "requirements": [
+    [
+      "mineshaft"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

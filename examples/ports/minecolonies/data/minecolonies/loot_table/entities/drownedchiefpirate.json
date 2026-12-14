@@ -1,0 +1,74 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 50
+        },
+        {
+          "name": "minecolonies:pirate_hat",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_leggins",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_boots",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_top",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_cap",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_legs",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_shoes",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:pirate_chest",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecolonies:iron_scimitar",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 25
+        },
+        {
+          "name": "minecolonies:ancienttome",
+          "type": "minecraft:item",
+          "weight": 30
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:entities/drownedchiefpirate"
+}

@@ -1,0 +1,17 @@
+{
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "S": "#c:rods/wooden",
+    "W": "#minecraft:logs"
+  },
+  "pattern": [
+    " WS",
+    "WIW",
+    "SW "
+  ],
+  "result": {
+    "count": 32,
+    "id": "structurize:blocksolidsubstitution"
+  },
+  "type": "minecraft:crafting_shaped"
+}

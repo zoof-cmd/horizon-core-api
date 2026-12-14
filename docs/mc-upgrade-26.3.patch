@@ -1,0 +1,108 @@
+diff --git a/crates/mc-upgrade/src/datapack.rs b/crates/mc-upgrade/src/datapack.rs
+index f963f19..7c76820 100644
+--- a/crates/mc-upgrade/src/datapack.rs
++++ b/crates/mc-upgrade/src/datapack.rs
+@@ -610,6 +610,55 @@ pub fn upgrade_processor_list(list: &mut Value) -> Changes {
+     ch
+ }
+ 
++// Horizon 26.3 uses `type` inside predicates and functions and singular
++// `condition`/`modifier` on loot containers. Sequence's `functions` is an
++// intrinsic field and must not be renamed.
++fn predicate_26_3(v: &mut Value) {
++    match v {
++        Value::Array(a) => a.iter_mut().for_each(predicate_26_3),
++        Value::Object(o) => {
++            if let Some(x) = o.remove("condition") { o.insert("type".into(), x); }
++            for key in ["terms", "term"] {
++                if let Some(x) = o.get_mut(key) { predicate_26_3(x); }
++            }
++        }
++        _ => {}
++    }
++}
++
++fn modifiers_26_3(v: &mut Value) {
++    match v {
++        Value::Array(a) => a.iter_mut().for_each(modifiers_26_3),
++        Value::Object(o) => {
++            if let Some(x) = o.remove("function") { o.insert("type".into(), x); }
++            if let Some(mut x) = o.remove("conditions") {
++                predicate_26_3(&mut x);
++                o.insert("condition".into(), x);
++            }
++            if let Some(x) = o.get_mut("functions") { modifiers_26_3(x); }
++        }
++        _ => {}
++    }
++}
++
++fn loot_container_26_3(v: &mut Value) {
++    if let Value::Object(o) = v {
++        if let Some(mut x) = o.remove("conditions") {
++            predicate_26_3(&mut x);
++            o.insert("condition".into(), x);
++        }
++        if let Some(mut x) = o.remove("functions") {
++            modifiers_26_3(&mut x);
++            o.insert("modifier".into(), x);
++        }
++        for key in ["pools", "entries", "children"] {
++            if let Some(Value::Array(a)) = o.get_mut(key) {
++                a.iter_mut().for_each(loot_container_26_3);
++            }
++        }
++    }
++}
++
+ /// One converted file of [`upgrade_pack`].
+ #[derive(Debug, Clone)]
+ pub struct FileReport {
+@@ -663,7 +712,11 @@ pub fn upgrade_pack(
+             })?;
+             changes = match kind {
+                 FileKind::Recipe => upgrade_recipe(&mut v),
+-                FileKind::LootTable => upgrade_loot_table(&mut v),
++                FileKind::LootTable => {
++                    let changes = upgrade_loot_table(&mut v);
++                    loot_container_26_3(&mut v);
++                    changes
++                },
+                 FileKind::Advancement => upgrade_advancement(&mut v),
+                 FileKind::Tag(r) => upgrade_tag(r, &mut v),
+                 FileKind::ProcessorList => upgrade_processor_list(&mut v),
+@@ -703,6 +756,20 @@ mod tests {
+     use super::*;
+     use serde_json::json;
+ 
++    #[test]
++    fn loot_26_3_nested_predicates_and_sequence() {
++        let mut value = json!({"pools":[{"conditions":[{"condition":"minecraft:any_of","terms":["demo:pred",{"condition":"minecraft:random_chance","chance":0.5}]}],"entries":[{"type":"minecraft:item","name":"minecraft:stone","functions":[{"function":"minecraft:sequence","functions":[{"function":"minecraft:set_count","count":2,"conditions":[{"condition":"minecraft:survives_explosion"}]}]}]}]}]});
++        loot_container_26_3(&mut value);
++        let pool = &value["pools"][0];
++        assert_eq!(pool["condition"][0]["type"], "minecraft:any_of");
++        assert_eq!(pool["condition"][0]["terms"][0], "demo:pred");
++        assert_eq!(pool["condition"][0]["terms"][1]["type"], "minecraft:random_chance");
++        let sequence = &pool["entries"][0]["modifier"][0];
++        assert_eq!(sequence["type"], "minecraft:sequence");
++        assert_eq!(sequence["functions"][0]["type"], "minecraft:set_count");
++        assert_eq!(sequence["functions"][0]["condition"][0]["type"], "minecraft:survives_explosion");
++    }
++
+     #[test]
+     fn paths() {
+         assert_eq!(
+diff --git a/crates/mc-upgrade/src/bin/upgrade-data.rs b/crates/mc-upgrade/src/bin/upgrade-data.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/mc-upgrade/src/bin/upgrade-data.rs
+@@ -0,0 +1,9 @@
++use std::path::Path;
++fn main() -> std::io::Result<()> {
++    let args: Vec<_> = std::env::args().collect();
++    if args.len() != 3 { eprintln!("usage: upgrade-data SRC_DATA DST_DATA"); std::process::exit(2); }
++    for r in mc_upgrade::datapack::upgrade_pack(Path::new(&args[1]), Path::new(&args[2]), None)? {
++        println!("{}\t{}\t{:?}\t{}\t{:?}\t{:?}", r.from, r.to, r.kind, r.changes.foreign, r.changes.unconvertible, r.structure);
++    }
++    Ok(())
++}

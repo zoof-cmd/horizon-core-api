@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecraft:short_grass",
+    "minecraft:short_grass"
+  ],
+  "result": {
+    "id": "minecraft:tall_grass"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

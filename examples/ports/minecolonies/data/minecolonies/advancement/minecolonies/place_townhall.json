@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "build_tool_place_town_hall": {
+      "conditions": {
+        "hut_name": "townhall"
+      },
+      "trigger": "minecolonies:structure_placed"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancements.minecolonies.place_townhall.description"
+    },
+    "frame": "task",
+    "hidden": false,
+    "icon": {
+      "id": "minecolonies:blockhuttownhall"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancements.minecolonies.place_townhall.title"
+    }
+  },
+  "parent": "minecolonies:minecolonies/root",
+  "requirements": [
+    [
+      "build_tool_place_town_hall"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "group": "floating_carpets",
+  "ingredients": [
+    "minecraft:brown_wool",
+    "minecraft:brown_wool",
+    "#c:string"
+  ],
+  "result": {
+    "count": 3,
+    "id": "domum_ornamentum:brown_floating_carpet"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

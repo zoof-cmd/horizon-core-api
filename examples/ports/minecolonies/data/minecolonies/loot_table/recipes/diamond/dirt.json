@@ -1,0 +1,75 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": 0.035,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:wheat_seeds",
+          "type": "minecraft:item",
+          "weight": 25
+        },
+        {
+          "name": "minecraft:oak_sapling",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecraft:birch_sapling",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecraft:spruce_sapling",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecraft:jungle_sapling",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecraft:carrot",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:potato",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:pumpkin_seeds",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:melon_seeds",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:beetroot_seeds",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:dark_oak_sapling",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:acacia_sapling",
+          "type": "minecraft:item",
+          "weight": 5
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecolonies:recipes/diamond/dirt"
+}

@@ -1,0 +1,10 @@
+{
+  "category": "food",
+  "cookingtime": 37,
+  "experience": 0.0475,
+  "ingredient": "minecolonies:cookie_dough",
+  "result": {
+    "id": "minecraft:cookie"
+  },
+  "type": "minecraft:smelting"
+}

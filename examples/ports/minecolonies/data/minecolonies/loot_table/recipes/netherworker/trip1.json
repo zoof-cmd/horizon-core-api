@@ -1,0 +1,185 @@
+{
+  "pools": [
+    {
+      "bonus_rolls": {
+        "max": 0.3,
+        "min": 0.3,
+        "type": "minecraft:uniform"
+      },
+      "entries": [
+        {
+          "modifier": [
+            {
+              "add": false,
+              "count": {
+                "max": 25.0,
+                "min": 5.0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:netherrack",
+          "type": "minecraft:item",
+          "weight": 20
+        },
+        {
+          "modifier": [
+            {
+              "add": false,
+              "count": {
+                "max": 7.0,
+                "min": 1.0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:soul_sand",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": [
+            {
+              "add": false,
+              "count": {
+                "max": 5.0,
+                "min": 1.0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:soul_soil",
+          "type": "minecraft:item",
+          "weight": 8
+        },
+        {
+          "modifier": [
+            {
+              "add": false,
+              "count": {
+                "max": 10.0,
+                "min": 1.0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:gravel",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "modifier": [
+            {
+              "add": false,
+              "count": {
+                "max": 4.0,
+                "min": 1.0,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
+            }
+          ],
+          "name": "minecraft:nether_quartz_ore",
+          "type": "minecraft:item",
+          "weight": 15
+        }
+      ],
+      "rolls": {
+        "max": 10.0,
+        "min": 3.0,
+        "type": "minecraft:uniform"
+      }
+    },
+    {
+      "bonus_rolls": {
+        "max": 0.1,
+        "min": 0.1,
+        "type": "minecraft:uniform"
+      },
+      "entries": [
+        {
+          "modifier": [
+            {
+              "tag": "{damage-done:5,entity-type:\"minecraft:zombified_piglin\",xp-dropped:5}",
+              "type": "minecraft:set_custom_data"
+            }
+          ],
+          "name": "minecolonies:adventure_token",
+          "quality": -10,
+          "type": "minecraft:item",
+          "weight": 5500
+        },
+        {
+          "modifier": [
+            {
+              "tag": "{damage-done:3,entity-type:\"minecraft:magma_cube\",xp-dropped:4}",
+              "type": "minecraft:set_custom_data"
+            }
+          ],
+          "name": "minecolonies:adventure_token",
+          "quality": 10,
+          "type": "minecraft:item",
+          "weight": 300
+        },
+        {
+          "modifier": [
+            {
+              "tag": "{damage-done:3,entity-type:\"minecraft:hoglin\",xp-dropped:5}",
+              "type": "minecraft:set_custom_data"
+            }
+          ],
+          "name": "minecolonies:adventure_token",
+          "quality": -1,
+          "type": "minecraft:item",
+          "weight": 500
+        },
+        {
+          "modifier": [
+            {
+              "tag": "{damage-done:12,entity-type:\"minecraft:ghast\",xp-dropped:5}",
+              "type": "minecraft:set_custom_data"
+            }
+          ],
+          "name": "minecolonies:adventure_token",
+          "quality": -3,
+          "type": "minecraft:item",
+          "weight": 300
+        },
+        {
+          "modifier": [
+            {
+              "tag": "{damage-done:7,entity-type:\"minecraft:enderman\",xp-dropped:5}",
+              "type": "minecraft:set_custom_data"
+            }
+          ],
+          "name": "minecolonies:adventure_token",
+          "quality": -3,
+          "type": "minecraft:item",
+          "weight": 300
+        },
+        {
+          "modifier": [
+            {
+              "tag": "{damage-done:5,entity-type:\"minecraft:blaze\",xp-dropped:10}",
+              "type": "minecraft:set_custom_data"
+            }
+          ],
+          "name": "minecolonies:adventure_token",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 100
+        }
+      ],
+      "rolls": {
+        "max": 6.0,
+        "min": 2.0,
+        "type": "minecraft:uniform"
+      }
+    }
+  ],
+  "random_sequence": "minecolonies:recipes/netherworker/trip1"
+}
