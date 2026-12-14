@@ -11,6 +11,7 @@ mod block_entities;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
+mod work_order_nbt;
 mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;

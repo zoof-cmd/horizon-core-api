@@ -162,7 +162,7 @@ pub(crate) fn prepare(
         max = max.max(*id);
     }
     order.id = max.checked_add(1).ok_or("work order ids exhausted")?;
-    orders.push(Tag::Compound(as_compound(order.to_json())?));
+    orders.push(Tag::Compound(crate::work_order_nbt::write(&order)?));
     let Some(Tag::Compound(manager)) = result.get_mut(&"buildingManager".into()) else {
         unreachable!()
     };
