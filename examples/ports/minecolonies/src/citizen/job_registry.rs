@@ -27,6 +27,20 @@ impl JobEntry {
             "JobTeacher" | "JobRabbitHerder" | "JobSmelter" | "JobPlaceholder" |
             "JobRanger" | "JobMarksman" | "JobKnight" | "JobHuscarl" | "JobDruid")
     }
+
+    /// Fresh constructor state only; existing jobs are kept opaque.
+    pub fn init_new_nbt(&self, job: &mut mod_api::Compound) -> bool {
+        if self.has_base_nbt() { return true; }
+        match self.java_class {
+            "JobResearch" => { job.insert("currentMana".into(), mod_api::Tag::Int(0)); }
+            "JobFisherman" => { job.insert("newPonds".into(), mod_api::Tag::List(vec![])); }
+            // Java writes the mount UUID only when the constructor's null
+            // mount has subsequently been set.
+            "JobCavalry" => {}
+            _ => return false,
+        }
+        true
+    }
 }
 
 pub(crate) const JOBS: &[JobEntry] = &[
@@ -107,5 +121,21 @@ mod tests {
             assert!(get(&format!("minecolonies:{id}")).unwrap().has_base_nbt());
         }
         assert!(!get("minecolonies:cavalry").unwrap().has_base_nbt());
+    }
+
+    #[test]
+    fn new_special_jobs_use_java_constructor_defaults() {
+        use mod_api::{Compound, Tag};
+        let mut research = Compound::default();
+        assert!(get("minecolonies:researcher").unwrap().init_new_nbt(&mut research));
+        assert_eq!(research.get(&"currentMana".into()), Some(&Tag::Int(0)));
+        let mut fisherman = Compound::default();
+        assert!(get("minecolonies:fisherman").unwrap().init_new_nbt(&mut fisherman));
+        assert_eq!(fisherman.get(&"newPonds".into()), Some(&Tag::List(vec![])));
+        let mut cavalry = Compound::default();
+        assert!(get("minecolonies:cavalry").unwrap().init_new_nbt(&mut cavalry));
+        assert!(!cavalry.contains_key(&"mount".into()));
+        let mut crafter = Compound::default();
+        assert!(!get("minecolonies:baker").unwrap().init_new_nbt(&mut crafter));
     }
 }

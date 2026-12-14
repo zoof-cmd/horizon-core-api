@@ -104,10 +104,12 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
     }
     if Hiring::new(&registry).is_full(&target_building, key) { return Some(false); }
     let job_id = worker.job.clone();
+    let mut new_fields = Compound::default();
+    let can_create = job_entry.init_new_nbt(&mut new_fields);
     // TODO(Port) group 5: constructors for crafter/delivery and other jobs
     // allocate request data stores and save subclass fields. Do not create an
     // incomplete record; an already saved matching job can still be restored.
-    if !job_entry.has_base_nbt() && !matches!(citizens[citizen].get(&"job".into()),
+    if !can_create && !matches!(citizens[citizen].get(&"job".into()),
         Some(Tag::Compound(job)) if job.get(&"type".into()) == Some(&Tag::String(job_id.as_str().into()))) {
         return None;
     }
@@ -138,7 +140,7 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
             _ => return None,
         }
     }
-    if had_assignment && !job_entry.has_base_nbt() { return None; }
+    if had_assignment && !can_create { return None; }
     let Tag::Compound(target_data) = &mut entries[target] else { return None };
     let mut residents = super::housing::read(target_data, key)?.residents;
     residents.push(id);
@@ -148,11 +150,13 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
         // An unbound job of the same type is reused on loading.
         Some(Tag::Compound(job)) if !had_assignment
             && job.get(&"type".into()) == Some(&Tag::String(job_id.as_str().into())) => job.clone(),
-        Some(Tag::Compound(_)) | None => [
-            ("type".into(), Tag::String(job_id.as_str().into())),
-            ("asyncRequests".into(), Tag::List(Vec::new())),
-            ("actionsDone".into(), Tag::Int(0)),
-        ].into(),
+        Some(Tag::Compound(_)) | None => {
+            if !can_create { return None; }
+            new_fields.insert("type".into(), Tag::String(job_id.as_str().into()));
+            new_fields.insert("asyncRequests".into(), Tag::List(Vec::new()));
+            new_fields.insert("actionsDone".into(), Tag::Int(0));
+            new_fields
+        }
         _ => return None,
     };
     job.insert("workPos".into(), Tag::Compound([
@@ -279,6 +283,23 @@ mod tests {
         assert_eq!(job.get(&"asyncRequests".into()), Some(&Tag::List(vec![])));
         assert_eq!(job.get(&"actionsDone".into()), Some(&Tag::Int(0)));
         assert_eq!(remove(&mut colony, 7), Some(true));
+    }
+
+    #[test]
+    fn creates_fisher_job_with_empty_pond_list() {
+        let mut colony = fixture();
+        let mut citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+        citizens[0].remove(&"job".into());
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, citizens);
+        let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { panic!() };
+        let Some(Tag::List(entries)) = manager.get_mut(&"buildings".into()) else { panic!() };
+        let Tag::Compound(building) = &mut entries[0] else { panic!() };
+        building.insert("type".into(), Tag::String("minecolonies:fisherman".into()));
+        assert_eq!(assign(&mut colony, [1, 2, 3], "fisher_work", 7), Some(true));
+        let citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+        let Some(Tag::Compound(job)) = citizens[0].get(&"job".into()) else { panic!() };
+        assert_eq!(job.get(&"type".into()), Some(&Tag::String("minecolonies:fisherman".into())));
+        assert_eq!(job.get(&"newPonds".into()), Some(&Tag::List(vec![])));
     }
 
     #[test]
