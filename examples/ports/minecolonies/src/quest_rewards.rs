@@ -71,11 +71,56 @@ fn player_id(data: &Compound) -> Option<u128> {
     Some(words.iter().fold(0_u128, |id, word| (id << 32) | u128::from(*word as u32)))
 }
 
+/// Apply skill rewards to saved citizens without replacing any unrelated NBT.
+fn apply_skill(colony: &mut Compound, entry: &Compound) -> bool {
+    let Some(Tag::String(name)) = entry.get(&"skill".into()) else { return false };
+    let Some(skill) = minecolonies_colony::citizen::skills::Skill::ALL.into_iter()
+        .find(|s| s.name().eq_ignore_ascii_case(&name.to_string_lossy())) else { return false };
+    let Some(Tag::Long(qty)) = entry.get(&"quantity".into()) else { return false };
+    let Ok(qty) = i32::try_from(*qty) else { return false };
+    let Some(Tag::IntArray(targets)) = entry.get(&"citizens".into()) else { return false };
+    let [target] = targets.as_slice() else { return false };
+    let Some(Tag::List(citizens)) = colony.get_mut(&"citizens".into()) else { return false };
+    let Some(Tag::Compound(citizen)) = citizens.iter_mut().find(|v|
+        matches!(v, Tag::Compound(c) if c.get(&"id".into()) == Some(&Tag::Int(*target)))) else { return false };
+    let Some(Tag::Compound(skills)) = citizen.get_mut(&"newSkills".into()) else { return false };
+    let Some(Tag::List(levels)) = skills.get_mut(&"levelMap".into()) else { return false };
+    let Some(Tag::Compound(data)) = levels.iter_mut().find(|v|
+        matches!(v, Tag::Compound(c) if c.get(&"skill".into()) == Some(&Tag::Int(skill as i32)))) else { return false };
+    let Some(Tag::Int(level)) = data.get_mut(&"level".into()) else { return false };
+    *level = level.saturating_add(qty).clamp(1, 99);
+    true
+}
+
+/// One staged pass; unknown or unavailable consumers stay in the outbox.
+pub(crate) fn apply_colony_rewards(colony: &mut Compound) -> Result<bool, String> {
+    let pending = match colony.get(&PENDING.into()) {
+        None => return Ok(false),
+        Some(Tag::List(entries)) => entries.clone(),
+        _ => return Err("invalid pending quest rewards".into()),
+    };
+    let mut retained = Vec::new();
+    let mut changed = false;
+    for value in pending {
+        let Tag::Compound(entry) = &value else { return Err("invalid pending reward".into()) };
+        let applied = matches!(entry.get(&"type".into()), Some(Tag::String(kind)) if kind.to_string_lossy() == "minecolonies:skill")
+            && apply_skill(colony, entry);
+        if applied { changed = true; } else { retained.push(value); }
+    }
+    if changed { colony.insert(PENDING.into(), Tag::List(retained)); }
+    Ok(changed)
+}
+
 /// Deliver plain item rewards to online players. Inventory insertion and
 /// removal from the durable outbox share one host transaction.
 pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef) -> Result<(), String> {
     let players = level.online_players(host).ok_or("players unavailable")?;
-    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut updated = false;
+    for colony in &mut manager.colonies { updated |= apply_colony_rewards(colony)?; }
+    if updated {
+        crate::colony_manager::write_level(host, manager.clone()).map_err(|e| format!("{e:?}"))?;
+    }
     for colony_index in 0..manager.colonies.len() {
         let mut index = 0;
         loop {
@@ -136,5 +181,26 @@ mod tests {
         let mut colony: Compound = [(PENDING.into(), Tag::Int(1))].into();
         assert!(enqueue(&mut colony, &[]).is_err());
         assert_eq!(colony.get(&PENDING.into()), Some(&Tag::Int(1)));
+    }
+    #[test]
+    fn skill_reward_changes_only_target_level_and_keeps_other_rewards() {
+        let mut colony: Compound = [("citizens".into(), Tag::List(vec![Tag::Compound([
+            ("id".into(), Tag::Int(4)),
+            ("newSkills".into(), Tag::Compound([("levelMap".into(), Tag::List(vec![
+                Tag::Compound([("skill".into(), Tag::Int(0)), ("level".into(), Tag::Int(98)),
+                    ("future".into(), Tag::Long(12))].into()),
+            ]))].into())),
+        ].into())]))].into();
+        enqueue(&mut colony, &[QuestEvent::Reward { quest: "test:q".into(), player: None,
+            reward: Reward::Skill { target: 0, skill: "ATHLETICS".into(), qty: 5 }, citizens: vec![4] }]).unwrap();
+        assert_eq!(apply_colony_rewards(&mut colony), Ok(true));
+        let Tag::List(citizens) = &colony[&"citizens".into()] else { panic!() };
+        let Tag::Compound(citizen) = &citizens[0] else { panic!() };
+        let Tag::Compound(skills) = &citizen[&"newSkills".into()] else { panic!() };
+        let Tag::List(levels) = &skills[&"levelMap".into()] else { panic!() };
+        let Tag::Compound(level) = &levels[0] else { panic!() };
+        assert_eq!(level.get(&"level".into()), Some(&Tag::Int(99)));
+        assert_eq!(level.get(&"future".into()), Some(&Tag::Long(12)));
+        assert_eq!(apply_colony_rewards(&mut colony), Ok(false));
     }
 }
