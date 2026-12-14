@@ -25,6 +25,20 @@ struct MineColonies {
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
+    fn arrow_loose(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::ArrowLooseEvent<'_>) -> mod_api::Flow {
+        permissions::shoot_arrow(host)
+    }
+    fn entity_interact_specific(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityInteractSpecificEvent<'_>) -> mod_api::Flow {
+        permissions::interact_entity(host, event.entity)
+    }
+    fn entity_interact(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+        let mod_api::HostSide::Server(host) = host else { return None };
+        if permissions::interact_entity(host, event.entity) == mod_api::Flow::Cancel {
+            Some(mod_api::InteractionResult::Consume)
+        } else {
+            None
+        }
+    }
     fn attack_entity(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
         permissions::attack(host, event)
     }

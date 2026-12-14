@@ -125,6 +125,23 @@ pub(crate) fn attack(host: &mut dyn ServerHost, event: &mut mod_api::AttackEntit
     if permit(host, player, position, action) { Flow::Continue } else { Flow::Cancel }
 }
 
+pub(crate) fn shoot_arrow(host: &mut dyn ServerHost) -> Flow {
+    let Some(player) = host.players().acting_player() else { return Flow::Cancel };
+    let Some(position) = player.entity().position(host) else { return Flow::Cancel };
+    if permit(host, player, position.map(|v| v.floor() as i32), Action::ShootArrow) {
+        Flow::Continue
+    } else { Flow::Cancel }
+}
+
+pub(crate) fn interact_entity(host: &mut dyn ServerHost, id: i32) -> Flow {
+    let Some(player) = host.players().acting_player() else { return Flow::Cancel };
+    let Some(position) = u32::try_from(id).ok().and_then(|id| host.entity(id))
+        .and_then(|entity| entity.position(host)) else { return Flow::Cancel };
+    if permit(host, player, position.map(|v| v.floor() as i32), Action::RightclickEntity) {
+        Flow::Continue
+    } else { Flow::Cancel }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +156,9 @@ mod tests {
         let p = read(&colony).unwrap();
         assert!(allowed(&p, owner, Action::PlaceBlocks, false));
         assert!(!allowed(&p, owner + 1, Action::PlaceBlocks, false));
+        for action in [Action::ShootArrow, Action::RightclickEntity] {
+            assert!(allowed(&p, owner, action, false));
+            assert!(!allowed(&p, owner + 1, action, false));
+        }
     }
 }

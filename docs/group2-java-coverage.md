@@ -51,9 +51,9 @@
 - [x] EDIT_PERMISSIONS; [x] MANAGE_HUTS.
 - [ ] RECEIVE_MESSAGES — TODO(Port), группа 2; [ ] USE_SCAN_TOOL — TODO(Port), группа 2.
 - [x] PLACE_BLOCKS; [x] BREAK_BLOCKS.
-- [ ] TOSS_ITEM — TODO(Port), группа 2; [ ] PICKUP_ITEM — TODO(Port), группа 2; [x] FILL_BUCKET.
-- [x] OPEN_CONTAINER; [x] RIGHTCLICK_BLOCK; [x] RIGHTCLICK_ENTITY (только BlockEntity).
-- [ ] THROW_POTION — TODO(Port), группа 2; [ ] SHOOT_ARROW — TODO(Port), группа 2; [x] ATTACK_CITIZEN; [x] ATTACK_ENTITY.
+- [ ] TOSS_ITEM — TODO(Library), см. ниже; [ ] PICKUP_ITEM — TODO(Library), см. ниже; [x] FILL_BUCKET.
+- [x] OPEN_CONTAINER; [x] RIGHTCLICK_BLOCK; [x] RIGHTCLICK_ENTITY (BlockEntity и оба пути взаимодействия с сущностью; исключения Java ниже).
+- [ ] THROW_POTION — TODO(Port), группа 2; [x] SHOOT_ARROW (лук); [x] ATTACK_CITIZEN; [x] ATTACK_ENTITY.
 - [ ] TELEPORT_TO_COLONY — TODO(Port), группа 2; [ ] EXPLODE — TODO(Port), группа 2; [ ] RALLY_GUARDS — TODO(Port), группа 7.
 - [ ] HURT_CITIZEN — TODO(Port), группа 7; [ ] HURT_VISITOR — TODO(Port), группа 7.
 - [ ] MAP_BORDER — TODO(Port), группа 2; [ ] MAP_DEATHS — TODO(Port), группа 2; [x] ACCESS_TOGGLEABLES.
@@ -63,3 +63,27 @@ TODO(Port), группа 2: условия защищённой территор
 атаку враждебных мобов и отдельные случаи атак охранников; текущая реализация
 `ATTACK_CITIZEN` ещё не обрабатывает исключение охранника. Событие `item_toss`
 нельзя отменять без восстановления предметов: SDK документирует их потерю.
+
+### Сверка четырёх событий SDK `83fb8bb`
+
+- **TOSS_ITEM:** `crates/horizon-mod-vocab/src/hooks/item_toss.rs::item_toss`
+  отменяется, но `crates/horizon-client/src/game/native_hooks/item_toss.rs::Game::toss_item`
+  уничтожает уже изъятый стек. TODO(Library): атомарный возврат всего стека в
+  инвентарь при отмене с явным результатом для переполнения, без потери или
+  дублирования. До этого проверка не подключена.
+- **PICKUP_ITEM:** `crates/horizon-mod-vocab/src/hooks/item_picked_up.rs::item_picked_up`
+  может запретить подбор через `TriState::False`, но при подборе игроком-хозяином
+  handle предмета недоступен; `item_entity_owner` также возвращает `None` и для
+  отсутствующего владельца, и для недоступного handle. TODO(Library):
+  `crates/horizon-client/src/game/items/item_entities.rs::Game::tick_dropped_items`
+  должен передавать доступного владельца предмета либо различать неизвестного и
+  отсутствующего владельца, чтобы сохранить Java-исключение для собственных
+  предметов. До этого проверка не подключена.
+- **RIGHTCLICK_ENTITY:** `entity_interact_specific.rs::entity_interact_specific`
+  отменяет взаимодействие; `entity_interact.rs::entity_interact` использует
+  `Consume`, поскольку `Fail` не останавливает цикл рук. Проверка использует
+  позицию цели. TODO(Port), группа 2: free positions, тег
+  `freeToInteractWith`, hostile и PvP-исключения Java.
+- **SHOOT_ARROW:** `arrow_loose.rs::arrow_loose` отменяет отпускание лука,
+  проверяется позиция игрока как в Java. Хук не покрывает арбалет; это не
+  `ArrowLooseEvent` Java. Игровые проверки обоих путей ещё нужны.
