@@ -3,9 +3,10 @@
 Журнал охватывает все 316 объявлений; строки `TODO` ещё не сверены и не
 означают завершения аудита. Статус «частично» сохраняет известные расхождения.
 
-Из 57 ранее неразобранных записей: 3 — `TODO(Port)` (события
-использования молотков), 0 — подтверждённый `TODO(Library)`, 54 ещё ожидают
-сверки и классификации. Это не сводка всех ранее выявленных ограничений.
+Из 57 ранее неразобранных записей: 6 перенесены (обычные предметы),
+5 — `TODO(Port)` (события использования молотков и подсказки ворот),
+0 — подтверждённый `TODO(Library)`, 46 ещё ожидают сверки и классификации.
+Это не сводка всех ранее выявленных ограничений.
 Все 14 ранее выделенных block item сверены по наследованию.
 
 | ID | Статус | Причина |
@@ -301,32 +302,32 @@
 | `minecolonies:gate_wood` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:colony_banner` (block item) | TODO | `ItemColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:301`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:colonysign` (block item) | TODO | `ItemColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:gate_iron` (block item) | TODO | `ItemGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:gate_wood` (block item) | TODO | `ItemGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:gate_iron` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |
+| `minecolonies:gate_wood` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |
 | `minecolonies:adventure_token` | TODO | `ItemAdventureToken`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:280`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:ancienttome` | TODO | `ItemAncientTome`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:255`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:assistanthammer_diamond` | частично | durability 1000, stack 1; TODO(Port): событие использования молотка и радиус 3 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:assistanthammer_gold` | частично | durability 200, stack 1; TODO(Port): событие использования молотка и радиус 1 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:assistanthammer_iron` | частично | durability 400, stack 1; TODO(Port): событие использования молотка и радиус 2 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:banner_rally_guards` | TODO | `ItemBannerRallyGuards`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:253`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:bread_dough` | TODO | `ItemBreadDough`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:270`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:bread_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:build_goggles` | TODO | `ItemBuildGoggles`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:310`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:cake_batter` | TODO | `ItemCakeBatter`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:272`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | TODO | `ItemChiefSword`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:256`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:chorus_bread` | TODO | `ItemChorusBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:278`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:clipboard` | TODO | `ItemClipboard`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:257`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:colonymap` | TODO | `ItemColonyMap`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:268`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:compost` | TODO | `ItemCompost`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:258`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:cookie_dough` | TODO | `ItemCookieDough`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:271`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:cookie_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:firearrow` | TODO | `ItemFireArrow`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:263`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:golden_bread` | TODO | `ItemGoldenBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:277`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:iron_scimitar` | TODO | `ItemIronScimitar`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:260`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:magicpotion` | TODO | `ItemMagicPotion`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:309`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:magicpotion` | перенесено | `ItemMagicPotion`: stack 16, иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:milky_bread` | TODO | `ItemMilkyBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:275`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:mistletoe` | TODO | `ItemMistletoe`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:265`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:mistletoe` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:pharaoscepter` | TODO | `ItemPharaoScepter`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:262`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:questlog` | TODO | `ItemQuestLog`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:267`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:raw_pumpkin_pie` | TODO | `ItemRawPumpkinPie`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:273`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:raw_pumpkin_pie` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:resourcescroll` | TODO | `ItemResourceScroll`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:259`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:scan_analyzer` | TODO | `ItemScanAnalyzer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:247`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:scepterbeekeeper` | TODO | `ItemScepterBeekeeper`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:264`: требуется сверить наследование, свойства и поведение с реестром. |
