@@ -7,6 +7,9 @@
 //! shows changes, never every frame, and drawn as one sprite. Explored columns live in
 //! `store` (regions of 512 x 512 blocks, one file each, a folder per layer), read by `scan` a
 //! few chunks a tick.
+extern crate alloc;
+
+mod atlas_explore;
 mod bubble;
 mod compass;
 mod explore;

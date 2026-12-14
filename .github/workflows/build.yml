@@ -52,7 +52,17 @@ jobs:
       - name: Run World Atlas seed-math tests
         run: |
           rustup default stable
-          cargo test --manifest-path examples/ports/world_atlas/atlas-explore/Cargo.toml
+          mkdir -p "$RUNNER_TEMP/atlas-explore"
+          cat > "$RUNNER_TEMP/atlas-explore/Cargo.toml" <<EOF
+          [package]
+          name = "atlas-explore"
+          version = "0.1.0"
+          edition = "2024"
+          publish = false
+          [lib]
+          path = "$GITHUB_WORKSPACE/examples/ports/world_atlas/src/atlas_explore/mod.rs"
+          EOF
+          cargo test --manifest-path "$RUNNER_TEMP/atlas-explore/Cargo.toml"
 
   build:
     name: package and build

@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use atlas_explore::grid::{self, GridLine, LineKind};
-use atlas_explore::{Budget, Dimension, Marker, SetId, Status, Verifier, seed_markers, slime, stronghold};
-use atlas_explore::verify::Target;
+use crate::atlas_explore::grid::{self, GridLine, LineKind};
+use crate::atlas_explore::{Budget, Dimension, Marker, SetId, Status, Verifier, seed_markers, slime, stronghold};
+use crate::atlas_explore::verify::Target;
 use mod_api::{ClientHost, ConfigPath, DrawContext, ServerHost, ServerTickEvent, ServerTickPhase};
 
 use crate::gfx::{self, PANEL_BG, argb, inside};

@@ -4,8 +4,8 @@
 //! within the documented error of its ring guess. (Recorded 2026-11-19 by the atlas-probe
 //! scratch mod; see INTEGRATION.md "Evidence".)
 
-use crate::stronghold::{RING_ERROR_CHUNKS, vanilla_rings};
-use crate::structures::{Placement, SetId, cell_of, is_placement_chunk, nearest_candidate};
+use super::stronghold::{RING_ERROR_CHUNKS, vanilla_rings};
+use super::structures::{Placement, SetId, cell_of, is_placement_chunk, nearest_candidate};
 
 const SEED: i64 = 42;
 
@@ -125,7 +125,7 @@ fn strongholds_are_within_the_ring_error() {
 
 #[test]
 fn nether_and_end_locates_are_seed_candidates_with_the_right_pick() {
-    use crate::structures::first_pick;
+    use super::structures::first_pick;
     // `/locate` in the Nether from (0.5, 100, 0.5) and in the End from (1600.5, 100, 0.5).
     let fortress = [0 >> 4, 0 >> 4];
     let bastion = [-336 >> 4, 752 >> 4];
@@ -162,7 +162,7 @@ fn nether_and_end_locates_are_seed_candidates_with_the_right_pick() {
 fn slime_chunks_match_the_server_count() {
     // The probe compared all 81×81 chunks of -40..=40 plus four far chunks with the server's
     // `chunk_is_slime_chunk`: 0 mismatches, 651 slime chunks in total.
-    use crate::is_slime_chunk;
+    use super::is_slime_chunk;
     let mut n = 0;
     for x in -40..=40 {
         for z in -40..=40 {
