@@ -9,6 +9,7 @@ pub use minecolonies_research;
 mod registry;
 mod block_entities;
 mod rack;
+mod research_data;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
@@ -38,6 +39,12 @@ struct MineColonies {
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
+    fn add_server_reload_listeners(&self, _: &dyn mod_api::Host, event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
+        research_data::register(event);
+    }
+    fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        research_data::clear();
+    }
     fn arrow_loose(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::ArrowLooseEvent<'_>) -> mod_api::Flow {
         permissions::shoot_arrow(host)
     }
