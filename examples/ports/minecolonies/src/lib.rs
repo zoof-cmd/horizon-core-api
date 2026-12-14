@@ -13,6 +13,7 @@ mod colony_manager;
 mod commands;
 mod citizens;
 mod permissions;
+mod townhall_messages;
 
 #[derive(Default)]
 struct MineColonies {
@@ -42,6 +43,7 @@ impl mod_api::Hooks for MineColonies {
         let validity = block_entities::register(r);
         let controller = r.register_ticket_controller("colony_claim", false);
         colony_creation::register(r, validity.colonybuilding, controller, self.claims.clone());
+        townhall_messages::register(r);
         *self.block_entity_validity.lock().unwrap() = Some(validity);
     }
     fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
