@@ -7,6 +7,16 @@ const PENDING: &str = "horizon:pending_quest_rewards";
 fn number(value: i64) -> Tag { Tag::Long(value) }
 fn text(value: &str) -> Tag { Tag::String(value.into()) }
 
+/// Only the exact legacy Potion compound is migrated; never discard extra tags.
+fn potion_snbt(input: &str) -> Option<String> {
+    if input.len() > 1024 { return None; }
+    let body = input.trim().strip_prefix('{')?.strip_suffix('}')?.trim();
+    let body = body.strip_prefix("Potion")?.trim_start().strip_prefix(':')?.trim();
+    let value: String = serde_json::from_str(body).ok()?;
+    mod_api::Identifier::parse(&value).ok()?;
+    Some(value)
+}
+
 /// Append external rewards to a staged colony save. Reputation and unlocks are
 /// already applied by QuestManager and must not be applied twice.
 pub(crate) fn enqueue(colony: &mut Compound, events: &[QuestEvent]) -> Result<(), String> {
@@ -111,7 +121,7 @@ pub(crate) fn apply_colony_rewards(colony: &mut Compound) -> Result<bool, String
     Ok(changed)
 }
 
-/// Deliver plain item rewards to online players. Inventory insertion and
+/// Deliver supported item rewards to online players. Inventory insertion and
 /// removal from the durable outbox share one host transaction.
 pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef) -> Result<(), String> {
     let players = level.online_players(host).ok_or("players unavailable")?;
@@ -129,7 +139,7 @@ pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef)
             let Some(Tag::List(pending)) = colony.get_mut(&PENDING.into()) else { break };
             let Some(Tag::Compound(entry)) = pending.get(index) else { break };
             let Some(Tag::String(kind)) = entry.get(&"type".into()) else { index += 1; continue };
-            if kind.to_string_lossy() != "minecolonies:item" || entry.contains_key(&"nbt".into()) {
+            if kind.to_string_lossy() != "minecolonies:item" {
                 index += 1; continue;
             }
             let Some(player) = player_id(entry).and_then(|id| players.iter().find(|p| p.uuid() == id).copied()) else {
@@ -144,7 +154,15 @@ pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef)
             let Some(inventory) = player.entity().capability(host, &mod_api::ENTITY_ITEMS, ()) else {
                 index += 1; continue;
             };
-            let resource = mod_api::ItemResource::of(&stack);
+            let mut resource = mod_api::ItemResource::of(&stack);
+            if let Some(nbt) = entry.get(&"nbt".into()) {
+                let Tag::String(nbt) = nbt else { index += 1; continue };
+                let Some(potion) = potion_snbt(&nbt.to_string_lossy()) else { index += 1; continue };
+                let Some(component) = mod_api::ComponentId::new("minecraft:potion_contents") else { index += 1; continue };
+                let contents: Compound = [("potion".into(), Tag::String(potion.as_str().into()))].into();
+                let Ok(updated) = resource.with_component(host, &component, Tag::Compound(contents)) else { index += 1; continue };
+                resource = updated;
+            }
             pending.remove(index);
             let result = host.transaction(|host, tx| -> Result<(), String> {
                 if inventory.insert_any(host, tx, &resource, amount) != amount {
@@ -161,6 +179,14 @@ pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef)
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn converts_shipped_potion_snbt_without_dropping_unknown_fields() {
+        assert_eq!(potion_snbt("{Potion:\"minecraft:luck\"}").as_deref(), Some("minecraft:luck"));
+        assert_eq!(potion_snbt("{ Potion : \"minecraft:luck\" }").as_deref(), Some("minecraft:luck"));
+        assert_eq!(potion_snbt("{Potion:\"minecraft:luck\",foo:1}"), None);
+        assert_eq!(potion_snbt("{Potion:\"minecraft:luck\"} trailing"), None);
+        assert_eq!(potion_snbt("{Potion:\"Bad ID\"}"), None);
+    }
     #[test]
     fn rewards_retain_player_citizens_and_item_nbt() {
         let mut colony = Compound::new();
