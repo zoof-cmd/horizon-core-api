@@ -94,8 +94,32 @@ impl World for ServerWorld<'_> {
             self.fail(format!("missing block entity at {pos:?}"));
             return;
         };
-        if let Err(error) = entity.replace_data(self.host, to_compound(data)) {
+        let data = to_compound(data);
+        let expected = data.get(&"Items".into()).cloned();
+        if let Err(error) = entity.replace_data(self.host, data.clone()) {
             self.fail(format!("block entity write at {pos:?}: {error:?}"));
+            return;
+        }
+        let saved = entity.data(self.host);
+        if !data.iter().all(|(key, value)| {
+            ["id", "x", "y", "z", "Items"]
+                .iter()
+                .any(|name| key == &(*name).into())
+                || saved.as_ref().and_then(|saved| saved.get(key)) == Some(value)
+        }) {
+            self.fail(format!(
+                "block entity data did not survive loading at {pos:?}"
+            ));
+            return;
+        }
+        if let Some(Tag::List(items)) = expected {
+            if !items.is_empty() {
+                if !items_survived(self.host, &items, saved.as_ref()) {
+                    self.fail(format!(
+                        "block entity inventory did not survive loading at {pos:?}"
+                    ));
+                }
+            }
         }
     }
 
@@ -115,6 +139,36 @@ impl World for ServerWorld<'_> {
     }
 }
 
+fn items_survived(
+    host: &dyn mod_api::ServerHost,
+    expected: &[Tag],
+    saved: Option<&Compound>,
+) -> bool {
+    let Some(Tag::List(actual)) = saved.and_then(|saved| saved.get(&"Items".into())) else {
+        return false;
+    };
+    expected.iter().all(|item| {
+        let Tag::Compound(original) = item else {
+            return false;
+        };
+        let Some(slot) = original.get(&"Slot".into()) else {
+            return false;
+        };
+        let Some(Tag::Compound(found)) = actual.iter().find(
+            |item| matches!(item, Tag::Compound(stack) if stack.get(&"Slot".into()) == Some(slot)),
+        ) else {
+            return false;
+        };
+        let (Some(a), Some(b)) = (
+            mod_api::ItemStack::from_nbt(host, original),
+            mod_api::ItemStack::from_nbt(host, found),
+        ) else {
+            return false;
+        };
+        a.count() == b.count() && a.same_item(&b) && a.same_components(&b)
+    })
+}
+
 /// Places one creative blueprint in already-loaded chunks. Earlier writes remain on
 /// failure; unknown states, oversized structures and unloaded chunks fail preflight.
 pub(crate) fn place(
@@ -128,6 +182,7 @@ pub(crate) fn place(
     if !blueprint.entities.is_empty() {
         return Err("blueprint entities are not supported".into());
     }
+    crate::migration::upgrade(host, &mut blueprint)?;
     blueprint.set_rotation_mirror(orientation);
     let (sx, sy, sz) = blueprint.size();
     let volume = u64::from(sx) * u64::from(sy) * u64::from(sz);
@@ -235,7 +290,7 @@ fn to_tag(value: Value) -> Tag {
     }
 }
 
-fn to_compound(value: structurize_blueprint::Compound) -> Compound {
+pub(crate) fn to_compound(value: structurize_blueprint::Compound) -> Compound {
     value
         .into_iter()
         .map(|(key, value)| (key.as_str().into(), to_tag(value)))
@@ -263,7 +318,7 @@ fn from_tag(value: Tag) -> Option<Value> {
     })
 }
 
-fn from_compound(value: Compound) -> Option<structurize_blueprint::Compound> {
+pub(crate) fn from_compound(value: Compound) -> Option<structurize_blueprint::Compound> {
     value
         .into_iter()
         .map(|(key, value)| Some((key.to_string().ok()?, from_tag(value)?)))
@@ -273,6 +328,85 @@ fn from_compound(value: Compound) -> Option<structurize_blueprint::Compound> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Offline smoke test only: MemoryWorld is not the 26.3 registry or datafixer.
+    #[test]
+    fn five_real_blueprints_are_loaded_and_visited_in_memory() {
+        let Ok(root) = std::env::var("MINECOLONIES_BLUEPRINTS") else {
+            eprintln!("MINECOLONIES_BLUEPRINTS not set; real-blueprint smoke test not run");
+            return;
+        };
+        let files = [
+            "medievaloak/fundamentals/builder1.blueprint",
+            "medievaloak/fundamentals/townhall1.blueprint",
+            "medievaloak/agriculture/horticulture/farmer1.blueprint",
+            "medievaloak/craftsmanship/luxury/baker1.blueprint",
+            "medievaloak/craftsmanship/storage/warehouse1.blueprint",
+        ];
+        for file in files {
+            let bp =
+                structurize_blueprint::Blueprint::read_file(std::path::Path::new(&root).join(file))
+                    .unwrap_or_else(|e| panic!("{file}: {e}"));
+            assert_eq!(bp.data_version, Some(3465), "{file}");
+            let mut world = structurize_placement::MemoryWorld::new();
+            let result = run_placer(&mut world, &bp, Pos::new(0, 64, 0), false);
+            assert_eq!(
+                result.block.kind,
+                structurize_placement::ResultKind::Finished,
+                "{file}: {result:?}"
+            );
+            assert!(world.writes > 0, "{file}: no blocks placed");
+        }
+    }
+
+    /// Checks raw inventory retention only, not 26.3 codecs or the live registry.
+    #[test]
+    fn real_blueprint_inventory_is_retained_in_memory() {
+        use structurize_placement::{HeuristicRules, MemoryWorld, ResultKind, Structure};
+        let Ok(root) = std::env::var("MINECOLONIES_BLUEPRINTS") else {
+            eprintln!("MINECOLONIES_BLUEPRINTS not set; real-inventory smoke test not run");
+            return;
+        };
+        let files = [
+            "acacia/craftsmanship/metallurgy/mechanic3.blueprint",
+            "birch/craftsmanship/luxury/dyer1.blueprint",
+            "birch/craftsmanship/masonry/crusher3.blueprint",
+            "cavern/agriculture/husbandry/megahall/chickenherder3.blueprint",
+            "sandstone/military/stable3.blueprint",
+        ];
+        for file in files {
+            let bp =
+                structurize_blueprint::Blueprint::read_file(std::path::Path::new(&root).join(file))
+                    .unwrap_or_else(|e| panic!("{file}: {e}"));
+            let anchor = Pos::new(0, 64, 0);
+            let mut world = MemoryWorld::new();
+            let result = run_placer(&mut world, &bp, anchor, false);
+            assert_eq!(
+                result.block.kind,
+                ResultKind::Finished,
+                "{file}: {result:?}"
+            );
+            let structure = Structure::new(&bp, anchor, &HeuristicRules);
+            let mut matched = 0;
+            for entity in &bp.tile_entities {
+                for key in ["Items", "inventory"] {
+                    let Some(Value::List(stacks)) = entity.get(key) else {
+                        continue;
+                    };
+                    if !stacks.iter().any(|v| matches!(v, Value::Compound(stack) if matches!(stack.get("Count"), Some(Value::Byte(n)) if *n > 0))) {
+                        continue;
+                    }
+                    let pos = structure.world_pos(structurize_blueprint::te_pos(entity).unwrap());
+                    if world.block_entity(pos).as_ref().and_then(|v| v.get(key))
+                        == Some(&Value::List(stacks.clone()))
+                    {
+                        matched += 1;
+                    }
+                }
+            }
+            assert!(matched > 0, "{file}: no populated raw inventory retained");
+        }
+    }
+
     #[test]
     fn rotated_blueprint_places_blocks_and_block_entity() {
         use structurize_blueprint::{Blueprint, Rotation, RotationMirror};
