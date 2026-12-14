@@ -223,6 +223,9 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ("minecolonies:tomato", "minecraft:wheat", true),
 ];
 
+// TODO(Library): crates/horizon-client/src/block_entity_item.rs::spawn_egg_type
+// only recognises IDs ending in `_spawn_egg`; the MineColonies Forge egg IDs
+// do not. Registering the template alone does not implement their spawn behaviour.
 const ITEMS: &[(&str, &str)] = &[
     ("minecolonies:adventure_token", "minecraft:stick"),
     ("minecolonies:amazonchiefegg", "minecraft:pig_spawn_egg"),
