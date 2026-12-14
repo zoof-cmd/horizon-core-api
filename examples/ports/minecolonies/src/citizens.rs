@@ -83,6 +83,8 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let Some(pos) = center(colony) else { continue };
         if host.block_entity(level, pos).is_none() { continue; }
         let Ok(mut citizens) = crate::colony_manager::ColonyManager::citizens(colony) else { continue };
+        let Some(identities) = citizens.iter().map(crate::citizen::identity::Identity::read)
+            .collect::<Option<Vec<_>>>() else { continue };
         if citizens.len() >= INITIAL_COUNT { continue; }
         let interval = timers.entry((level, id)).or_insert(600);
         *interval -= 500;
@@ -98,13 +100,10 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             let _ = entity.discard(host); continue;
         };
         let Ok(names) = NameStyle::parse(&names_json) else { let _ = entity.discard(host); continue };
-        let taken: Vec<String> = citizens.iter().filter_map(|c| match c.get(&"name".into()) {
-            Some(Tag::String(s)) => Some(s.to_string_lossy()), _ => None,
-        }).collect();
-        let female_count = citizens.iter().filter(|c|
-            matches!(c.get(&"female".into()), Some(Tag::Byte(1)))).count();
-        let citizen_id = (1..=i32::MAX).find(|n| !citizens.iter().any(|c|
-            matches!(c.get(&"id".into()), Some(Tag::Int(id)) if id == n))).unwrap_or(1);
+        let taken: Vec<String> = identities.iter().map(|c| c.name.clone()).collect();
+        let female_count = identities.iter().filter(|c| c.female).count();
+        let Some(citizen_id) = (1..=i32::MAX).find(|n| !identities.iter().any(|c| c.id == *n))
+            else { let _ = entity.discard(host); continue };
         let mut rand = JavaRandom::new(time ^ i64::from(id) ^ uuid as i64);
         let mut citizen = CitizenData::new_civilian(&NewCitizen {
             id: citizen_id, names: &names, name_taken: &|s| taken.iter().any(|n| n == s),
