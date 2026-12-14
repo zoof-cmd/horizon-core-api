@@ -16,7 +16,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:black_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     // Java blockstate: facing; verify template inheritance and placement behaviour.
@@ -55,7 +55,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:blue_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:brick_extra", "minecraft:stone", true),
@@ -67,7 +67,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ("domum_ornamentum:brown_bricks", "minecraft:stone", true),
     (
         "domum_ornamentum:brown_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     (
@@ -92,7 +92,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ("domum_ornamentum:cyan_brick_extra", "minecraft:stone", true),
     (
         "domum_ornamentum:cyan_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:dark_brick", "minecraft:stone", true),
@@ -127,7 +127,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ("domum_ornamentum:gray_brick_extra", "minecraft:stone", true),
     (
         "domum_ornamentum:gray_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     (
@@ -147,7 +147,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:green_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:horizontal_light", "minecraft:stone", true),
@@ -160,7 +160,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:light_blue_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:light_brick", "minecraft:stone", true),
@@ -177,13 +177,13 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:light_gray_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:lime_brick_extra", "minecraft:stone", true),
     (
         "domum_ornamentum:lime_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     (
@@ -193,7 +193,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:magenta_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     (
@@ -212,7 +212,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:orange_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     // Java blockstate: facing, half, open, type; verify template inheritance and placement behaviour.
@@ -221,7 +221,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ("domum_ornamentum:pink_brick_extra", "minecraft:stone", true),
     (
         "domum_ornamentum:pink_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     // Java blockstate: facing; verify template inheritance and placement behaviour.
@@ -240,13 +240,13 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:purple_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:red_brick_extra", "minecraft:stone", true),
     (
         "domum_ornamentum:red_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     ("domum_ornamentum:roan_bricks", "minecraft:stone", true),
@@ -352,7 +352,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:white_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
     (
@@ -367,7 +367,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     ),
     (
         "domum_ornamentum:yellow_floating_carpet",
-        "minecraft:stone",
+        "minecraft:white_carpet",
         true,
     ),
 ];

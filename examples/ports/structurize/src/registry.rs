@@ -25,7 +25,15 @@ const ITEMS: &[(&str, &str)] = &[
 
 pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
     for &(id, template, has_item) in BLOCKS {
-        let block = mod_api::Block::new(id, template).with_item(has_item);
+        let mut block = mod_api::Block::new(id, template).with_item(has_item);
+        // BlockSubstitution.defaultSubstitutionProperties() and its subclasses.
+        block.properties.hardness = Some(0.0);
+        block.properties.explosion_resistance = Some(3.0); // oak planks
+        block.properties.sounds = Some("minecraft:oak_planks".into());
+        block.properties.occludes = Some(false);
+        // TODO(Library): forceSolidOff has no field in crates/horizon-mod-vocab/src/content/content_declarations.rs
+        // BlockProperties or conversion in crates/horizon-gameplay/src/api_values/content_declarations.rs
+        // TryIntoEngine<BlockProperties>::try_into_engine; farmland/path support may differ.
         // TODO(Fork): variants only expose rendered values; compare Java state definitions
         // and inherited template properties before implementing all states and placement.
         event.blocks.push(block);

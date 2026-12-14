@@ -2,13 +2,13 @@
 
 const BLOCKS: &[(&str, &str, bool)] = &[
     // Java blockstate: facing, variant; verify template inheritance and placement behaviour.
-    ("minecolonies:barrel_block", "minecraft:stone", true),
+    ("minecolonies:barrel_block", "minecraft:barrel", true),
     // Java blockstate: age; verify template inheritance and placement behaviour.
     ("minecolonies:bell_pepper", "minecraft:wheat", true),
     // Java blockstate: east, facing, north, south, west; verify template inheritance and placement behaviour.
     (
         "minecolonies:blockconstructiontape",
-        "minecraft:stone",
+        "minecraft:oak_fence",
         true,
     ),
     // Java blockstate: facing; verify template inheritance and placement behaviour.
@@ -150,25 +150,25 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     // Java blockstate: facing, variant; verify template inheritance and placement behaviour.
     (
         "minecolonies:blockminecoloniesgrave",
-        "minecraft:stone",
+        "minecraft:barrel",
         true,
     ),
     // Java blockstate: facing; verify template inheritance and placement behaviour.
     (
         "minecolonies:blockminecoloniesnamedgrave",
-        "minecraft:stone",
+        "minecraft:barrel",
         true,
     ),
     // Java blockstate: facing, variant; verify template inheritance and placement behaviour.
     (
         "minecolonies:blockminecoloniesrack",
-        "minecraft:stone",
+        "minecraft:barrel",
         true,
     ),
     // Java blockstate: facing; verify template inheritance and placement behaviour.
-    ("minecolonies:blockpostbox", "minecraft:stone", true),
+    ("minecolonies:blockpostbox", "minecraft:barrel", true),
     // Java blockstate: facing; verify template inheritance and placement behaviour.
-    ("minecolonies:blockstash", "minecraft:stone", true),
+    ("minecolonies:blockstash", "minecraft:barrel", true),
     ("minecolonies:blockwaypoint", "minecraft:stone", true),
     // Java blockstate: age; verify template inheritance and placement behaviour.
     ("minecolonies:butternut_squash", "minecraft:wheat", true),
@@ -386,12 +386,6 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
         match id {
             "minecolonies:barrel_block" => {
                 block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
-                    },
-                );
-                block.state_properties.insert(
                     "variant".into(),
                     mod_api::BlockStateProperty::Enum {
                         values: vec![
@@ -408,32 +402,14 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 );
             }
             "minecolonies:blockconstructiontape" => {
-                block
-                    .state_properties
-                    .insert("east".into(), mod_api::BlockStateProperty::Boolean);
                 block.state_properties.insert(
                     "facing".into(),
                     mod_api::BlockStateProperty::Enum {
                         values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
                     },
                 );
-                block
-                    .state_properties
-                    .insert("north".into(), mod_api::BlockStateProperty::Boolean);
-                block
-                    .state_properties
-                    .insert("south".into(), mod_api::BlockStateProperty::Boolean);
-                block
-                    .state_properties
-                    .insert("west".into(), mod_api::BlockStateProperty::Boolean);
             }
             "minecolonies:blockminecoloniesgrave" => {
-                block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
-                    },
-                );
                 block.state_properties.insert(
                     "variant".into(),
                     mod_api::BlockStateProperty::Enum {
@@ -441,21 +417,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                     },
                 );
             }
-            "minecolonies:blockminecoloniesnamedgrave" => {
-                block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
-                    },
-                );
-            }
             "minecolonies:blockminecoloniesrack" => {
-                block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
-                    },
-                );
                 block.state_properties.insert(
                     "variant".into(),
                     mod_api::BlockStateProperty::Enum {
@@ -466,22 +428,6 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                             "blockrackfull".into(),
                             "blockrackfullsingle".into(),
                         ],
-                    },
-                );
-            }
-            "minecolonies:blockpostbox" => {
-                block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
-                    },
-                );
-            }
-            "minecolonies:blockstash" => {
-                block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
                     },
                 );
             }
@@ -510,6 +456,30 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             }
             _ => {}
         }
+        match id {
+            "minecolonies:barrel_block" => {
+                block.properties.hardness = Some(5.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+            }
+            "minecolonies:blockminecoloniesgrave" => {
+                block.properties.hardness = Some(1.5);
+                block.properties.explosion_resistance = Some(5.0);
+                block.properties.sounds = Some("minecraft:stone".into());
+            }
+            "minecolonies:blockminecoloniesnamedgrave" => {
+                block.properties.hardness = Some(5.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:stone".into());
+            }
+            "minecolonies:blockminecoloniesrack" => {
+                block.properties.hardness = Some(10.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+                // TODO(Library): crates/horizon-mod-package/src/content.rs::check_block
+                // rejects Java's infinite explosion resistance; the barrel value remains.
+            }
+            _ => {}
+        }
         // TODO(Fork): variants only expose rendered values; compare Java state definitions
         // and inherited template properties before implementing all states and placement.
         event.blocks.push(block);
@@ -520,6 +490,11 @@ pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
         let mut item = mod_api::Item::new(id, template);
         match id {
+            "minecolonies:scroll_tp"
+            | "minecolonies:scroll_area_tp"
+            | "minecolonies:scroll_buff"
+            | "minecolonies:scroll_guard_help"
+            | "minecolonies:scroll_highlight" => item.max_stack_size = Some(16),
             "minecolonies:apple_pie" => {
                 item.components.push((
                     "minecraft:food".into(),

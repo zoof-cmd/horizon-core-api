@@ -105,6 +105,24 @@ A native `.hmod` has a flat root with its manifest, Cargo files and allowed sour
 
 ## Registry size from resources
 
+### Registration: implemented declarations and Java differences
+
+The `src/registry.rs` of each port declares blocks and items through `mod_api::Hooks`.
+Structurize declares 4 blocks, 4 generated block items and 5 separate items;
+Domum Ornamentum 100 blocks and 100 generated block items; MineColonies
+86 blocks, 85 generated block items and 145 separate items. These are declarations,
+not proof that the Java content, its assets, or the namespace was admitted in-game.
+They do not cover every ID in the resource inventory below, nor block entity types.
+
+| Area | Current approximation and remaining difference |
+|---|---|
+| Classes and states | Vanilla templates replace Java classes. Doors and banners use their matching vanilla types; construction tape uses a fence plus its own facing; barrel, grave, rack, postbox and stash use a barrel plus any custom state. The barrel has extra vanilla states and behavior. State defaults, ordering, placement, connections, and unrendered Java values still need comparison. |
+| Domum Ornamentum | Stair, slab, wall, fence, door and trapdoor templates already follow the base class; 16 floating carpets use carpet rather than stone. Floating support and dynamic material behavior are not implemented. Other stone templates and inherited physical properties still need review. |
+| Block properties | Substitution blocks carry Java instabreak, oak-plank resistance and sound, and no-occlusion; selected MineColonies barrel/grave/rack values are copied. Other constructors, shapes, light and special behavior have not all been audited. `forceSolidOff` is not exposed by `crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockProperties` or `crates/horizon-gameplay/src/api_values/content_declarations.rs::TryIntoEngine::try_into_engine`. |
+| Rack resistance | Java uses infinity; `crates/horizon-mod-package/src/content.rs::check_block` rejects non-finite resistance. The barrel template's finite value remains. |
+| Items | Food nutrition and saturation components, seven explicit durability values and five scroll stack limits are declared. Food consumption, remaining stack limits, armor attributes, no-repair and item-specific behavior need further Java comparison. |
+| Block entities and assets | Declarations do not implement colony containers, inventories, models, drops or Java callbacks; registering a vanilla template does not port these. |
+
 The Java registrations are not fully literal, so the block and item ids were cross-checked against resource file names (`inv/registry-check.md`): blockstates and `block.<ns>.*` translation keys for blocks, item models and `item.<ns>.*` keys for items. These are the sizes the port has to reach; a resource file is evidence of a name, not proof of registration.
 
 | Mod | Blocks | Items | Block entity types |
