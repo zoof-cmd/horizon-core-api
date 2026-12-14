@@ -15,6 +15,15 @@ pub struct ColonyView {
     pub center: i64,
     pub max_citizens: i32,
     pub potential_max_citizens: i32,
+    /// Java writes fixed-width counts, not VarInt list lengths.
+    pub free_blocks_count: i32,
+    pub free_positions_count: i32,
+    pub happiness: f64,
+    pub waypoints_count: i32,
+    pub last_contact_hours: i32,
+    pub texture_style: String,
+    pub name_style: String,
+    pub name_file_count: i32,
 }
 
 static SEND: OnceLock<ToClient<ColonyView>> = OnceLock::new();
@@ -75,7 +84,9 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         PayloadId("minecolonies:colony_view_minimal".into()),
         |view, _| {
             if view.dimension != view.view_dimension { return Err("colony view dimension mismatch".into()); }
-            if view.dimension.len() > 256 || view.name.len() > 1024 || view.colony_id <= 0 {
+            if view.dimension.len() > 256 || view.name.len() > 1024 || view.colony_id <= 0
+                || view.free_blocks_count != 0 || view.free_positions_count != 0
+                || view.waypoints_count != 0 || view.name_file_count != 0 {
                 return Err("invalid colony view".into());
             }
             let mut cache = VIEWS.get_or_init(|| Mutex::new(HashMap::new())).lock()
@@ -131,6 +142,10 @@ fn make_view(colony: &mod_api::Compound, dimension: &str) -> Option<(ColonyView,
         name: name.to_string_lossy(), view_dimension: dimension.into(), center: packed,
         // Java's `getMaxCitizens` is at least one; the full building manager is not yet wired.
         max_citizens: 1, potential_max_citizens: 1,
+        // TODO(Port): groups 2/5: these managers are not connected yet.
+        free_blocks_count: 0, free_positions_count: 0, happiness: 5.5,
+        waypoints_count: 0, last_contact_hours: 0, texture_style: "default".into(),
+        name_style: "default".into(), name_file_count: 0,
     }, [*x, *y, *z]))
 }
 
@@ -169,7 +184,10 @@ mod tests {
     fn view_starts_with_java_colony_view_header() {
         let view = ColonyView { colony_id: 3, is_new_subscription: true, dimension: "a:b".into(),
             name: "N".into(), view_dimension: "a:b".into(), center: 0,
-            max_citizens: 1, potential_max_citizens: 1 };
+            max_citizens: 1, potential_max_citizens: 1, free_blocks_count: 0,
+            free_positions_count: 0, happiness: 5.5, waypoints_count: 0,
+            last_contact_hours: 0, texture_style: "default".into(), name_style: "default".into(),
+            name_file_count: 0 };
         let bytes = mod_api::encode_payload(&view, 256).unwrap();
         assert_eq!(&bytes[..9], &[0, 0, 0, 3, 1, 3, b'a', b':', b'b']);
     }
