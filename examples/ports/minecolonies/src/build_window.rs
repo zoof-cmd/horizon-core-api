@@ -19,6 +19,12 @@ struct WindowReply {
     dimension: String,
     colony_id: i32,
     pos: i64,
+    level: i32,
+    max_level: i32,
+}
+
+fn button_visibility(level: i32, max_level: i32) -> (bool, bool, bool) {
+    (level < max_level, level > 0, level > 0)
 }
 
 fn pack([x, y, z]: [i32; 3]) -> i64 {
@@ -47,23 +53,86 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let player = cx.player().map_err(|e| format!("{e:?}"))?;
         let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
         let at = crate::build_request::unpack(m.pos);
-        let Some(p) = player.entity().position(host) else { return Ok(()); };
-        if p.iter().any(|v| !v.is_finite()) || p.into_iter().zip(at).map(|(a,b)| {
-            let d = i128::from(a.floor() as i32) - i128::from(b); d*d
-        }).sum::<i128>() > 25 { return Ok(()); }
-        let Some(id) = crate::colony_manager::read_claim(host, [at[0].div_euclid(16), at[2].div_euclid(16)])
-            .map_err(|e| format!("{e:?}"))? else { return Ok(()); };
+        let Some(p) = player.entity().position(host) else {
+            return Ok(());
+        };
+        if p.iter().any(|v| !v.is_finite())
+            || p.into_iter()
+                .zip(at)
+                .map(|(a, b)| {
+                    let d = i128::from(a.floor() as i32) - i128::from(b);
+                    d * d
+                })
+                .sum::<i128>()
+                > 25
+        {
+            return Ok(());
+        }
+        let Some(id) =
+            crate::colony_manager::read_claim(host, [at[0].div_euclid(16), at[2].div_euclid(16)])
+                .map_err(|e| format!("{e:?}"))?
+        else {
+            return Ok(());
+        };
         let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
-        let Some(colony) = manager.colonies.iter().find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(n)) if *n == id)) else { return Ok(()); };
+        let Some(colony) = manager
+            .colonies
+            .iter()
+            .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(n)) if *n == id))
+        else {
+            return Ok(());
+        };
         let perms = crate::permissions::read(colony).map_err(|_| "invalid permissions")?;
-        if !crate::permissions::allowed(&perms, player.uuid(), minecolonies_colony::permissions::Action::AccessHuts, false) { return Ok(()); }
-        let exists = matches!(colony.get(&"buildingManager".into()), Some(Tag::Compound(manager))
-            if matches!(manager.get(&"buildings".into()), Some(Tag::List(list))
-                if list.iter().any(|v| matches!(v, Tag::Compound(b) if b.get(&"location".into()).and_then(position) == Some(at)))));
-        if !exists { return Ok(()); }
+        if !crate::permissions::allowed(
+            &perms,
+            player.uuid(),
+            minecolonies_colony::permissions::Action::AccessHuts,
+            false,
+        ) {
+            return Ok(());
+        }
+        let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+            return Ok(());
+        };
+        let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+            return Ok(());
+        };
+        let Some(building) = buildings.iter().find_map(|v| match v {
+            Tag::Compound(b) if b.get(&"location".into()).and_then(position) == Some(at) => Some(b),
+            _ => None,
+        }) else {
+            return Ok(());
+        };
+        let Some(Tag::Int(level)) = building.get(&"schematicLevel".into()) else {
+            return Ok(());
+        };
+        let Some(Tag::String(kind)) = building.get(&"type".into()) else {
+            return Ok(());
+        };
+        let Ok(kind) = kind.to_string() else {
+            return Ok(());
+        };
+        let Some(definition) =
+            minecolonies_colony::buildings::BuildingRegistry::minecolonies().get(&kind)
+        else {
+            return Ok(());
+        };
+        if *level < 0 {
+            return Ok(());
+        }
         let dimension = host.dimension().to_owned();
         if let Some(token) = SEND.get() {
-            let _ = token.send(host, player, &WindowReply { dimension, colony_id: id, pos: m.pos });
+            let _ = token.send(
+                host,
+                player,
+                &WindowReply {
+                    dimension,
+                    colony_id: id,
+                    pos: m.pos,
+                    level: *level,
+                    max_level: definition.max_level,
+                },
+            );
         }
         Ok(())
     });
@@ -128,6 +197,10 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
             blockui::set_visible("previousStyle", false);
             blockui::set_visible("nextStyle", false);
             blockui::set_visible("worker", false);
+            let (build, repair, deconstruct) = button_visibility(reply.level, reply.max_level);
+            blockui::set_visible("build", build);
+            blockui::set_visible("repair", repair);
+            blockui::set_visible("deconstruct", deconstruct);
             *CURRENT.lock().unwrap() = Some(reply);
         }
     }
@@ -192,6 +265,12 @@ mod tests {
         for p in [[0, 64, 0], [-42, -64, 900], [30_000_000, 319, -30_000_000]] {
             assert_eq!(crate::build_request::unpack(pack(p)), p);
         }
+    }
+    #[test]
+    fn button_visibility_tracks_building_level() {
+        assert_eq!(button_visibility(0, 5), (true, false, false));
+        assert_eq!(button_visibility(3, 5), (true, true, true));
+        assert_eq!(button_visibility(5, 5), (false, true, true));
     }
     #[test]
     fn shipped_window_has_the_three_request_buttons() {
