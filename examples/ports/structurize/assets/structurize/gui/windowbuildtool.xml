@@ -1,6 +1,13 @@
 <window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../java/com/ldtteam/blockout/blockOut.xsd"
         size="420 240" pause="false" type="OVERSIZED_VANILLA" lightbox="false">
     <button id="switch" source="structurize:textures/gui/buildtool/button_medium.png" label="$(structurize.gui.buildtool.switchpack)" size="86 17" pos="5 5" textcolor="black" texthovercolor="gray"/>
+    <button id="previousPage" source="structurize:textures/gui/buildtool/button_medium.png" label="&lt;" size="40 17" pos="5 195" textcolor="black"/>
+    <button id="nextPage" source="structurize:textures/gui/buildtool/button_medium.png" label="&gt;" size="40 17" pos="50 195" textcolor="black"/>
+    <button id="folderUp" source="structurize:textures/gui/buildtool/button_medium.png" label=".." size="40 17" pos="95 195" textcolor="black"/>
+    <button id="placementMode" source="structurize:textures/gui/buildtool/button_medium.png" label="Pretty" size="86 17" pos="5 215" textcolor="black"/>
+    <button id="choice1" source="structurize:textures/gui/buildtool/button_medium.png" size="86 17" pos="100 160" textcolor="black" visible="false"/>
+    <button id="choice2" source="structurize:textures/gui/buildtool/button_medium.png" size="86 17" pos="187 160" textcolor="black" visible="false"/>
+    <button id="choice3" source="structurize:textures/gui/buildtool/button_medium.png" size="86 17" pos="274 160" textcolor="black" visible="false"/>
 
     <label id="tree" size="300 12" pos="100 5" color="white" />
 

@@ -16,6 +16,7 @@ pub(crate) struct ResourcePacks {
     pub registry: StructurePacks,
     files: Files,
     roots: BTreeMap<String, (String, String)>,
+    paths: BTreeMap<String, Vec<String>>,
 }
 
 impl ResourcePacks {
@@ -60,6 +61,26 @@ impl ResourcePacks {
             result.registry.packs.insert(meta.name.clone(), meta);
         }
         result.files = files;
+        result.paths = result
+            .roots
+            .keys()
+            .map(|name| {
+                let (namespace, root) = &result.roots[name];
+                let prefix = format!("{root}/");
+                let paths = result
+                    .files
+                    .keys()
+                    .filter_map(|(ns, path)| {
+                        if ns != namespace {
+                            return None;
+                        }
+                        let sub = path.strip_prefix(&prefix)?;
+                        result.blueprint_data(name, sub).map(|_| sub.to_owned())
+                    })
+                    .collect();
+                (name.clone(), paths)
+            })
+            .collect();
         result
     }
 
@@ -89,21 +110,8 @@ impl ResourcePacks {
     }
 
     /// Server-owned paths, sorted and relative to the selected pack root.
-    pub(crate) fn blueprint_paths(&self, pack: &str) -> Vec<String> {
-        let Some((namespace, root)) = self.roots.get(pack) else {
-            return Vec::new();
-        };
-        let prefix = format!("{root}/");
-        self.files
-            .keys()
-            .filter_map(|(ns, path)| {
-                if ns != namespace {
-                    return None;
-                }
-                let sub = path.strip_prefix(&prefix)?;
-                self.blueprint_data(pack, sub).map(|_| sub.to_owned())
-            })
-            .collect()
+    pub(crate) fn blueprint_paths(&self, pack: &str) -> &[String] {
+        self.paths.get(pack).map_or(&[], Vec::as_slice)
     }
 }
 

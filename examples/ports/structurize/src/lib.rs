@@ -5,7 +5,8 @@ pub use structurize_blueprint;
 pub use structurize_packs;
 pub use structurize_placement;
 
-mod build_tool;
+pub mod build_tool;
+mod build_tool_client;
 mod commands;
 mod migration;
 mod packs;
@@ -17,6 +18,41 @@ struct Structurize;
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for Structurize {
+    fn right_click_block(
+        &self,
+        host: mod_api::HostSide<'_>,
+        event: &mut mod_api::RightClickBlockEvent<'_>,
+    ) -> mod_api::Flow {
+        build_tool_client::click_block(host, event)
+    }
+    fn right_click_item(
+        &self,
+        host: mod_api::HostSide<'_>,
+        event: &mut mod_api::RightClickItemEvent<'_>,
+    ) -> mod_api::Flow {
+        build_tool_client::click_air(host, event)
+    }
+    fn client_tick_pre(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _: &mut mod_api::ClientTickPreEvent,
+    ) {
+        build_tool_client::tick(host);
+    }
+    fn client_level_unload(
+        &self,
+        _: &mut dyn mod_api::ClientHost,
+        _: &mut mod_api::ClientLevelUnloadEvent<'_>,
+    ) {
+        build_tool_client::clear();
+    }
+    fn submit_custom_geometry(
+        &self,
+        _: &dyn mod_api::ClientHost,
+        event: &mut mod_api::SubmitCustomGeometryEvent<'_>,
+    ) {
+        build_tool_client::draw_preview(event);
+    }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         build_tool::register(r);
     }

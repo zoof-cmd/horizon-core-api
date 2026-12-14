@@ -5,34 +5,164 @@ use structurize_blueprint::{Mirror, Rotation, RotationMirror};
 const LIST_REQUEST: &str = "structurize:build_tool_list";
 const LIST_REPLY: &str = "structurize:build_tool_list_reply";
 const PLACE_REQUEST: &str = "structurize:build_tool_placement";
-const PAGE_SIZE: usize = 8;
+const PREVIEW_REQUEST: &str = "structurize:build_tool_preview";
+const PREVIEW_REPLY: &str = "structurize:build_tool_preview_reply";
+const PAGE_SIZE: usize = 3;
 static LIST_SEND: OnceLock<mod_api::ToClient<BlueprintPage>> = OnceLock::new();
+static PREVIEW_SEND: OnceLock<mod_api::ToClient<BlueprintBounds>> = OnceLock::new();
 
-#[derive(Clone, Debug, mod_api::PayloadCodec)]
-struct BlueprintPageRequest {
-    pack: String,
-    page: i32,
+/// MineColonies' special hut handling, installed by that mod during registration.
+pub type BuildingHandler = fn(
+    &mut dyn mod_api::ServerHost,
+    mod_api::PlayerRef,
+    &BuildToolPlacementMessage,
+    structurize_blueprint::Blueprint,
+) -> Result<(), String>;
+static BUILDING_HANDLER: OnceLock<BuildingHandler> = OnceLock::new();
+
+/// Register the colony placement adapter once. A duplicate is refused.
+pub fn register_building_handler(handler: BuildingHandler) -> Result<(), &'static str> {
+    match BUILDING_HANDLER.set(handler) {
+        Ok(()) => Ok(()),
+        Err(handler)
+            if BUILDING_HANDLER
+                .get()
+                .is_some_and(|old| std::ptr::fn_addr_eq(*old, handler)) =>
+        {
+            Ok(())
+        }
+        Err(_) => Err("building handler already registered"),
+    }
+}
+
+/// Whether a blueprint is present in the current server resource snapshot.
+pub fn blueprint_exists(pack: &str, path: &str) -> bool {
+    crate::packs::snapshot().is_some_and(|packs| packs.blueprint_data(pack, path).is_some())
+}
+
+fn within_interaction_range(player: [f64; 3], pos: [i32; 3]) -> bool {
+    if player.iter().any(|v| !v.is_finite()) {
+        return false;
+    }
+    player
+        .into_iter()
+        .zip(pos)
+        .map(|(a, b)| {
+            let d = i128::from(a.floor() as i32) - i128::from(b);
+            d * d
+        })
+        .sum::<i128>()
+        <= 15 * 15
+}
+
+/// Complete-mode paste for a colony handler, only for a creative player.
+pub fn paste_complete(
+    host: &mut dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    message: &BuildToolPlacementMessage,
+    blueprint: structurize_blueprint::Blueprint,
+) -> Result<(), String> {
+    if message.kind != 0 || player.is_creative(host) != Some(true) {
+        return Err("complete paste requires creative mode".into());
+    }
+    let level = player
+        .entity()
+        .level(host)
+        .ok_or("player level unavailable")?;
+    if level.dimension().id(host).as_deref() != Some(host.dimension()) {
+        return Err("player is in another dimension".into());
+    }
+    let [x, y, z] = message.pos();
+    crate::placement::place(
+        host,
+        level,
+        blueprint,
+        structurize_blueprint::Pos::new(x, y, z),
+        message.orientation().ok_or("invalid orientation")?,
+        false,
+    )
 }
 
 #[derive(Clone, Debug, mod_api::PayloadCodec)]
-struct BlueprintPage {
-    pack: String,
-    page: i32,
-    pages: i32,
-    entries: Vec<String>,
+pub(crate) struct BlueprintPageRequest {
+    pub pack: String,
+    pub folder: String,
+    pub page: i32,
 }
 
-fn page(packs: &crate::packs::ResourcePacks, pack: &str, page: i32) -> Option<BlueprintPage> {
+#[derive(Clone, Debug, mod_api::PayloadCodec)]
+pub(crate) struct BlueprintPage {
+    pub pack: String,
+    pub folder: String,
+    pub page: i32,
+    pub pages: i32,
+    pub entries: Vec<String>,
+}
+
+#[derive(Clone, Debug, mod_api::PayloadCodec)]
+pub(crate) struct BlueprintBoundsRequest {
+    pub pack: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, mod_api::PayloadCodec)]
+pub(crate) struct BlueprintBounds {
+    pub pack: String,
+    pub path: String,
+    pub sx: i32,
+    pub sy: i32,
+    pub sz: i32,
+    pub ax: i32,
+    pub ay: i32,
+    pub az: i32,
+}
+
+fn folder_entries(paths: &[String], folder: &str) -> Option<Vec<String>> {
+    if !folder.is_empty()
+        && (!folder.ends_with('/')
+            || folder.contains('\\')
+            || folder[..folder.len() - 1]
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == ".."))
+    {
+        return None;
+    }
+    let mut entries = std::collections::BTreeSet::new();
+    for path in paths {
+        let Some(relative) = path.strip_prefix(folder) else {
+            continue;
+        };
+        if let Some((child, _)) = relative.split_once('/') {
+            entries.insert(format!("{child}/"));
+        } else if !relative.is_empty() {
+            entries.insert(relative.to_owned());
+        }
+    }
+    Some(entries.into_iter().collect())
+}
+
+fn page(
+    packs: &crate::packs::ResourcePacks,
+    pack: &str,
+    folder: &str,
+    page: i32,
+) -> Option<BlueprintPage> {
     if page < 0 || pack.len() > 256 {
         return None;
     }
+    if folder.len() > 2048 {
+        return None;
+    }
     let entries: Vec<String> = if pack.is_empty() {
+        if !folder.is_empty() {
+            return None;
+        }
         packs.registry.packs.keys().cloned().collect()
     } else {
         if !packs.registry.has_pack(pack) {
             return None;
         }
-        packs.blueprint_paths(pack)
+        folder_entries(packs.blueprint_paths(pack), folder)?
     };
     let pages = entries.len().div_ceil(PAGE_SIZE).max(1);
     let page = usize::try_from(page).ok()?;
@@ -41,6 +171,7 @@ fn page(packs: &crate::packs::ResourcePacks, pack: &str, page: i32) -> Option<Bl
     }
     Some(BlueprintPage {
         pack: pack.to_owned(),
+        folder: folder.to_owned(),
         page: i32::try_from(page).ok()?,
         pages: i32::try_from(pages).ok()?,
         entries: entries
@@ -56,9 +187,14 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
     let mut reg = payloads.registrar("1").optional();
     let token = reg.play_to_client_typed::<BlueprintPage>(
         mod_api::PayloadId(LIST_REPLY.into()),
-        |_message, _| Ok(()),
+        |message, _| crate::build_tool_client::receive(message),
     );
     let _ = LIST_SEND.set(token);
+    let preview_token = reg.play_to_client_typed::<BlueprintBounds>(
+        mod_api::PayloadId(PREVIEW_REPLY.into()),
+        |message, _| crate::build_tool_client::receive_bounds(message),
+    );
+    let _ = PREVIEW_SEND.set(preview_token);
     reg.play_to_server_typed::<BlueprintPageRequest>(
         mod_api::PayloadId(LIST_REQUEST.into()),
         |message, cx| {
@@ -66,7 +202,7 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
             let Some(packs) = crate::packs::snapshot() else {
                 return Ok(());
             };
-            let Some(reply) = page(&packs, &message.pack, message.page) else {
+            let Some(reply) = page(&packs, &message.pack, &message.folder, message.page) else {
                 return Ok(());
             };
             let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
@@ -81,7 +217,18 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
         |message, cx| {
             let player = cx.player().map_err(|e| format!("{e:?}"))?;
             let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-            if !message.valid() || message.kind == 2 || player.is_creative(host) != Some(true) {
+            if !message.valid() {
+                return Ok(());
+            }
+            if message.kind == 2
+                && !player
+                    .entity()
+                    .position(host)
+                    .is_some_and(|pos| within_interaction_range(pos, message.pos()))
+            {
+                return Ok(());
+            }
+            if message.kind != 2 && player.is_creative(host) != Some(true) {
                 return Ok(());
             }
             let Some(packs) = crate::packs::snapshot() else {
@@ -90,22 +237,33 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
             let Some(blueprint) = packs.blueprint(&message.pack, &message.path) else {
                 return Ok(());
             };
+            if blueprint.volume() == 0 || blueprint.volume() > 100_000 {
+                return Ok(());
+            }
             // TODO(Library) build_tool::register: MineColonies hut anchors need
             // their special creative handler to register and complete the building.
-            let anchor = blueprint.primary_offset();
-            let hut = u16::try_from(anchor.x)
-                .ok()
-                .zip(u16::try_from(anchor.y).ok())
-                .zip(u16::try_from(anchor.z).ok())
-                .and_then(|((x, y), z)| blueprint.block_at(x, y, z))
-                .is_some_and(|state| state.name.starts_with("minecolonies:blockhut"));
-            if hut {
-                let _ = player.tell(
-                    host,
-                    mod_api::Text::literal(
-                        "Creative building placement is not yet supported for colony huts",
-                    ),
-                );
+            let hut = blueprint
+                .palette
+                .iter()
+                .any(|state| state.name.starts_with("minecolonies:blockhut"));
+            if message.kind == 2 || hut {
+                if message.kind == 2 && message.handler_id != "minecolonies" {
+                    return Ok(());
+                }
+                let mut blueprint = blueprint;
+                if let Err(error) = crate::migration::upgrade(host, &mut blueprint) {
+                    let _ =
+                        player.tell(host, mod_api::Text::literal(format!("Build tool: {error}")));
+                    return Ok(());
+                }
+                let result = match BUILDING_HANDLER.get() {
+                    Some(handler) => handler(host, player, &message, blueprint),
+                    None => Err("MineColonies building handler is unavailable".into()),
+                };
+                if let Err(error) = result {
+                    let _ =
+                        player.tell(host, mod_api::Text::literal(format!("Build tool: {error}")));
+                }
                 return Ok(());
             }
             let Some(level) = player.entity().level(host) else {
@@ -128,12 +286,47 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
             Ok(())
         },
     );
+    reg.play_to_server_typed::<BlueprintBoundsRequest>(
+        mod_api::PayloadId(PREVIEW_REQUEST.into()),
+        |message, cx| {
+            if message.pack.len() > 256 || message.path.len() > 2048 {
+                return Ok(());
+            }
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            let Some(packs) = crate::packs::snapshot() else {
+                return Ok(());
+            };
+            let Some(blueprint) = packs.blueprint(&message.pack, &message.path) else {
+                return Ok(());
+            };
+            let (sx, sy, sz) = blueprint.size();
+            if sx == 0 || sy == 0 || sz == 0 || blueprint.volume() > 100_000 {
+                return Ok(());
+            }
+            let offset = blueprint.primary_offset();
+            let reply = BlueprintBounds {
+                pack: message.pack,
+                path: message.path,
+                sx: sx.into(),
+                sy: sy.into(),
+                sz: sz.into(),
+                ax: offset.x,
+                ay: offset.y,
+                az: offset.z,
+            };
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            if let Some(token) = PREVIEW_SEND.get() {
+                let _ = token.send(host, player, &reply);
+            }
+            Ok(())
+        },
+    );
 }
 
 /// Java writes enum ordinals as i32, three UTF strings, packed BlockPos, then
 /// Rotation and Mirror ordinals. This type preserves that order.
 #[derive(Clone, Debug, PartialEq, Eq, mod_api::PayloadCodec)]
-pub(crate) struct BuildToolPlacementMessage {
+pub struct BuildToolPlacementMessage {
     pub kind: i32,
     pub handler_id: String,
     pub pack: String,
@@ -145,7 +338,7 @@ pub(crate) struct BuildToolPlacementMessage {
 
 impl BuildToolPlacementMessage {
     /// Java `RotationMirror.of`: mirror first, then rotate.
-    pub(crate) fn orientation(&self) -> Option<RotationMirror> {
+    pub fn orientation(&self) -> Option<RotationMirror> {
         let rotation = match self.rotation {
             0 => Rotation::None,
             1 => Rotation::Clockwise90,
@@ -162,7 +355,7 @@ impl BuildToolPlacementMessage {
         Some(RotationMirror::NONE.mirrorate(mirror).rotate(rotation))
     }
 
-    pub(crate) fn pos(&self) -> [i32; 3] {
+    pub fn pos(&self) -> [i32; 3] {
         let p = self.position;
         [
             (p >> 38) as i32,
@@ -183,6 +376,37 @@ impl BuildToolPlacementMessage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn catalogue_lists_immediate_children_without_path_traversal() {
+        let paths = vec![
+            "huts/builder1.blueprint".into(),
+            "huts/builder2.blueprint".into(),
+            "huts/small/well.blueprint".into(),
+            "other/a.blueprint".into(),
+        ];
+        assert_eq!(folder_entries(&paths, "").unwrap(), vec!["huts/", "other/"]);
+        assert_eq!(
+            folder_entries(&paths, "huts/").unwrap(),
+            vec!["builder1.blueprint", "builder2.blueprint", "small/"]
+        );
+        assert!(folder_entries(&paths, "../").is_none());
+        assert!(folder_entries(&paths, "huts//").is_none());
+        assert!(folder_entries(&paths, "huts").is_none());
+        let packs = crate::packs::ResourcePacks::default();
+        assert!(page(&packs, "", "", -1).is_none());
+        assert!(page(&packs, "", "../", 0).is_none());
+        assert!(page(&packs, "unknown", "", 0).is_none());
+        let empty = page(&packs, "", "", 0).unwrap();
+        assert_eq!((empty.page, empty.pages, empty.entries.len()), (0, 1, 0));
+    }
+
+    #[test]
+    fn survival_rejects_distant_and_nonfinite_players() {
+        assert!(within_interaction_range([0.0, 64.0, 0.0], [15, 64, 0]));
+        assert!(!within_interaction_range([0.0, 64.0, 0.0], [16, 64, 0]));
+        assert!(!within_interaction_range([f64::NAN, 64.0, 0.0], [0, 64, 0]));
+    }
 
     #[test]
     fn java_packet_roundtrip_and_validation() {
@@ -216,6 +440,15 @@ mod tests {
                 ..decoded.clone()
             }
             .valid()
+        );
+        assert_eq!(
+            BuildToolPlacementMessage {
+                mirror: 1,
+                rotation: 0,
+                ..decoded.clone()
+            }
+            .orientation(),
+            Some(RotationMirror::new(Rotation::Clockwise180, true)),
         );
         assert!(
             !BuildToolPlacementMessage {
