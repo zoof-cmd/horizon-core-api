@@ -34,7 +34,7 @@ pub mod colony_view;
 struct MineColonies {
     block_entity_validity: std::sync::Mutex<Option<block_entities::AdditionalValidity>>,
     claims: std::sync::Arc<std::sync::Mutex<Vec<colony_creation::ClaimRequest>>>,
-    citizen_timers: std::sync::Mutex<std::collections::HashMap<(mod_api::LevelRef, i32), i32>>,
+    citizen_timers: std::sync::Mutex<std::collections::HashMap<(mod_api::LevelRef, i32), citizens::CitizenTimers>>,
     racks: rack::RackQueue,
 }
 

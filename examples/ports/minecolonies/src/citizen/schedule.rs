@@ -7,7 +7,7 @@ pub(crate) fn townhall_level(colony: &Compound) -> Option<i32> {
     for entry in buildings {
         let Tag::Compound(building) = entry else { return None };
         if matches!(building.get(&"type".into()), Some(Tag::String(kind)) if kind.to_string_lossy() == "minecolonies:townhall") {
-            return match building.get(&"buildingLevel".into()) {
+            return match building.get(&"level".into()) {
                 Some(Tag::Int(level)) => Some(*level),
                 None => Some(0),
                 _ => None,
@@ -23,6 +23,18 @@ pub(crate) fn initial_settler_due(interval: &mut i32, level: i32) -> bool {
     *interval = interval.saturating_sub(500_i32.saturating_add(60_i32.saturating_mul(level)));
     if *interval <= 0 {
         *interval = 1200;
+        true
+    } else {
+        false
+    }
+}
+
+/// Java checks existing citizen entities when the timer becomes negative, not
+/// when it merely reaches zero. Called only while the town hall exists.
+pub(crate) fn entity_check_due(timer: &mut i32) -> bool {
+    *timer = timer.saturating_sub(500);
+    if *timer < 0 {
+        *timer = 5 * 60 * 20;
         true
     } else {
         false
@@ -51,10 +63,21 @@ mod tests {
         let colony: Compound = [("buildingManager".into(), Tag::Compound([
             ("buildings".into(), Tag::List(vec![Tag::Compound([
                 ("type".into(), Tag::String("minecolonies:townhall".into())),
-                ("buildingLevel".into(), Tag::Int(3)),
+                ("level".into(), Tag::Int(3)),
             ].into())])),
         ].into()))].into();
         assert_eq!(townhall_level(&colony), Some(3));
         assert_eq!(townhall_level(&Compound::default()), None);
+    }
+
+    #[test]
+    fn entity_check_waits_until_timer_is_negative() {
+        let mut timer = 5 * 60 * 20;
+        for _ in 0..12 {
+            assert!(!entity_check_due(&mut timer));
+        }
+        assert_eq!(timer, 0);
+        assert!(entity_check_due(&mut timer));
+        assert_eq!(timer, 6000);
     }
 }

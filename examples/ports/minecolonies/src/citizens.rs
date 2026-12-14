@@ -8,6 +8,17 @@ use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder
 
 const INITIAL_COUNT: usize = 4;
 
+pub(crate) struct CitizenTimers {
+    initial: i32,
+    entity_check: i32,
+}
+
+impl Default for CitizenTimers {
+    fn default() -> Self {
+        Self { initial: 600, entity_check: 6000 }
+    }
+}
+
 #[derive(Clone, Default)]
 struct CitizenLink {
     colony: i32,
@@ -68,8 +79,39 @@ fn spawn_position(host: &dyn ServerHost, level: LevelRef, p: [i32; 3]) -> Option
     None
 }
 
+fn saved_position(citizen: &Compound, key: &str) -> Option<[i32; 3]> {
+    let Tag::Compound(pos) = citizen.get(&key.into())? else { return None };
+    let (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) =
+        (pos.get(&"x".into()), pos.get(&"y".into()), pos.get(&"z".into())) else { return None };
+    Some([*x, *y, *z])
+}
+
+fn spawn_linked(
+    host: &mut dyn ServerHost, dimension: &str, pos: [i32; 3], colony: i32, citizen: i32, name: &str,
+) -> Option<mod_api::EntityRef> {
+    let uuid = crate::citizen::uuid::citizen_uuid(citizen, colony, dimension);
+    if host.entity_by_uuid(mod_api::EntityUuid(uuid)).is_some() { return None; }
+    let nbt: Compound = [("UUID".into(), crate::citizen::uuid::nbt_uuid(uuid))].into();
+    let id = host.summon(dimension, "minecolonies:citizen",
+        [f64::from(pos[0]) + 0.5, f64::from(pos[1]) + 0.1, f64::from(pos[2]) + 0.5], nbt)?;
+    let entity = host.entity(id)?;
+    if entity.known_uuid(host) != Some(uuid) {
+        let _ = entity.discard(host);
+        return None;
+    }
+    let Some(mob) = host.mob(entity) else { let _ = entity.discard(host); return None };
+    if !mob.set_persistence_required(host)
+        || CITIZEN.set(host, Holder::Entity(entity.id()), CitizenLink { colony, citizen }).is_err()
+    {
+        let _ = entity.discard(host);
+        return None;
+    }
+    let _ = entity.set_custom_name(host, Some(mod_api::Text::literal(name.to_owned())));
+    Some(entity)
+}
+
 /// Called every server level tick; Java processes settlers on the 500-tick colony pass.
-pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<HashMap<(LevelRef, i32), i32>>) {
+pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<HashMap<(LevelRef, i32), CitizenTimers>>) {
     if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
     let Some(time) = level.game_time(host) else { return };
     if time % 500 != 0 { return; }
@@ -84,29 +126,42 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let Ok(mut citizens) = crate::colony_manager::ColonyManager::citizens(colony) else { continue };
         let Some(identities) = citizens.iter().map(crate::citizen::identity::Identity::read)
             .collect::<Option<Vec<_>>>() else { continue };
-        if citizens.len() >= INITIAL_COUNT { continue; }
         let Some(level_value) = crate::citizen::schedule::townhall_level(colony) else { continue };
-        let interval = timers.entry((level, id)).or_insert(600);
-        if !crate::citizen::schedule::initial_settler_due(interval, level_value) { continue; }
-        let Some(spawn) = spawn_position(host, level, pos) else { *interval = 1200; continue };
+        let timer = timers.entry((level, id)).or_default();
+        let Some(dimension) = level.dimension().id(host) else { continue };
+        if crate::citizen::schedule::entity_check_due(&mut timer.entity_check) {
+            for (index, identity) in identities.iter().enumerate() {
+                let uuid = crate::citizen::uuid::citizen_uuid(identity.id, id, &dimension);
+                if host.entity_by_uuid(mod_api::EntityUuid(uuid)).is_some() { continue; }
+                // A missing loaded entity is not evidence that its saved chunk
+                // has been loaded. Avoid replacing it while that chunk is away.
+                if let Some(last) = saved_position(&citizens[index], "pos") {
+                    if last != [0, 0, 0] && !level.is_loaded(host, last) { continue; }
+                }
+                let candidates = [saved_position(&citizens[index], "nextrespawnpos"),
+                    saved_position(&citizens[index], "pos"), Some(pos)];
+                let Some(spawn) = candidates.into_iter().flatten().filter(|p| *p != [0, 0, 0])
+                    .find_map(|p| spawn_position(host, level, p)) else { continue };
+                let Some(entity) = spawn_linked(host, &dimension, spawn, id, identity.id, &identity.name) else { continue };
+                let position: Compound = [("x".into(), Tag::Int(spawn[0])), ("y".into(), Tag::Int(spawn[1])),
+                    ("z".into(), Tag::Int(spawn[2]))].into();
+                citizens[index].insert("pos".into(), Tag::Compound(position));
+                citizens[index].remove(&"nextrespawnpos".into());
+                crate::colony_manager::ColonyManager::set_citizens(&mut manager.colonies[i], citizens.clone());
+                if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
+                    eprintln!("minecolonies: cannot save respawned citizen: {error:?}");
+                    let _ = entity.discard(host);
+                    return;
+                }
+            }
+        }
+        if citizens.len() >= INITIAL_COUNT { continue; }
+        if !crate::citizen::schedule::initial_settler_due(&mut timer.initial, level_value) { continue; }
+        let Some(spawn) = spawn_position(host, level, pos) else { continue };
         let Some(citizen_id) = (1..=i32::MAX).find(|n| !identities.iter().any(|c| c.id == *n))
             else { continue };
-        let Some(dimension) = level.dimension().id(host) else { continue };
         let uuid = crate::citizen::uuid::citizen_uuid(citizen_id, id, &dimension);
-        // Do not replace an already-loaded entity: it may have been saved
-        // before the colony attachment was committed.
-        if host.entity_by_uuid(mod_api::EntityUuid(uuid)).is_some() { continue; }
-        let entity_nbt: Compound = [("UUID".into(), crate::citizen::uuid::nbt_uuid(uuid))].into();
-        let Some(entity_id) = host.summon(&dimension, "minecolonies:citizen",
-            [f64::from(spawn[0]) + 0.5, f64::from(spawn[1]) + 0.1, f64::from(spawn[2]) + 0.5],
-            entity_nbt) else { continue };
-        let Some(entity) = host.entity(entity_id) else { continue };
-        if entity.known_uuid(host) != Some(uuid) { let _ = entity.discard(host); continue; }
-        let Some(mob) = host.mob(entity) else { let _ = entity.discard(host); continue };
-        if !mob.set_persistence_required(host) { let _ = entity.discard(host); continue; }
-        let Some(names) = crate::citizen::names::for_colony(colony) else {
-            let _ = entity.discard(host); continue;
-        };
+        let Some(names) = crate::citizen::names::for_colony(&manager.colonies[i]) else { continue };
         let taken: Vec<String> = identities.iter().map(|c| c.name.clone()).collect();
         let female_count = identities.iter().filter(|c| c.female).count();
         let mut rand = JavaRandom::new(time ^ i64::from(id) ^ uuid as i64);
@@ -118,14 +173,8 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             else { (female_count as f64) < (citizens.len() as f64 / 2.0) };
         citizen.name = names.generate(&mut rand, citizen.female, &|s| taken.iter().any(|n| n == s));
         citizen.last_position = spawn;
-        let Some(data) = crate::citizen::new_citizen_nbt(&citizen) else {
-            let _ = entity.discard(host); continue;
-        };
-        let link = CitizenLink { colony: id, citizen: citizen_id };
-        if CITIZEN.set(host, Holder::Entity(entity.id()), link).is_err() {
-            let _ = entity.discard(host); continue;
-        }
-        let _ = entity.set_custom_name(host, Some(mod_api::Text::literal(citizen.name.clone())));
+        let Some(data) = crate::citizen::new_citizen_nbt(&citizen) else { continue };
+        let Some(entity) = spawn_linked(host, &dimension, spawn, id, citizen_id, &citizen.name) else { continue };
         citizens.push(data);
         crate::colony_manager::ColonyManager::set_citizens(&mut manager.colonies[i], citizens);
         if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
@@ -133,7 +182,6 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             let _ = entity.discard(host);
             return;
         }
-        *interval = 1200;
     }
 }
 
@@ -146,5 +194,19 @@ mod tests {
         let tag = encode(&link).unwrap();
         assert_eq!(tag.get(&"colony".into()), Some(&Tag::Int(2)));
         assert_eq!(decode(&tag).unwrap().citizen, 3);
+    }
+
+    #[test]
+    fn saved_position_uses_java_compound_and_rejects_malformed() {
+        let data: Compound = [
+            ("nextrespawnpos".into(), Tag::Compound([
+                ("x".into(), Tag::Int(-12)), ("y".into(), Tag::Int(64)),
+                ("z".into(), Tag::Int(32)),
+            ].into())),
+            ("pos".into(), Tag::Compound([("x".into(), Tag::Int(1))].into())),
+        ].into();
+        assert_eq!(saved_position(&data, "nextrespawnpos"), Some([-12, 64, 32]));
+        assert_eq!(saved_position(&data, "pos"), None);
+        assert_eq!(saved_position(&data, "missing"), None);
     }
 }
