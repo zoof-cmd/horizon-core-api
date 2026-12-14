@@ -31,7 +31,7 @@ module is API-bearing work; line counts are from the inspected revision.
 | `src/jei/search.rs` | 181 | JEI search syntax (`@mod`, `#tooltip`, `$tag`, `&id`, `-not`, phrases, alternatives) | none | full |
 | `src/jei/index.rs` | 298 | Recipe index, tag expansion, lookup by output/input | none | full |
 | `src/game_tests.rs` | 699 | 10 unit tests against a fake `ClientHost`/`ServerHost` | mod_api host traits, `__private::parts_installation` | full (kept as the port's own `cargo test`) |
-| `horizon-mod.toml`, `assets/jei_horizon/*` | — | Manifest, 60 GUI sprites + `.mcmeta`, `en_us.json`, credits | wasm block, settings keys | manifest rewritten for a native library consumer; assets copied |
+| `horizon-mod.toml`, `assets/jei_horizon/*` | — | Manifest, 32 GUI sprites + 21 `.mcmeta`, `en_us.json`, credits | wasm block, settings keys | manifest rewritten for a native library consumer; assets copied |
 
 ## Hooks: SDK event to library module
 
@@ -95,7 +95,7 @@ module is API-bearing work; line counts are from the inspected revision.
 | `Host::recipes_of_type(kind)` | `horizon_core_api::recipes::recipes_of_type(host, kind)` | Library — existing function |
 | `Host::play_local_sound(&SoundPlay, 0)` | `horizon_core_api::client_fx::SoundManager::play(host, &SoundPlay::ui(..), 0)` | Library — existing function |
 | `horizon-mod.toml`: `api = "0.2"`, wasm `[wasm]` block, `capabilities = ["registries"]` | Native consumer manifest: wasm block removed, `[native] game = "26.3"`, `horizon = "83fb8bb…"`, `mixins = "e59da90…"`, `[dependencies] horizon_core_api = "^0.1"`; capabilities kept | Library consumer |
-| `MOD_ID`, settings keys, assets, `en_us.json`, credits | Unchanged; `credits.md` and the 54 GUI sprites live under `assets/jei_horizon/` because the packager rejects files outside the allowed package paths | none |
+| `MOD_ID`, settings keys, assets, `en_us.json`, credits | Unchanged; `credits.md` and the 32 GUI sprites live under `assets/jei_horizon/` because the packager rejects files outside the allowed package paths | none |
 | `src/game_tests.rs`: 10 tests drive `Jei.client_tick_post`, `Jei.client_player_logging_in/out` | The same tests call `client_tick`, `on_join`, `on_logout`; fake-host setup and assertions unchanged | none (port's own `cargo test`) |
 
 No `TODO(Fork)` remains: every gap is a missing Java-shaped wrapper, not a missing engine
@@ -150,6 +150,6 @@ Manual scenario for the parts the control socket cannot inject (`R`, `U`, `A`, `
 | Hooks | 15: 5 full and 5 partial through library events, 5 SDK-direct |
 | Host methods | 20: 2 through library functions, 18 SDK-direct with `TODO(Library)` |
 | Fork gaps | 0 |
-| Assets | 54 GUI textures with 8 `.mcmeta` files, `en_us.json`, MIT credits |
+| Assets | 32 GUI textures with 21 `.mcmeta` files, `en_us.json`, MIT credits |
 | Unit tests | 10 upstream tests kept |
 | Game checks | 4 automated moments; the 7-step manual scenario above |
