@@ -1,7 +1,7 @@
 # Аудит реестра MineColonies
 
-Ниже перечислены только проверенные записи. Остальные записи ещё не проверены;
-этот журнал не означает завершения аудита всех 316 объявлений.
+Журнал охватывает все 316 объявлений; строки `TODO` ещё не сверены и не
+означают завершения аудита. Статус «частично» сохраняет известные расхождения.
 
 | ID | Статус | Причина |
 | --- | --- | --- |
@@ -259,5 +259,78 @@
 | `minecolonies:plate_armor_legs` | частично | `MineColoniesArmorMaterial`: durability 555, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
 | `minecolonies:plate_armor_boots` | частично | `MineColoniesArmorMaterial`: durability 481, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
 | `minecolonies:santa_hat` | частично | `MineColoniesArmorMaterial`: durability 5500, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+
+| `minecolonies:barrel_block` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockconstructiontape` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockhutfield` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockhutplantationfield` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockminecoloniesgrave` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockminecoloniesnamedgrave` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockminecoloniesrack` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:blockpostbox` (block item) | частично | `AbstractColonyBlock::registerBlockItem` создаёт ItemBlockHut, в отличие от decl.tsv; подсказки колонии не перенесены. |
+| `minecolonies:blockstash` (block item) | частично | `AbstractColonyBlock::registerBlockItem` создаёт ItemBlockHut, в отличие от decl.tsv; подсказки колонии не перенесены. |
+| `minecolonies:blockwaypoint` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:composted_dirt` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:decorationcontroller` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:farmland` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:floodedfarmland` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+
+| `minecolonies:barrel_block` (block) | TODO | `BlockBarrel`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockBarrel.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockconstructiontape` (block) | TODO | `BlockConstructionTape`, `minecolonies/src/main/java/com/minecolonies/core/blocks/decorative/BlockConstructionTape.java:40`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockhutfield` (block) | TODO | `BlockScarecrow`, `minecolonies/src/main/java/com/minecolonies/api/blocks/huts/AbstractBlockMinecoloniesDefault.java:44`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockhutplantationfield` (block) | TODO | `BlockPlantationField`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockPlantationField.java:61`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockminecoloniesgrave` (block) | TODO | `BlockMinecoloniesGrave`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesGrave.java:54`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockminecoloniesnamedgrave` (block) | TODO | `BlockMinecoloniesNamedGrave`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesNamedGrave.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockminecoloniesrack` (block) | TODO | `BlockMinecoloniesRack`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesRack.java:71`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockpostbox` (block) | TODO | `BlockPostBox`, `minecolonies/src/main/java/com/minecolonies/core/blocks/huts/BlockPostBox.java:31`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockstash` (block) | TODO | `BlockStash`, `minecolonies/src/main/java/com/minecolonies/core/blocks/huts/BlockStash.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockwaypoint` (block) | TODO | `BlockWaypoint`, `minecolonies/src/main/java/com/minecolonies/core/blocks/schematic/BlockWaypoint.java:22`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colony_banner` (block) | TODO | `BlockColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractColonyFlagBanner.java:32`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colony_wall_banner` (block) | TODO | `BlockColonyFlagWallBanner`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractColonyFlagBanner.java:33`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colonysign` (block) | TODO | `BlockColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:composted_dirt` (block) | TODO | `BlockCompostedDirt`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockCompostedDirt.java:28`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:decorationcontroller` (block) | TODO | `BlockDecorationController`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockDecorationController.java:61`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:farmland` (block) | TODO | `MinecoloniesFarmland`, `minecolonies/src/main/java/com/minecolonies/core/blocks/MinecoloniesFarmland.java:51`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:floodedfarmland` (block) | TODO | `MinecoloniesFarmland`, `minecolonies/src/main/java/com/minecolonies/core/blocks/MinecoloniesFarmland.java:52`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:gate_iron` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:gate_wood` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colony_banner` (block item) | TODO | `ItemColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:301`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colonysign` (block item) | TODO | `ItemColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:gate_iron` (block item) | TODO | `ItemGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:gate_wood` (block item) | TODO | `ItemGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:adventure_token` | TODO | `ItemAdventureToken`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:280`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:ancienttome` | TODO | `ItemAncientTome`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:255`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:assistanthammer_diamond` | TODO | `ItemAssistantHammer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:252`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:assistanthammer_gold` | TODO | `ItemAssistantHammer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:250`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:assistanthammer_iron` | TODO | `ItemAssistantHammer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:251`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:banner_rally_guards` | TODO | `ItemBannerRallyGuards`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:253`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:bread_dough` | TODO | `ItemBreadDough`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:270`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:build_goggles` | TODO | `ItemBuildGoggles`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:310`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:cake_batter` | TODO | `ItemCakeBatter`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:272`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:chiefsword` | TODO | `ItemChiefSword`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:256`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:chorus_bread` | TODO | `ItemChorusBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:278`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:clipboard` | TODO | `ItemClipboard`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:257`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colonymap` | TODO | `ItemColonyMap`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:268`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:compost` | TODO | `ItemCompost`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:258`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:cookie_dough` | TODO | `ItemCookieDough`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:271`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:firearrow` | TODO | `ItemFireArrow`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:263`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:golden_bread` | TODO | `ItemGoldenBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:277`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:iron_scimitar` | TODO | `ItemIronScimitar`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:260`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:magicpotion` | TODO | `ItemMagicPotion`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:309`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:milky_bread` | TODO | `ItemMilkyBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:275`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:mistletoe` | TODO | `ItemMistletoe`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:265`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:pharaoscepter` | TODO | `ItemPharaoScepter`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:262`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:questlog` | TODO | `ItemQuestLog`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:267`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:raw_pumpkin_pie` | TODO | `ItemRawPumpkinPie`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:273`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:resourcescroll` | TODO | `ItemResourceScroll`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:259`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:scan_analyzer` | TODO | `ItemScanAnalyzer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:247`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:scepterbeekeeper` | TODO | `ItemScepterBeekeeper`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:264`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:scepterguard` | TODO | `ItemScepterGuard`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:249`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:scepterlumberjack` | TODO | `ItemScepterLumberjack`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:261`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:scepterpermission` | TODO | `ItemScepterPermission`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:248`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:spear` | TODO | `ItemSpear`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:266`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:sugary_bread` | TODO | `ItemSugaryBread`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:276`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:supplycampdeployer` | TODO | `ItemSupplyCampDeployer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:254`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:supplychestdeployer` | TODO | `ItemSupplyChestDeployer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:246`: требуется сверить наследование, свойства и поведение с реестром. |
 
 Источник: `ModItemsInitializer.java:241–244`, `ItemLargeBottle.java:37–40,44–120`.
