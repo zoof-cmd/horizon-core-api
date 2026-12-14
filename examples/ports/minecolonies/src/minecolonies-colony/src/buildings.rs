@@ -181,8 +181,8 @@ impl BuildingRegistry {
     pub fn minecolonies() -> &'static Self {
         static R: OnceLock<BuildingRegistry> = OnceLock::new();
         R.get_or_init(|| {
-            let v: Value = serde_json::from_str(crate::buildings_json::BUILDINGS)
-                .expect("buildings.json");
+            let v: Value =
+                serde_json::from_str(crate::buildings_json::BUILDINGS).expect("buildings.json");
             Self::from_json(&v).expect("buildings.json")
         })
     }
@@ -327,6 +327,14 @@ impl Building {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// `AbstractSchematicProvider.setCorners` normalizes each axis.
+    pub fn set_corners(&mut self, a: BlockPos, b: BlockPos) {
+        self.corners = Some((
+            [a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])],
+            [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])],
+        ));
+    }
+
     /// `serializeNBT` of the schematic part, with Java's key names.
     pub fn to_json(&self) -> Value {
         let pos = |p: &BlockPos| json!({"x": p[0], "y": p[1], "z": p[2]});
@@ -375,7 +383,9 @@ impl Building {
             .unwrap_or(false);
         b.parent = pos("parentSchem").unwrap_or([0, 0, 0]);
         b.custom_name = s("customName");
-        b.corners = pos("corner1").zip(pos("corner2"));
+        if let Some((a, z)) = pos("corner1").zip(pos("corner2")) {
+            b.set_corners(a, z);
+        }
         if let Some(a) = v.get("assigned").and_then(Value::as_object) {
             for (k, ids) in a {
                 let ids = ids
@@ -539,8 +549,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn set_corners_normalizes_each_coordinate() {
+        let mut building = Building::new(
+            "minecolonies:builder",
+            [1, 64, 2],
+            "Oak",
+            "builder1.blueprint",
+        );
+        building.set_corners([10, -4, 20], [-2, 8, 3]);
+        assert_eq!(building.corners, Some(([-2, -4, 3], [10, 8, 20])));
+        let mut saved = building.to_json();
+        saved["corner1"] = json!({"x":10,"y":-4,"z":20});
+        saved["corner2"] = json!({"x":-2,"y":8,"z":3});
+        assert_eq!(
+            Building::from_json(&saved).unwrap().corners,
+            building.corners
+        );
+    }
+
+    #[test]
     fn deconstructed_uses_java_key_and_reads_legacy_port_saves() {
-        let mut b = Building::new("minecolonies:builder", [1, 64, 2], "Oak", "builder1.blueprint");
+        let mut b = Building::new(
+            "minecolonies:builder",
+            [1, 64, 2],
+            "Oak",
+            "builder1.blueprint",
+        );
         b.deconstructed = true;
         let java = b.to_json();
         assert_eq!(java["deconstructed"], true);
