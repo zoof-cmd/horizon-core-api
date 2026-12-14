@@ -73,17 +73,81 @@ impl ColonyManager {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-struct Claim { id: i32 }
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Claim {
+    owning_colony: i32,
+    claiming_colonies: std::collections::BTreeSet<i32>,
+    building_claims: std::collections::BTreeMap<i32, std::collections::BTreeSet<[i32; 3]>>,
+}
+
+impl Claim {
+    fn add_building(&mut self, colony: i32, position: [i32; 3]) {
+        if self.owning_colony == 0 {
+            self.owning_colony = colony;
+        }
+        self.building_claims.entry(colony).or_default().insert(position);
+    }
+
+    fn remove_building(&mut self, colony: i32, position: [i32; 3]) {
+        let Some(buildings) = self.building_claims.get_mut(&colony) else { return };
+        buildings.remove(&position);
+        if buildings.is_empty() {
+            self.building_claims.remove(&colony);
+            if self.owning_colony == colony && !self.claiming_colonies.contains(&colony) {
+                self.owning_colony = self.building_claims.keys().next().copied()
+                    .or_else(|| self.claiming_colonies.iter().next().copied()).unwrap_or(0);
+            }
+        }
+    }
+}
 
 fn encode_claim(value: &Claim) -> Result<Compound, AttachmentError> {
-    Ok([("id".into(), Tag::Int(value.id))].into())
+    let colonies = value.claiming_colonies.iter().map(|id|
+        Tag::Compound([("id".into(), Tag::Int(*id))].into())).collect();
+    let buildings = value.building_claims.iter().map(|(id, positions)| {
+        let positions = positions.iter().map(|p| Tag::Compound([
+            ("building".into(), Tag::Compound([
+                ("x".into(), Tag::Int(p[0])), ("y".into(), Tag::Int(p[1])),
+                ("z".into(), Tag::Int(p[2])),
+            ].into())),
+        ].into())).collect();
+        Tag::Compound([("id".into(), Tag::Int(*id)), ("buildings".into(), Tag::List(positions))].into())
+    }).collect();
+    Ok([("id".into(), Tag::Int(value.owning_colony)),
+        ("colonies".into(), Tag::List(colonies)),
+        ("buildingsClaim".into(), Tag::List(buildings))].into())
 }
 fn decode_claim(value: &Compound) -> Result<Claim, AttachmentError> {
-    match value.get(&"id".into()) {
-        Some(Tag::Int(id)) if *id > 0 => Ok(Claim { id: *id }),
-        _ => Err(AttachmentError::Decode),
+    fn list<'a>(value: &'a Compound, key: &str) -> Result<&'a [Tag], AttachmentError> {
+        match value.get(&key.into()) {
+            None => Ok(&[]),
+            Some(Tag::List(v)) => Ok(v),
+            _ => Err(AttachmentError::Decode),
+        }
     }
+    fn integer(value: &Compound, key: &str) -> Result<i32, AttachmentError> {
+        match value.get(&key.into()) { Some(Tag::Int(v)) => Ok(*v), _ => Err(AttachmentError::Decode) }
+    }
+    let mut claim = Claim { owning_colony: integer(value, "id")?, ..Claim::default() };
+    for entry in list(value, "colonies")? {
+        let Tag::Compound(entry) = entry else { return Err(AttachmentError::Decode) };
+        claim.claiming_colonies.insert(integer(entry, "id")?);
+    }
+    for entry in list(value, "buildingsClaim")? {
+        let Tag::Compound(entry) = entry else { return Err(AttachmentError::Decode) };
+        let id = integer(entry, "id")?;
+        for building in list(entry, "buildings")? {
+            let Tag::Compound(building) = building else { return Err(AttachmentError::Decode) };
+            let Some(Tag::Compound(pos)) = building.get(&"building".into()) else { return Err(AttachmentError::Decode) };
+            claim.building_claims.entry(id).or_default().insert([
+                integer(pos, "x")?, integer(pos, "y")?, integer(pos, "z")?
+            ]);
+        }
+    }
+    if claim.owning_colony == 0 {
+        claim.owning_colony = claim.claiming_colonies.iter().next().copied().unwrap_or(0);
+    }
+    Ok(claim)
 }
 static CLAIM: AttachmentType<Claim> = AttachmentType {
     namespace: "minecolonies", name: "colony_claim", default: Claim::default,
@@ -91,13 +155,39 @@ static CLAIM: AttachmentType<Claim> = AttachmentType {
     copy_on_death: false, sync: false,
 };
 pub(crate) fn read_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2]) -> Result<Option<i32>, AttachmentError> {
-    Ok(CLAIM.get_existing(host, Holder::Chunk(chunk))?.map(|claim| claim.id))
+    Ok(CLAIM.get_existing(host, Holder::Chunk(chunk))?.and_then(|claim| (claim.owning_colony != 0).then_some(claim.owning_colony)))
 }
 pub(crate) fn write_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2], id: i32) -> Result<(), AttachmentError> {
-    CLAIM.set(host, Holder::Chunk(chunk), Claim { id })
+    let mut claim = CLAIM.get_existing(host, Holder::Chunk(chunk))?.unwrap_or_default();
+    claim.claiming_colonies.insert(id);
+    if claim.owning_colony == 0 { claim.owning_colony = id; }
+    CLAIM.set(host, Holder::Chunk(chunk), claim)
 }
 pub(crate) fn remove_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2]) -> Result<(), AttachmentError> {
     CLAIM.remove(host, Holder::Chunk(chunk)).map(|_| ())
+}
+
+#[cfg(test)]
+mod claim_tests {
+    use super::*;
+
+    #[test]
+    fn java_claim_nbt_roundtrip_and_overlapping_buildings() {
+        let mut claim = Claim::default();
+        claim.claiming_colonies.insert(8);
+        claim.add_building(3, [-1, 64, 16]);
+        claim.add_building(3, [2, 70, 3]);
+        claim.add_building(4, [4, 70, 3]);
+        let encoded = encode_claim(&claim).unwrap();
+        assert!(matches!(encoded.get(&"buildingsClaim".into()), Some(Tag::List(v)) if v.len() == 2));
+        assert_eq!(decode_claim(&encoded).unwrap(), claim);
+        claim.remove_building(3, [-1, 64, 16]);
+        assert_eq!(claim.owning_colony, 3);
+        claim.remove_building(3, [2, 70, 3]);
+        assert_eq!(claim.owning_colony, 4);
+        claim.remove_building(4, [4, 70, 3]);
+        assert_eq!(claim.owning_colony, 8);
+    }
 }
 pub(crate) fn remove_owner(host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef) -> Result<(), AttachmentError> {
     OWNER.remove(host, Holder::Player(player.uuid())).map(|_| ())
