@@ -11,7 +11,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `structurize.client.gui.WindowExtendedBuildTool` | Частично: каталог BlockUI и контур габаритов; модели не рендерятся. |
 | `structurize.network.messages.BuildToolPlacementMessage` | Частично: поля и байты проверены; обработчики не полны. |
 | `minecolonies.core.placementhandlers.main.SurvivalHandler` | Частично: `build_tool_placement.rs`, только воздух и overworld; есть отличия проверок. |
-| `minecolonies.api.util.CreativeBuildingStructureHandler` | Не готов: вставка есть, но без регистрации блоков и обработки blueprint-данных. |
+| `minecolonies.api.util.CreativeBuildingStructureHandler` | Частично: `build_tool_creative.rs` регистрирует хижины после вставки и пишет часть blueprint-данных. Нет полного `triggerSuccess`, регистрации всех блоков, completion-хуков и игрового теста. |
 | `minecolonies.api.blocks.AbstractBlockHut` | Частично: установка через build tool; полные хуки установки/разрушения отсутствуют. |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | Частично: запись здания в attachment; нет полного `addNewBuilding`, уведомлений и completion-хуков. |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | Частично: начальные поля BE; schematic data и жизненный цикл не полны. |
@@ -28,11 +28,14 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | Не готов: серверный обработчик и проверки. |
 | `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | Не готов. |
 | `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | Не готов. |
-| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | Не готов. |
+| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | Частично: смена приоритета и удаление незанятого заказа; занятые заказы отклоняются, completion/отмена строителя и удаление ленты ещё не подключены. |
 
 `core.blocks.huts.*` — семейство конкретных хижин; общая регистрация блоков
 не равна переносу специфичных Java-условий и хуков каждого класса. Полный
 поклассовый аудит этого семейства остаётся открытым.
+
+`TODO(Library) build_tool_creative::place`: уведомление других модов об
+`EntityPlaceEvent` при вставке; собственная регистрация выполняется напрямую.
 
 ### Классы `core.blocks.huts`
 
