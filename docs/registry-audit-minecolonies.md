@@ -3,6 +3,11 @@
 Журнал охватывает все 316 объявлений; строки `TODO` ещё не сверены и не
 означают завершения аудита. Статус «частично» сохраняет известные расхождения.
 
+Из 57 ранее неразобранных записей: 3 — `TODO(Port)` (события
+использования молотков), 0 — подтверждённый `TODO(Library)`, 54 ещё ожидают
+сверки и классификации. Это не сводка всех ранее выявленных ограничений.
+Все 14 ранее выделенных block item сверены по наследованию.
+
 | ID | Статус | Причина |
 | --- | --- | --- |
 | `minecolonies:large_empty_bottle` | частично | `ItemLargeBottle` использует свойства предмета по умолчанию; интерактивное наполнение водой и молоком не перенесено. |
@@ -260,20 +265,20 @@
 | `minecolonies:plate_armor_boots` | частично | `MineColoniesArmorMaterial`: durability 481, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
 | `minecolonies:santa_hat` | частично | `MineColoniesArmorMaterial`: durability 5500, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
 
-| `minecolonies:barrel_block` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockconstructiontape` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockhutfield` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockhutplantationfield` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockminecoloniesgrave` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockminecoloniesnamedgrave` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockminecoloniesrack` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:blockpostbox` (block item) | частично | `AbstractColonyBlock::registerBlockItem` создаёт ItemBlockHut, в отличие от decl.tsv; подсказки колонии не перенесены. |
-| `minecolonies:blockstash` (block item) | частично | `AbstractColonyBlock::registerBlockItem` создаёт ItemBlockHut, в отличие от decl.tsv; подсказки колонии не перенесены. |
-| `minecolonies:blockwaypoint` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:composted_dirt` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:decorationcontroller` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:farmland` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
-| `minecolonies:floodedfarmland` (block item) | частично | Предмет блока зарегистрирован; свойства Java проверяются через наследование; поведение размещения зависит от переноса блока. |
+| `minecolonies:barrel_block` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockconstructiontape` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockhutfield` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockhutplantationfield` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockminecoloniesgrave` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockminecoloniesnamedgrave` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockminecoloniesrack` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:blockpostbox` (block item) | частично | `AbstractColonyBlock::registerBlockItem`: ItemBlockHut с обычными Item.Properties (stack 64, без durability/food/rarity/fireResistant/remainder); TODO(Port): события/tooltip колонии. |
+| `minecolonies:blockstash` (block item) | частично | `AbstractColonyBlock::registerBlockItem`: ItemBlockHut с обычными Item.Properties (stack 64, без durability/food/rarity/fireResistant/remainder); TODO(Port): события/tooltip колонии. |
+| `minecolonies:blockwaypoint` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:composted_dirt` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:decorationcontroller` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:farmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
+| `minecolonies:floodedfarmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 
 | `minecolonies:barrel_block` (block) | TODO | `BlockBarrel`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockBarrel.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:blockconstructiontape` (block) | TODO | `BlockConstructionTape`, `minecolonies/src/main/java/com/minecolonies/core/blocks/decorative/BlockConstructionTape.java:40`: требуется сверить наследование, свойства и поведение с реестром. |
@@ -300,9 +305,9 @@
 | `minecolonies:gate_wood` (block item) | TODO | `ItemGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:adventure_token` | TODO | `ItemAdventureToken`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:280`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:ancienttome` | TODO | `ItemAncientTome`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:255`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:assistanthammer_diamond` | TODO | `ItemAssistantHammer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:252`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:assistanthammer_gold` | TODO | `ItemAssistantHammer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:250`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:assistanthammer_iron` | TODO | `ItemAssistantHammer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:251`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:assistanthammer_diamond` | частично | durability 1000, stack 1; TODO(Port): событие использования молотка и радиус 3 (`ItemAssistantHammer::useOn`, `use`). |
+| `minecolonies:assistanthammer_gold` | частично | durability 200, stack 1; TODO(Port): событие использования молотка и радиус 1 (`ItemAssistantHammer::useOn`, `use`). |
+| `minecolonies:assistanthammer_iron` | частично | durability 400, stack 1; TODO(Port): событие использования молотка и радиус 2 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:banner_rally_guards` | TODO | `ItemBannerRallyGuards`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:253`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:bread_dough` | TODO | `ItemBreadDough`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:270`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:build_goggles` | TODO | `ItemBuildGoggles`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:310`: требуется сверить наследование, свойства и поведение с реестром. |
