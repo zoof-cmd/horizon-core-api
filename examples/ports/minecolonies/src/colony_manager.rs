@@ -163,6 +163,25 @@ pub(crate) fn write_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2], i
     if claim.owning_colony == 0 { claim.owning_colony = id; }
     CLAIM.set(host, Holder::Chunk(chunk), claim)
 }
+pub(crate) fn update_building_claim(
+    host: &mut dyn mod_api::ServerHost,
+    chunk: [i32; 2],
+    colony: i32,
+    position: [i32; 3],
+    add: bool,
+) -> Result<(), AttachmentError> {
+    let mut claim = match CLAIM.get_existing(host, Holder::Chunk(chunk))? {
+        Some(claim) => claim,
+        None if add => Claim::default(),
+        None => return Ok(()),
+    };
+    if add {
+        claim.add_building(colony, position);
+    } else {
+        claim.remove_building(colony, position);
+    }
+    CLAIM.set(host, Holder::Chunk(chunk), claim)
+}
 pub(crate) fn remove_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2]) -> Result<(), AttachmentError> {
     CLAIM.remove(host, Holder::Chunk(chunk)).map(|_| ())
 }

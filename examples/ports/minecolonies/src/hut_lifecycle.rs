@@ -106,6 +106,13 @@ fn placed(
     host.transaction(|host, _| -> Result<(), String> {
         crate::rack::merge_data(host, entity, [("colony".into(), Tag::Int(claim))].into())
             .map_err(|e| format!("hut data: {e:?}"))?;
+        crate::colony_manager::update_building_claim(
+            host,
+            [pos[0].div_euclid(16), pos[2].div_euclid(16)],
+            claim,
+            pos,
+            true,
+        ).map_err(|e| format!("building claim: {e:?}"))?;
         crate::colony_manager::write_level(host, manager).map_err(|e| format!("colony: {e:?}"))
     })
 }

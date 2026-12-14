@@ -1,5 +1,5 @@
 //! Remove a broken hut and dependent building/order records.
-use mod_api::{Compound, ServerHost, Tag};
+use mod_api::{Compound, HostTransaction, ServerHost, Tag};
 use std::collections::HashSet;
 
 /// The request-manager port will replace this single integration point.
@@ -137,6 +137,25 @@ fn removed_corners(before: &Compound, after: &Compound) -> Vec<([i32; 3], [i32; 
             crate::construction_tape::known_corners(corners.0, corners.1).then_some(corners)
         })
         .collect()
+}
+
+fn removed_positions(before: &Compound, after: &Compound) -> Result<Vec<[i32; 3]>, String> {
+    fn positions(colony: &Compound) -> Result<HashSet<[i32; 3]>, String> {
+        let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+            return Err("invalid building manager".into());
+        };
+        let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+            return Err("invalid buildings".into());
+        };
+        buildings.iter().map(|entry| match entry {
+            Tag::Compound(building) => building.get(&"location".into())
+                .and_then(pos).ok_or_else(|| "invalid building position".into()),
+            _ => Err("invalid building".into()),
+        }).collect()
+    }
+    let previous = positions(before)?;
+    let remaining = positions(after)?;
+    Ok(previous.difference(&remaining).copied().collect())
 }
 
 fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, String> {
@@ -340,8 +359,22 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
             .ok_or("colony missing")?;
         if let Some(updated) = remove(colony, p)? {
             let corners = removed_corners(colony, &updated);
+            let positions = removed_positions(colony, &updated)?;
             *colony = updated;
-            crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
+            host.transaction(|host, _| -> Result<(), String> {
+                // TODO(Port): also remove claims in the level radius and schematic
+                // corners, including deferred updates for unloaded chunks.
+                for position in positions {
+                    crate::colony_manager::update_building_claim(
+                        host,
+                        [position[0].div_euclid(16), position[2].div_euclid(16)],
+                        claim,
+                        position,
+                        false,
+                    ).map_err(|e| format!("building claim: {e:?}"))?;
+                }
+                crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))
+            })?;
             let _ = host.messages().console_log(
                 "minecolonies",
                 mod_api::ConsoleLevel::Warn,
@@ -373,6 +406,20 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn finds_removed_parent_and_child_without_other_buildings() {
+        let colony = |locations: &[i32]| -> Compound {
+            [("buildingManager".into(), Tag::Compound([
+                ("buildings".into(), Tag::List(locations.iter().map(|x| Tag::Compound([
+                    ("location".into(), p(*x)),
+                ].into())).collect())),
+            ].into()))].into()
+        };
+        let removed: HashSet<_> = removed_positions(&colony(&[-17, 1, 32]), &colony(&[32]))
+            .unwrap().into_iter().collect();
+        assert_eq!(removed, HashSet::from([[-17, 64, 0], [1, 64, 0]]));
+    }
+
     fn p(x: i32) -> Tag {
         Tag::Compound(
             [
