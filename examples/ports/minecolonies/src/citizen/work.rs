@@ -96,7 +96,7 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
     let mut target_building = building(target_data)?;
     let (module, worker) = registry.workers(&target_building.type_id).find(|(module, _)| module.key == key)?;
     if child != (module.kind == "ChildrenBuildingModule") { return Some(false); }
-    if super::job_registry::get(&worker.job).is_none() { return None; }
+    let job_entry = super::job_registry::get(&worker.job)?;
     let living = super::housing::read(target_data, key)?;
     if living.residents.contains(&id) { return Some(false); }
     for (module, _) in registry.workers(&target_building.type_id) {
@@ -107,7 +107,7 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
     // TODO(Port) group 5: constructors for crafter/delivery and other jobs
     // allocate request data stores and save subclass fields. Do not create an
     // incomplete record; an already saved matching job can still be restored.
-    if job_id != "minecolonies:builder" && !matches!(citizens[citizen].get(&"job".into()),
+    if !job_entry.has_base_nbt() && !matches!(citizens[citizen].get(&"job".into()),
         Some(Tag::Compound(job)) if job.get(&"type".into()) == Some(&Tag::String(job_id.as_str().into()))) {
         return None;
     }
@@ -138,7 +138,7 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
             _ => return None,
         }
     }
-    if had_assignment && job_id != "minecolonies:builder" { return None; }
+    if had_assignment && !job_entry.has_base_nbt() { return None; }
     let Tag::Compound(target_data) = &mut entries[target] else { return None };
     let mut residents = super::housing::read(target_data, key)?.residents;
     residents.push(id);
@@ -260,6 +260,25 @@ mod tests {
         let old = colony.clone();
         assert_eq!(assign(&mut colony, [1, 2, 3], "unknown", 7), None);
         assert_eq!(colony, old);
+    }
+
+    #[test]
+    fn creates_miner_job_with_base_java_fields() {
+        let mut colony = fixture();
+        let mut citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+        citizens[0].remove(&"job".into());
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, citizens);
+        let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { panic!() };
+        let Some(Tag::List(entries)) = manager.get_mut(&"buildings".into()) else { panic!() };
+        let Tag::Compound(building) = &mut entries[0] else { panic!() };
+        building.insert("type".into(), Tag::String("minecolonies:miner".into()));
+        assert_eq!(assign(&mut colony, [1, 2, 3], "miner_work", 7), Some(true));
+        let citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+        let Some(Tag::Compound(job)) = citizens[0].get(&"job".into()) else { panic!() };
+        assert_eq!(job.get(&"type".into()), Some(&Tag::String("minecolonies:miner".into())));
+        assert_eq!(job.get(&"asyncRequests".into()), Some(&Tag::List(vec![])));
+        assert_eq!(job.get(&"actionsDone".into()), Some(&Tag::Int(0)));
+        assert_eq!(remove(&mut colony, 7), Some(true));
     }
 
     #[test]

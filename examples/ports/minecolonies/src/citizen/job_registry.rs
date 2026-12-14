@@ -15,6 +15,17 @@ impl JobEntry {
         let (namespace, path) = self.id.split_once(':').expect("registered resource location");
         format!("com.{namespace}.job.{path}")
     }
+
+    /// Constructors whose Java serialization has no subclass fields.
+    pub fn has_base_nbt(&self) -> bool {
+        matches!(self.java_class,
+            "JobBuilder" | "JobMiner" | "JobQuarrier" |
+            "JobChickenHerder" | "JobComposter" | "JobStudent" |
+            "JobSwineHerder" | "JobCook" | "JobShepherd" | "JobFlorist" |
+            "JobCowboy" | "JobCombatTraining" | "JobBeekeeper" | "JobPupil" |
+            "JobStablemaster" | "JobArcherTraining" | "JobHealer" |
+            "JobTeacher" | "JobRabbitHerder" | "JobSmelter" | "JobPlaceholder")
+    }
 }
 
 pub(crate) const JOBS: &[JobEntry] = &[
@@ -88,5 +99,8 @@ mod tests {
         assert_eq!(get("minecolonies:builder").unwrap().translation_key(), "com.minecolonies.job.builder");
         assert_eq!(get("minecolonies:deliveryman").unwrap().view, ViewKind::Delivery);
         assert!(get("other:builder").is_none());
+        assert!(get("minecolonies:miner").unwrap().has_base_nbt());
+        assert!(!get("minecolonies:deliveryman").unwrap().has_base_nbt());
+        assert!(!get("minecolonies:baker").unwrap().has_base_nbt());
     }
 }
