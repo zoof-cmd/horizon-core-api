@@ -652,6 +652,11 @@ pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
         let mut item = mod_api::Item::new(id, template);
         match id {
+            "minecolonies:large_milk_bottle"
+            | "minecolonies:large_soy_milk_bottle"
+            | "minecolonies:large_water_bottle" => {
+                item.crafting_remainder = Some("minecolonies:large_empty_bottle".into());
+            }
             "minecolonies:scan_analyzer" | "minecolonies:build_goggles" => {
                 item.max_stack_size = Some(1);
                 item.rarity = Some(mod_api::Rarity::Uncommon);
@@ -1332,7 +1337,81 @@ pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
             }
             _ => {}
         }
-        // TODO(Fork): port armour material attributes, food consumable/remainders and
+        // Java ItemFood / ItemBowlFood multiply the default 32-tick eating time by tier.
+        let (food_tier, returns_bowl) = match id {
+            "minecolonies:cheddar_cheese"
+            | "minecolonies:feta_cheese"
+            | "minecolonies:tofu"
+            | "minecolonies:flatbread"
+            | "minecolonies:cheese_ravioli"
+            | "minecolonies:chicken_broth"
+            | "minecolonies:meat_ravioli"
+            | "minecolonies:mint_jelly"
+            | "minecolonies:mint_tea"
+            | "minecolonies:polenta"
+            | "minecolonies:potato_soup"
+            | "minecolonies:veggie_ravioli"
+            | "minecolonies:yogurt"
+            | "minecolonies:manchet_bread"
+            | "minecolonies:squash_soup"
+            | "minecolonies:pea_soup"
+            | "minecolonies:corn_chowder"
+            | "minecolonies:tortillas"
+            | "minecolonies:spicy_grilled_chicken" => (1, false),
+            "minecolonies:cooked_rice" => (1, true),
+            "minecolonies:lembas_scone"
+            | "minecolonies:muffin"
+            | "minecolonies:apple_pie"
+            | "minecolonies:plain_cheesecake"
+            | "minecolonies:baked_salmon"
+            | "minecolonies:eggdrop_soup"
+            | "minecolonies:fish_n_chips"
+            | "minecolonies:pierogi"
+            | "minecolonies:veggie_soup"
+            | "minecolonies:borscht"
+            | "minecolonies:veggie_quiche"
+            | "minecolonies:rice_ball"
+            | "minecolonies:mutton_dinner"
+            | "minecolonies:cheese_pizza"
+            | "minecolonies:pepper_hummus"
+            | "minecolonies:kebab"
+            | "minecolonies:kimchi" => (2, false),
+            "minecolonies:pottage"
+            | "minecolonies:pasta_plain"
+            | "minecolonies:yogurt_with_berries"
+            | "minecolonies:cabochis"
+            | "minecolonies:pasta_tomato"
+            | "minecolonies:congee" => (2, true),
+            "minecolonies:hand_pie"
+            | "minecolonies:mintchoco_cheesecake"
+            | "minecolonies:schnitzel"
+            | "minecolonies:steak_dinner"
+            | "minecolonies:fish_dinner"
+            | "minecolonies:sushi_roll"
+            | "minecolonies:ramen"
+            | "minecolonies:fried_rice"
+            | "minecolonies:eggplant_dolma"
+            | "minecolonies:stuffed_pita"
+            | "minecolonies:mushroom_pizza"
+            | "minecolonies:pita_hummus"
+            | "minecolonies:spicy_eggplant"
+            | "minecolonies:stew_trencher"
+            | "minecolonies:stuffed_pepper"
+            | "minecolonies:tacos" => (3, false),
+            "minecolonies:lamb_stew" => (3, true),
+            _ => (0, false),
+        };
+        if food_tier != 0 {
+            item.components.push(("minecraft:consumable".into(), Some(mod_api::Tag::compound([
+                ("consume_seconds", mod_api::Tag::Float((1.6_f32 * food_tier as f32).to_bits())),
+            ]))));
+        }
+        if returns_bowl {
+            item.components.push(("minecraft:use_remainder".into(), Some(mod_api::Tag::compound([
+                ("id", mod_api::Tag::String("minecraft:bowl".into())),
+            ]))));
+        }
+        // TODO(Fork): port armour material attributes, food tiers/tooltips and
         // other Java item behaviour; component patches alone do not implement it.
         event.items.push(item);
     }
