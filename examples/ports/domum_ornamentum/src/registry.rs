@@ -377,6 +377,254 @@ const ITEMS: &[(&str, &str)] = &[];
 pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
     for &(id, template, has_item) in BLOCKS {
         let mut block = mod_api::Block::new(id, template).with_item(has_item);
+        // Properties.of() starts with SoundType.STONE unless the constructor changes it.
+        block.properties.sounds = Some("minecraft:stone".into());
+        // BlockBehaviour.Properties from the corresponding Java block constructors.
+        match id {
+            // ArchitectsCutterBlock
+            "domum_ornamentum:architectscutter" => {
+                block.properties.hardness = Some(3.5);
+                block.properties.explosion_resistance = Some(3.5);
+                block.properties.requires_tool = Some(true);
+                block.properties.sounds = Some("minecraft:stone".into());
+            }
+            // BarrelBlock
+            "domum_ornamentum:blockbarreldeco_onside"
+            | "domum_ornamentum:blockbarreldeco_standing" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+            }
+            // BrickBlock
+            "domum_ornamentum:beige_bricks"
+            | "domum_ornamentum:beige_stone_bricks"
+            | "domum_ornamentum:brown_bricks"
+            | "domum_ornamentum:brown_stone_bricks"
+            | "domum_ornamentum:cream_bricks"
+            | "domum_ornamentum:cream_stone_bricks"
+            | "domum_ornamentum:roan_bricks"
+            | "domum_ornamentum:roan_stone_bricks"
+            | "domum_ornamentum:sand_bricks"
+            | "domum_ornamentum:sand_stone_bricks" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:stone".into());
+            }
+            // AllBrickStairBlock
+            "domum_ornamentum:dark_brick_stair" | "domum_ornamentum:light_brick_stair" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:stone".into());
+            }
+            // AllBrickBlock
+            "domum_ornamentum:dark_brick" | "domum_ornamentum:light_brick" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+            }
+            // ExtraBlock
+            "domum_ornamentum:black_brick_extra"
+            | "domum_ornamentum:blue_brick_extra"
+            | "domum_ornamentum:blue_cobblestone_extra"
+            | "domum_ornamentum:brick_extra"
+            | "domum_ornamentum:brown_brick_extra"
+            | "domum_ornamentum:cactus_extra"
+            | "domum_ornamentum:cobblestone_extra"
+            | "domum_ornamentum:cyan_brick_extra"
+            | "domum_ornamentum:gray_brick_extra"
+            | "domum_ornamentum:green_brick_extra"
+            | "domum_ornamentum:green_cactus_extra"
+            | "domum_ornamentum:green_cobblestone_extra"
+            | "domum_ornamentum:light_blue_brick_extra"
+            | "domum_ornamentum:light_gray_brick_extra"
+            | "domum_ornamentum:lime_brick_extra"
+            | "domum_ornamentum:magenta_brick_extra"
+            | "domum_ornamentum:mossy_cobblestone_extra"
+            | "domum_ornamentum:orange_brick_extra"
+            | "domum_ornamentum:paper_extra"
+            | "domum_ornamentum:pink_brick_extra"
+            | "domum_ornamentum:purple_brick_extra"
+            | "domum_ornamentum:purple_cobblestone_extra"
+            | "domum_ornamentum:red_brick_extra"
+            | "domum_ornamentum:wheat_extra"
+            | "domum_ornamentum:white_brick_extra"
+            | "domum_ornamentum:white_paper_extra"
+            | "domum_ornamentum:yellow_brick_extra" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+            }
+            // PillarBlock
+            "domum_ornamentum:blockpillar"
+            | "domum_ornamentum:blockypillar"
+            | "domum_ornamentum:squarepillar" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+            }
+            // PaperWallBlock
+            "domum_ornamentum:blockpaperwall" | "domum_ornamentum:blocktiledpaperwall" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+            }
+            // ShingleSlabBlock
+            "domum_ornamentum:shingle_slab" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+            }
+            // ShingleBlock
+            "domum_ornamentum:shingle"
+            | "domum_ornamentum:shingle_flat"
+            | "domum_ornamentum:shingle_flat_lower"
+            | "domum_ornamentum:shingle_steep"
+            | "domum_ornamentum:shingle_steep_lower" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.occludes = Some(false);
+            }
+            // TimberFrameBlock
+            "domum_ornamentum:double_crossed"
+            | "domum_ornamentum:down_gated"
+            | "domum_ornamentum:framed"
+            | "domum_ornamentum:horizontal_plain"
+            | "domum_ornamentum:one_crossed_lr"
+            | "domum_ornamentum:one_crossed_rl"
+            | "domum_ornamentum:plain"
+            | "domum_ornamentum:side_framed"
+            | "domum_ornamentum:side_framed_horizontal"
+            | "domum_ornamentum:up_gated" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.occludes = Some(false);
+                block.properties.push_reaction = Some(mod_api::PushReaction::Push);
+            }
+            // DynamicTimberFrameBlock
+            "domum_ornamentum:dynamic_timberframe" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.occludes = Some(false);
+                block.properties.push_reaction = Some(mod_api::PushReaction::Push);
+            }
+            // FramedLightBlock
+            "domum_ornamentum:center_light"
+            | "domum_ornamentum:crossed_light"
+            | "domum_ornamentum:fancy_light"
+            | "domum_ornamentum:four_light"
+            | "domum_ornamentum:framed_light"
+            | "domum_ornamentum:horizontal_light"
+            | "domum_ornamentum:vertical_light" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.occludes = Some(false);
+                block.properties.push_reaction = Some(mod_api::PushReaction::Push);
+                block.properties.light = Some(15);
+            }
+            // FloatingCarpetBlock
+            "domum_ornamentum:black_floating_carpet"
+            | "domum_ornamentum:blue_floating_carpet"
+            | "domum_ornamentum:brown_floating_carpet"
+            | "domum_ornamentum:cyan_floating_carpet"
+            | "domum_ornamentum:gray_floating_carpet"
+            | "domum_ornamentum:green_floating_carpet"
+            | "domum_ornamentum:light_blue_floating_carpet"
+            | "domum_ornamentum:light_gray_floating_carpet"
+            | "domum_ornamentum:lime_floating_carpet"
+            | "domum_ornamentum:magenta_floating_carpet"
+            | "domum_ornamentum:orange_floating_carpet"
+            | "domum_ornamentum:pink_floating_carpet"
+            | "domum_ornamentum:purple_floating_carpet"
+            | "domum_ornamentum:red_floating_carpet"
+            | "domum_ornamentum:white_floating_carpet"
+            | "domum_ornamentum:yellow_floating_carpet" => {
+                block.properties.hardness = Some(0.1);
+                block.properties.explosion_resistance = Some(0.1);
+                block.properties.sounds = Some("minecraft:white_wool".into());
+            }
+            // PanelBlock
+            "domum_ornamentum:panel" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // PostBlock
+            "domum_ornamentum:post" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(3.0);
+            }
+            // DoorBlock
+            "domum_ornamentum:vanilla_doors_compat" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // TrapdoorBlock
+            "domum_ornamentum:vanilla_trapdoors_compat" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // FancyDoorBlock
+            "domum_ornamentum:fancy_door" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // FancyTrapdoorBlock
+            "domum_ornamentum:fancy_trapdoors" => {
+                block.properties.hardness = Some(3.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // FenceBlock
+            "domum_ornamentum:vanilla_fence_compat" => {
+                block.properties.hardness = Some(2.0);
+                block.properties.explosion_resistance = Some(3.0);
+            }
+            // FenceGateBlock
+            "domum_ornamentum:vanilla_fence_gate_compat" => {
+                block.properties.hardness = Some(2.0);
+                block.properties.explosion_resistance = Some(3.0);
+            }
+            // SlabBlock
+            "domum_ornamentum:vanilla_slab_compat" => {
+                block.properties.hardness = Some(2.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // StairBlock
+            "domum_ornamentum:vanilla_stairs_compat" => {
+                block.properties.hardness = Some(2.0);
+                block.properties.explosion_resistance = Some(3.0);
+                block.properties.occludes = Some(false);
+            }
+            // WallBlock
+            "domum_ornamentum:vanilla_wall_compat" => {
+                block.properties.hardness = Some(2.0);
+                block.properties.explosion_resistance = Some(3.0);
+            }
+            _ => {}
+        }
+        // ExtraBlockType supplies a sound per material.
+        match id {
+            "domum_ornamentum:cactus_extra" | "domum_ornamentum:green_cactus_extra" => {
+                block.properties.sounds = Some("minecraft:oak_planks".into())
+            }
+            "domum_ornamentum:paper_extra" | "domum_ornamentum:white_paper_extra" => {
+                block.properties.sounds = Some("minecraft:white_wool".into())
+            }
+            "domum_ornamentum:wheat_extra" => {
+                block.properties.sounds = Some("minecraft:grass_block".into())
+            }
+            _ => {}
+        }
+        if id == "domum_ornamentum:white_paper_extra" {
+            block.collision_shapes = Some(mod_api::BlockShapes {
+                properties: Vec::new(),
+                values: Default::default(),
+                default: Some(Vec::new()),
+            });
+            block.properties.occludes = Some(false);
+        }
+        // TODO(Library): isRedstoneConductor/isValidSpawn and forceSolidOff are absent from
+        // crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockProperties
+        // and crates/horizon-gameplay/src/api_values/content_declarations.rs::TryIntoEngine::try_into_engine.
         match id {
             "domum_ornamentum:architectscutter" => {
                 block.state_properties.insert(

@@ -117,11 +117,21 @@ They do not cover every ID in the resource inventory below, nor block entity typ
 | Area | Current approximation and remaining difference |
 |---|---|
 | Classes and states | Vanilla templates replace Java classes. Doors and banners use their matching vanilla types; construction tape uses a fence plus its own facing; barrel, grave, rack, postbox and stash use a barrel plus any custom state. The barrel has extra vanilla states and behavior. State defaults, ordering, placement, connections, and unrendered Java values still need comparison. |
-| Domum Ornamentum | Stair, slab, wall, fence, door and trapdoor templates already follow the base class; 16 floating carpets use carpet rather than stone. Floating support and dynamic material behavior are not implemented. Other stone templates and inherited physical properties still need review. |
-| Block properties | Substitution blocks carry Java instabreak, oak-plank resistance and sound, and no-occlusion; selected MineColonies barrel/grave/rack values are copied. Other constructors, shapes, light and special behavior have not all been audited. `forceSolidOff` is not exposed by `crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockProperties` or `crates/horizon-gameplay/src/api_values/content_declarations.rs::TryIntoEngine::try_into_engine`. |
+| Domum Ornamentum | Stair, slab, wall, fence, door and trapdoor templates already follow the base class; 16 floating carpets use carpet rather than stone. Constructor strength and sound, relevant no-occlusion, push reaction, light and the white-paper collision override are declared for all 25 inventoried block classes. Floating support, material-dependent behavior, spawn and conductor predicates are not implemented; states, shapes and defaults still require further verification. |
+| Block properties | Substitution blocks carry Java instabreak, oak-plank resistance and sound, and no-occlusion; MineColonies huts, crops, gates, farmland, tape and selected decorations have constructor values. Other constructors, shapes and special behavior have not all been audited. `forceSolidOff` is not exposed by `crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockProperties` or `crates/horizon-gameplay/src/api_values/content_declarations.rs::TryIntoEngine::try_into_engine`. |
 | Rack resistance | Java uses infinity; `crates/horizon-mod-package/src/content.rs::check_block` rejects non-finite resistance. The barrel template's finite value remains. |
-| Items | Food nutrition and saturation components, seven explicit durability values and five scroll stack limits are declared. Food consumption, remaining stack limits, armor attributes, no-repair and item-specific behavior need further Java comparison. |
+| Items | Food nutrition and saturation, explicit initializer durability and scroll limits, several constructor durability and stack limits, uncommon tool rarity and no-repair component removals are declared. Food consumption, other stack limits, armor attributes and item-specific behavior need further Java comparison. Standing/wall banners cannot yet be paired: `crates/horizon-mod-package/src/content.rs::check_block` only accepts `wall_block` for signs. |
 | Block entities and assets | Declarations do not implement colony containers, inventories, models, drops or Java callbacks; registering a vanilla template does not port these. |
+
+| ID group | Transferred | Still outstanding |
+|---|---|---|
+| `structurize:block*` | Strength, sound and occlusion | Solid-off, shapes, substitution behavior and block entity |
+| `structurize:caliper`, `scepter*`, `shapetool` | Stack limits; uncommon and no-repair for scan/tag tools | Tool actions and full item-constructor audit |
+| `domum_ornamentum:*` blocks | Class-based strength/sound; light, push and collision overrides where identified | Custom material behavior, state/shape/default verification and block entities |
+| `minecolonies:blockhut*`, postbox, stash | Base hardness, sound, occlusion | Infinite resistance, inventories, placement and custom logic |
+| `minecolonies:gate_*`, crops, farmland, tape and decorations | Constructor values and selected collision overrides | Crop age 0–6 vs wheat 0–7, gate behavior, predicates and block-specific actions |
+| `minecolonies:*` items | Listed food, durability, rarity, stack and repair component changes | Remaining item and block-item audit, armor and item actions |
+| `*:blockentity` | No declarations yet | Entity type registration and behavior |
 
 The Java registrations are not fully literal, so the block and item ids were cross-checked against resource file names (`inv/registry-check.md`): blockstates and `block.<ns>.*` translation keys for blocks, item models and `item.<ns>.*` keys for items. These are the sizes the port has to reach; a resource file is evidence of a name, not proof of registration.
 

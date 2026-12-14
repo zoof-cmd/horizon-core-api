@@ -383,6 +383,15 @@ const ITEMS: &[(&str, &str)] = &[
 pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
     for &(id, template, has_item) in BLOCKS {
         let mut block = mod_api::Block::new(id, template).with_item(has_item);
+        if id == "minecolonies:colony_banner" {
+            // ItemColonyFlagBanner limits its standing/wall item to 16.
+            block.components.push((
+                "minecraft:max_stack_size".into(),
+                Some(mod_api::Tag::Int(16)),
+            ));
+            // TODO(Library): crates/horizon-mod-package/src/content.rs::check_block
+            // admits wall_block only for signs, not StandingAndWallBlockItem banners.
+        }
         match id {
             "minecolonies:barrel_block" => {
                 block.state_properties.insert(
@@ -480,6 +489,159 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             }
             _ => {}
         }
+        // AbstractBlockHut -> AbstractColonyBlock and the postbox/stash constructors.
+        if matches!(
+            id,
+            "minecolonies:blockhutalchemist"
+                | "minecolonies:blockhutarchery"
+                | "minecolonies:blockhutbaker"
+                | "minecolonies:blockhutbarracks"
+                | "minecolonies:blockhutbarrackstower"
+                | "minecolonies:blockhutbeekeeper"
+                | "minecolonies:blockhutblacksmith"
+                | "minecolonies:blockhutbuilder"
+                | "minecolonies:blockhutchickenherder"
+                | "minecolonies:blockhutcitizen"
+                | "minecolonies:blockhutcombatacademy"
+                | "minecolonies:blockhutcomposter"
+                | "minecolonies:blockhutconcretemixer"
+                | "minecolonies:blockhutcook"
+                | "minecolonies:blockhutcowboy"
+                | "minecolonies:blockhutcrusher"
+                | "minecolonies:blockhutdeliveryman"
+                | "minecolonies:blockhutdyer"
+                | "minecolonies:blockhutenchanter"
+                | "minecolonies:blockhutfarmer"
+                | "minecolonies:blockhutfisherman"
+                | "minecolonies:blockhutfletcher"
+                | "minecolonies:blockhutflorist"
+                | "minecolonies:blockhutgatehouse"
+                | "minecolonies:blockhutglassblower"
+                | "minecolonies:blockhutgraveyard"
+                | "minecolonies:blockhutguardtower"
+                | "minecolonies:blockhuthospital"
+                | "minecolonies:blockhutkitchen"
+                | "minecolonies:blockhutlibrary"
+                | "minecolonies:blockhutlumberjack"
+                | "minecolonies:blockhutmechanic"
+                | "minecolonies:blockhutminer"
+                | "minecolonies:blockhutmysticalsite"
+                | "minecolonies:blockhutnetherworker"
+                | "minecolonies:blockhutplantation"
+                | "minecolonies:blockhutrabbithutch"
+                | "minecolonies:blockhutsawmill"
+                | "minecolonies:blockhutschool"
+                | "minecolonies:blockhutshepherd"
+                | "minecolonies:blockhutsifter"
+                | "minecolonies:blockhutsmeltery"
+                | "minecolonies:blockhutstable"
+                | "minecolonies:blockhutstonemason"
+                | "minecolonies:blockhutstonesmeltery"
+                | "minecolonies:blockhutswineherder"
+                | "minecolonies:blockhuttavern"
+                | "minecolonies:blockhuttownhall"
+                | "minecolonies:blockhutuniversity"
+                | "minecolonies:blockhutwarehouse"
+                | "minecolonies:mediumquarry"
+                | "minecolonies:simplequarry"
+                | "minecolonies:blockpostbox"
+                | "minecolonies:blockstash"
+        ) {
+            block.properties.hardness = Some(10.0);
+            block.properties.sounds = Some("minecraft:oak_planks".into());
+            block.properties.occludes = Some(false);
+            // TODO(Library): crates/horizon-mod-package/src/content.rs::check_block
+            // rejects the Java base class's infinite explosion resistance.
+        }
+        match id {
+            "minecolonies:blockconstructiontape" => {
+                block.properties.hardness = Some(0.0);
+                block.properties.explosion_resistance = Some(0.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+                block.properties.push_reaction = Some(mod_api::PushReaction::Popped);
+            }
+            "minecolonies:blockhutfield" => {
+                block.properties.hardness = Some(10.0);
+                block.properties.explosion_resistance = Some(10.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+            }
+            "minecolonies:blockhutplantationfield"
+            | "minecolonies:colonysign"
+            | "minecolonies:decorationcontroller" => {
+                block.properties.hardness = Some(5.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+            }
+            "minecolonies:blockwaypoint" => {
+                block.properties.hardness = Some(0.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+            }
+            "minecolonies:composted_dirt" => {
+                block.properties.hardness = Some(5.0);
+                block.properties.explosion_resistance = Some(1.0);
+                block.properties.sounds = Some("minecraft:gravel".into());
+            }
+            "minecolonies:farmland" | "minecolonies:floodedfarmland" => {
+                block.properties.hardness = Some(0.6);
+                block.properties.explosion_resistance = Some(0.6);
+                block.properties.sounds = Some("minecraft:gravel".into());
+                block.properties.random_ticks = Some(mod_api::RandomTicks::All(true));
+            }
+            "minecolonies:gate_iron" | "minecolonies:gate_wood" => {
+                let hardness = if id == "minecolonies:gate_iron" {
+                    10.0
+                } else {
+                    7.0
+                };
+                block.properties.hardness = Some(hardness);
+                block.properties.explosion_resistance = Some(hardness * 5.0);
+                block.properties.sounds = Some("minecraft:oak_planks".into());
+                block.properties.occludes = Some(false);
+            }
+            "minecolonies:bell_pepper"
+            | "minecolonies:butternut_squash"
+            | "minecolonies:cabbage"
+            | "minecolonies:chickpea"
+            | "minecolonies:corn"
+            | "minecolonies:durum"
+            | "minecolonies:eggplant"
+            | "minecolonies:garlic"
+            | "minecolonies:mint"
+            | "minecolonies:nether_pepper"
+            | "minecolonies:onion"
+            | "minecolonies:peas"
+            | "minecolonies:rice"
+            | "minecolonies:soybean"
+            | "minecolonies:tomato" => {
+                // TODO(Library): Java AGE is 0..6, but wheat supplies 0..7;
+                // crates/horizon-client/src/mod_content.rs::Plan::new rejects
+                // redeclaring a template property with a different domain.
+                block.properties.hardness = Some(0.0);
+                block.properties.explosion_resistance = Some(0.0);
+                block.properties.sounds = Some("minecraft:wheat".into());
+                block.properties.push_reaction = Some(mod_api::PushReaction::Popped);
+            }
+            _ => {}
+        }
+        if matches!(
+            id,
+            "minecolonies:blockconstructiontape"
+                | "minecolonies:blockwaypoint"
+                | "minecolonies:colonysign"
+                | "minecolonies:decorationcontroller"
+        ) {
+            block.collision_shapes = Some(mod_api::BlockShapes {
+                properties: Vec::new(),
+                values: Default::default(),
+                default: Some(Vec::new()),
+            });
+            block.properties.occludes = Some(false);
+        }
+        // TODO(Library): Java replaceable, forceSolidOff, isRedstoneConductor,
+        // isViewBlocking and isSuffocating predicates are absent from
+        // crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockProperties
+        // and crates/horizon-gameplay/src/api_values/content_declarations.rs::TryIntoEngine::try_into_engine.
         // TODO(Fork): variants only expose rendered values; compare Java state definitions
         // and inherited template properties before implementing all states and placement.
         event.blocks.push(block);
@@ -489,6 +651,44 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
 pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
         let mut item = mod_api::Item::new(id, template);
+        match id {
+            "minecolonies:scan_analyzer" | "minecolonies:build_goggles" => {
+                item.max_stack_size = Some(1);
+                item.rarity = Some(mod_api::Rarity::Uncommon);
+                item.components.push(("minecraft:repairable".into(), None));
+            }
+            "minecolonies:scepterbeekeeper"
+            | "minecolonies:scepterlumberjack"
+            | "minecolonies:supplycampdeployer"
+            | "minecolonies:supplychestdeployer"
+            | "minecolonies:banner_rally_guards" => item.max_stack_size = Some(1),
+            "minecolonies:magicpotion" => item.max_stack_size = Some(16),
+            "minecolonies:scepterguard"
+            | "minecolonies:scepterpermission"
+            | "minecolonies:spear"
+            | "minecolonies:pharaoscepter" => {
+                item.max_stack_size = Some(1);
+                let durability = match id {
+                    "minecolonies:scepterguard" | "minecolonies:scepterpermission" => 2,
+                    "minecolonies:spear" => 250,
+                    _ => 384,
+                };
+                item.components.push((
+                    "minecraft:max_damage".into(),
+                    Some(mod_api::Tag::Int(durability)),
+                ));
+            }
+            _ => {}
+        }
+        if matches!(
+            id,
+            "minecolonies:sifter_mesh_diamond"
+                | "minecolonies:sifter_mesh_flint"
+                | "minecolonies:sifter_mesh_iron"
+                | "minecolonies:sifter_mesh_string"
+        ) {
+            item.components.push(("minecraft:repairable".into(), None));
+        }
         match id {
             "minecolonies:scroll_tp"
             | "minecolonies:scroll_area_tp"

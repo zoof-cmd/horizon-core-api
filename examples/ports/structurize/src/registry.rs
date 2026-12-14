@@ -42,7 +42,12 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
 
 pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
-        let item = mod_api::Item::new(id, template);
+        let mut item = mod_api::Item::new(id, template);
+        item.max_stack_size = Some(1);
+        if matches!(id, "structurize:sceptersteel" | "structurize:sceptertag") {
+            item.rarity = Some(mod_api::Rarity::Uncommon);
+            item.components.push(("minecraft:repairable".into(), None));
+        }
         event.items.push(item);
     }
 }
