@@ -186,7 +186,7 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     r.block_entity_part(&rack, Rack).expect("rack part registration");
     for (block, menu) in [
         ("minecolonies:blockminecoloniesrack", Some("minecraft:generic_9x3")),
-        ("minecolonies:blockstash", None),
+        ("minecolonies:blockstash", Some("minecraft:generic_9x3")),
         ("minecolonies:blockpostbox", None),
         ("minecolonies:blockhutwarehouse", None),
     ] {

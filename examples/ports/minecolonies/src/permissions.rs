@@ -63,6 +63,10 @@ fn is_hut(host: &dyn ServerHost, state: mod_api::BlockState) -> bool {
     host.block_state_string(state).is_some_and(|id| id.starts_with("minecolonies:blockhut"))
 }
 
+fn has_rack_access_rule(block: &str) -> bool {
+    matches!(block, "minecolonies:blockminecoloniesrack" | "minecolonies:blockstash")
+}
+
 pub(crate) fn break_block(host: &mut dyn ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> Flow {
     let Some(player) = host.players().acting_player() else { return Flow::Cancel };
     let action = if is_hut(host, event.state) { Action::BreakHuts } else { Action::BreakBlocks };
@@ -91,6 +95,12 @@ pub(crate) fn click(host: HostSide<'_>, event: &mut mod_api::RightClickBlockEven
     let Some(level) = player.entity().level(host) else { return Flow::Cancel };
     let Some(state) = level.block_state(host, event.click.pos) else { return Flow::Cancel };
     let id = host.block_state_string(state).unwrap_or_default();
+    let block = id.split('[').next().unwrap_or_default();
+    if has_rack_access_rule(block) {
+        if permit(host, player, event.click.pos, Action::AccessHuts) { return Flow::Continue; }
+        *event.cancellation_result = InteractionResult::Fail;
+        return Flow::Cancel;
+    }
     let toggleable = id.split('[').next().is_some_and(|id|
         id.ends_with("_door") || id.ends_with("_fence_gate"));
     if toggleable && permit(host, player, event.click.pos, Action::AccessToggleables) {
@@ -145,6 +155,12 @@ pub(crate) fn interact_entity(host: &mut dyn ServerHost, id: i32) -> Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rack_and_stash_use_access_huts_rule() {
+        assert!(has_rack_access_rule("minecolonies:blockminecoloniesrack"));
+        assert!(has_rack_access_rule("minecolonies:blockstash"));
+        assert!(!has_rack_access_rule("minecolonies:blockpostbox"));
+    }
     #[test]
     fn owner_and_neutral_permissions_and_codec() {
         let owner = 0x1234;

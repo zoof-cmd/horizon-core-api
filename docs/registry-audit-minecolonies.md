@@ -49,7 +49,7 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 | `plantationfield` | `blockhutplantationfield` | Начальные `blueprintDataProvider`, `rotation`, `mirror`, `name`, `path`, `pack`; TODO(Port): `TileEntityPlantationField::load`, логика blueprint. |
 | `rack` | `blockminecoloniesrack` | 27 слотов 26.3 и меню 9×3; TODO(Port): `TileEntityRack::load`, расширение и объединение с соседней стойкой, точный заголовок Java. Игровая проверка не выполнена. |
 | `scarecrow` | `blockhutfield` | Начальный `radius` — int array из четырёх 5; TODO(Port): `TileEntityScarecrow::load`, обработка поля. |
-| `stash` | `blockstash` | Начальные данные `colonybuilding`, 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, уведомления доставщика и расширение. Игровая проверка не выполнена. |
+| `stash` | `blockstash` | Начальные данные `colonybuilding`, 27 слотов 26.3 и меню 9×3 (`BlockStash::use` открывает инвентарь через `OpenInventoryMessage`); проверяется `ACCESS_HUTS`. TODO(Port): `TileEntityColonyBuilding::load`, `tick`, уведомления доставщика, расширение и заголовок Java. Игровая проверка не выполнена. |
 | `warehouse` | `blockhutwarehouse` | Начальные данные `colonybuilding` и стойки, `inWarehouse = 1`, 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, составной инвентарь и расширение. Игровая проверка не выполнена. |
 
 В Java `colonybuilding` допускает также `blockhutenchanter`,
