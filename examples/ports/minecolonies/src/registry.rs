@@ -666,6 +666,44 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
 pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
         let mut item = mod_api::Item::new(id, template);
+        if matches!(
+            id,
+            "minecolonies:chorus_bread"
+                | "minecolonies:golden_bread"
+                | "minecolonies:milky_bread"
+                | "minecolonies:sugary_bread"
+        ) {
+            let (nutrition, saturation, always_eat) = match id {
+                "minecolonies:chorus_bread" => (5, 20.0_f32, true),
+                "minecolonies:sugary_bread" => (6, 8.4_f32, false),
+                _ => (5, 6.0_f32, false),
+            };
+            item.components.push((
+                "minecraft:food".into(),
+                Some(mod_api::Tag::compound([
+                    ("nutrition", mod_api::Tag::Int(nutrition)),
+                    ("saturation", mod_api::Tag::Float(saturation.to_bits())),
+                    ("can_always_eat", mod_api::Tag::Byte(i8::from(always_eat))),
+                ])),
+            ));
+            let mut consumable = vec![(
+                "consume_seconds",
+                mod_api::Tag::Float(if always_eat { 3.2_f32 } else { 1.6_f32 }.to_bits()),
+            )];
+            if id == "minecolonies:sugary_bread" {
+                consumable.push((
+                    "on_consume_effects",
+                    mod_api::Tag::List(vec![mod_api::Tag::compound([
+                        ("type", mod_api::Tag::String("minecraft:apply_effects".into())),
+                        ("effects", mod_api::Tag::List(vec![mod_api::Tag::compound([
+                            ("id", mod_api::Tag::String("minecraft:speed".into())),
+                            ("duration", mod_api::Tag::Int(600)),
+                        ])])),
+                    ])]),
+                ));
+            }
+            item.components.push(("minecraft:consumable".into(), Some(mod_api::Tag::compound(consumable))));
+        }
         // MineColoniesArmorMaterial multiplies 11/16/15/13 by its material factor.
         let armor_durability = match id {
             "minecolonies:pirate_hat" => Some(363),
