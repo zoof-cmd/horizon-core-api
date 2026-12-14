@@ -64,3 +64,27 @@ CI или регистрацию BlockEntity прохождением этой �
   предоставляет чтение shared spawn position. Проверки минимального и
   максимального расстояния до спавна в `CreateColonyMessage::onExecute`
   пропущены (расхождение с Java); координаты (0, 0, 0) не предполагаются.
+
+## Проверка без окна и сохранение
+
+- В Java `CreateColonyMessage` отправляет только
+  `WindowTownHallColonyManage`; автоматического основания при установке нет.
+  Java-команды `/mc colony list [page]` и `/mc colony info <id>` перенесены
+  для просмотра, но **не создают** колонию. Без окна или другого реализованного
+  Java-пути основать колонию в игре пока нельзя.
+- Просмотр сейчас ограничен текущим измерением; `info` разрешён владельцу
+  или оператору уровня 4 (ранги офицеров и конфиг ещё не перенесены). Вывод
+  упрощён: UUID владельца вместо имени, без состояния рейдов и лимита жителей.
+- `horizon-client/src/save.rs::SaveDir::save_attachments` и
+  `SaveDir::load_attachments` сохраняют level attachments по измерениям;
+  `horizon-client/src/game/world/persist.rs::write_attachments` и
+  `read_attachments` сохраняют attachments сущностей. Это проверка исходного
+  кода движка, а не подтверждение игровым тестом перезапуска.
+- TODO(Library): `horizon-mod-vocab/src/parts/entity_types.rs::GeneralTypesRegistrar::declare_general_entity`
+  поддерживает только general-сущности категории `Misc`, не живых мобов.
+  Java `EntityCitizen` — живой моб; спавн 1:1 и сохранение его данных не
+  реализованы. Не подменять его невидимой или неживой сущностью.
+- Java `CitizenManager::onColonyTick`: при `MOVE_IN`, ратуше и числе жителей
+  ниже `initialCitizenAmount` (по умолчанию 4) таймер уменьшается на
+  `500 + 60 * buildingLevel`, начальное значение 600, затем 1200; поиск места
+  выполняется около ратуши. Период колониального тика — 500 игровых тиков.

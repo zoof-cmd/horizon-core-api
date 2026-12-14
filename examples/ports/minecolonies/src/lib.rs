@@ -10,6 +10,7 @@ mod registry;
 mod block_entities;
 mod colony_creation;
 mod colony_manager;
+mod commands;
 
 #[derive(Default)]
 struct MineColonies {
@@ -19,6 +20,12 @@ struct MineColonies {
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
+    fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        commands::register(event);
+    }
+    fn run_mod_command(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+        commands::run(host, event)
+    }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         let validity = block_entities::register(r);
         let controller = r.register_ticket_controller("colony_claim", false);
