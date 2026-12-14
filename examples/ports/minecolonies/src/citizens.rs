@@ -13,18 +13,16 @@ const INITIAL_COUNT: usize = 4;
 struct CitizenLink {
     colony: i32,
     citizen: i32,
-    data: String,
 }
 
 fn encode(link: &CitizenLink) -> Result<Compound, AttachmentError> {
     Ok([("colony".into(), Tag::Int(link.colony)),
-        ("citizen".into(), Tag::Int(link.citizen)),
-        ("data".into(), Tag::String(link.data.as_str().into()))].into())
+        ("citizen".into(), Tag::Int(link.citizen))].into())
 }
 fn decode(tag: &Compound) -> Result<CitizenLink, AttachmentError> {
-    match (tag.get(&"colony".into()), tag.get(&"citizen".into()), tag.get(&"data".into())) {
-        (Some(Tag::Int(colony)), Some(Tag::Int(citizen)), Some(Tag::String(data))) =>
-            Ok(CitizenLink { colony: *colony, citizen: *citizen, data: data.to_string_lossy() }),
+    match (tag.get(&"colony".into()), tag.get(&"citizen".into())) {
+        (Some(Tag::Int(colony)), Some(Tag::Int(citizen))) =>
+            Ok(CitizenLink { colony: *colony, citizen: *citizen }),
         _ => Err(AttachmentError::Decode),
     }
 }
@@ -84,11 +82,7 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let id = *id;
         let Some(pos) = center(colony) else { continue };
         if host.block_entity(level, pos).is_none() { continue; }
-        let mut citizens = match colony.get(&"citizens".into()) {
-            Some(Tag::List(list)) => list.clone(),
-            None => Vec::new(),
-            _ => continue,
-        };
+        let Ok(mut citizens) = crate::colony_manager::ColonyManager::citizens(colony) else { continue };
         if citizens.len() >= INITIAL_COUNT { continue; }
         let interval = timers.entry((level, id)).or_insert(600);
         *interval -= 500;
@@ -104,15 +98,13 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             let _ = entity.discard(host); continue;
         };
         let Ok(names) = NameStyle::parse(&names_json) else { let _ = entity.discard(host); continue };
-        let taken: Vec<String> = citizens.iter().filter_map(|t| match t {
-            Tag::Compound(c) => match c.get(&"name".into()) {
-                Some(Tag::String(s)) => Some(s.to_string_lossy()), _ => None,
-            }, _ => None,
+        let taken: Vec<String> = citizens.iter().filter_map(|c| match c.get(&"name".into()) {
+            Some(Tag::String(s)) => Some(s.to_string_lossy()), _ => None,
         }).collect();
-        let female_count = citizens.iter().filter(|t| matches!(t, Tag::Compound(c)
-            if matches!(c.get(&"female".into()), Some(Tag::Byte(1))))).count();
-        let citizen_id = (1..=i32::MAX).find(|n| !citizens.iter().any(|c| matches!(c,
-            Tag::Compound(c) if matches!(c.get(&"id".into()), Some(Tag::Int(id)) if id == n)))).unwrap_or(1);
+        let female_count = citizens.iter().filter(|c|
+            matches!(c.get(&"female".into()), Some(Tag::Byte(1)))).count();
+        let citizen_id = (1..=i32::MAX).find(|n| !citizens.iter().any(|c|
+            matches!(c.get(&"id".into()), Some(Tag::Int(id)) if id == n))).unwrap_or(1);
         let mut rand = JavaRandom::new(time ^ i64::from(id) ^ uuid as i64);
         let mut citizen = CitizenData::new_civilian(&NewCitizen {
             id: citizen_id, names: &names, name_taken: &|s| taken.iter().any(|n| n == s),
@@ -122,20 +114,16 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             else { (female_count as f64) < (citizens.len() as f64 / 2.0) };
         citizen.name = names.generate(&mut rand, citizen.female, &|s| taken.iter().any(|n| n == s));
         citizen.last_position = spawn;
-        let data = citizen.to_json().to_string();
-        let link = CitizenLink { colony: id, citizen: citizen_id, data: data.clone() };
+        let Some(data) = crate::citizen::new_citizen_nbt(&citizen) else {
+            let _ = entity.discard(host); continue;
+        };
+        let link = CitizenLink { colony: id, citizen: citizen_id };
         if CITIZEN.set(host, Holder::Entity(entity.id()), link).is_err() {
             let _ = entity.discard(host); continue;
         }
         let _ = entity.set_custom_name(host, Some(mod_api::Text::literal(citizen.name.clone())));
-        let record: Compound = [
-            ("id".into(), Tag::Int(citizen_id)), ("name".into(), Tag::String(citizen.name.as_str().into())),
-            ("female".into(), Tag::Byte(i8::from(citizen.female))),
-            ("uuid".into(), Tag::String(crate::colony_manager::uuid_string(uuid).as_str().into())),
-            ("data".into(), Tag::String(data.as_str().into())),
-        ].into();
-        citizens.push(Tag::Compound(record));
-        manager.colonies[i].insert("citizens".into(), Tag::List(citizens));
+        citizens.push(data);
+        crate::colony_manager::ColonyManager::set_citizens(&mut manager.colonies[i], citizens);
         if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
             eprintln!("minecolonies: cannot save citizen: {error:?}");
             let _ = entity.discard(host);
@@ -150,7 +138,7 @@ mod tests {
     use super::*;
     #[test]
     fn link_roundtrips_java_keys() {
-        let link = CitizenLink { colony: 2, citizen: 3, data: "{}".into() };
+        let link = CitizenLink { colony: 2, citizen: 3 };
         let tag = encode(&link).unwrap();
         assert_eq!(tag.get(&"colony".into()), Some(&Tag::Int(2)));
         assert_eq!(decode(&tag).unwrap().citizen, 3);

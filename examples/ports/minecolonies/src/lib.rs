@@ -14,6 +14,7 @@ mod colony_creation;
 mod colony_manager;
 mod commands;
 mod citizens;
+mod citizen;
 mod permissions;
 mod townhall_messages;
 mod townhall_manage;

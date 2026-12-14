@@ -14,6 +14,26 @@ pub(crate) fn uuid_string(uuid: u128) -> String {
 }
 
 impl ColonyManager {
+    /// Java's CitizenManager persists full citizen compounds directly under
+    /// `citizens`. Reject corrupt entries instead of silently dropping them.
+    pub(crate) fn citizens(colony: &Compound) -> Result<Vec<Compound>, AttachmentError> {
+        match colony.get(&"citizens".into()) {
+            None => Ok(Vec::new()),
+            Some(Tag::List(entries)) => entries.iter().map(|entry| match entry {
+                Tag::Compound(value) => Ok(value.clone()),
+                _ => Err(AttachmentError::Decode),
+            }).collect(),
+            _ => Err(AttachmentError::Decode),
+        }
+    }
+
+    pub(crate) fn set_citizens(colony: &mut Compound, citizens: Vec<Compound>) {
+        colony.insert(
+            "citizens".into(),
+            Tag::List(citizens.into_iter().map(Tag::Compound).collect()),
+        );
+    }
+
     /// Java's `Permissions.savePermissions` stores the owner's UUID as `ownerid`.
     pub(crate) fn has_owner(&self, uuid: u128) -> bool {
         let owner = uuid_string(uuid);
@@ -186,6 +206,38 @@ pub(crate) fn write_owner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn citizen_compounds_survive_colony_attachment_roundtrip() {
+        let skills: Compound = [("levelMap".into(), Tag::List(vec![
+            Tag::Compound([
+                ("skill".into(), Tag::Int(0)),
+                ("level".into(), Tag::Int(4)),
+                ("experience".into(), Tag::Double(1.5_f64.to_bits())),
+            ].into()),
+        ]))].into();
+        let citizen: Compound = [
+            ("id".into(), Tag::Int(7)),
+            ("name".into(), Tag::String("Ada".into())),
+            ("female".into(), Tag::Byte(1)),
+            ("saturation".into(), Tag::Double(12.5_f64.to_bits())),
+            ("newSkills".into(), Tag::Compound(skills)),
+            ("inventory".into(), Tag::List(vec![])),
+        ].into();
+        let mut colony: Compound = [("id".into(), Tag::Int(2)),
+            ("unrelated".into(), Tag::Long(17))].into();
+        ColonyManager::set_citizens(&mut colony, vec![citizen.clone()]);
+        let manager = ColonyManager { colonies: vec![colony] };
+        let decoded = decode(&encode(&manager).unwrap()).unwrap();
+        assert_eq!(ColonyManager::citizens(&decoded.colonies[0]).unwrap(), vec![citizen]);
+        assert_eq!(decoded.colonies[0].get(&"unrelated".into()), Some(&Tag::Long(17)));
+    }
+
+    #[test]
+    fn rejects_invalid_citizen_entries() {
+        let colony: Compound = [("citizens".into(), Tag::List(vec![Tag::Int(1)]))].into();
+        assert!(ColonyManager::citizens(&colony).is_err());
+    }
 
     #[test]
     fn codec_roundtrips_colonies_and_unknown_fields() {
