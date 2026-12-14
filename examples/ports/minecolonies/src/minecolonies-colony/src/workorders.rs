@@ -140,7 +140,7 @@ pub struct WorkOrder {
 }
 
 fn dist_sq(a: BlockPos, b: BlockPos) -> f64 {
-    let d = |i: usize| f64::from(a[i] - b[i]);
+    let d = |i: usize| f64::from(a[i]) - f64::from(b[i]);
     d(0) * d(0) + d(1) * d(1) + d(2) * d(2)
 }
 
@@ -700,8 +700,8 @@ impl WorkManager {
     }
 
     /// `WORK_ORDER_COMPARATOR`: higher priority first, then older.
-    fn order_key(o: &WorkOrder) -> (i32, i32) {
-        (-o.priority, o.id)
+    fn order_key(o: &WorkOrder) -> (i64, i32) {
+        (-i64::from(o.priority), o.id)
     }
 
     /// `getOrderedList`: orders free or held by `builder` that match, in working order.
@@ -758,7 +758,7 @@ impl WorkManager {
                 o.claimed_by = ZERO;
             }
         }
-        let mut ids: Vec<(bool, (i32, i32), i32)> = self
+        let mut ids: Vec<(bool, (i64, i32), i32)> = self
             .orders
             .iter()
             .map(|o| (!o.is_claimed(), Self::order_key(o), o.id))
@@ -1023,6 +1023,35 @@ mod tests {
     const HALL: BlockPos = [0, 64, 0];
     const BUILDER_HUT: BlockPos = [10, 64, 0];
     const HOUSE: BlockPos = [20, 64, 0];
+
+    #[test]
+    fn extreme_coordinates_and_priorities_do_not_overflow() {
+        assert!(dist_sq([i32::MIN, 0, 0], [i32::MAX, 0, 0]) > MAX_DISTANCE_SQ);
+        let mut manager = WorkManager::default();
+        for (id, priority) in [(1, i32::MIN), (2, i32::MAX), (3, 0)] {
+            let mut order = WorkOrder::decoration(
+                WorkOrderType::Build,
+                "pack",
+                "path",
+                "key",
+                [id, 64, 0],
+                0,
+                false,
+                0,
+            );
+            order.id = id;
+            order.priority = priority;
+            manager.orders.push(order);
+        }
+        assert_eq!(
+            manager
+                .ordered_list(|_| true, BUILDER_HUT)
+                .iter()
+                .map(|o| o.id)
+                .collect::<Vec<_>>(),
+            vec![2, 3, 1]
+        );
+    }
 
     fn colony() -> (BuildingManager, &'static BuildingRegistry) {
         let reg = BuildingRegistry::minecolonies();
