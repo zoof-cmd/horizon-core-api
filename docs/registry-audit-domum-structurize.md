@@ -148,5 +148,78 @@
 | blockitem `domum_ornamentum:framed_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
 | blockitem `domum_ornamentum:gray_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
 | blockitem `domum_ornamentum:gray_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:green_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:green_cactus_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:green_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:green_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:horizontal_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:horizontal_plain` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:light_blue_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:light_blue_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:light_brick` | `AllBrickBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:light_brick_stair` | `AllBrickStairBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:light_gray_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:light_gray_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:lime_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:lime_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:magenta_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:magenta_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:mossy_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:one_crossed_lr` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:one_crossed_rl` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:orange_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:orange_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:panel` | `PanelBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=boss/coffer/full/horizontal_bars/horizontally_squiggly_striped/horizontally_striped/moulding/port_manteau/porthole/roundel/slot/vertical_bars/vertically_squiggly_striped/vertically_striped/waffle, facing=east/north/south/west, half=bottom/top, open=false/true | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:paper_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:pink_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:pink_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:plain` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:post` | `PostBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=double/heavy/pinched/plain/quad/turned, conditional=false/true, facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:purple_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:purple_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:purple_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:red_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:red_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:roan_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:roan_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:sand_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:sand_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:shingle` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:shingle_flat` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:shingle_flat_lower` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:shingle_slab` | `ShingleSlabBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, shape=curved/four_way/one_way/three_way/top/two_way | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:shingle_steep` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:shingle_steep_lower` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:side_framed` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:side_framed_horizontal` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:squarepillar` | `PillarBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | column=full_pillar/pillar_base/pillar_capital/pillar_column | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:up_gated` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_doors_compat` | `DoorBlockItem` → `DoubleHighBlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=lower/upper, hinge=left/right, open=false/true, type=full/port_manteau/vertically_striped/waffle | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_fence_compat` | `FenceBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | north=true, south=true, west=true, east=true | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_fence_gate_compat` | `FenceGateBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, in_wall=false/true, open=false/true | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_slab_compat` | `SlabBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=bottom/double/top | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_stairs_compat` | `StairsBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_trapdoors_compat` | `TrapdoorBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=boss/coffer/full/horizontal_bars/horizontally_squiggly_striped/horizontally_striped/moulding/port_manteau/porthole/roundel/slot/vertical_bars/vertically_squiggly_striped/vertically_striped/waffle, facing=east/north/south/west, half=bottom/top, open=false/true | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vanilla_wall_compat` | `WallBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | up=true, north=low/tall, south=low/tall, west=low/tall, east=low/tall | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:vertical_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:wheat_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:white_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:white_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:white_paper_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:yellow_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `domum_ornamentum:yellow_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| block `structurize:blockfluidsubstitution` | `BlockFluidSubstitution` → `Block` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| block `structurize:blocksolidsubstitution` | `BlockSolidSubstitution` → `Block` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| block `structurize:blocksubstitution` | `BlockSubstitution` → `Block` | `.explosionResistance(Blocks.OAK_PLANKS.getExplosionResistance(); .instabreak(); .noOcclusion(); .sound(SoundType.WOOD)` | нет условий | Автоизвлечение; сверка не завершена |
+| block `structurize:blocktagsubstitution` | `BlockTagSubstitution` → `BlockSubstitution` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `structurize:blockfluidsubstitution` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `structurize:blocksolidsubstitution` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `structurize:blocksubstitution` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| blockitem `structurize:blocktagsubstitution` | `ItemTagSubstitution` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | Автоизвлечение; сверка не завершена |
+| item `structurize:caliper` | `ItemCaliper` → `AbstractItemWithPosSelector` | `.stacksTo(1)` | нет условий | Автоизвлечение; сверка не завершена |
+| item `structurize:sceptergold` | `ItemBuildTool` → `AbstractItemStructurize` | `.stacksTo(1)` | нет условий | Автоизвлечение; сверка не завершена |
+| item `structurize:sceptersteel` | `ItemScanTool` → `AbstractItemWithPosSelector` | `.durability(0); .rarity(Rarity.UNCOMMON)` | нет условий | Автоизвлечение; сверка не завершена |
+| item `structurize:sceptertag` | `ItemTagTool` → `AbstractItemWithPosSelector` | `.durability(0); .rarity(Rarity.UNCOMMON)` | нет условий | Автоизвлечение; сверка не завершена |
+| item `structurize:shapetool` | `ItemShapeTool` → `AbstractItemStructurize` | `.stacksTo(1)` | нет условий | Автоизвлечение; сверка не завершена |
 
-Показано 140 из 213 записей; дальнейшая проверка обязательна.
+Показано 213 из 213 записей; дальнейшая проверка обязательна.
