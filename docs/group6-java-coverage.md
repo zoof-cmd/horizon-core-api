@@ -19,3 +19,19 @@
 | `IBreakBlockObjectiveTemplate`, `IBuildingUpgradeObjectiveTemplate`, `IKillEntityObjectiveTemplate`, `IPlaceBlockObjectiveTemplate`, `IResearchObjectiveTemplate` | Java-интерфейсы отдельно не портированы; в Rust используются типизированные варианты целей. |
 | `HappinessRewardTemplate`, `ItemRewardTemplate`, `QuestReputationRewardTemplate`, `RaidAdjustmentRewardTemplate`, `RelationshipRewardTemplate`, `ResearchCompleteRewardTemplate`, `SkillRewardTemplate`, `UnlockQuestRewardTemplate` | Вендорные модели наград; применение к игре и защита от повторной выдачи не подключены. |
 | `ICitizenQuestSideEffect`, `IQuestSideEffect`, `WorkerIdleSideEffect` | Игровые побочные эффекты не подключены. |
+
+## Потребители исследовательских эффектов
+
+`research_effects::snapshot` регистрирует все категории из активных датапаков,
+включая эффекты без завершённого исследования со значением 0; завершённые
+исследования дают сильнейшее значение как `ResearchEffectManager`. Значения
+пока не применяются автоматически к следующим подсистемам:
+
+| Эффекты из `researches/effects` | Незавершённый потребитель |
+| --- | --- |
+| `blockhut*`, `buildermodeunlock`, `assistanthammerunlock` | TODO(Port) группа 4: доступность и режимы зданий/строителя. |
+| `citizencapaddition`, `citizeninvslotsaddition`, `happinessmultiplier`, здоровье, насыщение, скорость и обучение жителей | TODO(Port) группа 5: модификаторы граждан и профессий. |
+| добыча, фермерство, рыбалка, плантации, переработка и рабочие разблокировки | TODO(Port) группа 5: соответствующие профессии и рабочие операции. |
+| броня, урон, стрелы, блокирование, лечение, отступление и способности стражи | TODO(Port) группа 7: стража и боевая система. |
+| `recipemodeunlock`, `recipesmultiplier`, `minimumstockmultiplier` | TODO(Port) группа 6: рецепты и экономика. |
+| прочие категории и категории сторонних датапаков | TODO(Port) группа 8: определить и подключить конкретного потребителя; значение остаётся доступным через реестр. |
