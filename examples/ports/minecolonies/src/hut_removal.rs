@@ -73,10 +73,15 @@ fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, Strin
             if order.get(&"location".into()).and_then(pos).is_none() {
                 return Err("invalid work order position".into());
             }
+            if !matches!(order.get(&"type".into()), Some(Tag::String(_))) {
+                return Err("invalid work order type".into());
+            }
         }
         orders.retain(|entry| match entry {
             Tag::Compound(c) => {
-                !removed.contains(&c.get(&"location".into()).and_then(pos).expect("validated"))
+                let building_order = matches!(c.get(&"type".into()),
+                    Some(Tag::String(kind)) if kind.to_string().ok().as_deref() == Some("building"));
+                !building_order || !removed.contains(&c.get(&"location".into()).and_then(pos).expect("validated"))
             }
             _ => unreachable!(),
         });
@@ -166,7 +171,15 @@ mod tests {
         let b = |x, parent| {
             Tag::Compound([("location".into(), p(x)), ("parentSchem".into(), parent)].into())
         };
-        let order = |x| Tag::Compound([("location".into(), p(x))].into());
+        let order = |x| {
+            Tag::Compound(
+                [
+                    ("location".into(), p(x)),
+                    ("type".into(), Tag::String("building".into())),
+                ]
+                .into(),
+            )
+        };
         let colony: Compound = [
             ("other".into(), Tag::Int(3)),
             (
@@ -247,5 +260,49 @@ mod tests {
         let original = colony.clone();
         assert!(remove(&colony, [1, 64, 0]).is_err());
         assert_eq!(colony, original);
+    }
+
+    #[test]
+    fn preserves_decoration_order_at_the_removed_hut() {
+        let order = |kind: &str| {
+            Tag::Compound(
+                [
+                    ("location".into(), p(1)),
+                    ("type".into(), Tag::String(kind.into())),
+                ]
+                .into(),
+            )
+        };
+        let colony: Compound = [
+            (
+                "buildingManager".into(),
+                Tag::Compound(
+                    [(
+                        "buildings".into(),
+                        Tag::List(vec![Tag::Compound([("location".into(), p(1))].into())]),
+                    )]
+                    .into(),
+                ),
+            ),
+            (
+                "work".into(),
+                Tag::Compound(
+                    [(
+                        "workOrders".into(),
+                        Tag::List(vec![order("building"), order("decoration")]),
+                    )]
+                    .into(),
+                ),
+            ),
+        ]
+        .into();
+        let out = remove(&colony, [1, 64, 0]).unwrap().unwrap();
+        let Some(Tag::Compound(work)) = out.get(&"work".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else {
+            panic!()
+        };
+        assert_eq!(orders, &vec![order("decoration")]);
     }
 }
