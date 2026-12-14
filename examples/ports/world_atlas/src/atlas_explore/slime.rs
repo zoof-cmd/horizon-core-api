@@ -5,7 +5,7 @@
 //! which is vanilla's `WorldgenRandom.seedSlimeChunk`. It does not depend on biome or dimension, but
 //! slimes only use it in the Overworld (below y 40); in other dimensions draw nothing.
 
-use crate::java_random::JavaRandom;
+use super::java_random::JavaRandom;
 
 /// Vanilla's slime-chunk salt.
 pub const SLIME_SALT: i64 = 987_234_911;

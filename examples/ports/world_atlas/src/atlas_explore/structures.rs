@@ -13,7 +13,7 @@
 
 use alloc::vec::Vec;
 
-use crate::java_random::JavaRandom;
+use super::java_random::JavaRandom;
 
 /// The three vanilla dimensions (custom dimensions: use the server path).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -82,7 +82,7 @@ pub enum Placement {
         separation: i32,
         spread: Spread,
     },
-    /// `minecraft:concentric_rings` (strongholds): see [`crate::stronghold`].
+    /// `minecraft:concentric_rings` (strongholds): see [`super::stronghold`].
     ConcentricRings {
         distance: i32,
         spread: i32,
@@ -515,7 +515,7 @@ pub fn potential_chunk(seed: i64, set: SetId, cell_x: i32, cell_z: i32) -> Optio
 
 /// `StructurePlacement.isStructureChunk` without biomes: the spread picks this chunk, the
 /// frequency reduction keeps it and no exclusion zone removes it. False for ring placements
-/// (use [`crate::stronghold`]).
+/// (use [`super::stronghold`]).
 pub fn is_placement_chunk(seed: i64, set: SetId, chunk_x: i32, chunk_z: i32) -> bool {
     let def = set.def();
     let Placement::RandomSpread { spacing, .. } = def.placement else {
@@ -690,7 +690,7 @@ pub fn candidates_in(
 
 /// All random-spread candidates of every set placed in `dimension` within `radius` chunks
 /// (square) of `center`, nearest first. `sets` filters (empty = all of the dimension's).
-/// Strongholds are not included (see [`crate::stronghold`]).
+/// Strongholds are not included (see [`super::stronghold`]).
 pub fn candidates_near(
     seed: i64,
     dimension: Dimension,

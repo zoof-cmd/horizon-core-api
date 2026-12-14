@@ -7,11 +7,11 @@
 //! (`BiomeSource.findBiomeHorizontal`), which needs the biome source. So the real start chunk is
 //! within [`RING_ERROR_CHUNKS`] chunks of [`RingGuess::chunk`] (on each axis), and equal to it
 //! when no preferred biome is nearby. In singleplayer, `level_find_nearest_structure` from the
-//! guess gives the exact position (see [`crate::verify`]).
+//! guess gives the exact position (see [`super::verify`]).
 
 use alloc::vec::Vec;
 
-use crate::java_random::JavaRandom;
+use super::java_random::JavaRandom;
 
 /// Max distance, per axis in chunks, between a ring guess and the real start chunk:
 /// the 112-block search square around the chunk centre (+8), rounded up.

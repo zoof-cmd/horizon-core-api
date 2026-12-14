@@ -16,8 +16,8 @@ use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::stronghold::{RingGuess, vanilla_rings};
-use crate::structures::{Candidate, Certainty, Dimension, SetId, candidates_in};
+use super::stronghold::{RingGuess, vanilla_rings};
+use super::structures::{Candidate, Certainty, Dimension, SetId, candidates_in};
 
 /// What a lookup is checking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -414,7 +414,7 @@ fn markers_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::structures::potential_chunk;
+    use super::super::structures::potential_chunk;
 
     #[test]
     fn queue_is_nearest_first_and_deduplicated() {
@@ -602,7 +602,7 @@ mod tests {
         );
         // The candidate positions are the spread's.
         for mk in m.iter().filter(|m| m.set == SetId::NetherComplexes) {
-            let cell = crate::structures::cell_of(mk.chunk, 27);
+            let cell = super::super::structures::cell_of(mk.chunk, 27);
             assert_eq!(
                 potential_chunk(42, SetId::NetherComplexes, cell[0], cell[1]),
                 Some(mk.chunk)
