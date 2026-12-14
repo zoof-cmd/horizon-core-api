@@ -70,6 +70,29 @@ fn factory_data<'a>(wrapper: &'a Compound, id: i16, suffix: &str) -> Option<&'a 
     match wrapper.get(&"Data".into()) { Some(Tag::Compound(data)) => Some(data), _ => None }
 }
 
+/// Java resolver factories, including the legacy named factory envelope.
+/// TODO(Port): registration here identifies a factory only; worker, courier,
+/// station and other AI-dependent callbacks still require their runtime.
+const RESOLVER_FACTORIES: &[(i16, &str)] = &[
+    (15, ".DeliveryRequestResolver"),
+    (16, ".PickupRequestResolver"),
+    (17, ".WarehouseRequestResolver"),
+    (18, ".WarehouseConcreteRequestResolver"),
+    (19, ".PrivateWorkerCraftingRequestResolver"),
+    (20, ".PublicWorkerCraftingRequestResolver"),
+    (21, ".PrivateWorkerCraftingProductionResolver"),
+    (22, ".PublicWorkerCraftingProductionResolver"),
+    (23, ".BuildingRequestResolver"),
+    (24, ".StandardPlayerRequestResolver"),
+    (25, ".StandardRetryingRequestResolver"),
+    (58, ".StationRequestResolver"),
+];
+
+fn resolver_factory_id(wrapper: &Compound) -> Option<i16> {
+    RESOLVER_FACTORIES.iter()
+        .find_map(|&(id, suffix)| factory_data(wrapper, id, suffix).map(|_| id))
+}
+
 fn token_value(wrapper: &Compound) -> Option<u128> {
     let data = factory_data(wrapper, 0, ".StandardToken")?;
     let (Some(Tag::Long(msb)), Some(Tag::Long(lsb))) =
@@ -431,9 +454,9 @@ impl RequestNbt {
                 if !assigned_resolvers.contains(&id) { continue; }
                 if !found.insert(id) { return Err("duplicate resolver token"); }
                 let resolver = compound_field(entry, "Resolver")?;
-                let player = Some(id) == player_id && factory_data(resolver, 24, ".StandardPlayerRequestResolver").is_some();
-                let warehouse = factory_data(resolver, 17, ".WarehouseRequestResolver").is_some()
-                    || factory_data(resolver, 18, ".WarehouseConcreteRequestResolver").is_some();
+                let factory = resolver_factory_id(resolver);
+                let player = Some(id) == player_id && factory == Some(24);
+                let warehouse = matches!(factory, Some(17 | 18));
                 if !player && !warehouse { return Err("assigned request needs resolver cancellation"); }
             }
             if found != assigned_resolvers { return Err("assigned resolver missing"); }
@@ -774,6 +797,29 @@ mod tests {
     }
     fn factory(id: i16, data: Compound) -> Tag {
         Tag::Compound([("NType".into(), Tag::Short(id)), ("Data".into(), Tag::Compound(data))].into())
+    }
+
+    #[test]
+    fn recognizes_java_resolver_factories_without_claiming_callback_support() {
+        assert_eq!(RESOLVER_FACTORIES.len(), 12);
+        for &(id, suffix) in RESOLVER_FACTORIES {
+            let numeric: Compound = [
+                ("NType".into(), Tag::Short(id)),
+                ("Data".into(), Tag::Compound(Compound::default())),
+            ].into();
+            assert_eq!(resolver_factory_id(&numeric), Some(id));
+            let named: Compound = [
+                ("Type".into(), Tag::String(format!("example{suffix}").as_str().into())),
+                ("Data".into(), Tag::Compound(Compound::default())),
+            ].into();
+            assert_eq!(resolver_factory_id(&named), Some(id));
+        }
+        let invalid: Compound = [
+            ("NType".into(), Tag::Short(99)),
+            ("Type".into(), Tag::String("example.StandardPlayerRequestResolver".into())),
+            ("Data".into(), Tag::Compound(Compound::default())),
+        ].into();
+        assert_eq!(resolver_factory_id(&invalid), None);
     }
 
     #[test]
