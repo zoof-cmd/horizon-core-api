@@ -14,6 +14,7 @@ mod commands;
 mod citizens;
 mod permissions;
 mod townhall_messages;
+pub mod colony_view;
 
 #[derive(Default)]
 struct MineColonies {
@@ -44,13 +45,18 @@ impl mod_api::Hooks for MineColonies {
         let controller = r.register_ticket_controller("colony_claim", false);
         colony_creation::register(r, validity.colonybuilding, controller, self.claims.clone());
         townhall_messages::register(r);
+        colony_view::register(r);
         *self.block_entity_validity.lock().unwrap() = Some(validity);
     }
     fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
         if let mod_api::HostSide::Server(host) = host {
             colony_creation::tick(host, event.level, &self.claims);
             citizens::tick(host, event.level, &self.citizen_timers);
+            colony_view::tick(host, event.level);
         }
+    }
+    fn client_level_unload(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientLevelUnloadEvent<'_>) {
+        colony_view::clear();
     }
     fn level_unload(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         colony_creation::unload(host, event.dimension, &self.claims);
