@@ -58,6 +58,17 @@ fn repair_label_key(deconstructed: bool) -> &'static str {
     }
 }
 
+fn deconstructed(building: &mod_api::Compound) -> Option<bool> {
+    match building
+        .get(&"deconstructed".into())
+        .or_else(|| building.get(&"isDeconstructed".into()))
+    {
+        Some(Tag::Byte(value)) => Some(*value != 0),
+        None => Some(false),
+        _ => None,
+    }
+}
+
 fn pack([x, y, z]: [i32; 3]) -> i64 {
     ((i64::from(x) & 0x3ff_ffff) << 38)
         | ((i64::from(z) & 0x3ff_ffff) << 12)
@@ -151,10 +162,8 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         if *level < 0 {
             return Ok(());
         }
-        let deconstructed = match building.get(&"deconstructed".into()) {
-            Some(Tag::Byte(value)) => *value != 0,
-            None => false,
-            _ => return Ok(()),
+        let Some(deconstructed) = deconstructed(building) else {
+            return Ok(());
         };
         let parent = building
             .get(&"parentSchem".into())
@@ -375,6 +384,15 @@ mod tests {
             repair_label_key(false),
             "com.minecolonies.coremod.gui.workerhuts.repair"
         );
+    }
+    #[test]
+    fn deconstructed_window_accepts_legacy_port_saves() {
+        let mut building: mod_api::Compound = [("isDeconstructed".into(), Tag::Byte(1))].into();
+        assert_eq!(deconstructed(&building), Some(true));
+        building.insert("deconstructed".into(), Tag::Byte(0));
+        assert_eq!(deconstructed(&building), Some(false));
+        building.insert("deconstructed".into(), Tag::Int(1));
+        assert_eq!(deconstructed(&building), None);
     }
     #[test]
     fn shipped_window_has_the_three_request_buttons() {
