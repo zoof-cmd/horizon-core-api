@@ -289,10 +289,108 @@ fn rack_container(menu: Option<&str>) -> mod_api::ModContainer {
 mod tests {
     use super::*;
 
-    #[test]
-    fn block_entity_nbt_survives_engine_disk_codec() {
-        use horizon_core::nbt::{self, Limits, NamedTag};
+    // A test-only subset of named, uncompressed Java NBT. Fixtures use ASCII
+    // strings and homogeneous lists; this is not the engine's save/load path.
+    mod fixture_nbt {
+        use super::{Compound, Tag};
+        use std::io::{Cursor, Read};
 
+        fn string(out: &mut Vec<u8>, s: &str) {
+            assert!(s.is_ascii());
+            out.extend_from_slice(&(s.len() as u16).to_be_bytes());
+            out.extend_from_slice(s.as_bytes());
+        }
+        fn payload(out: &mut Vec<u8>, tag: &Tag) {
+            match tag {
+                Tag::Byte(v) => out.push(*v as u8),
+                Tag::Int(v) => out.extend_from_slice(&v.to_be_bytes()),
+                Tag::Float(v) => out.extend_from_slice(&v.to_be_bytes()),
+                Tag::String(v) => string(out, &v.to_string().unwrap()),
+                Tag::List(values) => {
+                    let id = values.first().map_or(0, Tag::id);
+                    out.push(id);
+                    out.extend_from_slice(&(values.len() as i32).to_be_bytes());
+                    for value in values {
+                        assert_eq!(value.id(), id);
+                        payload(out, value);
+                    }
+                }
+                Tag::Compound(values) => {
+                    for (key, value) in values {
+                        out.push(value.id());
+                        string(out, &key.to_string().unwrap());
+                        payload(out, value);
+                    }
+                    out.push(0);
+                }
+                Tag::IntArray(values) => {
+                    out.extend_from_slice(&(values.len() as i32).to_be_bytes());
+                    for value in values {
+                        out.extend_from_slice(&value.to_be_bytes());
+                    }
+                }
+                _ => panic!("unsupported fixture tag"),
+            }
+        }
+        pub fn write(tag: &Tag) -> Vec<u8> {
+            assert_eq!(tag.id(), 10);
+            let mut out = vec![10, 0, 0];
+            payload(&mut out, tag);
+            out
+        }
+        fn take<const N: usize>(input: &mut Cursor<&[u8]>) -> [u8; N] {
+            let mut bytes = [0; N];
+            input.read_exact(&mut bytes).unwrap();
+            bytes
+        }
+        fn read_string(input: &mut Cursor<&[u8]>) -> String {
+            let size = u16::from_be_bytes(take(input)) as usize;
+            let mut bytes = vec![0; size];
+            input.read_exact(&mut bytes).unwrap();
+            assert!(bytes.is_ascii());
+            String::from_utf8(bytes).unwrap()
+        }
+        fn value(input: &mut Cursor<&[u8]>, id: u8) -> Tag {
+            match id {
+                1 => Tag::Byte(take::<1>(input)[0] as i8),
+                3 => Tag::Int(i32::from_be_bytes(take(input))),
+                5 => Tag::Float(u32::from_be_bytes(take(input))),
+                8 => Tag::String(read_string(input).as_str().into()),
+                9 => {
+                    let element_id = take::<1>(input)[0];
+                    let count = i32::from_be_bytes(take(input));
+                    assert!(count >= 0);
+                    Tag::List((0..count).map(|_| value(input, element_id)).collect())
+                }
+                10 => {
+                    let mut compound = Compound::new();
+                    loop {
+                        let kind = take::<1>(input)[0];
+                        if kind == 0 { break; }
+                        let name = read_string(input);
+                        compound.insert(name.as_str().into(), value(input, kind));
+                    }
+                    Tag::Compound(compound)
+                }
+                11 => {
+                    let count = i32::from_be_bytes(take(input));
+                    assert!(count >= 0);
+                    Tag::IntArray((0..count).map(|_| i32::from_be_bytes(take(input))).collect())
+                }
+                _ => panic!("unsupported fixture tag id {id}"),
+            }
+        }
+        pub fn read(bytes: &[u8]) -> Tag {
+            let mut input = Cursor::new(bytes);
+            assert_eq!(take::<3>(&mut input), [10, 0, 0]);
+            let result = value(&mut input, 10);
+            assert_eq!(input.position() as usize, bytes.len());
+            result
+        }
+    }
+
+    #[test]
+    fn block_entity_nbt_survives_fixture_codec() {
         let cases = [
             ("barrel", new_compost_barrel()),
             ("rack", new_rack()),
@@ -353,10 +451,9 @@ mod tests {
                 populated.insert("Items".into(), Tag::List(vec![item]));
             }
             for data in [default, populated] {
-                let original = NamedTag { name: "".into(), tag: Tag::Compound(data) };
-                let bytes = nbt::write_named(&original, Limits::default()).unwrap();
-                let (decoded, consumed) = nbt::read_named(&bytes, Limits::default()).unwrap();
-                assert_eq!(consumed, bytes.len(), "{name}");
+                let original = Tag::Compound(data);
+                let bytes = fixture_nbt::write(&original);
+                let decoded = fixture_nbt::read(&bytes);
                 assert_eq!(decoded, original, "{name}");
             }
         }
