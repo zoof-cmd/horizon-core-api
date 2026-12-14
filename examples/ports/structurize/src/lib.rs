@@ -5,6 +5,7 @@ pub use structurize_blueprint;
 pub use structurize_packs;
 pub use structurize_placement;
 
+mod packs;
 mod registry;
 
 #[derive(Default)]
@@ -12,10 +13,21 @@ struct Structurize;
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for Structurize {
-    fn blocks(&self, _: &mod_api::RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
+    fn blocks(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
+        packs::set_mods(context.mods().ids().map(str::to_owned).collect());
         registry::blocks(event);
     }
     fn items(&self, _: &mod_api::RegistrationContext, event: &mut mod_api::ItemsEvent<'_>) {
         registry::items(event);
+    }
+    fn add_server_reload_listeners(
+        &self,
+        _: &dyn mod_api::Host,
+        event: &mut mod_api::AddServerReloadListenersEvent<'_>,
+    ) {
+        packs::register(event);
+    }
+    fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        packs::clear();
     }
 }
