@@ -90,14 +90,26 @@ pub(crate) fn click(host: HostSide<'_>, event: &mut mod_api::RightClickBlockEven
     let Some(player) = host.player(event.click.player) else { return Flow::Cancel };
     let Some(level) = player.entity().level(host) else { return Flow::Cancel };
     let Some(state) = level.block_state(host, event.click.pos) else { return Flow::Cancel };
+    let id = host.block_state_string(state).unwrap_or_default();
+    let toggleable = id.split('[').next().is_some_and(|id|
+        id.ends_with("_door") || id.ends_with("_fence_gate"));
+    if toggleable && permit(host, player, event.click.pos, Action::AccessToggleables) {
+        return Flow::Continue;
+    }
     let action = if is_hut(host, state) { Action::AccessHuts } else { Action::RightclickBlock };
     let permitted = permit(host, player, event.click.pos, action)
         && (is_hut(host, state) || host.block_entity(level, event.click.pos).is_none()
-            || permit(host, player, event.click.pos, Action::OpenContainer));
+            || (permit(host, player, event.click.pos, Action::OpenContainer)
+                && permit(host, player, event.click.pos, Action::RightclickEntity)));
     if permitted { Flow::Continue } else {
         *event.cancellation_result = InteractionResult::Fail;
         Flow::Cancel
     }
+}
+
+pub(crate) fn fill_bucket(host: &mut dyn ServerHost, event: &mut mod_api::FillBucketEvent<'_>) -> Flow {
+    let Some(player) = host.players().acting_player() else { return Flow::Cancel };
+    if permit(host, player, event.pos, Action::FillBucket) { Flow::Continue } else { Flow::Cancel }
 }
 
 #[cfg(test)]

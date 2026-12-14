@@ -21,8 +21,8 @@ struct Permission {
 #[derive(PayloadCodec)]
 struct PlayerRank {
     colony_id: i32,
-    uuid_most: i64,
     uuid_least: i64,
+    uuid_most: i64,
     dimension: String,
     rank: i32,
 }
@@ -37,8 +37,8 @@ struct AddPlayer {
 #[derive(PayloadCodec)]
 struct RemovePlayer {
     colony_id: i32,
-    uuid_most: i64,
     uuid_least: i64,
+    uuid_most: i64,
     dimension: String,
 }
 
@@ -144,6 +144,19 @@ mod tests {
     #[test]
     fn uuid_fields_keep_java_bit_order() {
         assert_eq!(target_uuid(0x0011223344556677, 0x8899aabbccddeeff_u64 as i64),
+            "00112233-4455-6677-8899-aabbccddeeff");
+    }
+
+    #[test]
+    fn rank_message_decodes_java_least_then_most() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&7_i32.to_be_bytes());
+        bytes.extend_from_slice(&0x8899aabbccddeeff_u64.to_be_bytes());
+        bytes.extend_from_slice(&0x0011223344556677_u64.to_be_bytes());
+        bytes.extend_from_slice(&[3, b'a', b':', b'b']);
+        bytes.extend_from_slice(&2_i32.to_be_bytes());
+        let message = mod_api::decode_payload::<PlayerRank>(&bytes).unwrap();
+        assert_eq!(target_uuid(message.uuid_most, message.uuid_least),
             "00112233-4455-6677-8899-aabbccddeeff");
     }
 }

@@ -1,7 +1,7 @@
 //! Minimal client view; this is explicitly not a complete Java ColonyView payload.
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use mod_api::{LevelRef, PayloadCodec, PayloadId, Registrar, ServerHost, Tag, ToClient};
+use mod_api::{LevelRef, PayloadCodec, PayloadId, Registrar, ServerHost, Tag, ToClient, VarInt};
 use minecolonies_colony::permissions::Action;
 
 /// The Java header and first general fields needed by an eventual town hall view.
@@ -19,6 +19,40 @@ pub struct ColonyView {
 
 static SEND: OnceLock<ToClient<ColonyView>> = OnceLock::new();
 static VIEWS: OnceLock<Mutex<HashMap<(String, i32), ColonyView>>> = OnceLock::new();
+static SEND_PERMISSIONS: OnceLock<ToClient<PermissionsView>> = OnceLock::new();
+static PERMISSIONS: OnceLock<Mutex<HashMap<(String, i32), PermissionsView>>> = OnceLock::new();
+
+#[derive(Clone, Debug, PayloadCodec)]
+pub struct RankView {
+    pub id: VarInt,
+    pub permissions: i64,
+    pub name: String,
+    pub initial: bool,
+    pub colony_manager: bool,
+    pub hostile: bool,
+}
+
+#[derive(Clone, Debug, PayloadCodec)]
+pub struct PlayerView {
+    pub uuid_least: i64,
+    pub uuid_most: i64,
+    pub name: String,
+    pub rank: VarInt,
+}
+
+/// `PermissionsMessage.View` header followed by `serializeViewNetworkData`.
+#[derive(Clone, Debug, PayloadCodec)]
+pub struct PermissionsView {
+    pub colony_id: i32,
+    pub dimension: String,
+    pub ranks: Vec<RankView>,
+    pub viewer_rank: VarInt,
+    pub players: Vec<PlayerView>,
+}
+
+pub fn permissions_view(dimension: &str, colony_id: i32) -> Option<PermissionsView> {
+    PERMISSIONS.get()?.lock().ok()?.get(&(dimension.to_owned(), colony_id)).cloned()
+}
 
 /// Latest view received in this client world, if any.
 pub fn colony_view(dimension: &str, colony_id: i32) -> Option<ColonyView> {
@@ -27,6 +61,9 @@ pub fn colony_view(dimension: &str, colony_id: i32) -> Option<ColonyView> {
 
 pub(crate) fn clear() {
     if let Some(cache) = VIEWS.get() {
+        if let Ok(mut cache) = cache.lock() { cache.clear(); }
+    }
+    if let Some(cache) = PERMISSIONS.get() {
         if let Ok(mut cache) = cache.lock() { cache.clear(); }
     }
 }
@@ -50,6 +87,36 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             Ok(())
         });
     let _ = SEND.set(token);
+    let token = reg.play_to_client_typed::<PermissionsView>(
+        PayloadId("minecolonies:permissions_view".into()),
+        |view, _| {
+            if view.dimension.len() > 256 || view.colony_id <= 0
+                || view.ranks.len() > 256 || view.players.len() > 4096 {
+                return Err("invalid permissions view".into());
+            }
+            let mut cache = PERMISSIONS.get_or_init(|| Mutex::new(HashMap::new())).lock()
+                .map_err(|e| format!("{e}"))?;
+            let key = (view.dimension.clone(), view.colony_id);
+            if cache.len() < 1024 || cache.contains_key(&key) { cache.insert(key, view); }
+            Ok(())
+        });
+    let _ = SEND_PERMISSIONS.set(token);
+}
+
+fn permissions_view_for(id: i32, dimension: &str, permissions: &minecolonies_colony::permissions::Permissions,
+    viewer: u128) -> Option<PermissionsView> {
+    let ranks = permissions.ranks.iter().map(|r| RankView {
+        id: VarInt(r.id), permissions: r.permissions as i64, name: r.name.clone(),
+        initial: r.initial, colony_manager: r.colony_manager, hostile: r.hostile,
+    }).collect();
+    let players = permissions.players.values().map(|p| {
+        let hex = p.id.replace('-', "");
+        let uuid = u128::from_str_radix(&hex, 16).ok()?;
+        Some(PlayerView { uuid_least: uuid as u64 as i64, uuid_most: (uuid >> 64) as u64 as i64,
+            name: p.name.clone(), rank: VarInt(p.rank) })
+    }).collect::<Option<Vec<_>>>()?;
+    Some(PermissionsView { colony_id: id, dimension: dimension.into(), ranks,
+        viewer_rank: VarInt(permissions.rank_of(&crate::colony_manager::uuid_string(viewer))), players })
 }
 
 fn make_view(colony: &mod_api::Compound, dimension: &str) -> Option<(ColonyView, [i32; 3])> {
@@ -86,6 +153,10 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             });
             if near && crate::permissions::allowed(&permissions, player.uuid(), Action::AccessHuts, false) {
                 let _ = token.send(host, player, &view);
+                if let (Some(token), Some(p)) = (SEND_PERMISSIONS.get(),
+                    permissions_view_for(view.colony_id, &dimension, &permissions, player.uuid())) {
+                    let _ = token.send(host, player, &p);
+                }
             }
         }
     }
@@ -101,5 +172,15 @@ mod tests {
             max_citizens: 1, potential_max_citizens: 1 };
         let bytes = mod_api::encode_payload(&view, 256).unwrap();
         assert_eq!(&bytes[..9], &[0, 0, 0, 3, 1, 3, b'a', b':', b'b']);
+    }
+
+    #[test]
+    fn permission_view_starts_with_java_rank_encoding() {
+        let p = PermissionsView { colony_id: 3, dimension: "a:b".into(),
+            ranks: vec![RankView { id: VarInt(2), permissions: 1, name: "R".into(),
+                initial: true, colony_manager: false, hostile: false }],
+            viewer_rank: VarInt(2), players: vec![] };
+        let bytes = mod_api::encode_payload(&p, 256).unwrap();
+        assert_eq!(bytes, [0,0,0,3,3,b'a',b':',b'b',1,2,0,0,0,0,0,0,0,1,1,b'R',1,0,0,2,0]);
     }
 }
