@@ -79,6 +79,12 @@ pub fn active_xml() -> Option<String> {
     read_active().as_ref().map(|rt| rt.key.clone())
 }
 
+/// Shows or hides the first pane with this id in the active window.
+/// Returns false if there is no active window or no matching pane.
+pub fn set_visible(id: &str, visible: bool) -> bool {
+    write_active().as_mut().is_some_and(|rt| rt.layout.set_visible(id, visible))
+}
+
 fn open(
     host: &mut dyn ClientHost,
     key: &str,
@@ -400,7 +406,7 @@ impl Runtime {
             return None;
         }
         for (id, node) in self.layout.nodes.iter().enumerate().rev() {
-            if !node.visible || !node.enabled {
+            if !self.layout.is_visible(id) || !node.enabled {
                 continue;
             }
             if matches!(

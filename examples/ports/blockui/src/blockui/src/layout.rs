@@ -816,6 +816,27 @@ impl Layout {
         go(self, self.root, id)
     }
 
+    /// Change the visibility of the first pane matching `id`.
+    /// Children retain their own visibility when their parent is hidden.
+    pub fn set_visible(&mut self, id: &str, visible: bool) -> bool {
+        let Some(node) = self.find(id) else { return false };
+        self.nodes[node].visible = visible;
+        true
+    }
+
+    /// A child of a hidden pane is not visible even if its own flag remains set.
+    pub fn is_visible(&self, id: NodeId) -> bool {
+        let mut current = Some(id);
+        while let Some(index) = current {
+            let node = &self.nodes[index];
+            if !node.visible {
+                return false;
+            }
+            current = node.parent;
+        }
+        true
+    }
+
     /// Where the pane is drawn, relative to the window: the parents' positions and paddings
     /// (scrolled to the top).
     pub fn window_pos(&self, id: NodeId) -> [i32; 2] {
@@ -859,6 +880,17 @@ mod tests {
     fn rect(l: &Layout, id: &str) -> [i32; 4] {
         let n = &l.nodes[l.find(id).unwrap()];
         [n.x, n.y, n.width, n.height]
+    }
+
+    #[test]
+    fn visibility_can_be_changed_by_pane_id() {
+        let mut l = lay(&[("a:gui/w.xml", r#"<window><view id="group"><text id="label"/></view></window>"#)]);
+        assert!(l.set_visible("group", false));
+        assert!(!l.nodes[l.find("group").unwrap()].visible);
+        assert!(!l.is_visible(l.find("label").unwrap()));
+        assert!(l.set_visible("group", true));
+        assert!(l.is_visible(l.find("label").unwrap()));
+        assert!(!l.set_visible("missing", false));
     }
 
     #[test]
