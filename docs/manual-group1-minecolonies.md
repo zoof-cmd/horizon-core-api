@@ -54,3 +54,7 @@ CI или регистрацию BlockEntity прохождением этой �
   `ServerHost::summon` (`crates/horizon-mod-vocab/src/host/entities.rs`) внутри
   транзакции может вернуть ID до итогового отклонения `entity_join_level`.
   Само возвращение ID ещё не доказывает, что житель появился.
+- TODO(Library): в `crates/horizon-mod-vocab/src/host/levels.rs` нет метода
+  чтения точки спавна уровня для проверки
+  `CreateColonyMessage::onExecute`; считать координаты спавна равными нулю
+  небезопасно. Основание пока остаётся закрытым.

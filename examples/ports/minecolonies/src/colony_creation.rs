@@ -50,6 +50,19 @@ pub(crate) fn spawn_distance(target: [i32; 3], spawn: [i32; 3]) -> f64 {
     (x * x + z * z).sqrt()
 }
 
+/// Java's `ChunkDataHelper.canClaimChunksInRange` visits the inclusive square.
+pub(crate) fn claim_chunks(target: [i32; 3], radius: i32) -> Vec<[i32; 2]> {
+    let [x, _, z] = target;
+    let (x, z) = (x.div_euclid(16), z.div_euclid(16));
+    let mut chunks = Vec::new();
+    for cx in x - radius..=x + radius {
+        for cz in z - radius..=z + radius {
+            chunks.push([cx, cz]);
+        }
+    }
+    chunks
+}
+
 pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntityTypeKey) {
     r.payload_handlers()
         .registrar("1")
@@ -131,6 +144,15 @@ mod tests {
     #[test]
     fn spawn_distance_ignores_height() {
         assert_eq!(spawn_distance([3, 1000, 4], [0, -64, 0]), 5.0);
+    }
+
+    #[test]
+    fn claim_square_is_inclusive_and_handles_negative_coordinates() {
+        let chunks = claim_chunks([-1, 64, -17], 1);
+        assert_eq!(chunks.len(), 9);
+        assert_eq!(chunks.first(), Some(&[-2, -3]));
+        assert_eq!(chunks.last(), Some(&[0, -1]));
+        assert!(chunks.contains(&[-1, -2]));
     }
 
     #[test]
