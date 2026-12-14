@@ -95,7 +95,7 @@ fn simple_defaults(block: &str) -> Option<Compound> {
         "minecolonies:colonysign" => Some([
             ("colony".into(), Tag::Int(-1)),
             ("name".into(), Tag::String("".into())),
-            ("rotation".into(), Tag::Float(0.0)),
+            ("rotation".into(), Tag::Float(0.0f32.to_bits())),
             ("targetcolony".into(), Tag::Int(-1)),
             ("targetname".into(), Tag::String("".into())),
             ("distance".into(), Tag::Int(0)),
@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(grave.get(&"decaytimer".into()), Some(&Tag::Int(12000)));
         assert!(matches!(grave.get(&"inventory".into()), Some(Tag::List(slots)) if slots.len() == 54));
         let sign = simple_defaults("minecolonies:colonysign").unwrap();
-        assert_eq!(sign.get(&"rotation".into()), Some(&Tag::Float(0.0)));
+        assert_eq!(sign.get(&"rotation".into()), Some(&Tag::Float(0.0f32.to_bits())));
         assert_eq!(sign.get(&"cachedabove".into()), Some(&Tag::Int(-1)));
         assert!(sign.get(&"pos".into()).is_none());
         for block in ["minecolonies:decorationcontroller", "minecolonies:blockhutplantationfield"] {
