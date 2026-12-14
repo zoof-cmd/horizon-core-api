@@ -1,0 +1,17 @@
+id = "world_atlas"
+name = "World Atlas (Horizon native port)"
+version = "0.4.1"
+description = "Minimap, world map with cave and Nether layers, entity radar and waypoints with beams."
+authors = ["publicusr", "Horizon Core API contributors (native packaging)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "83fb8bb8165b996689d031a7b962da7b6cabf180"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[dependencies]
+horizon_core_api = "^0.1"
