@@ -195,6 +195,27 @@ pub(crate) fn mob_died(host: &mut dyn ServerHost, e: &mod_api::MobDiedEvent<'_>)
     event(host, level, Action::Kill(player.uuid(), e.kind));
 }
 
+struct QuestPlacement;
+
+#[mod_api::horizon_part]
+impl mod_api::ItemPart for QuestPlacement {
+    fn on_block_placed_by(&self, host: &mut dyn ServerHost, placed: &mut mod_api::OnBlockPlacedByEvent<'_>) {
+        let Some(player) = placed.placer else { return };
+        let Some(level) = player.entity().level(host) else { return };
+        let Some(state) = host.block_state_string(placed.state) else { return };
+        event(host, level, Action::Place(player.uuid(), state.split('[').next().unwrap_or("")));
+    }
+}
+
+/// Shipped place-block objectives. Item parts are fixed at registration time,
+/// so third-party datapack additions need their own registered placement part.
+pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
+    for id in ["minecraft:dirt", "minecraft:torch", "minecolonies:blockhutfield", "minecolonies:blockhutbuilder"] {
+        let key = r.item_key(id);
+        r.item_part(key, QuestPlacement);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,5 +283,32 @@ mod tests {
             &Action::Break(42, "minecraft:stone")), Ok(true));
         let Some(Tag::Compound(data)) = colony.get(&"quest_manager".into()) else { panic!() };
         assert_eq!(crate::quest_nbt::load(&reg, data).unwrap().finished.get("test:quest"), Some(&1));
+    }
+    #[test]
+    fn placement_requires_the_assigned_player_and_exact_block() {
+        let data = serde_json::json!({
+            "name":"Test", "parents":[], "rewards":[], "triggers":[],
+            "objectives":[{"type":"minecolonies:placeblock","details":{
+                "block":"minecraft:torch", "qty":1, "next-objective":1, "target":0
+            }}]
+        });
+        let reg = QuestRegistry::from_json(&[("test:quest".to_owned(), data)].into());
+        assert!(reg.errors.is_empty());
+        let mut manager = QuestManager::new();
+        manager.in_progress.insert("test:quest".into(), minecolonies_quests::QuestInstance {
+            id:"test:quest".into(), giver:Some(3), participants:vec![], assignment_start:0,
+            objective:0, progress:Some(0), player:Some(42),
+        });
+        let mut colony: Compound = [
+            ("citizens".into(), Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(3))].into())])),
+            ("quest_manager".into(), Tag::Compound(crate::quest_nbt::save(&manager, &Compound::new()).unwrap())),
+        ].into();
+        let mut random = mod_api::LegacyRandom::new(1);
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Place(42, "minecraft:dirt")), Ok(false));
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Place(41, "minecraft:torch")), Ok(false));
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Place(42, "minecraft:torch")), Ok(true));
     }
 }

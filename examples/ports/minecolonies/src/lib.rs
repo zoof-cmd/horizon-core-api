@@ -114,6 +114,7 @@ impl mod_api::Hooks for MineColonies {
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         research_messages::register(r);
         research_view::register(r);
+        quest_runtime::register(r);
         build_request::register(r);
         build_window::register(r);
         hut_lifecycle::register(r);
