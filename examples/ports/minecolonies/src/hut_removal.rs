@@ -3,8 +3,10 @@ use mod_api::{Compound, HostTransaction, ServerHost, Tag};
 use std::collections::HashSet;
 
 /// The request-manager port will replace this single integration point.
-fn cancel_building_requests(_colony: &mut Compound, _building_id: [i32; 3]) {
-    // TODO(Port) группа 5: remove building requesters/providers and cancel citizen requests.
+fn cancel_building_requests(colony: &mut Compound, building_id: [i32; 3]) -> Result<(), String> {
+    crate::request_nbt::cancel_building_requests(colony, building_id)
+        .map(|_| ())
+        .map_err(str::to_owned)
 }
 
 fn release_assigned(colony: &mut Compound, removed: &HashSet<[i32; 3]>) -> Result<(), String> {
@@ -208,7 +210,8 @@ fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, Strin
     for building_id in removed_in_order {
         // Keep the building record available until the group-5 request hook
         // can inspect its requester and datastore tokens.
-        cancel_building_requests(&mut result, building_id);
+        cancel_building_requests(&mut result, building_id)?;
+        crate::request_nbt::remove_building_provider(&mut result, building_id).map_err(str::to_owned)?;
     }
     let Some(Tag::Compound(manager)) = result.get_mut(&"buildingManager".into()) else {
         unreachable!()
@@ -326,7 +329,7 @@ fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, Strin
         }
     }
     for builder in builders_to_cancel {
-        cancel_building_requests(&mut result, builder);
+        cancel_building_requests(&mut result, builder)?;
     }
     Ok(Some(result))
 }

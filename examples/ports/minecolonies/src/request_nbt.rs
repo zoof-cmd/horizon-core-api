@@ -75,6 +75,11 @@ fn entries(data: &Compound) -> Result<&[Tag], &'static str> {
     match data.get(&"List".into()) { Some(Tag::List(values)) => Ok(values), _ => Err("invalid list") }
 }
 
+fn factory_data_mut<'a>(wrapper: &'a mut Compound, id: i16, suffix: &str) -> Option<&'a mut Compound> {
+    factory_data(wrapper, id, suffix)?;
+    match wrapper.get_mut(&"Data".into()) { Some(Tag::Compound(data)) => Some(data), _ => None }
+}
+
 impl RequestNbt {
     /// Keep the complete factory payloads; an unsupported store must never be
     /// silently replaced by an empty request system.
@@ -110,6 +115,22 @@ impl RequestNbt {
             }
         }
         Ok(found)
+    }
+
+    fn store_mut(&mut self, store_id: u128) -> Result<&mut Compound, &'static str> {
+        let Some(Tag::Compound(stores)) = self.original.get_mut(&"DataStores".into()) else { return Err("invalid store manager") };
+        let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").ok_or("invalid store manager")?;
+        let Some(Tag::List(entries)) = stores.get_mut(&"List".into()) else { return Err("invalid list") };
+        let mut index = None;
+        for (i, entry) in entries.iter().enumerate() {
+            let Tag::Compound(entry) = entry else { return Err("invalid store entry") };
+            if token_value(compound_field(entry, "Token")?).ok_or("invalid store token")? == store_id {
+                if index.is_some() { return Err("duplicate store token"); }
+                index = Some(i);
+            }
+        }
+        let Some(Tag::Compound(entry)) = entries.get_mut(index.ok_or("store missing")?) else { return Err("invalid store entry") };
+        match entry.get_mut(&"Value".into()) { Some(Tag::Compound(value)) => Ok(value), _ => Err("invalid store") }
     }
 
     /// Resolve `getRequestForToken` through the persisted identity store,
@@ -159,6 +180,431 @@ impl RequestNbt {
         Ok((list_for(store, "OpenRequestByCitizen", citizen)?,
             list_for(store, "CompletedRequestByCitizen", citizen)?))
     }
+
+    fn building_citizens(&self, store_id: u128) -> Result<Vec<i32>, &'static str> {
+        let store = self.store(store_id)?.ok_or("building store missing")?;
+        let store = factory_data(store, 37, ".StandardRequestSystemBuildingDataStore")
+            .ok_or("invalid building store")?;
+        let mut result = Vec::new();
+        for key in ["OpenRequestByCitizen", "CompletedRequestByCitizen"] {
+            let Some(Tag::List(entries)) = store.get(&key.into()) else { return Err("invalid citizen requests") };
+            for entry in entries {
+                let Tag::Compound(entry) = entry else { return Err("invalid citizen entry") };
+                let data = factory_data(compound_field(entry, "Token")?, 30, ".Integer").ok_or("invalid citizen id")?;
+                let Some(Tag::Int(id)) = data.get(&"Value".into()) else { return Err("invalid citizen id") };
+                if !result.contains(id) { result.push(*id); }
+            }
+        }
+        Ok(result)
+    }
+
+    fn requester_referenced(&self, requester: u128) -> Result<bool, &'static str> {
+        let identity = self.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
+        let store = self.store(identity)?.ok_or("identities store missing")?;
+        let store = factory_data(store, 32, ".StandardRequestIdentitiesDataStore").ok_or("invalid identities store")?;
+        for entry in entries(store)? {
+            let Tag::Compound(entry) = entry else { return Err("invalid request entry") };
+            let request = compound_field(entry, "Request")?;
+            let data = compound_field(request, "Data")?;
+            let owner = compound_field(data, "Requester")?;
+            let owner_data = compound_field(owner, "Data")?;
+            let owner_id = token_value(compound_field(owner_data, "Id")?).ok_or("invalid requester token")?;
+            if owner_id == requester { return Ok(true); }
+        }
+        Ok(false)
+    }
+
+    fn provider_resolvers(&self, requester: u128) -> Result<Vec<u128>, &'static str> {
+        let id = self.token("ProviderAssignmentsStoreId").ok_or("invalid provider token")?;
+        let store = self.store(id)?.ok_or("provider store missing")?;
+        let store = factory_data(store, 34, ".StandardProviderRequestResolverAssignmentDataStore")
+            .ok_or("invalid provider store")?;
+        let mut result = None;
+        for entry in entries(store)? {
+            let Tag::Compound(entry) = entry else { return Err("invalid provider entry") };
+            if token_value(compound_field(entry, "Token")?).ok_or("invalid provider token")? == requester {
+                if result.is_some() { return Err("duplicate provider token"); }
+                let Some(Tag::List(resolvers)) = entry.get(&"List".into()) else { return Err("invalid provider resolvers") };
+                result = Some(resolvers.iter().map(|resolver| match resolver {
+                    Tag::Compound(value) => token_value(value).ok_or("invalid resolver token"),
+                    _ => Err("invalid resolver token"),
+                }).collect::<Result<Vec<_>, _>>()?);
+            }
+        }
+        Ok(result.unwrap_or_default())
+    }
+
+    /// Cancel root requests with no children when unassigned or assigned to
+    /// Java's player/warehouse resolvers. Other callbacks need the live graph.
+    pub fn cancel_supported(
+        &mut self, building_store: u128, citizen: i32, requester: u128,
+    ) -> Result<Vec<u128>, &'static str> {
+        let (open, completed) = self.building_requests(building_store, citizen)?;
+        let mut targets = open.clone();
+        targets.extend(completed);
+        let expected = targets.len();
+        targets.sort_unstable();
+        targets.dedup();
+        if targets.len() != expected { return Err("duplicate building request token"); }
+        if targets.is_empty() { return Ok(targets); }
+        let identity_id = self.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
+        let assignments_id = self.token("RequestResolverAssignmentsStoreId").ok_or("invalid assignments token")?;
+        let assignments = self.store(assignments_id)?.ok_or("assignments store missing")?;
+        let assignments = factory_data(assignments, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+            .ok_or("invalid assignments store")?;
+        let player_id = self.token("PlayerRequestResolverId");
+        let mut assigned_resolvers = std::collections::BTreeSet::new();
+        for entry in entries(assignments)? {
+            let Tag::Compound(entry) = entry else { return Err("invalid assignment entry") };
+            let resolver = token_value(compound_field(entry, "Token")?).ok_or("invalid resolver token")?;
+            let Some(Tag::List(tokens)) = entry.get(&"List".into()) else { return Err("invalid assignments") };
+            for token in tokens {
+                let Tag::Compound(token) = token else { return Err("invalid assigned token") };
+                if targets.contains(&token_value(token).ok_or("invalid assigned token")?) {
+                    assigned_resolvers.insert(resolver);
+                }
+            }
+        }
+        let resolver_id = if !assigned_resolvers.is_empty() {
+            Some(self.token("RequestResolverIdentitiesStoreId").ok_or("invalid resolver identities token")?)
+        } else { None };
+        if let Some(resolver_id) = resolver_id {
+            let resolvers = self.store(resolver_id)?.ok_or("resolver identities missing")?;
+            let resolvers = factory_data(resolvers, 33, ".StandardRequestResolversIdentitiesDataStore")
+                .ok_or("invalid resolver identities")?;
+            let mut found = std::collections::BTreeSet::new();
+            for entry in entries(resolvers)? {
+                let Tag::Compound(entry) = entry else { return Err("invalid resolver entry") };
+                let id = token_value(compound_field(entry, "Token")?).ok_or("invalid resolver token")?;
+                if !assigned_resolvers.contains(&id) { continue; }
+                if !found.insert(id) { return Err("duplicate resolver token"); }
+                let resolver = compound_field(entry, "Resolver")?;
+                let player = Some(id) == player_id && factory_data(resolver, 24, ".StandardPlayerRequestResolver").is_some();
+                let warehouse = factory_data(resolver, 17, ".WarehouseRequestResolver").is_some()
+                    || factory_data(resolver, 18, ".WarehouseConcreteRequestResolver").is_some();
+                if !player && !warehouse { return Err("assigned request needs resolver cancellation"); }
+            }
+            if found != assigned_resolvers { return Err("assigned resolver missing"); }
+        }
+        for id in &targets {
+            let request = self.request(*id)?.ok_or("request missing")?;
+            let record = RequestRecord::read(request).ok_or("invalid request")?;
+            if record.id != *id || record.parent.is_some() || !record.children.is_empty() {
+                return Err("request relationships need resolver cancellation");
+            }
+            let data = compound_field(request, "Data")?;
+            let owner = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester")
+                .ok_or("unsupported requester")?;
+            if token_value(compound_field(owner, "Id")?) != Some(requester) { return Err("request requester mismatch"); }
+        }
+        let mut next = self.clone();
+        if player_id.is_some_and(|id| assigned_resolvers.contains(&id)) {
+            let resolver_store = next.store_mut(resolver_id.ok_or("invalid resolver identities token")?)?;
+            let resolver_store = factory_data_mut(resolver_store, 33, ".StandardRequestResolversIdentitiesDataStore")
+                .ok_or("invalid resolver identities")?;
+            let Some(Tag::List(resolvers)) = resolver_store.get_mut(&"List".into()) else { return Err("invalid resolver list") };
+            let mut found = false;
+            for entry in resolvers.iter_mut() {
+                let Tag::Compound(entry) = entry else { return Err("invalid resolver entry") };
+                if token_value(compound_field(entry, "Token")?).ok_or("invalid resolver token")? != player_id.ok_or("missing player resolver")? { continue; }
+                if found { return Err("duplicate player resolver"); }
+                found = true;
+                let Some(Tag::Compound(resolver)) = entry.get_mut(&"Resolver".into()) else { return Err("invalid resolver") };
+                let resolver = factory_data_mut(resolver, 24, ".StandardPlayerRequestResolver").ok_or("invalid player resolver")?;
+                let Some(Tag::List(requests)) = resolver.get_mut(&"Requests".into()) else { return Err("invalid player requests") };
+                let mut kept = Vec::with_capacity(requests.len());
+                for token in requests.iter() {
+                    let Tag::Compound(value) = token else { return Err("invalid player request") };
+                    if !open.contains(&token_value(value).ok_or("invalid player request")?) { kept.push(token.clone()); }
+                }
+                *requests = kept;
+            }
+            if !found { return Err("player resolver missing"); }
+        }
+        if !assigned_resolvers.is_empty() {
+            let assignment_store = next.store_mut(assignments_id)?;
+            let assignment_store = factory_data_mut(assignment_store, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+                .ok_or("invalid assignments store")?;
+            let Some(Tag::List(assignments)) = assignment_store.get_mut(&"List".into()) else { return Err("invalid assignments") };
+            let mut kept_entries = Vec::with_capacity(assignments.len());
+            for entry in assignments.iter().cloned() {
+                let Tag::Compound(mut entry) = entry else { return Err("invalid assignment entry") };
+                let Some(Tag::List(tokens)) = entry.get_mut(&"List".into()) else { return Err("invalid assignments") };
+                let before = tokens.len();
+                let mut kept = Vec::with_capacity(before);
+                for token in tokens.iter() {
+                    let Tag::Compound(value) = token else { return Err("invalid assigned token") };
+                    if !targets.contains(&token_value(value).ok_or("invalid assigned token")?) { kept.push(token.clone()); }
+                }
+                *tokens = kept;
+                if !tokens.is_empty() || before == 0 { kept_entries.push(Tag::Compound(entry)); }
+            }
+            *assignments = kept_entries;
+        }
+        let store = next.store_mut(identity_id)?;
+        let store = factory_data_mut(store, 32, ".StandardRequestIdentitiesDataStore").ok_or("invalid identities store")?;
+        let Some(Tag::List(entries)) = store.get_mut(&"List".into()) else { return Err("invalid request list") };
+        let mut kept = Vec::with_capacity(entries.len());
+        for entry in entries.iter() {
+            let Tag::Compound(item) = entry else { return Err("invalid request entry") };
+            let id = token_value(compound_field(item, "Token")?).ok_or("invalid request token")?;
+            if !targets.contains(&id) { kept.push(entry.clone()); }
+        }
+        *entries = kept;
+        let store = next.store_mut(building_store)?;
+        let store = factory_data_mut(store, 37, ".StandardRequestSystemBuildingDataStore").ok_or("invalid building store")?;
+        for key in ["OpenRequestByCitizen", "CompletedRequestByCitizen"] {
+            let Some(Tag::List(entries)) = store.get_mut(&key.into()) else { return Err("invalid citizen requests") };
+            let mut kept = Vec::with_capacity(entries.len());
+            for entry in entries.iter() {
+                let Tag::Compound(item) = entry else { return Err("invalid citizen entry") };
+                let value = factory_data(compound_field(item, "Token")?, 30, ".Integer").ok_or("invalid citizen id")?;
+                let Some(Tag::Int(id)) = value.get(&"Value".into()) else { return Err("invalid citizen id") };
+                if *id != citizen {
+                    let Some(Tag::List(tokens)) = item.get(&"List".into()) else { return Err("invalid citizen requests") };
+                    for token in tokens {
+                        let Tag::Compound(token) = token else { return Err("invalid request token") };
+                        if targets.contains(&token_value(token).ok_or("invalid request token")?) {
+                            return Err("request belongs to multiple citizens");
+                        }
+                    }
+                    kept.push(entry.clone());
+                }
+            }
+            *entries = kept;
+        }
+        let Some(Tag::List(entries)) = store.get_mut(&"CitizenByOpenRequest".into()) else { return Err("invalid citizen index") };
+        let mut kept = Vec::with_capacity(entries.len());
+        for entry in entries.iter() {
+            let Tag::Compound(item) = entry else { return Err("invalid citizen index") };
+            let id = token_value(compound_field(item, "Token")?).ok_or("invalid request token")?;
+            if !targets.contains(&id) { kept.push(entry.clone()); }
+            else {
+                let value = factory_data(compound_field(item, "Value")?, 30, ".Integer").ok_or("invalid citizen id")?;
+                if value.get(&"Value".into()) != Some(&Tag::Int(citizen)) { return Err("request citizen mismatch"); }
+            }
+        }
+        *entries = kept;
+        let Some(Tag::List(entries)) = store.get_mut(&"OpenRequestByRequestableType".into()) else { return Err("invalid type index") };
+        let mut kept_entries = Vec::with_capacity(entries.len());
+        for entry in entries.iter().cloned() {
+            let Tag::Compound(item) = entry else { return Err("invalid type index") };
+            let mut item = item;
+            let Some(Tag::List(tokens)) = item.get_mut(&"List".into()) else { return Err("invalid type tokens") };
+            let before = tokens.len();
+            let mut kept = Vec::with_capacity(tokens.len());
+            for token in tokens.iter() {
+                let Tag::Compound(token_data) = token else { return Err("invalid request token") };
+                let id = token_value(token_data).ok_or("invalid request token")?;
+                if !targets.contains(&id) { kept.push(token.clone()); }
+            }
+            *tokens = kept;
+            if !tokens.is_empty() || before == 0 { kept_entries.push(Tag::Compound(item)); }
+        }
+        *entries = kept_entries;
+        *self = next;
+        Ok(targets)
+    }
+}
+
+/// Apply the supported cancellation slice to a colony in one in-memory update.
+/// Assigned/parented requests are refused until their resolver callbacks can run.
+pub(crate) fn cancel_citizen_requests(
+    colony: &mut Compound, pos: [i32; 3], citizen: i32,
+) -> Result<bool, &'static str> {
+    let mut next = colony.clone();
+    let Some(Tag::Compound(buildings)) = next.get(&"buildingManager".into()) else { return Err("invalid building manager") };
+    let Some(Tag::List(entries)) = buildings.get(&"buildings".into()) else { return Err("invalid building list") };
+    let mut matches = entries.iter().filter_map(|entry| {
+        let Tag::Compound(building) = entry else { return None };
+        let Some(Tag::Compound(location)) = building.get(&"location".into()) else { return None };
+        let xyz = ["x", "y", "z"].map(|key| match location.get(&key.into()) {
+            Some(Tag::Int(value)) => Some(*value), _ => None,
+        });
+        (xyz == [Some(pos[0]), Some(pos[1]), Some(pos[2])]).then_some(building)
+    });
+    let building = matches.next().ok_or("building missing")?;
+    if matches.next().is_some() { return Err("duplicate building"); }
+    let store_id = match building.get(&"DataStoreToken".into()) {
+        None => return Ok(false),
+        Some(Tag::Compound(token)) => token_value(token).ok_or("invalid building token")?,
+        _ => return Err("invalid building token"),
+    };
+    let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
+    let mut manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    let (open, completed) = manager.building_requests(store_id, citizen)?;
+    if open.is_empty() && completed.is_empty() { return Ok(false); }
+    let Some(Tag::Compound(requester)) = building.get(&"Requestor".into()) else { return Err("building requester missing") };
+    let requester = factory_data(requester, 14, ".BuildingBasedRequester").ok_or("invalid building requester")?;
+    let requester = token_value(compound_field(requester, "Id")?).ok_or("invalid building requester token")?;
+    let cancelled = manager.cancel_supported(store_id, citizen, requester)?;
+    if cancelled.is_empty() { return Ok(false); }
+    let mut citizens = crate::colony_manager::ColonyManager::citizens(&next).map_err(|_| "invalid citizens")?;
+    if citizen >= 0 {
+        if let Some(citizen) = citizens.iter_mut().find(|c| c.get(&"id".into()) == Some(&Tag::Int(citizen))) {
+            match citizen.get_mut(&"job".into()) {
+                Some(Tag::Compound(job)) => match job.get_mut(&"asyncRequests".into()) {
+                    Some(Tag::List(tokens)) => {
+                        let mut kept = Vec::with_capacity(tokens.len());
+                        for token in tokens.iter() {
+                            let Tag::Compound(value) = token else { return Err("invalid async token") };
+                            if !cancelled.contains(&token_value(value).ok_or("invalid async token")?) { kept.push(token.clone()); }
+                        }
+                        *tokens = kept;
+                    }
+                    None => {}
+                    _ => return Err("invalid async requests"),
+                },
+                None => {}
+                _ => return Err("invalid job"),
+            }
+        }
+    }
+    next.insert("requestManager".into(), Tag::Compound(manager.write()));
+    crate::colony_manager::ColonyManager::set_citizens(&mut next, citizens);
+    *colony = next;
+    Ok(true)
+}
+
+/// Cancel the building's own and its citizens' supported requests in one
+/// transaction. Provider removal is checked separately by the destroy path.
+pub(crate) fn cancel_building_requests(colony: &mut Compound, pos: [i32; 3]) -> Result<bool, &'static str> {
+    let mut next = colony.clone();
+    let Some(Tag::Compound(manager)) = next.get(&"buildingManager".into()) else { return Err("invalid building manager") };
+    let Some(Tag::List(entries)) = manager.get(&"buildings".into()) else { return Err("invalid building list") };
+    let mut matches = entries.iter().filter_map(|entry| {
+        let Tag::Compound(building) = entry else { return None };
+        let Some(Tag::Compound(location)) = building.get(&"location".into()) else { return None };
+        let xyz = ["x", "y", "z"].map(|key| match location.get(&key.into()) {
+            Some(Tag::Int(value)) => Some(*value), _ => None,
+        });
+        (xyz == [Some(pos[0]), Some(pos[1]), Some(pos[2])]).then_some(building)
+    });
+    let building = matches.next().ok_or("building missing")?;
+    if matches.next().is_some() { return Err("duplicate building"); }
+    let token = match building.get(&"DataStoreToken".into()) {
+        None => return Ok(false),
+        Some(Tag::Compound(token)) => token_value(token).ok_or("invalid building token")?,
+        _ => return Err("invalid building token"),
+    };
+    let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
+    let manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    let citizens = manager.building_citizens(token)?;
+    let mut changed = false;
+    for citizen in citizens {
+        changed |= cancel_citizen_requests(&mut next, pos, citizen)?;
+    }
+    *colony = next;
+    Ok(changed)
+}
+
+/// Destroy-path cleanup for stores whose provider has no live resolvers. If
+/// resolver reassignment is required, refuse the whole in-memory transaction.
+pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> Result<bool, &'static str> {
+    let mut next = colony.clone();
+    let Some(Tag::Compound(buildings)) = next.get(&"buildingManager".into()) else { return Err("invalid building manager") };
+    let Some(Tag::List(building_entries)) = buildings.get(&"buildings".into()) else { return Err("invalid building list") };
+    let building = building_entries.iter().find_map(|entry| {
+        let Tag::Compound(building) = entry else { return None };
+        let Some(Tag::Compound(location)) = building.get(&"location".into()) else { return None };
+        let xyz = ["x", "y", "z"].map(|key| match location.get(&key.into()) {
+            Some(Tag::Int(value)) => Some(*value), _ => None,
+        });
+        (xyz == [Some(pos[0]), Some(pos[1]), Some(pos[2])]).then_some(building)
+    }).ok_or("building missing")?;
+    let store_id = match building.get(&"DataStoreToken".into()) {
+        None => return Ok(false),
+        Some(Tag::Compound(token)) => token_value(token).ok_or("invalid building token")?,
+        _ => return Err("invalid building token"),
+    };
+    let Some(Tag::Compound(requester)) = building.get(&"Requestor".into()) else { return Err("building requester missing") };
+    let requester = factory_data(requester, 14, ".BuildingBasedRequester").ok_or("invalid building requester")?;
+    let requester = token_value(compound_field(requester, "Id")?).ok_or("invalid building requester token")?;
+    let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
+    let mut manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    if manager.requester_referenced(requester)? { return Err("building requester has outstanding requests"); }
+    let resolvers = manager.provider_resolvers(requester)?;
+    if !resolvers.is_empty() {
+        let assignments_id = manager.token("RequestResolverAssignmentsStoreId").ok_or("invalid assignments token")?;
+        let identities_id = manager.token("RequestResolverIdentitiesStoreId").ok_or("invalid resolver identities token")?;
+        let types_id = manager.token("RequestableTypeAssignmentsStoreId").ok_or("invalid type assignments token")?;
+        let assignments = manager.store(assignments_id)?.ok_or("assignments store missing")?;
+        let assignments = factory_data(assignments, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+            .ok_or("invalid assignments store")?;
+        for entry in entries(assignments)? {
+            let Tag::Compound(entry) = entry else { return Err("invalid assignment entry") };
+            let id = token_value(compound_field(entry, "Token")?).ok_or("invalid resolver token")?;
+            let Some(Tag::List(requests)) = entry.get(&"List".into()) else { return Err("invalid assignments") };
+            if resolvers.contains(&id) && !requests.is_empty() { return Err("building provider needs resolver reassignment"); }
+        }
+        let assignments = manager.store_mut(assignments_id)?;
+        let assignments = factory_data_mut(assignments, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+            .ok_or("invalid assignments store")?;
+        let Some(Tag::List(entries)) = assignments.get_mut(&"List".into()) else { return Err("invalid assignments") };
+        let mut kept = Vec::with_capacity(entries.len());
+        for entry in entries.iter() {
+            let Tag::Compound(value) = entry else { return Err("invalid assignment entry") };
+            let id = token_value(compound_field(value, "Token")?).ok_or("invalid resolver token")?;
+            if !resolvers.contains(&id) { kept.push(entry.clone()); }
+        }
+        *entries = kept;
+        let identities = manager.store_mut(identities_id)?;
+        let identities = factory_data_mut(identities, 33, ".StandardRequestResolversIdentitiesDataStore")
+            .ok_or("invalid resolver identities")?;
+        let Some(Tag::List(entries)) = identities.get_mut(&"List".into()) else { return Err("invalid resolver identities") };
+        let mut kept = Vec::with_capacity(entries.len());
+        let mut removed = std::collections::BTreeSet::new();
+        for entry in entries.iter() {
+            let Tag::Compound(value) = entry else { return Err("invalid resolver entry") };
+            let id = token_value(compound_field(value, "Token")?).ok_or("invalid resolver token")?;
+            if resolvers.contains(&id) {
+                if !removed.insert(id) { return Err("duplicate resolver token"); }
+            } else { kept.push(entry.clone()); }
+        }
+        if resolvers.iter().any(|id| !removed.contains(id)) { return Err("provider resolver missing"); }
+        *entries = kept;
+        let types = manager.store_mut(types_id)?;
+        let types = factory_data_mut(types, 36, ".StandardRequestableTypeRequestResolverAssignmentDataStore")
+            .ok_or("invalid type assignments")?;
+        let Some(Tag::List(entries)) = types.get_mut(&"List".into()) else { return Err("invalid type assignments") };
+        for entry in entries.iter_mut() {
+            let Tag::Compound(value) = entry else { return Err("invalid type assignment") };
+            let Some(Tag::List(tokens)) = value.get_mut(&"List".into()) else { return Err("invalid type resolvers") };
+            let mut kept = Vec::with_capacity(tokens.len());
+            for token in tokens.iter() {
+                let Tag::Compound(value) = token else { return Err("invalid resolver token") };
+                if !resolvers.contains(&token_value(value).ok_or("invalid resolver token")?) { kept.push(token.clone()); }
+            }
+            *tokens = kept;
+        }
+    }
+    let provider_id = manager.token("ProviderAssignmentsStoreId").ok_or("invalid provider token")?;
+    let provider = manager.store_mut(provider_id)?;
+    let provider = factory_data_mut(provider, 34, ".StandardProviderRequestResolverAssignmentDataStore")
+        .ok_or("invalid provider store")?;
+    let Some(Tag::List(entries)) = provider.get_mut(&"List".into()) else { return Err("invalid provider list") };
+    let mut kept = Vec::with_capacity(entries.len());
+    for entry in entries.iter() {
+        let Tag::Compound(value) = entry else { return Err("invalid provider entry") };
+        if token_value(compound_field(value, "Token")?).ok_or("invalid provider token")? != requester { kept.push(entry.clone()); }
+    }
+    *entries = kept;
+    let Some(Tag::Compound(stores)) = manager.original.get_mut(&"DataStores".into()) else { return Err("invalid store manager") };
+    let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").ok_or("invalid store manager")?;
+    let Some(Tag::List(entries)) = stores.get_mut(&"List".into()) else { return Err("invalid store list") };
+    let mut kept = Vec::with_capacity(entries.len());
+    let mut removed = 0;
+    for entry in entries.iter() {
+        let Tag::Compound(value) = entry else { return Err("invalid store entry") };
+        if token_value(compound_field(value, "Token")?).ok_or("invalid store token")? == store_id {
+            removed += 1;
+        } else { kept.push(entry.clone()); }
+    }
+    if removed != 1 { return Err("building store missing or duplicated"); }
+    *entries = kept;
+    next.insert("requestManager".into(), Tag::Compound(manager.write()));
+    *colony = next;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -246,6 +692,154 @@ mod tests {
         assert_eq!(loaded.building_requests(store_id, -1).unwrap(), (vec![open_id], vec![done_id]));
         assert_eq!(loaded.building_requests(store_id, 7).unwrap(), (vec![], vec![]));
         assert_eq!(loaded.write(), manager);
+    }
+
+    #[test]
+    fn cancels_only_safe_root_requests_and_keeps_unrelated_nbt() {
+        let (identity, assignments, building, request_id, requester) = (1_u128, 2_u128, 3_u128, (1_u128 << 96) | 4, 55_u128);
+        let record = factory(19, [
+            ("Token".into(), token(request_id)), ("State".into(), Tag::Int(1)),
+            ("Requester".into(), factory(14, [("Id".into(), token(requester))].into())),
+            ("Requested".into(), Tag::Compound(Compound::default())),
+            ("Children".into(), Tag::List(vec![])), ("Deliveries".into(), Tag::List(vec![])),
+        ].into());
+        let identities: Compound = [("List".into(), Tag::List(vec![Tag::Compound([
+            ("Token".into(), token(request_id)), ("Request".into(), record),
+        ].into())]))].into();
+        let building_data: Compound = [
+            ("OpenRequestByCitizen".into(), Tag::List(vec![Tag::Compound([
+                ("Token".into(), factory(30, [("Value".into(), Tag::Int(7))].into())),
+                ("List".into(), Tag::List(vec![token(request_id)])),
+            ].into())])),
+            ("CompletedRequestByCitizen".into(), Tag::List(vec![])),
+            ("CitizenByOpenRequest".into(), Tag::List(vec![Tag::Compound([
+                ("Token".into(), token(request_id)), ("Value".into(), factory(30, [("Value".into(), Tag::Int(7))].into())),
+            ].into())])),
+            ("OpenRequestByRequestableType".into(), Tag::List(vec![Tag::Compound([
+                ("Token".into(), Tag::Compound(Compound::default())), ("List".into(), Tag::List(vec![token(request_id)])),
+            ].into())])),
+            ("future".into(), Tag::Long(99)),
+        ].into();
+        let entry = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
+        let original: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(identity)),
+            ("RequestResolverAssignmentsStoreId".into(), token(assignments)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                entry(identity, factory(32, identities)),
+                entry(assignments, factory(35, [("List".into(), Tag::List(vec![]))].into())),
+                entry(building, factory(37, building_data)),
+            ]))].into())),
+        ].into();
+        let mut manager = RequestNbt::read(&original).unwrap();
+        let mut assigned = manager.clone();
+        let store = assigned.store_mut(assignments).unwrap();
+        let store = factory_data_mut(store, 35, ".StandardRequestResolverRequestAssignmentDataStore").unwrap();
+        store.insert("List".into(), Tag::List(vec![Tag::Compound([
+            ("Token".into(), token(88)), ("List".into(), Tag::List(vec![token(request_id)])),
+        ].into())]));
+        let before = assigned.write();
+        assert_eq!(assigned.cancel_supported(building, 7, requester), Err("invalid resolver identities token"));
+        assert_eq!(assigned.write(), before);
+        let mut blocked: Compound = [
+            ("requestManager".into(), Tag::Compound(before)),
+            ("buildingManager".into(), Tag::Compound([("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("location".into(), Tag::Compound([("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(2)), ("z".into(), Tag::Int(3))].into())),
+                ("DataStoreToken".into(), token(building)),
+                ("Requestor".into(), factory(14, [("Id".into(), token(requester))].into())),
+            ].into())]))].into())),
+        ].into();
+        let before = blocked.clone();
+        assert!(cancel_citizen_requests(&mut blocked, [1, 2, 3], 7).is_err());
+        assert_eq!(blocked, before);
+
+        let resolver_store_id = 5_u128;
+        assigned.original.insert("PlayerRequestResolverId".into(), token(88));
+        assigned.original.insert("RequestResolverIdentitiesStoreId".into(), token(resolver_store_id));
+        let Some(Tag::Compound(stores)) = assigned.original.get_mut(&"DataStores".into()) else { panic!() };
+        let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").unwrap();
+        let Some(Tag::List(store_entries)) = stores.get_mut(&"List".into()) else { panic!() };
+        store_entries.push(entry(resolver_store_id, factory(33, [("List".into(), Tag::List(vec![Tag::Compound([
+            ("Token".into(), token(88)),
+            ("Resolver".into(), factory(24, [("Requests".into(), Tag::List(vec![token(request_id)]))].into())),
+        ].into())]))].into())));
+        let mut warehouse = assigned.clone();
+        warehouse.original.remove(&"PlayerRequestResolverId".into());
+        let store = warehouse.store_mut(resolver_store_id).unwrap();
+        let store = factory_data_mut(store, 33, ".StandardRequestResolversIdentitiesDataStore").unwrap();
+        let Some(Tag::List(warehouse_entries)) = store.get_mut(&"List".into()) else { panic!() };
+        let Tag::Compound(resolver) = &mut warehouse_entries[0] else { panic!() };
+        resolver.insert("Resolver".into(), factory(17, Compound::default()));
+        assert_eq!(warehouse.cancel_supported(building, 7, requester), Ok(vec![request_id]));
+        assert_eq!(warehouse.request(request_id).unwrap(), None);
+
+        assert_eq!(assigned.cancel_supported(building, 7, requester), Ok(vec![request_id]));
+        assert_eq!(assigned.request(request_id).unwrap(), None);
+        let resolver_store = assigned.store(resolver_store_id).unwrap().unwrap();
+        let resolver_store = factory_data(resolver_store, 33, ".StandardRequestResolversIdentitiesDataStore").unwrap();
+        let Tag::Compound(resolver_entry) = &entries(resolver_store).unwrap()[0] else { panic!() };
+        let resolver = factory_data(compound_field(resolver_entry, "Resolver").unwrap(), 24, ".StandardPlayerRequestResolver").unwrap();
+        assert_eq!(resolver.get(&"Requests".into()), Some(&Tag::List(vec![])));
+        assert_eq!(manager.cancel_supported(building, 7, requester), Ok(vec![request_id]));
+        assert_eq!(manager.request(request_id).unwrap(), None);
+        assert_eq!(manager.building_requests(building, 7), Ok((vec![], vec![])));
+        let store = manager.store(building).unwrap().unwrap();
+        assert_eq!(factory_data(store, 37, ".StandardRequestSystemBuildingDataStore").unwrap().get(&"future".into()), Some(&Tag::Long(99)));
+
+        let mut colony: Compound = [
+            ("requestManager".into(), Tag::Compound(original)),
+            ("buildingManager".into(), Tag::Compound([("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("location".into(), Tag::Compound([("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(2)), ("z".into(), Tag::Int(3))].into())),
+                ("DataStoreToken".into(), token(building)),
+                ("Requestor".into(), factory(14, [("Id".into(), token(requester))].into())),
+            ].into())]))].into())),
+            ("citizens".into(), Tag::List(vec![Tag::Compound([
+                ("id".into(), Tag::Int(7)),
+                ("job".into(), Tag::Compound([("asyncRequests".into(), Tag::List(vec![token(request_id)]))].into())),
+            ].into())])),
+        ].into();
+        assert_eq!(cancel_citizen_requests(&mut colony, [1, 2, 3], 7), Ok(true));
+        let citizen = crate::colony_manager::ColonyManager::citizens(&colony).unwrap().remove(0);
+        let Some(Tag::Compound(job)) = citizen.get(&"job".into()) else { panic!() };
+        assert_eq!(job.get(&"asyncRequests".into()), Some(&Tag::List(vec![])));
+        let mut populated = colony.clone();
+        let Some(Tag::Compound(saved)) = populated.get_mut(&"requestManager".into()) else { panic!() };
+        saved.insert("ProviderAssignmentsStoreId".into(), token(9));
+        saved.insert("RequestResolverAssignmentsStoreId".into(), token(assignments));
+        saved.insert("RequestResolverIdentitiesStoreId".into(), token(10));
+        saved.insert("RequestableTypeAssignmentsStoreId".into(), token(11));
+        let Some(Tag::Compound(stores)) = saved.get_mut(&"DataStores".into()) else { panic!() };
+        let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").unwrap();
+        let Some(Tag::List(stores)) = stores.get_mut(&"List".into()) else { panic!() };
+        stores.push(entry(9, factory(34, [("List".into(), Tag::List(vec![
+            Tag::Compound([("Token".into(), token(requester)), ("List".into(), Tag::List(vec![token(88)]))].into())
+        ]))].into())));
+        stores.push(entry(10, factory(33, [("List".into(), Tag::List(vec![
+            Tag::Compound([("Token".into(), token(88)), ("Resolver".into(), factory(17, Compound::default()))].into())
+        ]))].into())));
+        stores.push(entry(11, factory(36, [("List".into(), Tag::List(vec![Tag::Compound([
+            ("Token".into(), Tag::Compound(Compound::default())), ("List".into(), Tag::List(vec![token(88)])),
+        ].into())]))].into())));
+        assert_eq!(remove_building_provider(&mut populated, [1, 2, 3]), Ok(true));
+        let Some(Tag::Compound(saved)) = populated.get(&"requestManager".into()) else { panic!() };
+        let manager = RequestNbt::read(saved).unwrap();
+        let identities = manager.store(10).unwrap().unwrap();
+        let identities = factory_data(identities, 33, ".StandardRequestResolversIdentitiesDataStore").unwrap();
+        assert!(entries(identities).unwrap().is_empty());
+        let types = manager.store(11).unwrap().unwrap();
+        let types = factory_data(types, 36, ".StandardRequestableTypeRequestResolverAssignmentDataStore").unwrap();
+        let Tag::Compound(type_entry) = &entries(types).unwrap()[0] else { panic!() };
+        assert_eq!(type_entry.get(&"List".into()), Some(&Tag::List(vec![])));
+        let Some(Tag::Compound(saved)) = colony.get_mut(&"requestManager".into()) else { panic!() };
+        saved.insert("ProviderAssignmentsStoreId".into(), token(9));
+        let Some(Tag::Compound(stores)) = saved.get_mut(&"DataStores".into()) else { panic!() };
+        let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").unwrap();
+        let Some(Tag::List(stores)) = stores.get_mut(&"List".into()) else { panic!() };
+        stores.push(entry(9, factory(34, [("List".into(), Tag::List(vec![
+            Tag::Compound([("Token".into(), token(requester)), ("List".into(), Tag::List(vec![]))].into())
+        ]))].into())));
+        assert_eq!(remove_building_provider(&mut colony, [1, 2, 3]), Ok(true));
+        let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { panic!() };
+        assert!(RequestNbt::read(saved).unwrap().store(building).unwrap().is_none());
     }
 
     #[test]
