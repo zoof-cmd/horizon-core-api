@@ -44,9 +44,9 @@ fn empty_blueprint() -> Tag {
 }
 
 /// Rack -> AbstractTileEntityColonyBuilding -> TileEntityColonyBuilding.
-fn new_building(warehouse: bool) -> Compound {
+fn new_building(block: &str) -> Compound {
     let mut data = new_rack();
-    data.insert("inWarehouse".into(), Tag::Byte(i8::from(warehouse)));
+    data.insert("inWarehouse".into(), Tag::Byte(i8::from(block == "minecolonies:blockhutwarehouse")));
     // The subclass writes an int under the same key as Rack's byte.
     data.insert("version".into(), Tag::Int(0));
     data.insert("blueprintDataProvider".into(), empty_blueprint());
@@ -54,6 +54,15 @@ fn new_building(warehouse: bool) -> Compound {
     data.insert("mirror".into(), Tag::Byte(0));
     data.insert("pack".into(), Tag::String("".into()));
     data.insert("path".into(), Tag::String("".into()));
+    let building_type = match block {
+        "minecolonies:blockhutwarehouse" => Some("minecolonies:warehouse"),
+        "minecolonies:blockpostbox" => Some("minecolonies:postbox"),
+        "minecolonies:blockstash" => Some("minecolonies:stash"),
+        _ => None,
+    };
+    if let Some(building_type) = building_type {
+        data.insert("type".into(), Tag::String(building_type.into()));
+    }
     data
 }
 
@@ -83,7 +92,7 @@ impl mod_api::BlockPart for Building {}
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for Building {
     fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
-        Some(new_building(event.block == "minecolonies:blockhutwarehouse"))
+        Some(new_building(event.block))
     }
 
     fn can_place_item(&self, event: &mut mod_api::CanPlaceItemEvent<'_>) -> Option<bool> {
@@ -316,13 +325,22 @@ mod tests {
 
     #[test]
     fn building_inherits_rack_and_overwrites_version_type() {
-        for warehouse in [false, true] {
-            let data = new_building(warehouse);
+        for (block, warehouse, kind) in [
+            ("minecolonies:blockhutwarehouse", true, Some("minecolonies:warehouse")),
+            ("minecolonies:blockpostbox", false, Some("minecolonies:postbox")),
+            ("minecolonies:blockstash", false, Some("minecolonies:stash")),
+            ("minecolonies:blockhuttownhall", false, None),
+        ] {
+            let data = new_building(block);
             assert_eq!(data.get(&"version".into()), Some(&Tag::Int(0)));
             assert_eq!(data.get(&"inWarehouse".into()), Some(&Tag::Byte(i8::from(warehouse))));
             assert_eq!(data.get(&"colony".into()), Some(&Tag::Int(0)));
             assert!(data.get(&"inventory".into()).is_none());
             assert!(matches!(data.get(&"blueprintDataProvider".into()), Some(Tag::Compound(_))));
+            match kind {
+                Some(kind) => assert_eq!(data.get(&"type".into()), Some(&Tag::String(kind.into()))),
+                None => assert!(data.get(&"type".into()).is_none()),
+            }
         }
     }
 

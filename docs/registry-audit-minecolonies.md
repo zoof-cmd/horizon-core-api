@@ -121,6 +121,13 @@ Postbox и warehouse при обычном клике открывают окн�
 `AbstractColonyBlock::use`, а инвентарь вызывается отдельно через
 `OpenInventoryMessage::doHutInventory`; считать отсутствие автоматического
 контейнерного меню полным переносом нельзя.
+TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
+`core/client/gui/WindowPostBoxMain`; `BuildingWareHouse.View::getWindow` —
+`core/client/gui/WindowHutMinPlaceholder`, настройки —
+`core/client/gui/modules/building/WarehouseOptionsModuleWindow`. Нужны окна,
+данные здания и открытие инвентаря через `OpenInventoryMessage::doHutInventory`.
+Для новых postbox, stash и warehouse записывается также Java `type`
+(`minecolonies:postbox`, `minecolonies:stash`, `minecolonies:warehouse`).
 
 ## Блоки и предметы
 
