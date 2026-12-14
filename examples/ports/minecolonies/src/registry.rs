@@ -666,6 +666,35 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
 pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
         let mut item = mod_api::Item::new(id, template);
+        // MineColoniesArmorMaterial multiplies 11/16/15/13 by its material factor.
+        let armor_durability = match id {
+            "minecolonies:pirate_hat" => Some(363),
+            "minecolonies:pirate_top" => Some(528),
+            "minecolonies:pirate_leggins" => Some(495),
+            "minecolonies:pirate_boots" => Some(429),
+            "minecolonies:pirate_cap" => Some(165),
+            "minecolonies:pirate_chest" => Some(240),
+            "minecolonies:pirate_legs" => Some(225),
+            "minecolonies:pirate_shoes" => Some(195),
+            "minecolonies:plate_armor_helmet" => Some(407),
+            "minecolonies:plate_armor_chest" => Some(592),
+            "minecolonies:plate_armor_legs" => Some(555),
+            "minecolonies:plate_armor_boots" => Some(481),
+            "minecolonies:santa_hat" => Some(5500),
+            _ => None,
+        };
+        if let Some(durability) = armor_durability {
+            item.max_stack_size = Some(1);
+            item.components.push(("minecraft:max_damage".into(), Some(mod_api::Tag::Int(durability))));
+            if id.starts_with("minecolonies:pirate_") {
+                item.components.push((
+                    "minecraft:repairable".into(),
+                    Some(mod_api::Tag::compound([("items", mod_api::Tag::String("minecraft:diamond".into()))])),
+                ));
+            } else if id == "minecolonies:santa_hat" {
+                item.components.push(("minecraft:repairable".into(), None));
+            }
+        }
         match id {
             "minecolonies:large_milk_bottle"
             | "minecolonies:large_soy_milk_bottle"

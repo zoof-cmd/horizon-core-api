@@ -240,4 +240,24 @@
 | `minecolonies:sifter_mesh_iron` | перенесено | `ItemSifterMesh`: durability 1500, stack 1, setNoRepair; шаблон stick. |
 | `minecolonies:sifter_mesh_diamond` | перенесено | `ItemSifterMesh`: durability 2000, stack 1, setNoRepair; шаблон stick. |
 
+| `minecolonies:scroll_tp` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
+| `minecolonies:scroll_area_tp` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
+| `minecolonies:scroll_buff` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
+| `minecolonies:scroll_guard_help` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
+| `minecolonies:scroll_highlight` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
+
+| `minecolonies:pirate_hat` | частично | `MineColoniesArmorMaterial`: durability 363, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_top` | частично | `MineColoniesArmorMaterial`: durability 528, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_leggins` | частично | `MineColoniesArmorMaterial`: durability 495, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_boots` | частично | `MineColoniesArmorMaterial`: durability 429, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_cap` | частично | `MineColoniesArmorMaterial`: durability 165, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_chest` | частично | `MineColoniesArmorMaterial`: durability 240, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_legs` | частично | `MineColoniesArmorMaterial`: durability 225, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_shoes` | частично | `MineColoniesArmorMaterial`: durability 195, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:plate_armor_helmet` | частично | `MineColoniesArmorMaterial`: durability 407, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:plate_armor_chest` | частично | `MineColoniesArmorMaterial`: durability 592, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:plate_armor_legs` | частично | `MineColoniesArmorMaterial`: durability 555, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:plate_armor_boots` | частично | `MineColoniesArmorMaterial`: durability 481, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:santa_hat` | частично | `MineColoniesArmorMaterial`: durability 5500, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+
 Источник: `ModItemsInitializer.java:241–244`, `ItemLargeBottle.java:37–40,44–120`.
