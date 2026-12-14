@@ -26,19 +26,22 @@
 17. [x] Флаг request manager: false (без данных); TODO(Port), группа 5: сериализация.
 18. [x] Точки спавна налётчиков: пустой int-список; TODO(Port), группа 7.
 19. [x] Цвет команды (`int`): WHITE = 15; TODO(Port), группа 2: изменение цвета.
-20. [ ] Узор флага (`NBT compound`), TODO(Port), группа 2.
-21. [ ] Время найма (`long`), TODO(Port), группа 7.
-22. [ ] Стиль построек (`UTF`), TODO(Port), группа 4.
-23. [ ] Идёт рейд (`boolean`), TODO(Port), группа 7.
-24. [ ] Шпионы включены (`boolean`), TODO(Port), группа 7.
-25. [ ] Закреплённые чанки: int-количество или -1, далее long, TODO(Port), группа 2.
-26. [ ] Grave manager (`NBT compound`), TODO(Port), группа 5.
-27. [ ] Statistics manager (`serialize`), TODO(Port), группа 2.
-28. [ ] Quest manager (`serialize`), TODO(Port), группа 8.
-29. [ ] День колонии (`int`), TODO(Port), группа 2.
-30. [ ] Travelling manager (`NBT compound`), TODO(Port), группа 5.
-31. [ ] Connection manager (`serializeToView`), TODO(Port), группа 2.
-32. [ ] Settings (`serializeToView`), TODO(Port), группа 2.
+20. [x] Узор флага: пустой `Patterns` NBT; TODO(Port), группа 2: изменение.
+21. [x] Время найма: 0; TODO(Port), группа 7: реальное значение.
+22. [x] Стиль построек: `pack` колонии или `Colonial`; TODO(Port), группа 4.
+23. [x] Идёт рейд: false; TODO(Port), группа 7.
+24. [x] Шпионы включены: false; TODO(Port), группа 7.
+25. [x] Закреплённые чанки: пустой int-список; TODO(Port), группа 2.
+26. [x] Grave manager: пустой `graves` NBT; TODO(Port), группа 5.
+27. [x] Statistics manager: полная синхронизация пустого списка; TODO(Port), группа 2.
+28. [x] Quest manager: NBT пустых списков и нулевой репутации; TODO(Port), группа 8.
+29. [x] День колонии: 0; TODO(Port), группа 2.
+30. [x] Travelling manager: пустой `travelerData` NBT; TODO(Port), группа 5.
+31. [x] Connection manager: три пустых int-списка; TODO(Port), группа 2.
+32. [x] Settings: пять Java bool-настроек true с factory ID 43; TODO(Port), группа 2: управление.
+
+Поля 20–32 пока принимают только зафиксированные пустые NBT/списки, не
+полную произвольную Java-сериализацию; заполненные менеджеры требуют реализации.
 
 ## Action
 

@@ -4,6 +4,59 @@ use std::sync::{Mutex, OnceLock};
 use mod_api::{LevelRef, PayloadCodec, PayloadId, Registrar, ServerHost, Tag, ToClient, VarInt};
 use minecolonies_colony::permissions::Action;
 
+fn empty_lists(keys: &[&str], reputation: bool) -> Vec<u8> {
+    // Java 1.20.1 FriendlyByteBuf.writeNbt writes a named root compound.
+    let mut out = vec![10, 0, 0];
+    for key in keys {
+        out.push(9);
+        out.extend_from_slice(&(key.len() as u16).to_be_bytes());
+        out.extend_from_slice(key.as_bytes());
+        out.extend_from_slice(&[0, 0, 0, 0, 0]);
+    }
+    if reputation {
+        out.push(6);
+        out.extend_from_slice(&(15_u16).to_be_bytes());
+        out.extend_from_slice(b"questreputation");
+        out.extend_from_slice(&0_f64.to_be_bytes());
+    }
+    out.push(0);
+    out
+}
+
+macro_rules! empty_nbt {
+    ($name:ident, $schema:literal, [$($key:literal),*], $reputation:literal) => {
+        #[derive(Clone, Debug)]
+        pub struct $name;
+        impl PayloadCodec for $name {
+            fn encode(&self, out: &mut mod_api::PayloadWriter) {
+                out.raw(&empty_lists(&[$($key),*], $reputation));
+            }
+            fn decode(input: &mut mod_api::PayloadReader<'_>) -> Result<Self, mod_api::PayloadDecodeError> {
+                for byte in empty_lists(&[$($key),*], $reputation) {
+                    if input.u8()? != byte { return Err(mod_api::PayloadDecodeError::InvalidValue); }
+                }
+                Ok(Self)
+            }
+            fn schema(_: &mut Vec<std::any::TypeId>) -> u64 {
+                mod_api::payload_schema_leaf($schema)
+            }
+        }
+    };
+}
+empty_nbt!(BannerNbt, "minecolonies:empty_banner_nbt/1", ["Patterns"], false);
+empty_nbt!(GravesNbt, "minecolonies:empty_graves_nbt/1", ["graves"], false);
+empty_nbt!(QuestNbt, "minecolonies:empty_quest_nbt/1",
+    ["availquests", "inprogquests", "finishedquests", "unlockedquests"], true);
+empty_nbt!(TravelNbt, "minecolonies:empty_travel_nbt/1", ["travelerData"], false);
+
+#[derive(Clone, Debug, PayloadCodec)]
+pub struct DefaultSetting {
+    pub id: String,
+    pub factory: i16,
+    pub value: bool,
+    pub default: bool,
+}
+
 /// The Java header and first general fields needed by an eventual town hall view.
 #[derive(Clone, Debug, PayloadCodec)]
 pub struct ColonyView {
@@ -27,6 +80,28 @@ pub struct ColonyView {
     pub has_request_manager: bool,
     pub raid_spawn_points_count: i32,
     pub team_color: i32,
+    pub banner: BannerNbt,
+    pub mercenary_use_time: i64,
+    pub structure_pack: String,
+    pub is_raided: bool,
+    pub spies_enabled: bool,
+    pub ticketed_chunks_count: i32,
+    pub graves: GravesNbt,
+    pub statistics_full_sync: bool,
+    pub statistics_count: VarInt,
+    pub quests_have_data: bool,
+    pub quests: QuestNbt,
+    pub day: i32,
+    pub travelling: TravelNbt,
+    pub direct_connections: i32,
+    pub indirect_connections: i32,
+    pub connection_events: i32,
+    pub settings_count: i32,
+    pub move_in: DefaultSetting,
+    pub enter_leave: DefaultSetting,
+    pub auto_housing: DefaultSetting,
+    pub auto_hiring: DefaultSetting,
+    pub tape: DefaultSetting,
 }
 
 static SEND: OnceLock<ToClient<ColonyView>> = OnceLock::new();
@@ -90,7 +165,11 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             if view.dimension.len() > 256 || view.name.len() > 1024 || view.colony_id <= 0
                 || view.free_blocks_count != 0 || view.free_positions_count != 0
                 || view.waypoints_count != 0 || view.name_file_count != 0
-                || view.has_request_manager || view.raid_spawn_points_count != 0 {
+                || view.has_request_manager || view.raid_spawn_points_count != 0
+                || view.ticketed_chunks_count != 0 || view.statistics_count.0 != 0
+                || !view.quests_have_data || view.direct_connections != 0
+                || view.indirect_connections != 0 || view.connection_events != 0
+                || view.settings_count != 5 {
                 return Err("invalid colony view".into());
             }
             let mut cache = VIEWS.get_or_init(|| Mutex::new(HashMap::new())).lock()
@@ -116,6 +195,10 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             Ok(())
         });
     let _ = SEND_PERMISSIONS.set(token);
+}
+
+fn setting(name: &str) -> DefaultSetting {
+    DefaultSetting { id: format!("minecolonies:{name}"), factory: 43, value: true, default: true }
 }
 
 fn permissions_view_for(id: i32, dimension: &str, permissions: &minecolonies_colony::permissions::Permissions,
@@ -153,6 +236,17 @@ fn make_view(colony: &mod_api::Compound, dimension: &str) -> Option<(ColonyView,
         // TODO(Port): group 5 request manager and group 7 raid state.
         has_request_manager: false, raid_spawn_points_count: 0,
         team_color: 15, // ChatFormatting.WHITE ordinal.
+        // Empty-colony defaults; real managers are tracked in group2-java-coverage.md.
+        banner: BannerNbt, mercenary_use_time: 0,
+        structure_pack: match colony.get(&"pack".into()) {
+            Some(Tag::String(s)) => s.to_string_lossy(), _ => "Colonial".into(),
+        },
+        is_raided: false, spies_enabled: false, ticketed_chunks_count: 0,
+        graves: GravesNbt, statistics_full_sync: true, statistics_count: VarInt(0),
+        quests_have_data: true, quests: QuestNbt, day: 0, travelling: TravelNbt,
+        direct_connections: 0, indirect_connections: 0, connection_events: 0,
+        settings_count: 5, move_in: setting("kidspawn"), enter_leave: setting("enterleave"),
+        auto_housing: setting("autohousing"), auto_hiring: setting("autohiring"), tape: setting("tape"),
     }, [*x, *y, *z]))
 }
 
@@ -195,9 +289,18 @@ mod tests {
             free_positions_count: 0, happiness: 5.5, waypoints_count: 0,
             last_contact_hours: 0, texture_style: "default".into(), name_style: "default".into(),
             name_file_count: 0, has_request_manager: false, raid_spawn_points_count: 0,
-            team_color: 15 };
-        let bytes = mod_api::encode_payload(&view, 256).unwrap();
+            team_color: 15, banner: BannerNbt, mercenary_use_time: 0, structure_pack: "Colonial".into(),
+            is_raided: false, spies_enabled: false, ticketed_chunks_count: 0, graves: GravesNbt,
+            statistics_full_sync: true, statistics_count: VarInt(0), quests_have_data: true,
+            quests: QuestNbt, day: 0, travelling: TravelNbt, direct_connections: 0,
+            indirect_connections: 0, connection_events: 0, settings_count: 5,
+            move_in: setting("kidspawn"), enter_leave: setting("enterleave"),
+            auto_housing: setting("autohousing"), auto_hiring: setting("autohiring"), tape: setting("tape") };
+        let bytes = mod_api::encode_payload(&view, 4096).unwrap();
         assert_eq!(&bytes[..9], &[0, 0, 0, 3, 1, 3, b'a', b':', b'b']);
+        let decoded = mod_api::decode_payload::<ColonyView>(&bytes).unwrap();
+        assert_eq!(decoded.settings_count, 5);
+        assert_eq!(decoded.tape.factory, 43);
     }
 
     #[test]
