@@ -11,6 +11,7 @@ mod block_entities;
 mod rack;
 mod research_data;
 mod research_nbt;
+mod research_runtime;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
@@ -124,6 +125,7 @@ impl mod_api::Hooks for MineColonies {
             self.racks.post(host, event.level);
             colony_creation::tick(host, event.level, &self.claims);
             citizens::tick(host, event.level, &self.citizen_timers);
+            research_runtime::tick(host, event.level);
             colony_view::tick(host, event.level);
         }
     }

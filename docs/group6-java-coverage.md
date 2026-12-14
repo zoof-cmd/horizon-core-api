@@ -5,7 +5,7 @@
 | `ResearchListener`, `GlobalResearchTree`, `GlobalResearchFactory` | Вендорный разбор данных, подключён reload-listener; игровое применение пока не подключено. |
 | `QuestJsonListener`, `QuestTemplate` | Вендорный разбор и reload-listener; игровой менеджер квестов пока не подключён. |
 | `LocalResearchFactory`, `LocalResearchTree` | Адаптер записей `NType`/`Data`, дерева и Java-полей; сохранение в колонии и миграция старых записей ещё не подключены. |
-| `ResearchManager`, `ResearchEffectManager` | Логика и адаптер шага прогресса есть; тики, команды и применение эффектов в игре пока не подключены. |
+| `ResearchManager`, `ResearchEffectManager` | Прогресс назначенных исследователей подключён к 500-тиковому проходу и NBT колонии; эффекты вычисляются по завершённым исследованиям, но игровые модификаторы и автозапуск ещё не подключены. |
 | `QuestManager`, обработчики заданий и наград | Логика есть в вендорном крейте; интеграция с игроками, событиями и сохранением отсутствует. |
 | `GlobalResearch`, `GlobalResearchBranch`, `GlobalResearchEffect`, `ResearchEffectCategory` | Модели и разбор в вендорном `minecolonies-research::global`. |
 | `LocalResearch` | Модель в `minecolonies-research::local`; Java-запись адаптируется в `research_nbt`. |
