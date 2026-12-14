@@ -6,6 +6,7 @@ use serde_json::Value;
 
 static RESEARCH: RwLock<Option<Arc<minecolonies_research::GlobalResearchTree>>> = RwLock::new(None);
 static QUESTS: RwLock<Option<Arc<minecolonies_quests::QuestRegistry>>> = RwLock::new(None);
+static QUEST_SNBT: RwLock<Option<Arc<BTreeMap<String, Option<crate::quest_snbt::Components>>>>> = RwLock::new(None);
 
 pub(crate) fn research() -> Option<Arc<minecolonies_research::GlobalResearchTree>> {
     RESEARCH.read().unwrap_or_else(|e| e.into_inner()).clone()
@@ -13,6 +14,14 @@ pub(crate) fn research() -> Option<Arc<minecolonies_research::GlobalResearchTree
 
 pub(crate) fn quests() -> Option<Arc<minecolonies_quests::QuestRegistry>> {
     QUESTS.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+pub(crate) fn quest_components(snbt: &str) -> Option<crate::quest_snbt::Components> {
+    let cache = QUEST_SNBT.read().unwrap_or_else(|e| e.into_inner());
+    match cache.as_ref().and_then(|cache| cache.get(snbt)) {
+        Some(value) => value.clone(),
+        None => crate::quest_snbt::convert(snbt),
+    }
 }
 
 fn parse_files<'a>(files: impl Iterator<Item = (String, &'a [u8])>) -> BTreeMap<String, Value> {
@@ -47,7 +56,9 @@ impl ServerReloadListener for Loader {
             }
             Kind::Quests => {
                 let value = Arc::new(minecolonies_quests::QuestRegistry::from_json(&files));
+                let components = Arc::new(crate::quest_snbt::inventory(&value));
                 <dyn ReloadApply>::new(move || {
+                    *QUEST_SNBT.write().unwrap_or_else(|e| e.into_inner()) = Some(components);
                     *QUESTS.write().unwrap_or_else(|e| e.into_inner()) = Some(value);
                 })
             }
@@ -71,6 +82,7 @@ pub(crate) fn register(event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
 pub(crate) fn clear() {
     *RESEARCH.write().unwrap_or_else(|e| e.into_inner()) = None;
     *QUESTS.write().unwrap_or_else(|e| e.into_inner()) = None;
+    *QUEST_SNBT.write().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[cfg(test)]

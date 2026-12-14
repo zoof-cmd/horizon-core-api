@@ -8,6 +8,7 @@ fn number(value: i64) -> Tag { Tag::Long(value) }
 fn text(value: &str) -> Tag { Tag::String(value.into()) }
 
 /// Only the exact legacy Potion compound is migrated; never discard extra tags.
+#[cfg(test)]
 fn potion_snbt(input: &str) -> Option<String> {
     if input.len() > 1024 { return None; }
     let body = input.trim().strip_prefix('{')?.strip_suffix('}')?.trim();
@@ -157,11 +158,16 @@ pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef)
             let mut resource = mod_api::ItemResource::of(&stack);
             if let Some(nbt) = entry.get(&"nbt".into()) {
                 let Tag::String(nbt) = nbt else { index += 1; continue };
-                let Some(potion) = potion_snbt(&nbt.to_string_lossy()) else { index += 1; continue };
-                let Some(component) = mod_api::ComponentId::new("minecraft:potion_contents") else { index += 1; continue };
-                let contents: Compound = [("potion".into(), Tag::String(potion.as_str().into()))].into();
-                let Ok(updated) = resource.with_component(host, &component, Tag::Compound(contents)) else { index += 1; continue };
-                resource = updated;
+                let Some(components) = crate::research_data::quest_components(&nbt.to_string_lossy()) else { index += 1; continue };
+                let mut supported = true;
+                for (id, value) in components {
+                    let Some(component) = mod_api::ComponentId::new(&id) else { supported = false; break };
+                    match resource.with_component(host, &component, value) {
+                        Ok(updated) => resource = updated,
+                        Err(_) => { supported = false; break; }
+                    }
+                }
+                if !supported { index += 1; continue; }
             }
             pending.remove(index);
             let result = host.transaction(|host, tx| -> Result<(), String> {

@@ -18,6 +18,7 @@ mod research_view;
 pub mod research_effects;
 mod quest_nbt;
 mod quest_rewards;
+mod quest_snbt;
 mod quest_runtime;
 mod build_tool_orders;
 mod build_tool_creative;
