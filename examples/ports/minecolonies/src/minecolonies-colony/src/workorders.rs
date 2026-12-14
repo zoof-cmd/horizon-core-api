@@ -326,6 +326,26 @@ impl WorkOrder {
         }
     }
 
+    pub fn set_amount_of_resources(&mut self, amount: i32) {
+        self.changed = true;
+        self.amount_of_resources = amount;
+    }
+
+    pub fn set_iterator_type(&mut self, iterator_type: String) {
+        self.changed = true;
+        self.iterator_type = iterator_type;
+    }
+
+    pub fn set_cleared(&mut self, cleared: bool) {
+        self.changed = true;
+        self.cleared = cleared;
+    }
+
+    pub fn set_requested(&mut self, requested: bool) {
+        self.changed = true;
+        self.requested = requested;
+    }
+
     /// The file name of the blueprint (`getFileName`).
     pub fn file_name(&self) -> &str {
         let name = self.path.rsplit('/').next().unwrap_or(&self.path);
@@ -1023,6 +1043,31 @@ mod tests {
     const HALL: BlockPos = [0, 64, 0];
     const BUILDER_HUT: BlockPos = [10, 64, 0];
     const HOUSE: BlockPos = [20, 64, 0];
+
+    #[test]
+    fn java_progress_setters_mark_even_unchanged_values_dirty() {
+        let mut order = WorkOrder::decoration(
+            WorkOrderType::Build,
+            "pack",
+            "path",
+            "key",
+            HOUSE,
+            0,
+            false,
+            0,
+        );
+        order.set_amount_of_resources(0);
+        assert!(order.changed);
+        order.changed = false;
+        order.set_iterator_type(String::new());
+        assert!(order.changed);
+        order.changed = false;
+        order.set_cleared(false);
+        assert!(order.changed);
+        order.changed = false;
+        order.set_requested(false);
+        assert!(order.changed);
+    }
 
     #[test]
     fn extreme_coordinates_and_priorities_do_not_overflow() {
