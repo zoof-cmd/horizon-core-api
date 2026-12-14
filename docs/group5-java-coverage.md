@@ -16,4 +16,5 @@
 | `EntityCitizen` связь с `CitizenData` | Есть attachment с идентификаторами колонии и жителя; восстановление связи при загрузке сущности не реализовано. |
 | `EntityAIWork*` | Вне текущего объёма. |
 | `ModJobs` / `JobEntry` | Реестр содержит 51 Java-регистрацию и типы view, включая устаревший `cookassistant`; трансляционный ключ используется в пакете. TODO(Port) группа 5: работа и здание ещё не назначаются runtime, NBT и job-specific view не завершены. |
+| `StandardRequestManager` / резолверы | Чистое ядро переходов и выбора резолверов находится в `minecolonies-colony/src/requests.rs`. `request_nbt.rs` сохраняет Java-оболочку и UUID-токены без усечения; TODO(Port) группа 5: преобразование data stores, связка с runtime, склады и игроки не подключены. |
 | Базовые sleep/food/wander goals | Не перенесены; `horizon-mod-vocab/src/entity/goals.rs` предоставляет `EntityPart::register_goals` и `GoalContext`. |

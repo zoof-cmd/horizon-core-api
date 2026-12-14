@@ -30,6 +30,7 @@ mod build_window;
 mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;
+mod request_nbt;
 mod commands;
 mod citizens;
 mod citizen;
