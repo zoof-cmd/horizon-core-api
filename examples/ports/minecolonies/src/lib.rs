@@ -12,6 +12,7 @@ mod colony_creation;
 mod colony_manager;
 mod commands;
 mod citizens;
+mod permissions;
 
 #[derive(Default)]
 struct MineColonies {
@@ -22,6 +23,15 @@ struct MineColonies {
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
+    fn break_block(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow {
+        permissions::break_block(host, event)
+    }
+    fn entity_place(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
+        permissions::place(host, event)
+    }
+    fn right_click_block(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
+        permissions::click(host, event)
+    }
     fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         commands::register(event);
     }
