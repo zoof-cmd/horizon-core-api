@@ -52,6 +52,28 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 | `stash` | `blockstash` | Начальные данные `colonybuilding`, 27 слотов 26.3 и меню 9×3 (`BlockStash::use` открывает инвентарь через `OpenInventoryMessage`); проверяется `ACCESS_HUTS`. TODO(Port): `TileEntityColonyBuilding::load`, `tick`, уведомления доставщика, расширение и заголовок Java. Игровая проверка не выполнена. |
 | `warehouse` | `blockhutwarehouse` | Начальные данные `colonybuilding` и стойки, `inWarehouse = 1`, 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, составной инвентарь и расширение. Игровая проверка не выполнена. |
 
+Статус по каждому типу: `raw` — данные сохраняются движком, но Java-логика
+чтения/миграции ещё не перенесена; `слоты` — зарегистрированы на 26.3, не
+означает игровую проверку. Меню 9×3 — только первоначальный размер, не Java
+соседние и расширенные стойки.
+
+| Тип | NBT при создании | Save/load | Инвентарь | Меню |
+| --- | --- | --- | --- | --- |
+| `barrel` | Java дефолты | raw | компостер, не слоты | Java меню нет |
+| `colony_flag` | Java дефолты | raw | нет | нет |
+| `colonybuilding` | Java дефолты | raw | postbox: 27 слотов | TODO(Port): `OpenInventoryMessage::doHutInventory` |
+| `colonysign` | Java дефолты | raw | нет | нет |
+| `composteddirt` | пустой, как Java | raw | нет | нет |
+| `decorationcontroller` | Java дефолты | raw | нет | нет |
+| `enchanter` | Java дефолты | raw | TODO(Port): `TileEntityRack::getCapability` | TODO(Port): `OpenInventoryMessage::doHutInventory` |
+| `grave` | Java дефолты | raw | TODO(Port): `TileEntityGrave::createInventory` | TODO(Port): `TileEntityRack::createMenu` |
+| `namedgrave` | Java дефолты | raw | нет | нет |
+| `plantationfield` | Java дефолты | raw | нет | нет |
+| `rack` | 26.3 `Items`, остальные Java дефолты | raw и слоты | 27 слотов | 9×3, частично |
+| `scarecrow` | Java дефолты | raw | нет | нет |
+| `stash` | 26.3 `Items`, остальные Java дефолты | raw и слоты | 27 слотов | 9×3, частично |
+| `warehouse` | 26.3 `Items`, остальные Java дефолты | raw и слоты | 27 слотов | TODO(Port): `OpenInventoryMessage::doHutInventory` |
+
 В Java `colonybuilding` допускает также `blockhutenchanter`,
 `blockhutwarehouse`, `blockstash`, но эти три блока создают специальные типы.
 Фабрики зарегистрированы без пересечения; дополнительно расширяется validity
@@ -73,6 +95,13 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 список `inventory` за актуальное содержимое. API меню
 `Registrar::block_container` используется для стойки, тайника, почтового ящика
 и склада.
+
+TODO(Library): `crates/horizon-client/src/game/modding/native_block_entity_refs.rs::mod_item_slots`
+берёт размер из одной статической декларации блока, а Java
+`TileEntityRack::load` задаёт размер конкретной сущности как `27 + tagSIze * 9`.
+Нужен размер слотов по экземпляру с сохранением и проверкой пределов. Текущая
+декларация намеренно ограничена исходными 27 слотами; увеличенные и двойные
+стойки и их меню пока не эквивалентны Java.
 
 ## Блоки и предметы
 
