@@ -14,6 +14,7 @@ mod commands;
 mod citizens;
 mod permissions;
 mod townhall_messages;
+mod townhall_manage;
 pub mod colony_view;
 
 #[derive(Default)]
@@ -52,7 +53,18 @@ impl mod_api::Hooks for MineColonies {
         permissions::place(host, event)
     }
     fn right_click_block(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
-        permissions::click(host, event)
+        match host {
+            mod_api::HostSide::Client(host) => {
+                if townhall_manage::click(host, event) {
+                    *event.cancellation_result = mod_api::InteractionResult::Success;
+                    mod_api::Flow::Cancel
+                } else { mod_api::Flow::Continue }
+            }
+            mod_api::HostSide::Server(host) => permissions::click(mod_api::HostSide::Server(host), event),
+        }
+    }
+    fn client_tick_pre(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPreEvent) {
+        townhall_manage::tick(host);
     }
     fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         commands::register(event);
@@ -65,6 +77,7 @@ impl mod_api::Hooks for MineColonies {
         let controller = r.register_ticket_controller("colony_claim", false);
         colony_creation::register(r, validity.colonybuilding, controller, self.claims.clone());
         townhall_messages::register(r);
+        townhall_manage::register(r);
         colony_view::register(r);
         *self.block_entity_validity.lock().unwrap() = Some(validity);
     }
@@ -77,6 +90,7 @@ impl mod_api::Hooks for MineColonies {
     }
     fn client_level_unload(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientLevelUnloadEvent<'_>) {
         colony_view::clear();
+        townhall_manage::clear();
     }
     fn level_unload(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         colony_creation::unload(host, event.dimension, &self.claims);
