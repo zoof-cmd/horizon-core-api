@@ -50,7 +50,7 @@ fn valid(host: &dyn ServerHost, level: LevelRef, p: [i32; 3]) -> bool {
     let Some(ym) = p[1].checked_sub(1) else { return false };
     empty(host, level, p) && empty(host, level, [p[0], y1, p[2]])
         && level.block_state(host, [p[0], ym, p[2]])
-            .and_then(|s| host.block_state_solid_render(s)) == Some(true)
+            .and_then(|s| s.solid_render(host)) == Some(true)
 }
 fn spawn_position(host: &dyn ServerHost, level: LevelRef, p: [i32; 3]) -> Option<[i32; 3]> {
     for radius in 0_i32..=5 {
