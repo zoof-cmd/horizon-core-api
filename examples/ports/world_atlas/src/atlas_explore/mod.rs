@@ -12,6 +12,8 @@
 //!
 //! Reference implementation: Horizon's worldgen (`horizon-world/src/worldgen/structure/start.rs`,
 //! `stronghold.rs`, `horizon-core/src/random*`), itself a port of vanilla Java. `no_std` + `alloc`.
+extern crate alloc;
+
 pub mod grid;
 pub mod java_random;
 pub mod slime;
