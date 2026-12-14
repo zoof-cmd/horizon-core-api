@@ -396,6 +396,35 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             // admits wall_block only for signs, not StandingAndWallBlockItem banners.
         }
         match id {
+            "minecolonies:blockhutfield" => {
+                block.state_properties.insert(
+                    "half".into(),
+                    mod_api::BlockStateProperty::Enum {
+                        values: vec!["lower".into(), "upper".into()],
+                    },
+                );
+                block.state_properties.insert(
+                    "lantern".into(),
+                    mod_api::BlockStateProperty::Boolean,
+                );
+                // TODO(Port): BlockScarecrow::getLightEmission depends on lantern.
+            }
+            "minecolonies:blockhutplantationfield" => {
+                block.state_properties.insert(
+                    "mirror".into(),
+                    mod_api::BlockStateProperty::Boolean,
+                );
+            }
+            "minecolonies:farmland" | "minecolonies:floodedfarmland" => {
+                block.state_properties.insert(
+                    "waterlogged".into(),
+                    mod_api::BlockStateProperty::Boolean,
+                );
+                block.default_state.insert(
+                    "waterlogged".into(),
+                    (id == "minecolonies:floodedfarmland").to_string(),
+                );
+            }
             "minecolonies:barrel_block" => {
                 block.state_properties.insert(
                     "variant".into(),

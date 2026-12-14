@@ -4,8 +4,8 @@
 означают завершения аудита. Статус «частично» сохраняет известные расхождения.
 
 Из 57 ранее неразобранных записей: 6 перенесены (обычные предметы),
-12 — `TODO(Port)` (молотки, ворота, особый хлеб и предметы),
-0 — подтверждённый `TODO(Library)`, 39 ещё ожидают сверки и классификации.
+16 — `TODO(Port)` (молотки, ворота, особый хлеб, предметы и блоки),
+0 — подтверждённый `TODO(Library)`, 35 ещё ожидают сверки и классификации.
 Это не сводка всех ранее выявленных ограничений.
 Все 14 ранее выделенных block item сверены по наследованию.
 
@@ -283,8 +283,8 @@
 
 | `minecolonies:barrel_block` (block) | TODO | `BlockBarrel`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockBarrel.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:blockconstructiontape` (block) | TODO | `BlockConstructionTape`, `minecolonies/src/main/java/com/minecolonies/core/blocks/decorative/BlockConstructionTape.java:40`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockhutfield` (block) | TODO | `BlockScarecrow`, `minecolonies/src/main/java/com/minecolonies/api/blocks/huts/AbstractBlockMinecoloniesDefault.java:44`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockhutplantationfield` (block) | TODO | `BlockPlantationField`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockPlantationField.java:61`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockhutfield` (block) | частично | strength 10/10, WOOD; состояния facing/half/lantern. TODO(Port): события `BlockScarecrow::use`, `getLightEmission`, `neighborChanged` и block entity. |
+| `minecolonies:blockhutplantationfield` (block) | частично | strength 5/1, WOOD; facing/mirror. TODO(Port): block entity и события `BlockPlantationField::use`, `setPlacedBy`. |
 | `minecolonies:blockminecoloniesgrave` (block) | TODO | `BlockMinecoloniesGrave`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesGrave.java:54`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:blockminecoloniesnamedgrave` (block) | TODO | `BlockMinecoloniesNamedGrave`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesNamedGrave.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:blockminecoloniesrack` (block) | TODO | `BlockMinecoloniesRack`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesRack.java:71`: требуется сверить наследование, свойства и поведение с реестром. |
@@ -296,8 +296,8 @@
 | `minecolonies:colonysign` (block) | TODO | `BlockColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:composted_dirt` (block) | TODO | `BlockCompostedDirt`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockCompostedDirt.java:28`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:decorationcontroller` (block) | TODO | `BlockDecorationController`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockDecorationController.java:61`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:farmland` (block) | TODO | `MinecoloniesFarmland`, `minecolonies/src/main/java/com/minecolonies/core/blocks/MinecoloniesFarmland.java:51`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:floodedfarmland` (block) | TODO | `MinecoloniesFarmland`, `minecolonies/src/main/java/com/minecolonies/core/blocks/MinecoloniesFarmland.java:52`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:farmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=false. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
+| `minecolonies:floodedfarmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=true. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
 | `minecolonies:gate_iron` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:gate_wood` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:colony_banner` (block item) | TODO | `ItemColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:301`: требуется сверить наследование, свойства и поведение с реестром. |
