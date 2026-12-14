@@ -2,6 +2,8 @@
 
 Автоматический перечень методов и неподтверждённые совпадения имён:
 [`group5-java-methods.md`](group5-java-methods.md); генератор — `tools/group5_methods.py`.
+Инвентаризация Java NBT-вызовов для 51 регистрации: [`group5-job-nbt.md`](group5-job-nbt.md);
+генератор — `tools/group5_job_nbt.py`. Таблица не подтверждает перенос поведения.
 
 | Java | Статус |
 |---|---|
