@@ -68,6 +68,21 @@ def main():
         fmt = lambda values: ", ".join(f"`{v}`" for v in values) or "—"
         lines.append(f"| `{name}` | {fmt(found)} | {fmt(matched)} |")
     lines += ["", f"Всего: {total} имён методов; совпадений имён: {hits}. Семантика не подтверждена."]
+    # EntityAIWork classes are explicitly outside the current port. Mark each
+    # declared method as TODO, not as implemented merely because its name
+    # happens to occur in another Rust module.
+    lines += ["", "## Статусы методов EntityAIWork", "",
+              "Методы перечислены по классу; сами рабочие AI пока не перенесены.", "",
+              "| Java-класс | Метод | Статус |", "|---|---|---|"]
+    ai_count = 0
+    for name in sorted(n for n in index if n.startswith("EntityAIWork")):
+        paths = index[name]
+        if len(paths) != 1:
+            continue
+        for method in methods(paths[0]):
+            ai_count += 1
+            lines.append(f"| `{name}` | `{method}` | TODO(Port): `{name}` не перенесён |")
+    lines += ["", f"Статусов AI-методов: {ai_count}."]
     args.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
