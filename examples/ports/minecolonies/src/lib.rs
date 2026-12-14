@@ -14,6 +14,7 @@ mod build_tool_creative;
 mod work_order_messages;
 mod work_order_nbt;
 mod hut_lifecycle;
+mod hut_removal;
 mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;
@@ -57,6 +58,9 @@ impl mod_api::Hooks for MineColonies {
     }
     fn break_block(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow {
         permissions::break_block(host, event)
+    }
+    fn player_destroyed_block(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::PlayerDestroyedBlockEvent) {
+        hut_removal::destroyed(host, event);
     }
     fn entity_place(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
         permissions::place(host, event)
