@@ -17,6 +17,8 @@ struct Counts {
     be: BTreeMap<String, usize>,
     inventories: BTreeMap<String, usize>,
     tag_fields: BTreeMap<String, usize>,
+    multipiston_files: usize,
+    multipiston_blocks: usize,
 }
 fn strv(c: &Compound, key: &str) -> Option<String> {
     match c.get(key) {
@@ -76,6 +78,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     continue;
                 }
             };
+            let multi = if bp
+                .palette
+                .iter()
+                .any(|state| state.name == "multipiston:multipistonblock")
+            {
+                bp.iter_blocks()
+                    .filter(|(_, _, _, state)| state.name == "multipiston:multipistonblock")
+                    .count()
+            } else {
+                0
+            };
+            if multi > 0 {
+                counts.multipiston_files += 1;
+                counts.multipiston_blocks += multi;
+            }
             *counts
                 .versions
                 .entry(format!("{:?}", bp.data_version))
@@ -118,6 +135,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("versions {:?}", counts.versions);
     println!("inventories {:?}", counts.inventories);
     println!("tag_fields {:?}", counts.tag_fields);
+    println!(
+        "multipiston files {} blocks {}",
+        counts.multipiston_files, counts.multipiston_blocks
+    );
     println!(
         "BLOCKS {:#?}\nITEMS {:#?}\nBLOCK_ENTITIES {:#?}",
         counts.blocks, counts.items, counts.be

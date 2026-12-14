@@ -182,6 +182,7 @@ pub(crate) fn place(
     if !blueprint.entities.is_empty() {
         return Err("blueprint entities are not supported".into());
     }
+    let skip_multi = !host.is_loaded("multipiston");
     crate::migration::upgrade(host, &mut blueprint)?;
     blueprint.set_rotation_mirror(orientation);
     let (sx, sy, sz) = blueprint.size();
@@ -190,8 +191,27 @@ pub(crate) fn place(
         return Err(format!("invalid blueprint volume: {volume}"));
     }
     for state in &blueprint.palette {
+        if skip_multi && state.name == crate::migration::MULTIPISTON {
+            continue;
+        }
         if host.block_state_id(&state.to_string()).is_none() {
             return Err(format!("unknown blueprint block state: {state}"));
+        }
+    }
+    if skip_multi
+        && blueprint
+            .palette
+            .iter()
+            .any(|s| s.name == crate::migration::MULTIPISTON)
+    {
+        let count = blueprint
+            .iter_blocks()
+            .filter(|(_, _, _, state)| state.name == crate::migration::MULTIPISTON)
+            .count();
+        if count > 0 {
+            host.messages().console_log("structurize", mod_api::ConsoleLevel::Warn,
+                &format!("Multi-Piston is not loaded; skipping {count} multipiston:multipistonblock blocks, preserving existing world blocks"))
+                .map_err(|e| format!("could not log Multi-Piston warning: {e:?}"))?;
         }
     }
     let offset = blueprint.primary_offset();
@@ -225,7 +245,7 @@ pub(crate) fn place(
         level,
         error: RefCell::new(None),
     };
-    let outcome = run_placer(&mut world, &blueprint, anchor, pretty);
+    let outcome = run_placer(&mut world, &blueprint, anchor, pretty, skip_multi);
     if let Some(error) = world.error.into_inner() {
         return Err(error);
     }
@@ -243,6 +263,7 @@ fn run_placer(
     blueprint: &structurize_blueprint::Blueprint,
     anchor: Pos,
     pretty: bool,
+    skip_missing_multipiston: bool,
 ) -> structurize_placement::placer::PhaseResult {
     use structurize_placement::placer::{Iteration, NULL_POS};
     use structurize_placement::{
@@ -257,7 +278,9 @@ fn run_placer(
     };
     let iteration = Iteration {
         up: true,
-        skip: Box::new(|_, _, _, _, _| false),
+        skip: Box::new(move |info, _, _, _, _| {
+            skip_missing_multipiston && info.state.name == crate::migration::MULTIPISTON
+        }),
     };
     placer.execute_step(
         world,
@@ -328,6 +351,33 @@ pub(crate) fn from_compound(value: Compound) -> Option<structurize_blueprint::Co
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn absent_multipiston_preserves_existing_block_and_places_neighbour() {
+        use structurize_blueprint::Blueprint;
+        use structurize_placement::{MemoryWorld, ResultKind};
+        let mut bp = Blueprint::new(2, 1, 1);
+        bp.stored_primary_offset = Some(Pos::new(0, 0, 0));
+        bp.set_block(0, 0, 0, BlockState::new("multipiston:multipistonblock"));
+        bp.set_block(1, 0, 0, BlockState::new("minecraft:dirt"));
+        let origin = Pos::new(4, 64, 6);
+        let neighbour = Pos::new(5, 64, 6);
+        let mut world = MemoryWorld::new();
+        world.set_block(origin, BlockState::new("minecraft:stone"));
+        let saved = [("marker".to_owned(), Value::Int(42))].into();
+        world.set_block_entity(origin, saved);
+        let before = world.block_entity(origin);
+        let result = run_placer(&mut world, &bp, origin, false, true);
+        assert_eq!(result.block.kind, ResultKind::Finished);
+        assert_eq!(world.block(origin).name, "minecraft:stone");
+        assert_eq!(world.block_entity(origin), before);
+        assert_eq!(world.block(neighbour).name, "minecraft:dirt");
+
+        let mut installed = MemoryWorld::new();
+        let result = run_placer(&mut installed, &bp, origin, false, false);
+        assert_eq!(result.block.kind, ResultKind::Finished);
+        assert_eq!(installed.block(origin).name, "multipiston:multipistonblock");
+    }
+
     /// Offline smoke test only: MemoryWorld is not the 26.3 registry or datafixer.
     #[test]
     fn five_real_blueprints_are_loaded_and_visited_in_memory() {
@@ -348,7 +398,7 @@ mod tests {
                     .unwrap_or_else(|e| panic!("{file}: {e}"));
             assert_eq!(bp.data_version, Some(3465), "{file}");
             let mut world = structurize_placement::MemoryWorld::new();
-            let result = run_placer(&mut world, &bp, Pos::new(0, 64, 0), false);
+            let result = run_placer(&mut world, &bp, Pos::new(0, 64, 0), false, false);
             assert_eq!(
                 result.block.kind,
                 structurize_placement::ResultKind::Finished,
@@ -379,7 +429,7 @@ mod tests {
                     .unwrap_or_else(|e| panic!("{file}: {e}"));
             let anchor = Pos::new(0, 64, 0);
             let mut world = MemoryWorld::new();
-            let result = run_placer(&mut world, &bp, anchor, false);
+            let result = run_placer(&mut world, &bp, anchor, false, false);
             assert_eq!(
                 result.block.kind,
                 ResultKind::Finished,
@@ -430,7 +480,7 @@ mod tests {
         let te_pos = structurize_blueprint::te_pos(&blueprint.tile_entities[0]).unwrap();
         let chest_pos = structure.world_pos(te_pos);
         let mut world = MemoryWorld::new();
-        let result = run_placer(&mut world, &blueprint, anchor, false);
+        let result = run_placer(&mut world, &blueprint, anchor, false, false);
         assert_eq!(result.block.kind, ResultKind::Finished);
         assert_eq!(world.block(chest_pos).name, "minecraft:chest");
         assert_eq!(

@@ -2,6 +2,8 @@
 use mod_api::{Compound, ServerHost, Tag};
 use structurize_blueprint::{BlockState, Blueprint};
 
+pub(crate) const MULTIPISTON: &str = "multipiston:multipistonblock";
+
 fn state_nbt(state: &BlockState) -> Compound {
     let mut nbt = Compound::new();
     nbt.insert("Name".into(), Tag::String(state.name.as_str().into()));
@@ -199,7 +201,11 @@ pub(crate) fn upgrade(host: &dyn ServerHost, blueprint: &mut Blueprint) -> Resul
     }
     // Stage the whole result: a refusal never changes either the caller's blueprint or the world.
     let mut next = blueprint.clone();
+    let skip_multi = !host.is_loaded("multipiston");
     for state in &mut next.palette {
+        if skip_multi && state.name == MULTIPISTON {
+            continue;
+        }
         let before = state.to_string();
         let fixed = host
             .upgrade_block_state_nbt(version, state_nbt(state))
@@ -225,6 +231,9 @@ pub(crate) fn upgrade(host: &dyn ServerHost, blueprint: &mut Blueprint) -> Resul
         })
         .collect();
     for (te, block) in next.tile_entities.iter_mut().zip(te_blocks) {
+        if skip_multi && block.as_deref() == Some(MULTIPISTON) {
+            continue;
+        }
         let original = crate::placement::to_compound(std::mem::take(te));
         let id = match original.get(&"id".into()) {
             Some(Tag::String(id)) => id.to_string().map_err(|_| "invalid block entity id")?,
