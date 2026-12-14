@@ -21,10 +21,24 @@ struct WindowReply {
     pos: i64,
     level: i32,
     max_level: i32,
+    parent_allows_upgrade: bool,
 }
 
-fn button_visibility(level: i32, max_level: i32) -> (bool, bool, bool) {
-    (level < max_level, level > 0, level > 0)
+fn button_visibility(
+    level: i32,
+    max_level: i32,
+    parent_allows_upgrade: bool,
+) -> (bool, bool, bool) {
+    (
+        level == 0 || (level < max_level && parent_allows_upgrade),
+        level > 0,
+        level > 0,
+    )
+}
+
+fn parent_allows_upgrade(level: i32, parent: Option<(i32, i32)>) -> bool {
+    parent
+        .is_none_or(|(parent_level, parent_max)| level < parent_level || parent_level >= parent_max)
 }
 
 fn build_label_key(level: i32) -> &'static str {
@@ -128,6 +142,36 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         if *level < 0 {
             return Ok(());
         }
+        let parent = building
+            .get(&"parentSchem".into())
+            .and_then(position)
+            .and_then(|p| {
+                buildings.iter().find_map(|v| match v {
+                    Tag::Compound(b) if b.get(&"location".into()).and_then(position) == Some(p) => {
+                        Some(b)
+                    }
+                    _ => None,
+                })
+            });
+        let parent_levels = if let Some(parent) = parent {
+            let Some(Tag::Int(parent_level)) = parent.get(&"schematicLevel".into()) else {
+                return Ok(());
+            };
+            let Some(Tag::String(kind)) = parent.get(&"type".into()) else {
+                return Ok(());
+            };
+            let Ok(kind) = kind.to_string() else {
+                return Ok(());
+            };
+            let Some(definition) =
+                minecolonies_colony::buildings::BuildingRegistry::minecolonies().get(&kind)
+            else {
+                return Ok(());
+            };
+            Some((*parent_level, definition.max_level))
+        } else {
+            None
+        };
         let dimension = host.dimension().to_owned();
         if let Some(token) = SEND.get() {
             let _ = token.send(
@@ -139,6 +183,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                     pos: m.pos,
                     level: *level,
                     max_level: definition.max_level,
+                    parent_allows_upgrade: parent_allows_upgrade(*level, parent_levels),
                 },
             );
         }
@@ -205,7 +250,8 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
             blockui::set_visible("previousStyle", false);
             blockui::set_visible("nextStyle", false);
             blockui::set_visible("worker", false);
-            let (build, repair, deconstruct) = button_visibility(reply.level, reply.max_level);
+            let (build, repair, deconstruct) =
+                button_visibility(reply.level, reply.max_level, reply.parent_allows_upgrade);
             blockui::set_visible("build", build);
             blockui::set_visible("repair", repair);
             blockui::set_visible("deconstruct", deconstruct);
@@ -280,9 +326,14 @@ mod tests {
     }
     #[test]
     fn button_visibility_tracks_building_level() {
-        assert_eq!(button_visibility(0, 5), (true, false, false));
-        assert_eq!(button_visibility(3, 5), (true, true, true));
-        assert_eq!(button_visibility(5, 5), (false, true, true));
+        assert_eq!(button_visibility(0, 5, false), (true, false, false));
+        assert_eq!(button_visibility(3, 5, true), (true, true, true));
+        assert_eq!(button_visibility(5, 5, true), (false, true, true));
+        assert!(!parent_allows_upgrade(2, Some((2, 5))));
+        assert!(parent_allows_upgrade(2, Some((3, 5))));
+        assert!(parent_allows_upgrade(2, Some((2, 2))));
+        assert!(parent_allows_upgrade(2, None));
+        assert!(!button_visibility(2, 5, false).0);
     }
     #[test]
     fn unbuilt_hut_uses_the_java_build_label() {

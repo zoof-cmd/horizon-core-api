@@ -37,6 +37,37 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 `TODO(Library) build_tool_creative::place`: уведомление других модов об
 `EntityPlaceEvent` при вставке; собственная регистрация выполняется напрямую.
 
+### Сверенные публичные методы и отличия
+
+Здесь перечислены методы, объявленные непосредственно в Java-классе; конструкторы
+и унаследованные методы не включены. Остальные классы таблицы ещё не
+проинвентаризированы на уровне методов.
+
+**`AbstractBlockHut`**
+- `onBlockPlacedByBuildTool`, `setup` — TODO(Port) группа 4: установка и creative completion неполны.
+- `isVisible`, `getRequirements`, `areRequirementsMet`, `getDesc`,
+  `getBlueprintDisplayName`, `getLevel`, `getStructureHandler`,
+  `getBlueprintName`, `registerBlockItem`, `canRightClickWithoutPermissions`,
+  `canPlaceAt` — TODO(Port) группа 4: поведение и игровая интеграция не сверены.
+- Разрушение в Java вызывается из `ColonyPermissionEventHandler.on(BreakEvent)`,
+  а выпадение инвентаря — из `AbstractColonyBlock.onRemove`. Порт обрабатывает
+  только успешное разрушение игроком и ещё не воспроизводит выпадение инвентаря,
+  отпускание чанков, ленту, модули, жителей, животных, request manager и
+  оповещение подписчиков; удаление заказов и дочерних зданий тоже требует
+  полной проверки порядка и побочных эффектов.
+
+**`WindowBuildBuilding`**
+- `canBeUpgraded` — TODO(Port) группа 4: UI проверяет максимум и уровень
+  родителя; сервер пока отклоняет запросы к дочерним зданиям.
+- `addNeededResource`, `updateResourceList` — TODO(Port) группа 4: нет расчёта
+  и отображения требуемых предметов.
+- `onOpened`, `onUpdate` — TODO(Port) группа 4: нет обновления строителей,
+  стилей и ресурсов по Java-таймингу.
+- Открытие напрямую по клику отличается от Java `building.openGui`; нет
+  выбора строителя и стиля, подтверждения предупреждений, `pickup`, возврата в
+  окно здания и поддержки отмены ожидающего заказа. Метки и видимость кнопок
+  воспроизведены лишь частично; проверка в игре не проводилась.
+
 ### Классы `core.blocks.huts`
 
 Блоки зарегистрированы, но специфичное Java-поведение и хуки каждого класса не подтверждены.
