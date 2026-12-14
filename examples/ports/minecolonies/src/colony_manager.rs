@@ -50,10 +50,14 @@ pub(crate) fn write_level(
     COLONIES.set(host, Holder::Level, manager)
 }
 
-// TODO(Library): Levels::list_levels returns LevelRef handles, but
-// ModStateHost::attachments and runtime attachments::Holder::Level address only
-// the current host dimension. Add scoped attachment reads for another LevelRef
-// before implementing ColonyManager::getColonyByOwner across all levels.
+// TODO(Library): `Levels::list_levels` supplies the loaded LevelRefs, but
+// `horizon-mod-runtime/src/attachments.rs::AttachmentType::get` accepts only
+// `Holder::Level`, not `AttachmentHolder::Level(LevelRef)`. On the game side,
+// `horizon-client/src/game/modding/mod_api_host.rs::Game::attachment_slot` uses
+// `self.world` (the current level), while
+// `horizon-client/src/game/modding/attachment_index/mod.rs::Game::attachment_query`
+// queries only `self.dim`. Expose scoped attachment reads for a different
+// LevelRef before checking `ColonyManager::getColonyByOwner` across all levels.
 
 #[cfg(test)]
 mod tests {
