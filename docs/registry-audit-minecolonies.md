@@ -122,6 +122,13 @@ TODO(Library): `crates/horizon-mod-vocab/src/item/menu.rs::MenuSlotContext`
 `TileEntityRack::getOtherChest` и `ContainerRack` требуют доступа к двум
 отдельным инвентарям; это ещё не подключено.
 
+TODO(Library), двойная стойка: `crates/horizon-client/src/lan/menu.rs::shown`
+для mod-контейнера ограничивает выдачу фактической длиной `items`, а не
+декларированным числом слотов; у нового контейнера они создаются лениво.
+Поэтому `linked_slot_count`/`read_links` могут показать меньше пустых слотов
+соседней стойки, чем заявлено. Перед подключением общего меню нужно обеспечить
+показ всех объявленных пустых слотов и проверить запись в обе половины.
+
 Postbox и warehouse при обычном клике открывают окно здания через
 `AbstractColonyBlock::use`, а инвентарь вызывается отдельно через
 `OpenInventoryMessage::doHutInventory`; считать отсутствие автоматического
