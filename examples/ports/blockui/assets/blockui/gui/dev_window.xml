@@ -1,0 +1,12 @@
+<!-- DEVELOPMENT ONLY: opened with F8 by runtime::dev_input, not used by Structurize/MineColonies. -->
+<window size="320 180" lightbox="true" type="FIXED">
+  <view pos="10 10" size="300 160" padding="4">
+    <box size="292 152" linewidth="1" color="white"/>
+    <text id="title" pos="8 8" size="276 12" text="BlockUI XML smoke window" textalign="MIDDLE"/>
+    <image id="icon" pos="8 28" size="20 20" source="blockui:textures/gui/button.png"/>
+    <text id="description" pos="34 28" size="246 36" text="Pane, View, Box, Text, Image and buttons are rendered by Horizon."/>
+    <buttonimage id="image_button" pos="8 76" size="48 20" label="Image" source="blockui:textures/gui/button.png"/>
+    <button id="vanilla_button" pos="64 76" size="90 20" label="Vanilla"/>
+    <button id="close" pos="222 116" size="62 20" label="Close"/>
+  </view>
+</window>
