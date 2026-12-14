@@ -3,17 +3,17 @@
 | Java-класс | Статус |
 | --- | --- |
 | `ResearchListener`, `GlobalResearchTree`, `GlobalResearchFactory` | Вендорный разбор данных, подключён reload-listener; игровое применение пока не подключено. |
-| `QuestJsonListener`, `QuestTemplate` | Вендорный разбор и reload-listener; игровой менеджер квестов пока не подключён. |
+| `QuestJsonListener`, `QuestTemplate` | Вендорный разбор и reload-listener; шаблоны используются при тике квестов. |
 | `LocalResearchFactory`, `LocalResearchTree` | Адаптер записей `NType`/`Data`, дерева и Java-полей; сохранение в колонии и миграция старых записей ещё не подключены. |
 | `ResearchManager`, `ResearchEffectManager` | Прогресс назначенных исследователей подключён к 500-тиковому проходу и NBT колонии; эффекты вычисляются по завершённым исследованиям, но игровые модификаторы и автозапуск ещё не подключены. |
-| `QuestManager`, обработчики заданий и наград | Логика есть в вендорном крейте; интеграция с игроками, событиями и сохранением отсутствует. |
+| `QuestManager`, обработчики заданий и наград | 500-тиковый проход, триггеры и Java NBT подключены; диалоги сохраняются как отложенные взаимодействия. Игровое выполнение диалогов и событий целей ещё не подключено. |
 | `GlobalResearch`, `GlobalResearchBranch`, `GlobalResearchEffect`, `ResearchEffectCategory` | Модели и разбор в вендорном `minecolonies-research::global`. |
 | `LocalResearch` | Модель в `minecolonies-research::local`; Java-запись адаптируется в `research_nbt`. |
 | `GlobalResearchTreeMessage` | Сетевой протокол глобального дерева не подключён. |
 | `ColonyViewResearchManagerViewMessage` | Java-порядок id, dimension и NBT дерева; снимок отправляется подписанным игрокам, клиент хранит его до выгрузки мира. |
 | `TryResearchMessage` | Проверяются колония, права, расстояние, университет и требования; оплата из инвентаря игрока и запись исследования объединены транзакцией. Java сначала использует инвентарь университета: это пока не подключено. Сброс и синхронизация интерфейса не подключены. |
 | `QuestInstance`, `QuestParsingConstants` | Модели и разбор в `minecolonies-quests`; жизненный цикл в игре не подключён. |
-| `RandomQuestTriggerTemplate`, `StateQuestTriggerTemplate`, `CitizenQuestTriggerTemplate`, `UnlockQuestTriggerTemplate`, `QuestReputationTriggerTemplate`, `WorldDifficultyTriggerTemplate` | Разбор и логика в вендорном крейте; события игры не подключены. |
+| `RandomQuestTriggerTemplate`, `StateQuestTriggerTemplate`, `CitizenQuestTriggerTemplate`, `UnlockQuestTriggerTemplate`, `QuestReputationTriggerTemplate`, `WorldDifficultyTriggerTemplate` | Вычисляются на тике через снимок колонии, граждан и генератор мира. TODO(Port) группа 5: обновление `colonyday` и обработка диалогов. |
 | `BooleanTriggerReturnData`, `CitizenTriggerReturnData` | Представлены в модели результатов вендорного менеджера; игровой адаптер отсутствует. |
 | `BreakBlockObjectiveTemplate`, `BuildBuildingObjectiveTemplate`, `DeliveryObjectiveTemplateTemplate`, `DialogueObjectiveTemplateTemplate`, `KillEntityObjectiveTemplateTemplate`, `PlaceBlockObjectiveTemplate`, `ResearchObjectiveTemplate` | Шаблоны в вендорном крейте; игровые события и сохранение прогресса не подключены. |
 | `IBreakBlockObjectiveTemplate`, `IBuildingUpgradeObjectiveTemplate`, `IKillEntityObjectiveTemplate`, `IPlaceBlockObjectiveTemplate`, `IResearchObjectiveTemplate` | Java-интерфейсы отдельно не портированы; в Rust используются типизированные варианты целей. |
@@ -26,6 +26,8 @@
 старых компонентов предметов. Навыки применяются к сохранённому жителю; счастье
 и отношения жителей остаются в очереди: TODO(Port) группа 5; изменение рейдов — группа 7; завершение
 исследования — группа 6. Репутация и разблокировка управляются QuestManager.
+TODO(Port) группа 6: события ломания/установки блоков, убийства, постройки и
+завершения исследования пока не передаются целям квестов.
 
 ## Потребители исследовательских эффектов
 
