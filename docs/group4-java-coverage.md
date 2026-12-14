@@ -4,6 +4,8 @@
 не эквивалентность Java и не проверку в игре. Источник: локальные Java-деревья
 MineColonies и Structurize 1.20.1; границы группы — `port-plan-minecolonies.md`,
 §4 и запрос на Complete, work orders, хуки хижин и окно постройки.
+Автоматический список объявленных методов и неподтверждённые совпадения имён:
+[`group4-java-methods.md`](group4-java-methods.md).
 
 | Java-класс | Статус и порт |
 |---|---|
