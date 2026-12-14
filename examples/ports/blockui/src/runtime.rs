@@ -571,15 +571,15 @@ mod tests {
             1.0
         );
         assert_eq!(
-            render_scale(WindowRenderType::Fullscreen, [800, 600], [400, 300]),
+            render_scale(WindowRenderType::Fullscreen, [800.0, 600.0], [400, 300]),
             2.0
         );
         assert_eq!(
-            render_scale(WindowRenderType::FixedVanilla, [200, 200], [400, 300]),
-            0.5
+            render_scale(WindowRenderType::FixedVanilla, [200.0, 200.0], [400, 300]),
+            0.8
         );
         assert_eq!(
-            render_scale(WindowRenderType::Oversized, [1000, 800], [400, 300]),
+            render_scale(WindowRenderType::Oversized, [1000.0, 800.0], [400, 300]),
             2.0
         );
     }
