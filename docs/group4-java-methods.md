@@ -51,45 +51,45 @@
 | `minecolonies.api.blocks.AbstractBlockHut` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 372) | TODO(Port) группа 4; совпадений имени нет |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `read(@NotNull final CompoundTag compound)` (стр. 129) | частично: `examples/ports/minecolonies/src/colony_manager.rs::read_level`; структуры сохранены как сырые NBT, менеджер не восстановлен полностью |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `write(@NotNull final CompoundTag compound)` (стр. 249) | частично: `examples/ports/minecolonies/src/colony_manager.rs::write_level`; нет всех Java lifecycle-уведомлений |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `clearDirty()` (стр. 275) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `sendPackets(final Set<ServerPlayer> closeSubscribers, final Set<ServerPlayer> newSubscribers)` (стр. 283) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `onColonyTick(final IColony colony)` (стр. 292) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `clearPendingPrestigeCalc(final IBuilding building)` (стр. 315) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getColonyPrestige()` (стр. 321) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `markBuildingsDirty()` (стр. 332) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `cleanUpBuildings(@NotNull final IColony colony)` (стр. 338) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getLeisureSites()` (стр. 380) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getRandomLeisureSite()` (стр. 386) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addLeisureSite(final BlockPos pos)` (стр. 440) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeLeisureSite(final BlockPos pos)` (стр. 452) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getClosestWarehouseInColony(final BlockPos pos)` (стр. 465) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `keepChunkColonyLoaded(final LevelChunk chunk)` (стр. 486) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getHouseWithSpareBed()` (стр. 493) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getBuildings()` (стр. 515) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getTownHall()` (стр. 522) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMysticalSiteMaxBuildingLevel()` (стр. 528) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasWarehouse()` (стр. 545) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasMysticalSite()` (стр. 551) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasTownHall()` (стр. 557) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addNewBuilding(@NotNull final AbstractTileEntityColonyBuilding tileEntity, final Level world)` (стр. 563) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeBuilding(@NotNull final IBuilding building, final Set<ServerPlayer> subscribers)` (стр. 623) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasGuardBuildingNear(final IBuilding building)` (стр. 690) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `guardBuildingChangedAt(final IBuilding guardBuilding, final int newLevel)` (стр. 713) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `setTownHall(@Nullable final ITownHall building)` (стр. 727) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getWareHouses()` (стр. 733) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeWareHouse(final IWareHouse wareHouse)` (стр. 739) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMysticalSites()` (стр. 745) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeMysticalSite(final IMysticalSite mysticalSite)` (стр. 751) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `markBuildingExtensionsDirty()` (стр. 757) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `canPlaceAt(final Block block, final BlockPos pos, final Player player)` (стр. 837) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `onBuildingUpgradeComplete(@Nullable final IBuilding building, final int level)` (стр. 848) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getBuildingExtensions(Predicate<IBuildingExtension> matcher)` (стр. 860) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMatchingBuildingExtension(Predicate<IBuildingExtension> matcher)` (стр. 868) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addBuildingExtension(IBuildingExtension extension)` (стр. 876) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeBuildingExtension(Predicate<IBuildingExtension> matcher)` (стр. 887) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMatchingBuildingExtension(final IBuildingExtension.ExtensionId extensionId)` (стр. 899) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addBuildingExtensionIfMissing(final BuildingExtensionRegistries.BuildingExtensionEntry buildingExtensionEntry, final BlockPos pos, final Player player)` (стр. 905) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getColony()` (стр. 915) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `clearDirty()` (стр. 275) | TODO(Port) группа 4: сброс dirty-флагов зданий и extensions не подключён |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `sendPackets(final Set<ServerPlayer> closeSubscribers, final Set<ServerPlayer> newSubscribers)` (стр. 283) | TODO(Port) группа 4: рассылка building view новым и текущим подписчикам не подключена |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `onColonyTick(final IColony colony)` (стр. 292) | TODO(Port) группа 4: тики зданий, обновление и prestige очереди не интегрированы |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `clearPendingPrestigeCalc(final IBuilding building)` (стр. 315) | TODO(Port) группа 4: очередь пересчёта prestige отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getColonyPrestige()` (стр. 321) | TODO(Port) группа 4: общий prestige и async расчёт не подключены |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `markBuildingsDirty()` (стр. 332) | TODO(Port) группа 4: dirty менеджера и обновление subscribers отсутствуют |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `cleanUpBuildings(@NotNull final IColony colony)` (стр. 338) | TODO(Port) группа 4: периодическая проверка существования хижин и удаление не подключены |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getLeisureSites()` (стр. 380) | TODO(Port) группа 4: хранилище leisure sites не подключено |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getRandomLeisureSite()` (стр. 386) | TODO(Port) группа 4: выбор leisure site для жителя не подключён |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addLeisureSite(final BlockPos pos)` (стр. 440) | TODO(Port) группа 4: регистрация decoration controller не подключена |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeLeisureSite(final BlockPos pos)` (стр. 452) | TODO(Port) группа 4: удаление decoration controller не подключено |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getClosestWarehouseInColony(final BlockPos pos)` (стр. 465) | TODO(Port) группа 4: поиск ближайшего live склада не подключён |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `keepChunkColonyLoaded(final LevelChunk chunk)` (стр. 486) | TODO(Port) группа 4: количество claiming buildings в чанке и порог загрузки не подключены |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getHouseWithSpareBed()` (стр. 493) | частично: `examples/ports/minecolonies/src/citizen/housing.rs::read`; полноценный поиск незаблокированного дома в менеджере не подключён |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getBuildings()` (стр. 515) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingManager.buildings` |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getTownHall()` (стр. 522) | TODO(Port) группа 4: ссылка townHall не поддерживается как Java-менеджер |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMysticalSiteMaxBuildingLevel()` (стр. 528) | TODO(Port) группа 4: максимум mystical sites не вычисляется |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasWarehouse()` (стр. 545) | TODO(Port) группа 4: индекс складов менеджера не поддерживается |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasMysticalSite()` (стр. 551) | TODO(Port) группа 4: индекс mystical sites менеджера не поддерживается |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasTownHall()` (стр. 557) | TODO(Port) группа 4: ссылка townHall менеджера не поддерживается |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addNewBuilding(@NotNull final AbstractTileEntityColonyBuilding tileEntity, final Level world)` (стр. 563) | частично: `examples/ports/minecolonies/src/hut_lifecycle.rs::add`; нет полной связи BE, upgrade и callbacks |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeBuilding(@NotNull final IBuilding building, final Set<ServerPlayer> subscribers)` (стр. 623) | частично: `examples/ports/minecolonies/src/hut_removal.rs::remove`; нет обновления жителей, животных, requests и subscribers |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `hasGuardBuildingNear(final IBuilding building)` (стр. 690) | TODO(Port) группа 4: spatial поиск guard buildings не подключён |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `guardBuildingChangedAt(final IBuilding guardBuilding, final int newLevel)` (стр. 713) | TODO(Port) группа 4: инвалидирование кешей охраны не подключено |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `setTownHall(@Nullable final ITownHall building)` (стр. 727) | TODO(Port) группа 4: индекс townHall менеджера не поддерживается |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getWareHouses()` (стр. 733) | TODO(Port) группа 4: индекс складов менеджера не поддерживается |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeWareHouse(final IWareHouse wareHouse)` (стр. 739) | TODO(Port) группа 4: удаление из индекса складов не подключено |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMysticalSites()` (стр. 745) | TODO(Port) группа 4: индекс mystical sites не поддерживается |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeMysticalSite(final IMysticalSite mysticalSite)` (стр. 751) | TODO(Port) группа 4: удаление из индекса mystical sites не подключено |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `markBuildingExtensionsDirty()` (стр. 757) | TODO(Port) группа 4: dirty-синхронизация extensions отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `canPlaceAt(final Block block, final BlockPos pos, final Player player)` (стр. 837) | частично: `examples/ports/minecolonies/src/build_tool_orders.rs::prepare`; нет всех Java-проверок placement |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `onBuildingUpgradeComplete(@Nullable final IBuilding building, final int level)` (стр. 848) | TODO(Port) группа 4: события upgrade и обновление индексов не подключены |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getBuildingExtensions(Predicate<IBuildingExtension> matcher)` (стр. 860) | TODO(Port) группа 4: реестр building extensions и predicate lookup отсутствуют |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMatchingBuildingExtension(Predicate<IBuildingExtension> matcher)` (стр. 868) | TODO(Port) группа 4: поиск building extension по predicate или id отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addBuildingExtension(IBuildingExtension extension)` (стр. 876) | TODO(Port) группа 4: регистрация building extension отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `removeBuildingExtension(Predicate<IBuildingExtension> matcher)` (стр. 887) | TODO(Port) группа 4: удаление building extension по predicate отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMatchingBuildingExtension(final IBuildingExtension.ExtensionId extensionId)` (стр. 899) | TODO(Port) группа 4: поиск building extension по predicate или id отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `addBuildingExtensionIfMissing(final BuildingExtensionRegistries.BuildingExtensionEntry buildingExtensionEntry, final BlockPos pos, final Player player)` (стр. 905) | TODO(Port) группа 4: создание building extension через registry отсутствует |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | `getColony()` (стр. 915) | TODO(Port) группа 4: объект manager с ссылкой на live colony не создан |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getColonyId()` (стр. 150) | TODO(Port) группа 4; совпадений имени нет |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getColony()` (стр. 161) | TODO(Port) группа 4; совпадений имени нет |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getPosition()` (стр. 215) | TODO(Port) группа 4; совпадений имени нет |
@@ -501,4 +501,4 @@
 | `SimpleQuarry` | `getHutName()` (стр. 21) | TODO(Port) группа 4; совпадений имени нет |
 | `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4; совпадений имени нет |
 
-Всего методов: 491; перенесено: 155; частично: 72; не нужно: 3; TODO: 261.
+Всего методов: 491; перенесено: 156; частично: 76; не нужно: 3; TODO: 256.
