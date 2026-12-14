@@ -89,6 +89,27 @@ fn serialized_token(id: u128) -> Tag {
     ].into())
 }
 
+/// `StandardToken()` uses Java `UUID.randomUUID()`: 16 securely random
+/// bytes with the UUID version and RFC variant bits applied.
+pub(crate) fn new_token() -> std::io::Result<u128> {
+    let mut bytes = [0_u8; 16];
+    fill_secure_random(&mut bytes)?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    Ok(u128::from_be_bytes(bytes))
+}
+
+#[cfg(unix)]
+fn fill_secure_random(bytes: &mut [u8]) -> std::io::Result<()> {
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom")?.read_exact(bytes)
+}
+
+#[cfg(not(unix))]
+fn fill_secure_random(_: &mut [u8]) -> std::io::Result<()> {
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "secure token generation unavailable"))
+}
+
 fn compound_field<'a>(data: &'a Compound, key: &str) -> Result<&'a Compound, &'static str> {
     match data.get(&key.into()) { Some(Tag::Compound(c)) => Ok(c), _ => Err("invalid compound") }
 }
@@ -708,6 +729,18 @@ mod tests {
     }
     fn factory(id: i16, data: Compound) -> Tag {
         Tag::Compound([("NType".into(), Tag::Short(id)), ("Data".into(), Tag::Compound(data))].into())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn generated_tokens_are_uuid_v4_and_roundtrip_without_truncation() {
+        let a = new_token().unwrap();
+        let b = new_token().unwrap();
+        assert_ne!(a, b);
+        assert_eq!((a >> 76) & 0xf, 4);
+        assert_eq!((a >> 62) & 0x3, 2);
+        let Tag::Compound(encoded) = serialized_token(a) else { panic!() };
+        assert_eq!(read_token(&encoded), Some(a));
     }
 
     #[test]
