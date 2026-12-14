@@ -15,6 +15,8 @@ mod work_order_messages;
 mod work_order_nbt;
 mod hut_lifecycle;
 mod hut_removal;
+mod build_request;
+mod build_window;
 mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;
@@ -68,7 +70,7 @@ impl mod_api::Hooks for MineColonies {
     fn right_click_block(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
         match host {
             mod_api::HostSide::Client(host) => {
-                if townhall_manage::click(host, event) {
+                if townhall_manage::click(host, event) || build_window::click(host, event) {
                     *event.cancellation_result = mod_api::InteractionResult::Success;
                     mod_api::Flow::Cancel
                 } else { mod_api::Flow::Continue }
@@ -78,6 +80,7 @@ impl mod_api::Hooks for MineColonies {
     }
     fn client_tick_pre(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPreEvent) {
         townhall_manage::tick(host);
+        build_window::tick(host);
     }
     fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         commands::register(event);
@@ -86,6 +89,8 @@ impl mod_api::Hooks for MineColonies {
         commands::run(host, event)
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        build_request::register(r);
+        build_window::register(r);
         hut_lifecycle::register(r);
         work_order_messages::register(r);
         structurize::build_tool::register_building_handler(build_tool_placement::place)
@@ -117,6 +122,7 @@ impl mod_api::Hooks for MineColonies {
     fn client_level_unload(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientLevelUnloadEvent<'_>) {
         colony_view::clear();
         townhall_manage::clear();
+        build_window::clear();
     }
     fn level_unload(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         self.racks.unload(event.dimension);

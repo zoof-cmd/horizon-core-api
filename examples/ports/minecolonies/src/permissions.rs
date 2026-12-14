@@ -124,11 +124,7 @@ pub(crate) fn click(host: HostSide<'_>, event: &mut mod_api::RightClickBlockEven
             || (permit(host, player, event.click.pos, Action::OpenContainer)
                 && permit(host, player, event.click.pos, Action::RightclickEntity)));
     if permitted && needs_building_window(block) {
-        // TODO(Port) AbstractColonyBlock::use / AbstractBuildingView::openGui:
-        // open the building-specific window instead of the barrel template.
-        if event.click.hand == mod_api::Hand::Main {
-            let _ = player.tell(host, mod_api::Text::literal("Building window is not yet available"));
-        }
+        // The client requests the authorized BlockUI window; suppress the barrel template.
         *event.cancellation_result = InteractionResult::Consume;
         Flow::Cancel
     } else if permitted { Flow::Continue } else {

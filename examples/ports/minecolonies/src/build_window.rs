@@ -1,0 +1,219 @@
+//! Minimal server-authorized `WindowBuildBuilding` using the shipped BlockUI XML.
+use mod_api::{PayloadCodec, PayloadId, Registrar, Tag, ToClient};
+use std::sync::{Mutex, OnceLock};
+
+const WINDOW: &str = "minecolonies:gui/windowbuildbuilding.xml";
+const OPEN: &str = "minecolonies:build_window_open";
+const REPLY: &str = "minecolonies:build_window_reply";
+static SEND: OnceLock<ToClient<WindowReply>> = OnceLock::new();
+static PENDING: Mutex<Option<WindowReply>> = Mutex::new(None);
+static CURRENT: Mutex<Option<WindowReply>> = Mutex::new(None);
+static ACTION: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(Clone, Debug, PayloadCodec)]
+struct WindowRequest {
+    pos: i64,
+}
+#[derive(Clone, Debug, PayloadCodec)]
+struct WindowReply {
+    dimension: String,
+    colony_id: i32,
+    pos: i64,
+}
+
+fn pack([x, y, z]: [i32; 3]) -> i64 {
+    ((i64::from(x) & 0x3ff_ffff) << 38)
+        | ((i64::from(z) & 0x3ff_ffff) << 12)
+        | (i64::from(y) & 0xfff)
+}
+fn position(tag: &Tag) -> Option<[i32; 3]> {
+    let Tag::Compound(c) = tag else { return None };
+    let get = |k: &str| match c.get(&k.into()) {
+        Some(Tag::Int(n)) => Some(*n),
+        _ => None,
+    };
+    Some([get("x")?, get("y")?, get("z")?])
+}
+
+pub(crate) fn register(r: &mut dyn Registrar) {
+    let mut payloads = r.payload_handlers();
+    let mut reg = payloads.registrar("1").optional();
+    let reply = reg.play_to_client_typed::<WindowReply>(PayloadId(REPLY.into()), |m, _| {
+        *PENDING.lock().map_err(|e| e.to_string())? = Some(m);
+        Ok(())
+    });
+    let _ = SEND.set(reply);
+    reg.play_to_server_typed::<WindowRequest>(PayloadId(OPEN.into()), |m, cx| {
+        let player = cx.player().map_err(|e| format!("{e:?}"))?;
+        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+        let at = crate::build_request::unpack(m.pos);
+        let Some(p) = player.entity().position(host) else { return Ok(()); };
+        if p.iter().any(|v| !v.is_finite()) || p.into_iter().zip(at).map(|(a,b)| {
+            let d = i128::from(a.floor() as i32) - i128::from(b); d*d
+        }).sum::<i128>() > 25 { return Ok(()); }
+        let Some(id) = crate::colony_manager::read_claim(host, [at[0].div_euclid(16), at[2].div_euclid(16)])
+            .map_err(|e| format!("{e:?}"))? else { return Ok(()); };
+        let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+        let Some(colony) = manager.colonies.iter().find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(n)) if *n == id)) else { return Ok(()); };
+        let perms = crate::permissions::read(colony).map_err(|_| "invalid permissions")?;
+        if !crate::permissions::allowed(&perms, player.uuid(), minecolonies_colony::permissions::Action::AccessHuts, false) { return Ok(()); }
+        let exists = matches!(colony.get(&"buildingManager".into()), Some(Tag::Compound(manager))
+            if matches!(manager.get(&"buildings".into()), Some(Tag::List(list))
+                if list.iter().any(|v| matches!(v, Tag::Compound(b) if b.get(&"location".into()).and_then(position) == Some(at)))));
+        if !exists { return Ok(()); }
+        let dimension = host.dimension().to_owned();
+        if let Some(token) = SEND.get() {
+            let _ = token.send(host, player, &WindowReply { dimension, colony_id: id, pos: m.pos });
+        }
+        Ok(())
+    });
+}
+
+pub(crate) fn click(
+    host: &dyn mod_api::ClientHost,
+    event: &mod_api::RightClickBlockEvent<'_>,
+) -> bool {
+    if event.click.hand != mod_api::Hand::Main {
+        return false;
+    }
+    let Some(player) = host.local_player() else {
+        return false;
+    };
+    let Some(level) = player.entity().level(host) else {
+        return false;
+    };
+    let Some(state) = level.block_state(host, event.click.pos) else {
+        return false;
+    };
+    let Some(name) = host.block_state_string(state) else {
+        return false;
+    };
+    let block = name.split('[').next().unwrap_or("");
+    if block == "minecolonies:blockhuttownhall" {
+        return false;
+    }
+    let hut = minecolonies_colony::buildings::BuildingRegistry::minecolonies()
+        .types
+        .values()
+        .any(|b| crate::registry::building_block_id(&b.block) == block);
+    if !hut {
+        return false;
+    }
+    let Ok(bytes) = mod_api::encode_payload(
+        &WindowRequest {
+            pos: pack(event.click.pos),
+        },
+        32,
+    ) else {
+        return false;
+    };
+    let _ = host.queue_payload_to_server(&PayloadId(OPEN.into()), mod_api::PayloadBytes(bytes));
+    true
+}
+
+pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
+    if let Some(reply) = PENDING.lock().ok().and_then(|mut p| p.take()) {
+        if let Ok(mut action) = ACTION.lock() {
+            *action = None;
+        }
+        if blockui::open_xml_with_handler(host, WINDOW, |event| {
+            if let Ok(mut action) = ACTION.lock() {
+                *action = Some(event.pane);
+            }
+        })
+        .is_ok()
+        {
+            // TODO(Port) WindowBuildBuilding: populate styles, builder and resource list.
+            blockui::set_visible("style", false);
+            blockui::set_visible("previousStyle", false);
+            blockui::set_visible("nextStyle", false);
+            blockui::set_visible("worker", false);
+            *CURRENT.lock().unwrap() = Some(reply);
+        }
+    }
+    if blockui::active_xml().as_deref() != Some(WINDOW) {
+        if let Ok(mut current) = CURRENT.lock() {
+            *current = None;
+        }
+        if let Ok(mut action) = ACTION.lock() {
+            *action = None;
+        }
+        return;
+    }
+    let action = ACTION.lock().ok().and_then(|mut a| a.take());
+    let Some(action) = action else { return };
+    if action == "cancel" {
+        blockui::close_xml(host);
+        *CURRENT.lock().unwrap() = None;
+        return;
+    }
+    let mode = match action.as_str() {
+        "build" => 0,
+        "repair" => 1,
+        "deconstruct" => 2,
+        _ => return,
+    };
+    let current = CURRENT.lock().ok().and_then(|c| c.clone());
+    let Some(current) = current else {
+        return;
+    };
+    let request = crate::build_request::BuildRequest {
+        dimension: current.dimension,
+        colony_id: current.colony_id,
+        building: current.pos,
+        mode,
+        builder: 0,
+    };
+    if let Ok(bytes) = mod_api::encode_payload(&request, 4096) {
+        let _ = host.queue_payload_to_server(
+            &PayloadId("minecolonies:build_request".into()),
+            mod_api::PayloadBytes(bytes),
+        );
+    }
+    blockui::close_xml(host);
+    *CURRENT.lock().unwrap() = None;
+}
+pub(crate) fn clear() {
+    if let Ok(mut p) = PENDING.lock() {
+        *p = None;
+    }
+    if let Ok(mut c) = CURRENT.lock() {
+        *c = None;
+    }
+    if let Ok(mut a) = ACTION.lock() {
+        *a = None;
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn position_wire_matches_java_block_pos() {
+        for p in [[0, 64, 0], [-42, -64, 900], [30_000_000, 319, -30_000_000]] {
+            assert_eq!(crate::build_request::unpack(pack(p)), p);
+        }
+    }
+    #[test]
+    fn shipped_window_has_the_three_request_buttons() {
+        use blockui::blockui::{PaneParams, Resources, layout_window};
+        let guis = [(
+            WINDOW.to_owned(),
+            PaneParams::parse(include_str!(
+                "../assets/minecolonies/gui/windowbuildbuilding.xml"
+            ))
+            .unwrap(),
+        )]
+        .into();
+        let layout = layout_window(
+            WINDOW,
+            &Resources {
+                guis: &guis,
+                texture_size: &|_| None,
+            },
+        )
+        .unwrap();
+        for id in ["build", "repair", "deconstruct", "cancel"] {
+            assert!(layout.find(id).is_some(), "missing {id}");
+        }
+    }
+}
