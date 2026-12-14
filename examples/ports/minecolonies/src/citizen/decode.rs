@@ -17,7 +17,7 @@ pub(crate) struct LoadedCitizen {
 
 fn value(tag: &Tag, key: &str) -> Option<Value> {
     Some(match tag {
-        Tag::Byte(n) if matches!(key, "female" | "paused" | "child" | "asleep" | "justAte" | "active" | "mourning") =>
+        Tag::Byte(n) if matches!(key, "female" | "paused" | "child" | "asleep" | "justAte" | "active" | "activeNodeNode" | "idle" | "mourning") =>
             Value::Bool(*n != 0),
         Tag::Byte(n) => Value::from(*n),
         Tag::Short(n) => Value::from(*n),
@@ -67,7 +67,7 @@ pub(crate) fn read(
         "id", "name", "suffix", "soundProfile", "female", "paused", "child", "texture",
         "newSkills", "pos", "nextrespawnpos", "saturation", "job", "newhappinesshandler",
         "mourning", "deceased", "lastfoods", "disease", "beds", "asleep", "justAte",
-        "jobStatus", "parentA", "parentB", "siblings", "children", "partner", "active",
+        "jobStatus", "idle", "parentA", "parentB", "siblings", "children", "partner", "active", "activeNodeNode",
         "leisureSites", "avquests", "partquests", "finavquests", "finpartquests", "height",
     ];
     let mut data = Map::new();
@@ -137,5 +137,26 @@ mod tests {
         let loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
         assert_eq!(loaded.model.name, "Ada");
         assert_eq!(loaded.original, data);
+    }
+
+    #[test]
+    fn java_active_and_legacy_idle_roundtrip_without_losing_unknown_fields() {
+        let mut data: Compound = [
+            ("id".into(), Tag::Int(7)),
+            ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())),
+            ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())),
+            ("activeNodeNode".into(), Tag::Byte(1)),
+            ("idle".into(), Tag::Byte(1)),
+            ("future".into(), Tag::LongArray(vec![3, 9])),
+        ].into();
+        Inventory::default().write(&mut data);
+        let mut rng = JavaRandom::new(2);
+        let loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert!(loaded.model.working);
+        assert_eq!(loaded.model.job_status, minecolonies_colony::citizen::JobStatus::Stuck);
+        assert_eq!(loaded.original, data);
+        assert_eq!(super::super::new_citizen_nbt(&loaded.model).unwrap().get(&"activeNodeNode".into()), Some(&Tag::Byte(1)));
     }
 }

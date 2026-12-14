@@ -193,7 +193,7 @@ impl CitizenData {
             "siblings": self.siblings,
             "children": self.children,
             "partner": self.partner,
-            "active": self.working,
+            "activeNodeNode": self.working,
             "leisureSites": self.leisure_time,
             "avquests": self.available_quests,
             "partquests": self.participating_quests,
@@ -299,15 +299,14 @@ impl CitizenData {
         if let Some(d) = o.get("disease") {
             c.disease = DiseaseState::from_json(d, diseases);
         }
-        c.job_status = JobStatus::ALL
-            .get(i("jobStatus") as usize)
-            .copied()
-            .unwrap_or_default();
+        c.job_status = if o.contains_key("jobStatus") {
+            JobStatus::ALL.get(i("jobStatus") as usize).copied().unwrap_or_default()
+        } else if b("idle") { JobStatus::Stuck } else { JobStatus::Idle };
         c.parents = (s("parentA"), s("parentB"));
         c.siblings = ints("siblings");
         c.children = ints("children");
         c.partner = i("partner") as i32;
-        c.working = b("active");
+        c.working = if o.contains_key("activeNodeNode") { b("activeNodeNode") } else { b("active") };
         c.leisure_time = i("leisureSites") as i32;
         c.available_quests = strings("avquests");
         c.participating_quests = strings("partquests");
@@ -355,6 +354,7 @@ mod tests {
         c.parents = ("Adam Smith".into(), "Cleo Stone".into());
         c.siblings = vec![3, 4];
         c.partner = 9;
+        c.working = true;
         c.respawn_pos = Some([1, 2, 3]);
         c.finished_quests
             .insert("minecolonies:tutorial/welcome".into());
@@ -362,6 +362,7 @@ mod tests {
         c.food.add("minecraft:bread");
         c.job = Some(crate::jobs::Job::new("minecolonies:builder"));
         let saved = c.to_json();
+        assert_eq!(saved["activeNodeNode"], true);
         let loaded = CitizenData::from_json(
             &saved,
             &Diseases::default(),
