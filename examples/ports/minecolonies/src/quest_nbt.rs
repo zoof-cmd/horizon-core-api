@@ -54,8 +54,16 @@ fn entry(value: &Tag, instance: bool) -> Result<Value, String> {
 pub(crate) fn load(reg: &QuestRegistry, data: &Compound) -> Result<QuestManager, String> {
     let mut json = Map::new();
     for key in LISTS {
-        let values = list(data, key)?.iter().map(|v| entry(v, *key == "availquests" || *key == "inprogquests"))
-            .collect::<Result<Vec<_>, _>>()?;
+        let instance = *key == "availquests" || *key == "inprogquests";
+        let mut values = Vec::new();
+        for raw in list(data, key)? {
+            if instance {
+                let Tag::Compound(record) = raw else { return Err("invalid quest entry".into()) };
+                let id = string(record.get(&"id".into()))?;
+                if reg.get(&id).is_none() { continue; }
+            }
+            values.push(entry(raw, instance)?);
+        }
         json.insert((*key).into(), Value::Array(values));
     }
     let reputation = match data.get(&"questreputation".into()) {
@@ -126,14 +134,17 @@ mod tests {
     use super::*;
     #[test]
     fn java_drops_unknown_active_but_keeps_finished_and_unlocked() {
-        let unknown = Tag::Compound([("id".into(), Tag::String("test:unknown".into()))].into());
+        let unknown = Tag::Compound([("id".into(), Tag::String("test:unknown".into())),
+            ("objective".into(), Tag::String("unknown objective data".into()))].into());
         let old: Compound = [
             ("availquests".into(), Tag::List(vec![unknown.clone()])),
             ("inprogquests".into(), Tag::List(vec![unknown.clone()])),
             ("finishedquests".into(), Tag::List(vec![Tag::Compound([
                 ("id".into(), Tag::String("test:unknown".into())), ("quantity".into(), Tag::Int(2))
             ].into())])),
-            ("unlockedquests".into(), Tag::List(vec![unknown])),
+            ("unlockedquests".into(), Tag::List(vec![Tag::Compound([
+                ("id".into(), Tag::String("test:unknown".into()))
+            ].into())])),
             ("future".into(), Tag::LongArray(vec![1, 2])),
         ].into();
         let manager = load(&QuestRegistry::default(), &old).unwrap();

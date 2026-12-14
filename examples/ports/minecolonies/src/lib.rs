@@ -17,6 +17,7 @@ mod research_payment;
 mod research_view;
 pub mod research_effects;
 mod quest_nbt;
+mod quest_rewards;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
