@@ -13,10 +13,41 @@ fn new_compost_barrel() -> Compound {
     ].into()
 }
 
+/// TileEntityRack.saveAdditional on a newly constructed, unassigned rack.
+fn new_rack() -> Compound {
+    let empty = Tag::Compound([("empty".into(), Tag::Byte(1))].into());
+    let pos = Tag::Compound([
+        ("x".into(), Tag::Int(0)),
+        ("y".into(), Tag::Int(0)),
+        ("z".into(), Tag::Int(0)),
+    ].into());
+    [
+        ("tagSIze".into(), Tag::Int(0)),
+        ("inventory".into(), Tag::List(vec![empty; 27])),
+        ("inWarehouse".into(), Tag::Byte(0)),
+        ("pos".into(), pos),
+        ("version".into(), Tag::Byte(0)),
+    ].into()
+}
+
 struct CompostBarrel;
+struct Rack;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for CompostBarrel {}
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for Rack {}
+
+#[mod_api::horizon_part]
+impl mod_api::BlockEntityPart for Rack {
+    fn block_entity(
+        &self,
+        _: mod_api::LevelSide<'_>,
+        event: &mut mod_api::BlockEntityEvent<'_>,
+    ) -> Option<Compound> {
+        (event.block == "minecolonies:blockminecoloniesrack").then(new_rack)
+    }
+}
 
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for CompostBarrel {
@@ -54,6 +85,8 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     let colonybuilding = r.block_entity_type("colonybuilding").blocks(HUTS).build();
     let barrel = r.block_entity_type("barrel").blocks(&["barrel_block"]).build();
     r.block_entity_part(&barrel, CompostBarrel).expect("barrel part registration");
+    let rack = r.block_entity_type("rack").blocks(&["blockminecoloniesrack"]).build();
+    r.block_entity_part(&rack, Rack).expect("rack part registration");
     for (id, blocks) in [
         ("colony_flag", &["colony_banner", "colony_wall_banner"][..]),
         ("colonysign", &["colonysign"][..]),
@@ -63,7 +96,6 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
         ("grave", &["blockminecoloniesgrave"][..]),
         ("namedgrave", &["blockminecoloniesnamedgrave"][..]),
         ("plantationfield", &["blockhutplantationfield"][..]),
-        ("rack", &["blockminecoloniesrack"][..]),
         ("scarecrow", &["blockhutfield"][..]),
         ("stash", &["blockstash"][..]),
         ("warehouse", &["blockhutwarehouse"][..]),
@@ -94,5 +126,19 @@ mod tests {
         assert_eq!(nbt.get(&"timer".into()), Some(&Tag::Int(0)));
         assert_eq!(nbt.get(&"done".into()), Some(&Tag::Byte(0)));
         assert_eq!(nbt.len(), 3);
+    }
+
+    #[test]
+    fn new_rack_has_java_empty_slots_and_owner_position() {
+        let nbt = new_rack();
+        let Some(Tag::List(slots)) = nbt.get(&"inventory".into()) else { panic!("missing slots") };
+        assert_eq!(slots.len(), 27);
+        assert!(slots.iter().all(|slot| *slot == Tag::Compound([("empty".into(), Tag::Byte(1))].into())));
+        assert_eq!(nbt.get(&"tagSIze".into()), Some(&Tag::Int(0)));
+        assert_eq!(nbt.get(&"version".into()), Some(&Tag::Byte(0)));
+        assert_eq!(nbt.get(&"inWarehouse".into()), Some(&Tag::Byte(0)));
+        assert_eq!(nbt.get(&"pos".into()), Some(&Tag::Compound([
+            ("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0))
+        ].into())));
     }
 }
