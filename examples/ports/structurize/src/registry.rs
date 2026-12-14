@@ -1,4 +1,4 @@
-//! Registrations derived from decl.tsv. Templates approximate Java behaviour.
+//! Registrations derived from decl.tsv. Tool and placement behaviour is ported separately.
 
 const BLOCKS: &[(&str, &str, bool)] = &[
     (
@@ -30,8 +30,13 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
         block.properties.hardness = Some(0.0);
         block.properties.explosion_resistance = Some(3.0); // oak planks
         block.properties.sounds = Some("minecraft:oak_planks".into());
+        block.properties.requires_tool = Some(false);
+        block.properties.push_reaction = Some(mod_api::PushReaction::PushPull);
         block.properties.occludes = Some(false);
-        if matches!(id, "structurize:blocksubstitution" | "structurize:blocktagsubstitution") {
+        if matches!(
+            id,
+            "structurize:blocksubstitution" | "structurize:blocktagsubstitution"
+        ) {
             let shape = mod_api::BlockShapes {
                 properties: Vec::new(),
                 values: Default::default(),
@@ -40,13 +45,10 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             block.shapes = Some(shape.clone());
             block.collision_shapes = Some(shape);
             // TODO(Library): crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockShapes
-            // cannot select an empty collision shape when a player holds a scan tool.
+            // cannot select an empty collision shape when a player holds a scan tool, and Block has
+            // no support-shape declaration for BlockSubstitution.getBlockSupportShape().
+            // forceSolidOff also has no BlockProperties field or TryIntoEngine conversion.
         }
-        // TODO(Library): forceSolidOff has no field in crates/horizon-mod-vocab/src/content/content_declarations.rs
-        // BlockProperties or conversion in crates/horizon-gameplay/src/api_values/content_declarations.rs
-        // TryIntoEngine<BlockProperties>::try_into_engine; farmland/path support may differ.
-        // TODO(Fork): variants only expose rendered values; compare Java state definitions
-        // and inherited template properties before implementing all states and placement.
         event.blocks.push(block);
     }
 }
@@ -58,6 +60,9 @@ pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
         if matches!(id, "structurize:sceptersteel" | "structurize:sceptertag") {
             item.rarity = Some(mod_api::Rarity::Uncommon);
             item.components.push(("minecraft:repairable".into(), None));
+        }
+        if matches!(id, "structurize:sceptergold" | "structurize:shapetool") {
+            item.crafting_remainder = Some(id.into());
         }
         event.items.push(item);
     }
