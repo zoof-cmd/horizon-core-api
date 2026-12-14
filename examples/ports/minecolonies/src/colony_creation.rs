@@ -5,9 +5,9 @@
 //!
 //! TODO(Library): `ModStateHost::attachments` uses the current dimension's
 //! `Holder::Level`; a scoped overworld attachment cannot be accessed from a
-//! different dimension. Do not create there until shared ownership and IDs
-//! can be checked safely. TODO(Port): connect WindowTownHallColonyManage and
-//! the server-side colony/building managers.
+//! different dimension. The player attachment is a best-effort ownership
+//! index, not a substitute for scanning all levels. TODO(Port): connect
+//! WindowTownHallColonyManage and the colony/building managers.
 
 /// Java writes a packed BlockPos, followed by a boolean and three UTF strings.
 #[derive(Debug, Clone, PartialEq, Eq, mod_api::PayloadCodec)]
@@ -76,6 +76,17 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntity
                 if !valid_hut {
                     let _ = player.tell(host, mod_api::Text::translate(
                         "com.minecolonies.coremod.gui.colony.create.notileentity",
+                        vec![],
+                    ));
+                    return Ok(());
+                }
+                let level_colonies = crate::colony_manager::read_level(host)
+                    .map_err(|e| format!("read colony manager: {e:?}"))?;
+                let indexed_owner = crate::colony_manager::read_owner(host, player)
+                    .map_err(|e| format!("read owner index: {e:?}"))?;
+                if level_colonies.has_owner(player.uuid()) || indexed_owner.is_some() {
+                    let _ = player.tell(host, mod_api::Text::translate(
+                        "com.minecolonies.coremod.gui.colony.create.failed",
                         vec![],
                     ));
                     return Ok(());
