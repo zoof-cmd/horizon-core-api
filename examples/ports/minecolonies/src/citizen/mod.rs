@@ -14,6 +14,8 @@ mod capacity;
 pub(crate) mod uuid;
 pub(crate) mod reproduction;
 pub(crate) mod housing;
+mod view_nbt;
+pub(crate) mod view;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {

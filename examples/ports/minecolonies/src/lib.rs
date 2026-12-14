@@ -119,6 +119,7 @@ impl mod_api::Hooks for MineColonies {
         townhall_messages::register(r);
         townhall_manage::register(r);
         colony_view::register(r);
+        citizen::view::register(r);
         *self.block_entity_validity.lock().unwrap() = Some(validity);
     }
     fn level_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPreEvent) {

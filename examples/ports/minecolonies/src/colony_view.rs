@@ -147,6 +147,7 @@ pub fn colony_view(dimension: &str, colony_id: i32) -> Option<ColonyView> {
 }
 
 pub(crate) fn clear() {
+    crate::citizen::view::clear();
     if let Some(cache) = VIEWS.get() {
         if let Ok(mut cache) = cache.lock() { cache.clear(); }
     }
@@ -269,6 +270,7 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             });
             if near && crate::permissions::allowed(&permissions, player.uuid(), Action::AccessHuts, false) {
                 let _ = token.send(host, player, &view);
+                crate::citizen::view::send(host, player, colony, &dimension);
                 crate::research_view::send(host, player, colony, view.colony_id, &dimension);
                 if let (Some(token), Some(p)) = (SEND_PERMISSIONS.get(),
                     permissions_view_for(view.colony_id, &dimension, &permissions, player.uuid())) {
