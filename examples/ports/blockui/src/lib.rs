@@ -4,7 +4,8 @@
 pub use blockui;
 pub mod runtime;
 pub use runtime::{
-    ClickEvent, WindowError, active_xml, close_xml, open_xml, open_xml_with_handler,
+    ClickEvent, WindowError, active_xml, close_xml, input_text, open_xml, open_xml_with_handler,
+    set_text, set_text_component, set_visible,
 };
 
 #[derive(Default)]
@@ -42,5 +43,37 @@ impl mod_api::Hooks for BlockUi {
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> mod_api::Flow {
         runtime::click(host, event)
+    }
+
+    fn screen_mouse_button_released_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenMouseButtonReleasedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        runtime::mouse_released(host, event)
+    }
+
+    fn screen_mouse_dragged_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        runtime::mouse_dragged(host, event)
+    }
+
+    fn screen_key_pressed_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        runtime::key_pressed(host, event)
+    }
+
+    fn screen_char_typed_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenCharTypedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        runtime::char_typed(host, event)
     }
 }

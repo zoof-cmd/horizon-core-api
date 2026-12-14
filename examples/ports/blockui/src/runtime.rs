@@ -9,9 +9,11 @@ use std::sync::{Arc, LazyLock, RwLock};
 use blockui::elements::{ButtonKind, ImageRef, Kind, TextAttrs, WindowRenderType};
 use blockui::layout::{Layout, NodeId};
 use blockui::{PaneParams, Resources, layout_window, parsers};
+use mod_api::client::widgets::{TextField, WidgetId, Widgets};
 use mod_api::{
     ClientHost, ClientTickPreEvent, DrawContext, Flow, Identifier, InputKeyEvent, KeyAction,
-    PackType, ScreenMouseButtonPressedPreEvent, ScreenRenderPostEvent, Text,
+    PackType, ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
+    ScreenMouseButtonReleasedPreEvent, ScreenMouseDraggedPreEvent, ScreenRenderPostEvent, Text,
 };
 
 const MOD_ID: &str = "blockui";
@@ -82,7 +84,71 @@ pub fn active_xml() -> Option<String> {
 /// Shows or hides the first pane with this id in the active window.
 /// Returns false if there is no active window or no matching pane.
 pub fn set_visible(id: &str, visible: bool) -> bool {
-    write_active().as_mut().is_some_and(|rt| rt.layout.set_visible(id, visible))
+    let mut active = write_active();
+    let Some(rt) = active.as_mut() else {
+        return false;
+    };
+    if !rt.layout.set_visible(id, visible) {
+        return false;
+    }
+    for (&node, &widget) in &rt.fields {
+        if let Some(field) = rt.widgets.text_field_mut(widget) {
+            field.active = rt.layout.is_visible(node) && rt.layout.nodes[node].enabled;
+        }
+    }
+    true
+}
+
+/// Replaces a text pane's displayed text with a literal value.
+pub fn set_text(id: &str, value: &str) -> bool {
+    {
+        let mut active = write_active();
+        let Some(rt) = active.as_mut() else {
+            return false;
+        };
+        let Some(node) = rt.layout.find(id) else {
+            return false;
+        };
+        if let Some(&widget) = rt.fields.get(&node) {
+            if let Some(field) = rt.widgets.text_field_mut(widget) {
+                field.set_value(value);
+                return true;
+            }
+        }
+    }
+    set_text_component(id, Text::literal(value))
+}
+
+/// Replaces a text pane's displayed text with a translated or styled component.
+pub fn set_text_component(id: &str, value: Text) -> bool {
+    let mut active = write_active();
+    let Some(rt) = active.as_mut() else {
+        return false;
+    };
+    let Some(node) = rt.layout.find(id) else {
+        return false;
+    };
+    if rt.fields.contains_key(&node) {
+        // Input fields contain plain strings; resolving a component needs a client host.
+        return false;
+    }
+    if !matches!(
+        rt.layout.nodes[node].element.as_ref().map(|e| &e.kind),
+        Some(Kind::Text(_) | Kind::Button(_))
+    ) {
+        return false;
+    }
+    rt.text_overrides.insert(node, value);
+    true
+}
+
+/// Returns the current value of an input pane.
+pub fn input_text(id: &str) -> Option<String> {
+    let active = read_active();
+    let rt = active.as_ref()?;
+    let node = rt.layout.find(id)?;
+    let field = rt.widgets.text_field(*rt.fields.get(&node)?)?;
+    Some(field.value().to_owned())
 }
 
 fn open(
@@ -170,6 +236,9 @@ struct Runtime {
     key: String,
     layout: Layout,
     textures: BTreeMap<String, [i32; 2]>,
+    text_overrides: BTreeMap<NodeId, Text>,
+    widgets: Widgets,
+    fields: BTreeMap<NodeId, WidgetId>,
     handler: Option<Arc<dyn Fn(ClickEvent) + Send + Sync>>,
     origin: [f32; 2],
     scale: f32,
@@ -203,10 +272,14 @@ impl Runtime {
                 }
             }
         }
+        let (widgets, fields) = input_widgets(&layout);
         Self {
             key: key.into(),
             layout,
             textures,
+            text_overrides: BTreeMap::new(),
+            widgets,
+            fields,
             handler,
             origin: [0.0; 2],
             scale: 1.0,
@@ -230,6 +303,19 @@ impl Runtime {
         ];
         let root = self.layout.root;
         self.render_node(host, draw, root, mouse);
+        for (&id, &widget) in &self.fields {
+            let visible = self.layout.is_visible(id);
+            let rect = if visible {
+                self.rect(id)
+            } else {
+                [-10000.0, -10000.0, 0.0, 0.0]
+            };
+            if let Some(field) = self.widgets.text_field_mut(widget) {
+                field.rect = rect;
+                field.active = visible && self.layout.nodes[id].enabled;
+            }
+        }
+        let _ = self.widgets.draw(draw, host, mouse);
     }
 
     fn render_node(
@@ -253,9 +339,11 @@ impl Runtime {
                 Kind::Text(attrs) => self.text(host, draw, id, attrs, hovered),
                 Kind::Image(image) => self.image(draw, image, rect, None),
                 Kind::Button(ButtonKind::Vanilla(attrs)) => {
-                    let label = attrs.text.as_deref().unwrap_or_default();
-                    let label = parsers::raw_text(label, &|key| host.translate(key));
-                    let _ = draw.widget_button(rect, &Text::literal(label), node.enabled, hovered);
+                    let label = self.text_overrides.get(&id).cloned().unwrap_or_else(|| {
+                        let label = attrs.text.as_deref().unwrap_or_default();
+                        Text::literal(parsers::raw_text(label, &|key| host.translate(key)))
+                    });
+                    let _ = draw.widget_button(rect, &label, node.enabled, hovered);
                 }
                 Kind::Button(ButtonKind::Image(button)) => {
                     let image = if !node.enabled && button.disabled.source.is_some() {
@@ -344,40 +432,62 @@ impl Runtime {
         attrs: &TextAttrs,
         hovered: bool,
     ) {
-        let node = &self.layout.nodes[id];
+        if let Some(value) = self.text_overrides.get(&id) {
+            self.component_text(host, draw, id, attrs, hovered, value);
+            return;
+        }
         let Some(value) = attrs.text.as_deref() else {
             return;
         };
-        let text_box = node.text_box.unwrap_or_default();
-        let rect = self.rect(id);
-        let at = [
-            rect[0] + text_box.offset[0] as f32 * self.scale,
-            rect[1] + text_box.offset[1] as f32 * self.scale,
-        ];
-        let max_width = (text_box.size[0].max(0) as f32 * self.scale).max(1.0);
         let raw = parsers::multiline(value, &|key| host.translate(key));
-        let lines = if attrs.wrap {
-            raw.iter()
-                .flat_map(|line| wrap_line(draw, line, max_width))
-                .collect::<Vec<_>>()
-        } else {
-            raw
-        };
-        if lines.is_empty() {
+        self.component_text(
+            host,
+            draw,
+            id,
+            attrs,
+            hovered,
+            &Text::literal(raw.join("\n")),
+        );
+    }
+
+    fn component_text(
+        &self,
+        host: &dyn ClientHost,
+        draw: &mut dyn DrawContext,
+        id: NodeId,
+        attrs: &TextAttrs,
+        hovered: bool,
+        value: &Text,
+    ) {
+        use mod_api::client::hud_layout::PoseOp;
+        let node = &self.layout.nodes[id];
+        let box_ = node.text_box.unwrap_or_default();
+        let rect = self.rect(id);
+        let scale = self.scale * attrs.scale as f32;
+        if !scale.is_finite() || scale <= 0.0 {
             return;
         }
-        let line_height = 9.0 * self.scale;
-        let spacing = attrs.linespace as f32 * self.scale;
-        let height = lines.len() as f32 * line_height + (lines.len() - 1) as f32 * spacing;
-        let max_height = text_box.size[1] as f32 * self.scale;
-        let mut y = at[1]
+        let width = (box_.size[0] as f32 * self.scale / scale).max(1.0);
+        let max_width = if attrs.wrap { width as i32 } else { i32::MAX };
+        let Ok(lines) = host.text_split(value, max_width) else {
+            return;
+        };
+        let line_height = 9.0 * scale;
+        let spacing = attrs.linespace as f32 * scale;
+        let height =
+            lines.len() as f32 * line_height + lines.len().saturating_sub(1) as f32 * spacing;
+        let available_height = box_.size[1] as f32 * self.scale;
+        let mut y = rect[1]
+            + box_.offset[1] as f32 * self.scale
             + if attrs.align.is_bottom_aligned() {
-                max_height - height
+                available_height - height
             } else if attrs.align.is_vertical_centered() {
-                (max_height - height) / 2.0
+                (available_height - height) / 2.0
             } else {
                 0.0
             };
+        let left = rect[0] + box_.offset[0] as f32 * self.scale;
+        let available_width = box_.size[0] as f32 * self.scale;
         let color = argb(if !node.enabled {
             attrs.disabled_color
         } else if hovered {
@@ -386,17 +496,26 @@ impl Runtime {
             attrs.color
         });
         for line in lines {
-            let width = draw.text_width(&line) * self.scale;
-            let x = at[0]
+            let width = host.text_width(&line).unwrap_or(0) as f32 * scale;
+            let x = left
                 + if attrs.align.is_right_aligned() {
-                    max_width - width
+                    available_width - width
                 } else if attrs.align.is_horizontal_centered() {
-                    (max_width - width) / 2.0
+                    (available_width - width) / 2.0
                 } else {
                     0.0
                 };
-            // TODO(Port): per-glyph textScale; DrawContext currently exposes translation, not scaling.
-            draw.text(&line, [x, y], color, attrs.shadow);
+            let _ = draw.gui_paint(&[
+                mod_api::GuiDraw::Push(vec![PoseOp::Translate(x, y), PoseOp::Scale(scale, scale)]),
+                mod_api::GuiDraw::Text {
+                    text: line,
+                    x: 0,
+                    y: 0,
+                    color,
+                    shadow: attrs.shadow,
+                },
+                mod_api::GuiDraw::Pop,
+            ]);
             y += line_height + spacing;
         }
     }
@@ -423,6 +542,28 @@ impl Runtime {
         }
         None
     }
+}
+
+fn input_widgets(layout: &Layout) -> (Widgets, BTreeMap<NodeId, WidgetId>) {
+    let mut widgets = Widgets::new();
+    let mut fields = BTreeMap::new();
+    for (id, node) in layout.nodes.iter().enumerate() {
+        if let Some(Kind::Input {
+            max_length,
+            color,
+            text,
+            background,
+            ..
+        }) = node.element.as_ref().map(|element| &element.kind)
+        {
+            let mut field = TextField::new([0.0; 4], (*max_length).max(0) as usize);
+            field.bordered = *background;
+            field.text_color = argb(*color);
+            field.set_value(text);
+            fields.insert(id, widgets.add_text_field(field));
+        }
+    }
+    (widgets, fields)
 }
 
 fn render_scale(kind: WindowRenderType, screen: [f32; 2], window: [i32; 2]) -> f32 {
@@ -457,31 +598,6 @@ fn sprite_name(source: &str) -> Option<String> {
     let path = path.strip_prefix("textures/").unwrap_or(path);
     let path = path.strip_suffix(".png").unwrap_or(path);
     (!path.is_empty()).then(|| format!("{namespace}:{path}"))
-}
-
-fn wrap_line(draw: &dyn DrawContext, line: &str, width: f32) -> Vec<String> {
-    if line.is_empty() || draw.text_width(line) <= width {
-        return vec![line.into()];
-    }
-    let mut lines = Vec::new();
-    let mut current = String::new();
-    for word in line.split_whitespace() {
-        let candidate = if current.is_empty() {
-            word.into()
-        } else {
-            format!("{current} {word}")
-        };
-        if !current.is_empty() && draw.text_width(&candidate) > width {
-            lines.push(current);
-            current = word.into();
-        } else {
-            current = candidate;
-        }
-    }
-    if !current.is_empty() {
-        lines.push(current);
-    }
-    lines
 }
 
 fn argb(color: i32) -> u32 {
@@ -520,6 +636,15 @@ pub(crate) fn click(
     if host.mod_screen() != Some(MOD_ID) {
         return Flow::Continue;
     }
+    let handled = write_active().as_mut().is_some_and(|runtime| {
+        runtime
+            .widgets
+            .mouse_pressed(host, event.screen.mouse, event.button, event.modifiers)
+            .handled()
+    });
+    if handled {
+        return Flow::Cancel;
+    }
     let clicked = write_active()
         .as_ref()
         .and_then(|runtime| runtime.click(event.screen.mouse, event.button));
@@ -531,6 +656,111 @@ pub(crate) fn click(
         handler(clicked);
     }
     Flow::Cancel
+}
+
+pub(crate) fn mouse_released(
+    host: &dyn ClientHost,
+    event: &mut ScreenMouseButtonReleasedPreEvent<'_>,
+) -> Flow {
+    widget_input(host, |widgets| {
+        widgets.mouse_released(event.button).handled()
+    })
+}
+
+pub(crate) fn mouse_dragged(
+    host: &dyn ClientHost,
+    event: &mut ScreenMouseDraggedPreEvent<'_>,
+) -> Flow {
+    widget_input(host, |widgets| {
+        widgets
+            .mouse_dragged(host, event.screen.mouse, event.button)
+            .handled()
+    })
+}
+
+pub(crate) fn key_pressed(host: &dyn ClientHost, event: &mut ScreenKeyPressedPreEvent<'_>) -> Flow {
+    if host.mod_screen() != Some(MOD_ID) {
+        return Flow::Continue;
+    }
+    let mut active = write_active();
+    let Some(rt) = active.as_mut() else {
+        return Flow::Continue;
+    };
+    if event.key == "key.keyboard.tab" {
+        if let Some(focused) = rt.widgets.focused() {
+            if let Some((&node, _)) = rt.fields.iter().find(|(_, widget)| **widget == focused) {
+                let next = match rt.layout.nodes[node].element.as_ref().map(|e| &e.kind) {
+                    Some(Kind::Input { tab, .. }) => tab.as_deref(),
+                    _ => None,
+                };
+                if let Some(next) = next
+                    .and_then(|id| rt.layout.find(id))
+                    .and_then(|id| rt.fields.get(&id).copied())
+                {
+                    rt.widgets.set_focus(host, Some(next));
+                    if rt.widgets.focused() == Some(next)
+                        && let Some(field) = rt.widgets.text_field_mut(next)
+                    {
+                        field.edit.move_cursor_to_end(false);
+                    }
+                }
+                return Flow::Cancel;
+            }
+        }
+        // BlockUI's TextField consumes Tab but does not automatically select the first field.
+        return Flow::Continue;
+    }
+    if let Some(id) = rt.widgets.focused()
+        && let Some(field) = rt.widgets.text_field_mut(id)
+        && field.active
+    {
+        let shift = event.modifiers & 1 != 0;
+        let control = event.modifiers & 2 != 0;
+        if control && event.key == "key.keyboard.a" {
+            let end = field.edit.value.chars().count();
+            field.edit.set_cursor(end, false);
+            field.edit.set_cursor(0, true);
+            return Flow::Cancel;
+        }
+        if !shift && !control && matches!(event.key, "key.keyboard.left" | "key.keyboard.right") {
+            let a = field.edit.cursor;
+            let b = field.edit.highlight;
+            let position = if event.key == "key.keyboard.left" {
+                a.min(b).saturating_sub(1)
+            } else {
+                a.max(b).saturating_add(1)
+            };
+            field.edit.set_cursor(position, false);
+            return Flow::Cancel;
+        }
+    }
+    if rt
+        .widgets
+        .key_pressed(host, event.key, event.modifiers)
+        .handled()
+    {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
+}
+
+pub(crate) fn char_typed(host: &dyn ClientHost, event: &mut ScreenCharTypedPreEvent<'_>) -> Flow {
+    widget_input(host, |widgets| widgets.char_typed(host, event.c).handled())
+}
+
+fn widget_input(host: &dyn ClientHost, input: impl FnOnce(&mut Widgets) -> bool) -> Flow {
+    if host.mod_screen() != Some(MOD_ID) {
+        return Flow::Continue;
+    }
+    if write_active()
+        .as_mut()
+        .is_some_and(|rt| input(&mut rt.widgets))
+    {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
 }
 
 pub(crate) fn tick(host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
@@ -556,6 +786,58 @@ pub(crate) fn dev_input(host: &mut dyn ClientHost, event: &mut InputKeyEvent<'_>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn xml_input_initializes_the_editable_field_and_length_limit() {
+        let xml = r#"<window><input id="name" maxlength="3" textContent="hello"/></window>"#;
+        let guis = BTreeMap::from([("test:gui/w.xml".to_owned(), PaneParams::parse(xml).unwrap())]);
+        let resources = Resources {
+            guis: &guis,
+            texture_size: &|_| None,
+        };
+        let layout = layout_window("test:gui/w.xml", &resources).unwrap();
+        let (mut widgets, fields) = input_widgets(&layout);
+        let field = widgets
+            .text_field_mut(fields[&layout.find("name").unwrap()])
+            .unwrap();
+        field.set_value("abcd");
+        assert_eq!(field.value(), "abc");
+    }
+
+    #[test]
+    fn text_and_visibility_can_be_changed_by_id() {
+        let xml = r#"<window><text id="label"/><input id="name" maxlength="3"/></window>"#;
+        let guis = BTreeMap::from([("test:gui/w.xml".to_owned(), PaneParams::parse(xml).unwrap())]);
+        let resources = Resources {
+            guis: &guis,
+            texture_size: &|_| None,
+        };
+        let layout = layout_window("test:gui/w.xml", &resources).unwrap();
+        let (widgets, fields) = input_widgets(&layout);
+        *write_active() = Some(Runtime {
+            key: "test:gui/w.xml".into(),
+            layout,
+            textures: BTreeMap::new(),
+            text_overrides: BTreeMap::new(),
+            widgets,
+            fields,
+            handler: None,
+            origin: [0.0; 2],
+            scale: 1.0,
+        });
+        assert!(set_text("label", "$(literal)"));
+        assert!(set_text("name", "abcd"));
+        assert_eq!(input_text("name").as_deref(), Some("abc"));
+        assert!(set_visible("label", false));
+        assert!(!set_text("missing", "x"));
+        let active = read_active();
+        let rt = active.as_ref().unwrap();
+        let node = rt.layout.find("label").unwrap();
+        assert_eq!(rt.text_overrides[&node], Text::literal("$(literal)"));
+        assert!(!rt.layout.is_visible(node));
+        drop(active);
+        *write_active() = None;
+    }
 
     #[test]
     fn java_texture_ids_become_gui_sprites() {

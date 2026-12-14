@@ -7,6 +7,7 @@
     <text id="description" pos="34 28" size="246 36" text="Pane, View, Box, Text, Image and buttons are rendered by Horizon."/>
     <buttonimage id="image_button" pos="8 76" size="48 20" label="Image" source="blockui:textures/gui/button.png"/>
     <button id="vanilla_button" pos="64 76" size="90 20" label="Vanilla"/>
+    <input id="name" pos="8 110" size="180 18" maxlength="32" textContent="Edit me"/>
     <button id="close" pos="222 116" size="62 20" label="Close"/>
   </view>
 </window>
