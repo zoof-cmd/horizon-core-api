@@ -1,0 +1,18 @@
+id = "mcfriend"
+name = "Боря (Horizon port)"
+version = "1.0.0"
+description = "Skeleton Horizon port of DoNila's Fabric mod Боря."
+authors = ["DoNila", "Horizon Core API contributors (port)"]
+license = "All-Rights-Reserved"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+# Tested against nightly-2026-12-13-83fb8bb.
+horizon = "83fb8bb8165b996689d031a7b962da7b6cabf180"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[dependencies]
+horizon_core_api = "^0.1"
