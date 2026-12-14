@@ -35,9 +35,10 @@
 
 ## Зависимость мода
 
-MineColonies объявляет `blockui` в `horizon-mod.toml` и зависит от Cargo-пакета
-`blockui-mod` через `../blockui`. Launcher проверяет, что путь указывает на
-объявленный соседний мод, и подключает его библиотеку как зависимость; копировать
-runtime и его состояние в MineColonies не нужно. См. `native_mods/crates.rs`:
-`validate_sibling_path`, и `native_mods/registry_inventory.rs`: другой мод
-остаётся владельцем своей библиотеки.
+MineColonies объявляет `blockui` в `horizon-mod.toml`; вручную в `Cargo.toml`
+соседнюю зависимость записывать нельзя. Launcher после проверки исходного манифеста
+сам добавляет `blockui = { package = "blockui-mod", path = "../blockui" }`.
+Код мода обращается к этой библиотеке как к `blockui`. См.
+`horizon-mod-package/src/dependencies.rs::rewrite` и
+`launcher/src/native_mods/registry_compile.rs`; ручной `../blockui` раньше
+отклоняется в `registry_generate.rs::rewrite_dependencies`.
