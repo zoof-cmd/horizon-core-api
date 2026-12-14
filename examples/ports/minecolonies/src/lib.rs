@@ -33,6 +33,7 @@ mod build_window;
 mod build_tool_placement;
 mod colony_creation;
 mod building_claims;
+mod building_claim_journal;
 mod colony_manager;
 mod request_nbt;
 mod commands;

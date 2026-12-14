@@ -98,10 +98,38 @@ struct Pending {
     tickets: Vec<mod_api::ChunkRequestTicket>,
     ticks: u32,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
     Remove,
     Upgrade(i32),
+}
+
+impl Pending {
+    fn entry(&self) -> crate::building_claim_journal::Entry {
+        crate::building_claim_journal::Entry {
+            target: self.target,
+            upgrade: match self.action {
+                Action::Remove => None,
+                Action::Upgrade(level) => Some(level),
+            },
+            claims: self.claims.clone(),
+        }
+    }
+}
+
+fn journal_change(
+    host: &mut dyn mod_api::ServerHost,
+    colony_id: i32,
+    entry: &crate::building_claim_journal::Entry,
+) -> Result<(), String> {
+    let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let colony = manager
+        .colonies
+        .iter_mut()
+        .find(|c| matches!(c.get(&"id".into()), Some(mod_api::Tag::Int(id)) if *id == colony_id))
+        .ok_or("colony missing")?;
+    crate::building_claim_journal::insert(colony, entry)?;
+    crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))
 }
 
 static CONTROLLER: std::sync::OnceLock<mod_api::TicketController> = std::sync::OnceLock::new();
@@ -177,6 +205,10 @@ fn prepare(
 }
 
 impl Prepared {
+    pub(crate) fn record(&self, colony: &mut mod_api::Compound) -> Result<(), String> {
+        crate::building_claim_journal::insert(colony, &self.0.entry()).map_err(str::to_owned)
+    }
+
     pub(crate) fn cancel(self, host: &mut dyn mod_api::ServerHost) {
         for ticket in self.0.tickets {
             ticket.release(host);
@@ -188,6 +220,18 @@ impl Prepared {
             self.cancel(host);
             return Err("building claim queue unavailable".into());
         };
+        let entry = self.0.entry();
+        if let Err(error) = journal_change(host, self.0.colony, &entry) {
+            self.cancel(host);
+            return Err(error);
+        }
+        if queue
+            .iter()
+            .any(|p| p.level == self.0.level && p.colony == self.0.colony && p.entry() == entry)
+        {
+            self.cancel(host);
+            return Ok(());
+        }
         queue.push(self.0);
         Ok(())
     }
@@ -200,6 +244,38 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
     let Ok(mut pending) = PENDING.lock() else {
         return;
     };
+    if level.game_time(host).is_some_and(|time| time % 100 == 0) {
+        if let Ok(manager) = crate::colony_manager::read_level(host) {
+            for colony in &manager.colonies {
+                let Some(mod_api::Tag::Int(id)) = colony.get(&"id".into()) else {
+                    continue;
+                };
+                match crate::building_claim_journal::read(colony) {
+                    Ok(entries) => {
+                        for entry in entries {
+                            if pending
+                                .iter()
+                                .any(|p| p.level == level && p.colony == *id && p.entry() == entry)
+                            {
+                                continue;
+                            }
+                            let action = match entry.upgrade {
+                                Some(level) => Action::Upgrade(level),
+                                None => Action::Remove,
+                            };
+                            match prepare(host, level, *id, entry.target, entry.claims, action) {
+                                Ok(prepared) => pending.push(prepared.0),
+                                Err(error) => {
+                                    eprintln!("minecolonies: claim journal retry: {error}")
+                                }
+                            }
+                        }
+                    }
+                    Err(error) => eprintln!("minecolonies: claim journal: {error}"),
+                }
+            }
+        }
+    }
     let mut i = 0;
     while i < pending.len() {
         if pending[i].level != level {
@@ -254,10 +330,10 @@ fn complete_upgrade(
     expected: &[([i32; 3], [i32; 2])],
 ) -> Result<(), String> {
     use mod_api::{HostTransaction, Tag};
-    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
     let colony = manager
         .colonies
-        .iter()
+        .iter_mut()
         .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id))
         .ok_or("colony missing")?;
     let Some(Tag::Compound(buildings)) = colony.get(&"buildingManager".into()) else {
@@ -289,12 +365,20 @@ fn complete_upgrade(
     if actual != expected.iter().copied().collect() {
         return Err("building claims changed while chunks loaded".into());
     }
+    crate::building_claim_journal::remove(
+        colony,
+        &crate::building_claim_journal::Entry {
+            target,
+            upgrade: Some(level),
+            claims: expected.to_vec(),
+        },
+    )?;
     host.transaction(|host, _| -> Result<(), String> {
         for &(position, chunk) in expected {
             crate::colony_manager::update_building_claim(host, chunk, colony_id, position, true)
                 .map_err(|e| format!("{e:?}"))?;
         }
-        Ok(())
+        crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))
     })
 }
 

@@ -460,6 +460,11 @@ pub(crate) fn complete_removal(
     }
     let corners = removed_corners(colony, &updated);
     *colony = updated;
+    crate::building_claim_journal::remove(colony, &crate::building_claim_journal::Entry {
+        target,
+        upgrade: None,
+        claims: expected.to_vec(),
+    })?;
     host.transaction(|host, _| -> Result<(), String> {
         for &(position, chunk) in expected {
             crate::colony_manager::update_building_claim(host, chunk, claim, position, false)

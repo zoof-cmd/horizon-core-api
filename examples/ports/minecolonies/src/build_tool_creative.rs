@@ -247,6 +247,16 @@ pub(crate) fn place(
     } else {
         None
     };
+    if let Err(error) = pending
+        .as_ref()
+        .map(|p| p.record(&mut manager.colonies[index]))
+        .transpose()
+    {
+        if let Some(pending) = pending {
+            pending.cancel(host);
+        }
+        return Err(error);
+    }
     let result = (|| -> Result<(), String> {
         structurize::build_tool::paste_complete(host, player, message, blueprint)?;
         for hut in &huts {
