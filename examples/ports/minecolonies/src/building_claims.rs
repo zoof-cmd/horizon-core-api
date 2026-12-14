@@ -169,6 +169,92 @@ pub(crate) fn prepare_upgrade(
     )
 }
 
+pub(crate) fn prepare_root_upgrade(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    colony_id: i32,
+    colony: &mod_api::Compound,
+    target: [i32; 3],
+    new_level: i32,
+) -> Result<Option<Prepared>, String> {
+    use mod_api::Tag;
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let building = buildings
+        .iter()
+        .find_map(|v| match v {
+            Tag::Compound(b)
+                if b.get(&"location".into())
+                    .and_then(crate::hut_removal::position)
+                    == Some(target) =>
+            {
+                Some(b)
+            }
+            _ => None,
+        })
+        .ok_or("upgraded building missing")?;
+    let parent = match building.get(&"parentSchem".into()) {
+        None => [0, 0, 0],
+        Some(value) => crate::hut_removal::position(value).ok_or("invalid parent")?,
+    };
+    if parent != [0, 0, 0] {
+        return Ok(None);
+    }
+    if !matches!(building.get(&"schematicLevel".into()), Some(Tag::Int(n)) if *n == new_level) {
+        return Err("building level does not match completed order".into());
+    }
+    Ok(Some(prepare_upgrade(
+        host,
+        level,
+        colony_id,
+        target,
+        new_level,
+        crate::hut_removal::claim_removals(colony, &[target])?,
+    )?))
+}
+
+fn completion_target(
+    order: &minecolonies_colony::workorders::WorkOrder,
+) -> Option<([i32; 3], i32)> {
+    use minecolonies_colony::workorders::{WorkOrderKind, WorkOrderType};
+    if matches!(order.kind, WorkOrderKind::Building { .. })
+        && order.order_type != WorkOrderType::Remove
+        && order.target_level > 0
+    {
+        Some((order.location, order.target_level))
+    } else {
+        None
+    }
+}
+
+/// Integration point called after the builder persists the completed building level.
+pub(crate) fn on_builder_completed(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    colony_id: i32,
+    work_order: &minecolonies_colony::workorders::WorkOrder,
+) -> Result<(), String> {
+    let Some((target, new_level)) = completion_target(work_order) else {
+        return Ok(());
+    };
+    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let colony = manager
+        .colonies
+        .iter()
+        .find(|c| matches!(c.get(&"id".into()), Some(mod_api::Tag::Int(id)) if *id == colony_id))
+        .ok_or("colony missing")?;
+    if let Some(pending) = prepare_root_upgrade(host, level, colony_id, colony, target, new_level)?
+    {
+        pending.enqueue(host)?;
+    }
+    Ok(())
+}
+// TODO(Port) группа 5: call on_builder_completed from the builder AI after persisting the level.
+
 fn prepare(
     host: &mut dyn mod_api::ServerHost,
     level: mod_api::LevelRef,
@@ -401,6 +487,26 @@ pub(crate) fn unload(host: &mut dyn mod_api::ServerHost, dimension: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builder_completion_only_claims_completed_building_orders() {
+        use minecolonies_colony::buildings::{Building, BuildingManager};
+        use minecolonies_colony::workorders::{WorkOrder, WorkOrderKind, WorkOrderType};
+        let building = Building::new(
+            "minecolonies:builder",
+            [3, 64, -1],
+            "Oak",
+            "builder1.blueprint",
+        );
+        let mut order =
+            WorkOrder::for_building(WorkOrderType::Build, &building, &BuildingManager::default());
+        assert_eq!(completion_target(&order), Some(([3, 64, -1], 1)));
+        order.order_type = WorkOrderType::Remove;
+        assert_eq!(completion_target(&order), None);
+        order.order_type = WorkOrderType::Build;
+        order.kind = WorkOrderKind::Decoration;
+        assert_eq!(completion_target(&order), None);
+    }
 
     #[test]
     fn building_types_use_java_level_radii() {

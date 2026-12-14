@@ -220,33 +220,14 @@ pub(crate) fn place(
         .and_then(|s| s.chars().last())
         .and_then(|c| c.to_digit(10))
         .unwrap_or(1) as i32;
-    let root = match manager.colonies[index].get(&"buildingManager".into()) {
-        Some(Tag::Compound(m)) => match m.get(&"buildings".into()) {
-            Some(Tag::List(buildings)) => buildings.iter().find_map(|v| match v {
-                Tag::Compound(b) if b.get(&"location".into()) == Some(&position(anchor)) => Some(b),
-                _ => None,
-            }),
-            _ => None,
-        },
-        _ => None,
-    }
-    .ok_or("upgraded building missing")?;
-    let parent = match root.get(&"parentSchem".into()) {
-        None => [0, 0, 0],
-        Some(value) => crate::hut_removal::position(value).ok_or("invalid parent")?,
-    };
-    let pending = if parent == [0, 0, 0] {
-        Some(crate::building_claims::prepare_upgrade(
-            host,
-            level,
-            claim,
-            anchor,
-            new_level,
-            crate::hut_removal::claim_removals(&manager.colonies[index], &[anchor])?,
-        )?)
-    } else {
-        None
-    };
+    let pending = crate::building_claims::prepare_root_upgrade(
+        host,
+        level,
+        claim,
+        &manager.colonies[index],
+        anchor,
+        new_level,
+    )?;
     if let Err(error) = pending
         .as_ref()
         .map(|p| p.record(&mut manager.colonies[index]))
