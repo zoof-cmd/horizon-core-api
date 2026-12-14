@@ -25,6 +25,10 @@ pub mod stronghold;
 pub mod structures;
 pub mod verify;
 
+// Native packages accept sources under src/, but not Cargo's tests/ directory.
+#[cfg(test)]
+mod seed42_ingame;
+
 pub use slime::is_slime_chunk;
 pub use structures::{Candidate, Certainty, Dimension, SetId};
 pub use verify::{Budget, Lookup, Marker, Status, Verifier, seed_markers};
