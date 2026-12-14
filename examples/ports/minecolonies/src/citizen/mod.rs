@@ -5,6 +5,7 @@
 use minecolonies_colony::citizen::CitizenData;
 use mod_api::{Compound, Tag};
 use serde_json::Value;
+mod inventory;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {
@@ -36,11 +37,7 @@ pub(crate) fn new_citizen_nbt(citizen: &CitizenData) -> Option<Compound> {
         return None;
     }
     let Tag::Compound(mut data) = tag(&citizen.to_json())? else { return None };
-    data.insert("invsize".into(), Tag::Int(27));
-    data.insert("inventory".into(), Tag::List(Vec::new()));
-    data.insert("armorinventory".into(), Tag::List(Vec::new()));
-    data.insert("HeldItemSlot".into(), Tag::Int(-1));
-    data.insert("OffhandHeldItemSlot".into(), Tag::Int(-1));
+    inventory::Inventory::default().write(&mut data);
     data.insert("chatoptions".into(), Tag::List(Vec::new()));
     Some(data)
 }
