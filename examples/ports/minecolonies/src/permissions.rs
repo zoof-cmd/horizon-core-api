@@ -112,6 +112,19 @@ pub(crate) fn fill_bucket(host: &mut dyn ServerHost, event: &mut mod_api::FillBu
     if permit(host, player, event.pos, Action::FillBucket) { Flow::Continue } else { Flow::Cancel }
 }
 
+pub(crate) fn attack(host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> Flow {
+    let Some(player) = host.players().acting_player() else { return Flow::Cancel };
+    let Some(position) = player.entity().position(host) else { return Flow::Cancel };
+    let position = position.map(|v| v.floor() as i32);
+    let action = if event.kind == "minecolonies:citizen" {
+        Action::AttackCitizen
+    } else {
+        if (host as &dyn mod_api::Host).entity_type_is_enemy(event.kind) { return Flow::Continue; }
+        Action::AttackEntity
+    };
+    if permit(host, player, position, action) { Flow::Continue } else { Flow::Cancel }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

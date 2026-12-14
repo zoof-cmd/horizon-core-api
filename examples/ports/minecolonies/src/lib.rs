@@ -25,6 +25,9 @@ struct MineColonies {
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
+    fn attack_entity(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> mod_api::Flow {
+        permissions::attack(host, event)
+    }
     fn fill_bucket(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::FillBucketEvent<'_>) -> mod_api::Flow {
         permissions::fill_bucket(host, event)
     }
