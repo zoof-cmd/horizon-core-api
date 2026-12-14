@@ -101,6 +101,64 @@ fn pos(tag: &Tag) -> Option<[i32; 3]> {
     Some([get("x")?, get("y")?, get("z")?])
 }
 
+fn claim_removals(colony: &Compound, removed: &[[i32; 3]]) -> Result<Vec<([i32; 3], [i32; 2])>, String> {
+    let center = colony.get(&"center".into()).and_then(pos).ok_or("invalid colony center")?;
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let mut claims = Vec::new();
+    for &anchor in removed {
+        let building = buildings.iter().find_map(|entry| match entry {
+            Tag::Compound(b) if b.get(&"location".into()).and_then(pos) == Some(anchor) => Some(b),
+            _ => None,
+        }).ok_or("removed building missing")?;
+        let kind = match building.get(&"type".into()) {
+            Some(Tag::String(v)) => v.to_string().map_err(|_| "invalid building type")?,
+            _ => return Err("invalid building type".into()),
+        };
+        let level = match building.get(&"schematicLevel".into()) {
+            Some(Tag::Int(v)) => *v,
+            None => 0,
+            _ => return Err("invalid building level".into()),
+        };
+        let mut towers_at_least_four = true;
+        if kind == "minecolonies:barracks" {
+            if let Some(towers) = building.get(&"towers".into()) {
+                let Tag::List(towers) = towers else { return Err("invalid barracks towers".into()) };
+                for tower in towers {
+                    let Tag::Compound(tower) = tower else { return Err("invalid barracks tower".into()) };
+                    let location = tower.get(&"pos".into()).and_then(pos).ok_or("invalid tower position")?;
+                    if buildings.iter().any(|entry| match entry {
+                        Tag::Compound(b) if b.get(&"location".into()).and_then(pos) == Some(location) =>
+                            !matches!(b.get(&"schematicLevel".into()), Some(Tag::Int(n)) if *n >= 4),
+                        _ => false,
+                    }) {
+                        towers_at_least_four = false;
+                    }
+                }
+            }
+        }
+        let corners = match (building.get(&"corner1".into()), building.get(&"corner2".into())) {
+            (None, None) => None,
+            (Some(a), Some(b)) => {
+                let a = pos(a).ok_or("invalid corner")?;
+                let b = pos(b).ok_or("invalid corner")?;
+                crate::construction_tape::known_corners(a, b).then_some((a, b))
+            }
+            _ => return Err("incomplete corners".into()),
+        };
+        let radius = crate::building_claims::claim_radius(&kind, level, towers_at_least_four);
+        // Java's default maxColonySize is 20; the server config is not ported yet.
+        for chunk in crate::building_claims::chunks(anchor, radius, corners, center, 20)? {
+            claims.push((anchor, chunk));
+        }
+    }
+    Ok(claims)
+}
+
 fn removed_corners(before: &Compound, after: &Compound) -> Vec<([i32; 3], [i32; 3])> {
     fn buildings(colony: &Compound) -> Option<&[Tag]> {
         let Tag::Compound(manager) = colony.get(&"buildingManager".into())? else {
@@ -354,45 +412,17 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
         else {
             return Ok(());
         };
-        let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+        let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
         let colony = manager
             .colonies
-            .iter_mut()
+            .iter()
             .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == claim))
             .ok_or("colony missing")?;
         if let Some(updated) = remove(colony, p)? {
-            let corners = removed_corners(colony, &updated);
             let positions = removed_positions(colony, &updated)?;
-            *colony = updated;
-            host.transaction(|host, _| -> Result<(), String> {
-                // TODO(Port): also remove claims in the level radius and schematic
-                // corners, including deferred updates for unloaded chunks.
-                for position in positions {
-                    crate::colony_manager::update_building_claim(
-                        host,
-                        [position[0].div_euclid(16), position[2].div_euclid(16)],
-                        claim,
-                        position,
-                        false,
-                    ).map_err(|e| format!("building claim: {e:?}"))?;
-                }
-                crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))
-            })?;
-            let _ = host.messages().console_log(
-                "minecolonies",
-                mod_api::ConsoleLevel::Warn,
-                "hut removed; request-manager cleanup is pending group 5",
-            );
-            if !corners.is_empty() {
-                let level = host
-                    .players()
-                    .acting_player()
-                    .and_then(|player| player.entity().level(host))
-                    .ok_or("cannot find level for construction tape")?;
-                for (a, b) in corners {
-                    crate::construction_tape::remove(host, level, a, b)?;
-                }
-            }
+            let claims = claim_removals(colony, &positions)?;
+            let level = host.level(host.dimension()).ok_or("level unavailable")?;
+            crate::building_claims::prepare_removal(host, level, claim, p, claims)?.enqueue(host)?;
         }
         Ok(())
     })();
@@ -406,9 +436,64 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
     // TODO(Port) AbstractBuilding::destroy: notify modules, citizens and requests.
 }
 
+pub(crate) fn complete_removal(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    claim: i32,
+    target: [i32; 3],
+    expected: &[([i32; 3], [i32; 2])],
+) -> Result<(), String> {
+    if host.block_entity(level, target).is_some() {
+        return Err("hut position was occupied again".into());
+    }
+    let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let colony = manager.colonies.iter_mut()
+        .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == claim))
+        .ok_or("colony missing")?;
+    let updated = remove(colony, target)?.ok_or("building already removed")?;
+    let positions = removed_positions(colony, &updated)?;
+    let actual: std::collections::BTreeSet<_> = claim_removals(colony, &positions)?.into_iter().collect();
+    if actual != expected.iter().copied().collect() {
+        return Err("building claims changed while chunks loaded".into());
+    }
+    let corners = removed_corners(colony, &updated);
+    *colony = updated;
+    host.transaction(|host, _| -> Result<(), String> {
+        for &(position, chunk) in expected {
+            crate::colony_manager::update_building_claim(host, chunk, claim, position, false)
+                .map_err(|e| format!("{e:?}"))?;
+        }
+        crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))
+    })?;
+    for (a, b) in corners {
+        crate::construction_tape::remove(host, level, a, b)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn claim_removal_uses_building_level_and_stored_corners() {
+        let colony: Compound = [
+            ("center".into(), p(0)),
+            ("buildingManager".into(), Tag::Compound([
+                ("buildings".into(), Tag::List(vec![Tag::Compound([
+                    ("type".into(), Tag::String("minecolonies:builder".into())),
+                    ("location".into(), p(-1)),
+                    ("schematicLevel".into(), Tag::Int(1)),
+                    ("corner1".into(), p(-33)),
+                    ("corner2".into(), p(0)),
+                ].into())])),
+            ].into())),
+        ].into();
+        let claims = claim_removals(&colony, &[[-1, 64, 0]]).unwrap();
+        assert_eq!(claims.len(), 10);
+        assert!(claims.contains(&([-1, 64, 0], [-3, 0])));
+        assert!(claims.contains(&([-1, 64, 0], [0, 1])));
+    }
+
     #[test]
     fn finds_removed_parent_and_child_without_other_buildings() {
         let colony = |locations: &[i32]| -> Compound {

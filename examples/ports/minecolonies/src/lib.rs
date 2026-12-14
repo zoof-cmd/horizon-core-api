@@ -125,6 +125,7 @@ impl mod_api::Hooks for MineColonies {
         let validity = block_entities::register(r);
         self.racks.register(r);
         let controller = r.register_ticket_controller("colony_claim", false);
+        building_claims::register(controller);
         colony_creation::register(r, validity.colonybuilding, controller, self.claims.clone());
         townhall_messages::register(r);
         townhall_manage::register(r);
@@ -144,6 +145,7 @@ impl mod_api::Hooks for MineColonies {
         if let mod_api::HostSide::Server(host) = host {
             self.racks.post(host, event.level);
             colony_creation::tick(host, event.level, &self.claims);
+            building_claims::tick(host, event.level);
             citizens::tick(host, event.level, &self.citizen_timers);
             research_runtime::tick(host, event.level);
             quest_runtime::tick(host, event.level);
@@ -164,6 +166,7 @@ impl mod_api::Hooks for MineColonies {
     fn level_unload(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         self.racks.unload(event.dimension);
         colony_creation::unload(host, event.dimension, &self.claims);
+        building_claims::unload(host, event.dimension);
         self.citizen_timers.lock().unwrap().retain(|(level, _), _| {
             level.dimension().id(host).as_deref() != Some(event.dimension)
         });

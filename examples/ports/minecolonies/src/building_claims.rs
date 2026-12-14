@@ -1,6 +1,6 @@
 //! Chunk selection for Java's building claim rules.
 
-fn claim_radius(kind: &str, level: i32, towers_at_least_four: bool) -> i32 {
+pub(crate) fn claim_radius(kind: &str, level: i32, towers_at_least_four: bool) -> i32 {
     match kind {
         "minecolonies:barrackstower" => 0,
         "minecolonies:barracks" if level > 0 => if towers_at_least_four { 3 } else { 2 },
@@ -12,7 +12,7 @@ fn claim_radius(kind: &str, level: i32, towers_at_least_four: bool) -> i32 {
     }
 }
 
-fn chunks(
+pub(crate) fn chunks(
     anchor: [i32; 3],
     radius: i32,
     corners: Option<([i32; 3], [i32; 3])>,
@@ -56,6 +56,103 @@ fn chunks(
         }
     }
     Ok(result)
+}
+
+struct Pending {
+    level: mod_api::LevelRef,
+    colony: i32,
+    target: [i32; 3],
+    claims: Vec<([i32; 3], [i32; 2])>,
+    tickets: Vec<mod_api::ChunkRequestTicket>,
+    ticks: u32,
+}
+
+static CONTROLLER: std::sync::OnceLock<mod_api::TicketController> = std::sync::OnceLock::new();
+static PENDING: std::sync::Mutex<Vec<Pending>> = std::sync::Mutex::new(Vec::new());
+
+pub(crate) fn register(controller: mod_api::TicketController) {
+    let _ = CONTROLLER.set(controller);
+}
+
+pub(crate) struct Prepared(Pending);
+
+pub(crate) fn prepare_removal(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    colony: i32,
+    target: [i32; 3],
+    claims: Vec<([i32; 3], [i32; 2])>,
+) -> Result<Prepared, String> {
+    let controller = *CONTROLLER.get().ok_or("claim ticket controller unavailable")?;
+    let mut tickets = Vec::new();
+    let chunks: std::collections::BTreeSet<_> = claims.iter().map(|(_, chunk)| *chunk).collect();
+    for chunk in chunks {
+        match level.request_chunk(host, chunk, controller, true) {
+            Some(ticket) => tickets.push(ticket),
+            None => {
+                for ticket in tickets { ticket.release(host); }
+                return Err("cannot request building claim chunk".into());
+            }
+        }
+    }
+    Ok(Prepared(Pending { level, colony, target, claims, tickets, ticks: 0 }))
+}
+
+impl Prepared {
+    pub(crate) fn cancel(self, host: &mut dyn mod_api::ServerHost) {
+        for ticket in self.0.tickets { ticket.release(host); }
+    }
+
+    pub(crate) fn enqueue(self, host: &mut dyn mod_api::ServerHost) -> Result<(), String> {
+        let Ok(mut queue) = PENDING.lock() else {
+            self.cancel(host);
+            return Err("building claim queue unavailable".into());
+        };
+        queue.push(self.0);
+        Ok(())
+    }
+}
+
+pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
+    if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
+    let Ok(mut pending) = PENDING.lock() else { return };
+    let mut i = 0;
+    while i < pending.len() {
+        if pending[i].level != level { i += 1; continue; }
+        pending[i].ticks += 1;
+        let mut ready = true;
+        let mut failed = pending[i].ticks >= 1200;
+        for &ticket in &pending[i].tickets {
+            match ticket.state(host) {
+                Some(mod_api::ChunkTicketState::Ready) => {}
+                Some(mod_api::ChunkTicketState::Pending) => ready = false,
+                _ => failed = true,
+            }
+        }
+        if !ready && !failed { i += 1; continue; }
+        if !failed {
+            let req = &pending[i];
+            let result = crate::hut_removal::complete_removal(host, level, req.colony, req.target, &req.claims);
+            if let Err(error) = result {
+                eprintln!("minecolonies: building claim update failed: {error}");
+            }
+        } else {
+            eprintln!("minecolonies: building claim chunk request failed or timed out");
+        }
+        for ticket in pending.remove(i).tickets { ticket.release(host); }
+    }
+}
+
+pub(crate) fn unload(host: &mut dyn mod_api::ServerHost, dimension: &str) {
+    let Ok(mut pending) = PENDING.lock() else { return };
+    let mut i = 0;
+    while i < pending.len() {
+        if pending[i].level.dimension().id(host).as_deref() != Some(dimension) {
+            i += 1;
+            continue;
+        }
+        for ticket in pending.remove(i).tickets { ticket.release(host); }
+    }
 }
 
 #[cfg(test)]
