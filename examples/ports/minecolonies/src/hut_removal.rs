@@ -42,10 +42,11 @@ fn removed_corners(before: &Compound, after: &Compound) -> Vec<([i32; 3], [i32; 
             if remaining.contains(&location) {
                 return None;
             }
-            Some((
+            let corners = (
                 c.get(&"corner1".into()).and_then(pos)?,
                 c.get(&"corner2".into()).and_then(pos)?,
-            ))
+            );
+            crate::construction_tape::known_corners(corners.0, corners.1).then_some(corners)
         })
         .collect()
 }

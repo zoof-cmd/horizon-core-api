@@ -1,6 +1,10 @@
 //! ConstructionTapeHelper.removeConstructionTape for saved building corners.
 use mod_api::{LevelRef, ServerHost};
 
+pub(crate) fn known_corners(a: [i32; 3], b: [i32; 3]) -> bool {
+    a != [0, 0, 0] && b != [0, 0, 0]
+}
+
 fn columns(a: [i32; 3], b: [i32; 3]) -> Option<(Vec<[i32; 2]>, i32, i32)> {
     let x1 = a[0].checked_sub(1)?;
     let x2 = b[0].checked_add(1)?;
@@ -81,5 +85,12 @@ mod tests {
     fn excessive_and_overflowing_bounds_fail_closed() {
         assert!(columns([i32::MIN, 0, 0], [0, 1, 1]).is_none());
         assert!(columns([0, 0, 0], [1_000_000, 1000, 3]).is_none());
+    }
+
+    #[test]
+    fn zero_corner_means_java_requires_lazy_recalculation() {
+        assert!(!known_corners([0, 0, 0], [2, 64, 3]));
+        assert!(!known_corners([2, 64, 3], [0, 0, 0]));
+        assert!(known_corners([0, 64, 0], [2, 64, 3]));
     }
 }

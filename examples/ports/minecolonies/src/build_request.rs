@@ -33,6 +33,72 @@ fn text(c: &Compound, key: &str) -> Result<String, String> {
         _ => Err(format!("missing {key}")),
     }
 }
+
+/// Cancel an unclaimed pending building order before considering a new request.
+/// Claimed orders need the builder/request-manager cancellation hooks from group 5.
+fn cancel_pending(
+    colony: &Compound,
+    at: [i32; 3],
+) -> Result<Option<(Compound, Option<([i32; 3], [i32; 3])>)>, String> {
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let mut matches = buildings.iter().filter_map(|entry| match entry {
+        Tag::Compound(b) if b.get(&"location".into()).and_then(pos) == Some(at) => Some(b),
+        _ => None,
+    });
+    let building = matches.next().ok_or("building missing")?;
+    if matches.next().is_some() {
+        return Err("duplicate building".into());
+    }
+    let corners = building
+        .get(&"corner1".into())
+        .and_then(pos)
+        .zip(building.get(&"corner2".into()).and_then(pos))
+        .filter(|(a, b)| crate::construction_tape::known_corners(*a, *b));
+    let Some(work) = colony.get(&"work".into()) else {
+        return Ok(None);
+    };
+    let Tag::Compound(work) = work else {
+        return Err("invalid work manager".into());
+    };
+    let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else {
+        return Err("invalid work orders".into());
+    };
+    let mut found = None;
+    for (index, entry) in orders.iter().enumerate() {
+        let Tag::Compound(order) = entry else {
+            return Err("invalid work order".into());
+        };
+        let decoded = crate::work_order_nbt::read(order, &|_| None)?;
+        if decoded.location != at
+            || !matches!(decoded.kind, WorkOrderKind::Building { .. })
+            || decoded.target_level == -1
+        {
+            continue;
+        }
+        if decoded.id <= 0 || found.is_some() {
+            return Err("invalid or duplicate building order".into());
+        }
+        if order.contains_key(&"claimedBy".into()) || decoded.is_claimed() {
+            return Err("cannot cancel a claimed or legacy order yet".into());
+        }
+        found = Some(index);
+    }
+    let Some(index) = found else { return Ok(None) };
+    let mut updated = colony.clone();
+    let Some(Tag::Compound(work)) = updated.get_mut(&"work".into()) else {
+        unreachable!()
+    };
+    let Some(Tag::List(orders)) = work.get_mut(&"workOrders".into()) else {
+        unreachable!()
+    };
+    orders.remove(index);
+    Ok(Some((updated, corners)))
+}
 fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, String), String> {
     let Tag::Compound(manager) = colony
         .get(&"buildingManager".into())
@@ -168,8 +234,8 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             {
                 return Ok(());
             }
-            if m.builder != 0 {
-                return Err("specific builder selection is not implemented".into());
+            if !(0..=2).contains(&m.mode) {
+                return Ok(());
             }
             let at = unpack(m.building);
             let Some(p) = player.entity().position(host) else {
@@ -210,6 +276,28 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                 false,
             ) {
                 return Ok(());
+            }
+            if let Some((updated, corners)) = cancel_pending(colony, at)? {
+                *colony = updated;
+                crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
+                if let Some((a, b)) = corners {
+                    let cleanup = player
+                        .entity()
+                        .level(host)
+                        .ok_or_else(|| "level unavailable for construction tape".to_owned())
+                        .and_then(|level| crate::construction_tape::remove(host, level, a, b));
+                    if let Err(error) = cleanup {
+                        let _ = host.messages().console_log(
+                            "minecolonies",
+                            mod_api::ConsoleLevel::Warn,
+                            &format!("order cancelled; construction tape cleanup: {error}"),
+                        );
+                    }
+                }
+                return Ok(());
+            }
+            if m.builder != 0 {
+                return Err("specific builder selection is not implemented".into());
             }
             let (updated, path) = prepare(colony, at, m.mode)?;
             let Tag::Compound(building_manager) = colony
@@ -268,6 +356,119 @@ mod tests {
         assert_eq!(path, "builder1.blueprint");
         assert!(prepare(&result, [1, 64, 2], 0).is_err());
         assert!(!colony.contains_key(&"work".into()));
+    }
+    #[test]
+    fn pending_unclaimed_building_order_is_cancelled_without_touching_other_orders() {
+        let building = Building::new(
+            "minecolonies:builder",
+            [1, 64, 2],
+            "Oak",
+            "builder1.blueprint",
+        );
+        let original: Compound = [(
+            "buildingManager".into(),
+            Tag::Compound(
+                [(
+                    "buildings".into(),
+                    Tag::List(vec![Tag::Compound(
+                        crate::build_tool_orders::as_compound(building.to_json()).unwrap(),
+                    )]),
+                )]
+                .into(),
+            ),
+        )]
+        .into();
+        let (mut with_order, _) = prepare(&original, [1, 64, 2], 0).unwrap();
+        let mut decoration = WorkOrder::decoration(
+            WorkOrderType::Build,
+            "Oak",
+            "decoration1.blueprint",
+            "",
+            [1, 64, 2],
+            0,
+            false,
+            0,
+        );
+        decoration.id = 2;
+        let saved_decoration = Tag::Compound(crate::work_order_nbt::write(&decoration).unwrap());
+        let Some(Tag::Compound(work)) = with_order.get_mut(&"work".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(orders)) = work.get_mut(&"workOrders".into()) else {
+            panic!()
+        };
+        orders.push(saved_decoration.clone());
+        let (cancelled, _) = cancel_pending(&with_order, [1, 64, 2]).unwrap().unwrap();
+        let Some(Tag::Compound(work)) = cancelled.get(&"work".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else {
+            panic!()
+        };
+        assert_eq!(orders, &vec![saved_decoration]);
+        assert!(cancel_pending(&cancelled, [1, 64, 2]).unwrap().is_none());
+        assert!(cancel_pending(&with_order, [3, 64, 2]).is_err());
+    }
+
+    #[test]
+    fn claimed_and_legacy_orders_are_not_silently_cancelled() {
+        let building = Building::new(
+            "minecolonies:builder",
+            [1, 64, 2],
+            "Oak",
+            "builder1.blueprint",
+        );
+        let original: Compound = [(
+            "buildingManager".into(),
+            Tag::Compound(
+                [(
+                    "buildings".into(),
+                    Tag::List(vec![Tag::Compound(
+                        crate::build_tool_orders::as_compound(building.to_json()).unwrap(),
+                    )]),
+                )]
+                .into(),
+            ),
+        )]
+        .into();
+        let (mut colony, _) = prepare(&original, [1, 64, 2], 0).unwrap();
+        let Some(Tag::Compound(work)) = colony.get_mut(&"work".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(orders)) = work.get_mut(&"workOrders".into()) else {
+            panic!()
+        };
+        let Tag::Compound(order) = &mut orders[0] else {
+            panic!()
+        };
+        order.insert("claimedBy".into(), Tag::Int(9));
+        let before = colony.clone();
+        assert!(cancel_pending(&colony, [1, 64, 2]).is_err());
+        assert_eq!(colony, before);
+        let Some(Tag::Compound(work)) = colony.get_mut(&"work".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(orders)) = work.get_mut(&"workOrders".into()) else {
+            panic!()
+        };
+        let Tag::Compound(order) = &mut orders[0] else {
+            panic!()
+        };
+        order.remove(&"claimedBy".into());
+        order.insert(
+            "claimedByBuilding".into(),
+            Tag::Compound(
+                [
+                    ("x".into(), Tag::Int(2)),
+                    ("y".into(), Tag::Int(64)),
+                    ("z".into(), Tag::Int(2)),
+                ]
+                .into(),
+            ),
+        );
+        let before = colony.clone();
+        assert!(cancel_pending(&colony, [1, 64, 2]).is_err());
+        assert_eq!(colony, before);
     }
     #[test]
     fn decoration_at_building_position_does_not_block_building_order() {

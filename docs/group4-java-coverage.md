@@ -27,7 +27,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | TODO(Port) группа 5: чистая модель; игровая интеграция отсутствует. |
 | `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | TODO(Port) группа 5: данные и логика вендора; работа строителя не подключена. |
 | `minecolonies.core.client.gui.WindowBuildBuilding` | TODO(Port) группа 4: XML открыт для авторизованного клика; стили, выбор строителя и список ресурсов не подключены. |
-| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | TODO(Port) группа 4: проверки частичны; дочерние здания и отмена ожидающего заказа не реализованы. Выбор строителя — группа 5. |
+| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | TODO(Port) группа 4: проверки частичны; незанятый ожидающий заказ отменяется, занятый и legacy-заказ отклоняются, дочерние здания не реализованы. Выбор строителя — группа 5. |
 | `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | TODO(Port) группа 4: обработчик отсутствует. |
 | `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | TODO(Port) группа 4: обработчик отсутствует. |
 | `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | TODO(Port) группа 4: смена приоритета и удаление незанятого заказа; отмена строителя и удаление ленты не подключены. |
@@ -70,7 +70,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
   стилей и ресурсов по Java-таймингу.
 - Открытие напрямую по клику отличается от Java `building.openGui`; нет
   выбора строителя и стиля, подтверждения предупреждений, `pickup`, возврата в
-  окно здания и поддержки отмены ожидающего заказа. Метки и видимость кнопок
+  окно здания и полной отмены занятого заказа. Метки и видимость кнопок
   воспроизведены лишь частично; проверка в игре не проводилась.
 
 ### Классы `core.blocks.huts`
