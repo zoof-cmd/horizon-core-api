@@ -34,7 +34,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     // Java blockstate: east, north, south, west; verify template inheritance and placement behaviour.
     (
         "domum_ornamentum:blockpaperwall",
-        "minecraft:cobblestone_wall",
+        "minecraft:glass_pane",
         true,
     ),
     // Java blockstate: column; verify template inheritance and placement behaviour.
@@ -42,7 +42,7 @@ const BLOCKS: &[(&str, &str, bool)] = &[
     // Java blockstate: east, north, south, west; verify template inheritance and placement behaviour.
     (
         "domum_ornamentum:blocktiledpaperwall",
-        "minecraft:cobblestone_wall",
+        "minecraft:glass_pane",
         true,
     ),
     // Java blockstate: column; verify template inheritance and placement behaviour.

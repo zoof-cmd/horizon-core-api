@@ -31,6 +31,17 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
         block.properties.explosion_resistance = Some(3.0); // oak planks
         block.properties.sounds = Some("minecraft:oak_planks".into());
         block.properties.occludes = Some(false);
+        if matches!(id, "structurize:blocksubstitution" | "structurize:blocktagsubstitution") {
+            let shape = mod_api::BlockShapes {
+                properties: Vec::new(),
+                values: Default::default(),
+                default: Some(vec![[0.125, 0.125, 0.125, 0.875, 0.875, 0.875]]),
+            };
+            block.shapes = Some(shape.clone());
+            block.collision_shapes = Some(shape);
+            // TODO(Library): crates/horizon-mod-vocab/src/content/content_declarations.rs::BlockShapes
+            // cannot select an empty collision shape when a player holds a scan tool.
+        }
         // TODO(Library): forceSolidOff has no field in crates/horizon-mod-vocab/src/content/content_declarations.rs
         // BlockProperties or conversion in crates/horizon-gameplay/src/api_values/content_declarations.rs
         // TryIntoEngine<BlockProperties>::try_into_engine; farmland/path support may differ.
