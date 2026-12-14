@@ -6,6 +6,7 @@ pub use structurize_packs;
 pub use structurize_placement;
 
 mod packs;
+mod placement;
 mod registry;
 
 #[derive(Default)]
