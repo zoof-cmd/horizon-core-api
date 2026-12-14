@@ -3,12 +3,38 @@
 pub(crate) fn claim_radius(kind: &str, level: i32, towers_at_least_four: bool) -> i32 {
     match kind {
         "minecolonies:barrackstower" => 0,
-        "minecolonies:barracks" if level > 0 => if towers_at_least_four { 3 } else { 2 },
+        "minecolonies:barracks" if level > 0 => {
+            if towers_at_least_four {
+                3
+            } else {
+                2
+            }
+        }
         "minecolonies:barracks" => 0,
-        "minecolonies:townhall" => match level { 1 | 2 => 1, 3 => 2, 4 => 3, 5 => 5, _ => 0 },
-        "minecolonies:guardtower" => match level { 1 => 2, 2 | 3 => 3, 4 => 4, 5 => 5, _ => 0 },
-        "minecolonies:gatehouse" => match level { 1 | 2 => 1, 3 => 2, _ => 0 },
-        _ => match level { 1..=3 => 1, 4 | 5 => 2, _ => 0 },
+        "minecolonies:townhall" => match level {
+            1 | 2 => 1,
+            3 => 2,
+            4 => 3,
+            5 => 5,
+            _ => 0,
+        },
+        "minecolonies:guardtower" => match level {
+            1 => 2,
+            2 | 3 => 3,
+            4 => 4,
+            5 => 5,
+            _ => 0,
+        },
+        "minecolonies:gatehouse" => match level {
+            1 | 2 => 1,
+            3 => 2,
+            _ => 0,
+        },
+        _ => match level {
+            1..=3 => 1,
+            4 | 5 => 2,
+            _ => 0,
+        },
     }
 }
 
@@ -23,7 +49,10 @@ pub(crate) fn chunks(
         return Err("invalid claim range");
     }
     let mut result = std::collections::BTreeSet::new();
-    let center = [colony_center[0].div_euclid(16), colony_center[2].div_euclid(16)];
+    let center = [
+        colony_center[0].div_euclid(16),
+        colony_center[2].div_euclid(16),
+    ];
     for chunk in crate::colony_creation::claim_chunks(anchor, radius) {
         let dx = i128::from(chunk[0]) - i128::from(center[0]);
         let dz = i128::from(chunk[1]) - i128::from(center[1]);
@@ -44,7 +73,9 @@ pub(crate) fn chunks(
         }
         let width = (i64::from(max[0]) - i64::from(min[0]) + 1).max(0);
         let height = (i64::from(max[1]) - i64::from(min[1]) + 1).max(0);
-        if width * height > 1_000_000 { return Err("claim box too large"); }
+        if width * height > 1_000_000 {
+            return Err("claim box too large");
+        }
         for x in min[0]..=max[0] {
             for z in min[1]..=max[1] {
                 let dx = i128::from(x) * 16 - i128::from(colony_center[0]);
@@ -62,9 +93,15 @@ struct Pending {
     level: mod_api::LevelRef,
     colony: i32,
     target: [i32; 3],
+    action: Action,
     claims: Vec<([i32; 3], [i32; 2])>,
     tickets: Vec<mod_api::ChunkRequestTicket>,
     ticks: u32,
+}
+#[derive(Clone, Copy)]
+enum Action {
+    Remove,
+    Upgrade(i32),
 }
 
 static CONTROLLER: std::sync::OnceLock<mod_api::TicketController> = std::sync::OnceLock::new();
@@ -83,24 +120,67 @@ pub(crate) fn prepare_removal(
     target: [i32; 3],
     claims: Vec<([i32; 3], [i32; 2])>,
 ) -> Result<Prepared, String> {
-    let controller = *CONTROLLER.get().ok_or("claim ticket controller unavailable")?;
+    prepare(host, level, colony, target, claims, Action::Remove)
+}
+
+pub(crate) fn prepare_upgrade(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    colony: i32,
+    target: [i32; 3],
+    new_level: i32,
+    claims: Vec<([i32; 3], [i32; 2])>,
+) -> Result<Prepared, String> {
+    prepare(
+        host,
+        level,
+        colony,
+        target,
+        claims,
+        Action::Upgrade(new_level),
+    )
+}
+
+fn prepare(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    colony: i32,
+    target: [i32; 3],
+    claims: Vec<([i32; 3], [i32; 2])>,
+    action: Action,
+) -> Result<Prepared, String> {
+    let controller = *CONTROLLER
+        .get()
+        .ok_or("claim ticket controller unavailable")?;
     let mut tickets = Vec::new();
     let chunks: std::collections::BTreeSet<_> = claims.iter().map(|(_, chunk)| *chunk).collect();
     for chunk in chunks {
         match level.request_chunk(host, chunk, controller, true) {
             Some(ticket) => tickets.push(ticket),
             None => {
-                for ticket in tickets { ticket.release(host); }
+                for ticket in tickets {
+                    ticket.release(host);
+                }
                 return Err("cannot request building claim chunk".into());
             }
         }
     }
-    Ok(Prepared(Pending { level, colony, target, claims, tickets, ticks: 0 }))
+    Ok(Prepared(Pending {
+        level,
+        colony,
+        target,
+        action,
+        claims,
+        tickets,
+        ticks: 0,
+    }))
 }
 
 impl Prepared {
     pub(crate) fn cancel(self, host: &mut dyn mod_api::ServerHost) {
-        for ticket in self.0.tickets { ticket.release(host); }
+        for ticket in self.0.tickets {
+            ticket.release(host);
+        }
     }
 
     pub(crate) fn enqueue(self, host: &mut dyn mod_api::ServerHost) -> Result<(), String> {
@@ -114,11 +194,18 @@ impl Prepared {
 }
 
 pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) {
-    if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
-    let Ok(mut pending) = PENDING.lock() else { return };
+    if level.dimension().id(host).as_deref() != Some(host.dimension()) {
+        return;
+    }
+    let Ok(mut pending) = PENDING.lock() else {
+        return;
+    };
     let mut i = 0;
     while i < pending.len() {
-        if pending[i].level != level { i += 1; continue; }
+        if pending[i].level != level {
+            i += 1;
+            continue;
+        }
         pending[i].ticks += 1;
         let mut ready = true;
         let mut failed = pending[i].ticks >= 1200;
@@ -129,29 +216,101 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef)
                 _ => failed = true,
             }
         }
-        if !ready && !failed { i += 1; continue; }
+        if !ready && !failed {
+            i += 1;
+            continue;
+        }
         if !failed {
             let req = &pending[i];
-            let result = crate::hut_removal::complete_removal(host, level, req.colony, req.target, &req.claims);
+            let result = match req.action {
+                Action::Remove => crate::hut_removal::complete_removal(
+                    host,
+                    level,
+                    req.colony,
+                    req.target,
+                    &req.claims,
+                ),
+                Action::Upgrade(new_level) => {
+                    complete_upgrade(host, req.colony, req.target, new_level, &req.claims)
+                }
+            };
             if let Err(error) = result {
                 eprintln!("minecolonies: building claim update failed: {error}");
             }
         } else {
             eprintln!("minecolonies: building claim chunk request failed or timed out");
         }
-        for ticket in pending.remove(i).tickets { ticket.release(host); }
+        for ticket in pending.remove(i).tickets {
+            ticket.release(host);
+        }
     }
 }
 
+fn complete_upgrade(
+    host: &mut dyn mod_api::ServerHost,
+    colony_id: i32,
+    target: [i32; 3],
+    level: i32,
+    expected: &[([i32; 3], [i32; 2])],
+) -> Result<(), String> {
+    use mod_api::{HostTransaction, Tag};
+    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let colony = manager
+        .colonies
+        .iter()
+        .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id))
+        .ok_or("colony missing")?;
+    let Some(Tag::Compound(buildings)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = buildings.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let building = buildings
+        .iter()
+        .find_map(|v| match v {
+            Tag::Compound(b)
+                if b.get(&"location".into())
+                    .and_then(crate::hut_removal::position)
+                    == Some(target) =>
+            {
+                Some(b)
+            }
+            _ => None,
+        })
+        .ok_or("building missing")?;
+    if !matches!(building.get(&"schematicLevel".into()), Some(Tag::Int(n)) if *n == level) {
+        return Err("building level changed while chunks loaded".into());
+    }
+    let actual: std::collections::BTreeSet<_> =
+        crate::hut_removal::claim_removals(colony, &[target])?
+            .into_iter()
+            .collect();
+    if actual != expected.iter().copied().collect() {
+        return Err("building claims changed while chunks loaded".into());
+    }
+    host.transaction(|host, _| -> Result<(), String> {
+        for &(position, chunk) in expected {
+            crate::colony_manager::update_building_claim(host, chunk, colony_id, position, true)
+                .map_err(|e| format!("{e:?}"))?;
+        }
+        Ok(())
+    })
+}
+
 pub(crate) fn unload(host: &mut dyn mod_api::ServerHost, dimension: &str) {
-    let Ok(mut pending) = PENDING.lock() else { return };
+    let Ok(mut pending) = PENDING.lock() else {
+        return;
+    };
     let mut i = 0;
     while i < pending.len() {
         if pending[i].level.dimension().id(host).as_deref() != Some(dimension) {
             i += 1;
             continue;
         }
-        for ticket in pending.remove(i).tickets { ticket.release(host); }
+        for ticket in pending.remove(i).tickets {
+            ticket.release(host);
+        }
     }
 }
 
@@ -174,7 +333,14 @@ mod tests {
 
     #[test]
     fn chunks_union_square_and_corners_with_negative_coordinates() {
-        let selected = chunks([-1, 64, 0], 1, Some(([-33, 1, 0], [0, 90, 16])), [0, 64, 0], 20).unwrap();
+        let selected = chunks(
+            [-1, 64, 0],
+            1,
+            Some(([-33, 1, 0], [0, 90, 16])),
+            [0, 64, 0],
+            20,
+        )
+        .unwrap();
         assert!(selected.contains(&[-3, 0]));
         assert!(selected.contains(&[-1, -1]));
         assert!(selected.contains(&[0, 1]));

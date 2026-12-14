@@ -214,60 +214,106 @@ pub(crate) fn place(
         rotation,
     )?;
 
-    structurize::build_tool::paste_complete(host, player, message, blueprint)?;
-    for hut in &huts {
-        let entity = host
-            .block_entity(level, hut.pos)
-            .ok_or("pasted hut has no block entity")?;
-        let mut data: Compound = [
-            ("colony".into(), Tag::Int(claim)),
-            ("pack".into(), Tag::String(message.pack.as_str().into())),
-            ("mirror".into(), Tag::Byte(i8::from(mirrored))),
-        ]
-        .into();
-        if hut.pos == anchor {
-            data.insert("path".into(), Tag::String(message.path.as_str().into()));
-            let saved = entity.data(host).ok_or("pasted hut data unavailable")?;
-            let mut schematic = match saved.get(&"blueprintDataProvider".into()) {
-                Some(Tag::Compound(value)) => value.clone(),
-                None => Compound::new(),
-                _ => return Err("invalid blueprint data provider".into()),
-            };
-            let offset = transformed.primary_offset();
-            let (sx, sy, sz) = transformed.size();
-            schematic.insert(
-                "schematicName".into(),
-                Tag::String(
-                    message
-                        .path
-                        .strip_suffix(".blueprint")
-                        .unwrap_or(&message.path)
-                        .into(),
-                ),
-            );
-            schematic.insert("pack".into(), Tag::String(message.pack.as_str().into()));
-            schematic.insert("path".into(), Tag::String(message.path.as_str().into()));
-            schematic.insert(
-                "corner1".into(),
-                position([-offset.x, -offset.y, -offset.z]),
-            );
-            schematic.insert(
-                "corner2".into(),
-                position([
-                    i32::from(sx) - offset.x - 1,
-                    i32::from(sy) - offset.y - 1,
-                    i32::from(sz) - offset.z - 1,
-                ]),
-            );
-            schematic
-                .entry("posTagMap".into())
-                .or_insert_with(|| Tag::List(Vec::new()));
-            data.insert("blueprintDataProvider".into(), Tag::Compound(schematic));
-        }
-        crate::rack::merge_data(host, entity, data)
-            .map_err(|e| format!("hut block entity: {e:?}"))?;
+    let new_level = message
+        .path
+        .strip_suffix(".blueprint")
+        .and_then(|s| s.chars().last())
+        .and_then(|c| c.to_digit(10))
+        .unwrap_or(1) as i32;
+    let root = match manager.colonies[index].get(&"buildingManager".into()) {
+        Some(Tag::Compound(m)) => match m.get(&"buildings".into()) {
+            Some(Tag::List(buildings)) => buildings.iter().find_map(|v| match v {
+                Tag::Compound(b) if b.get(&"location".into()) == Some(&position(anchor)) => Some(b),
+                _ => None,
+            }),
+            _ => None,
+        },
+        _ => None,
     }
-    crate::colony_manager::write_level(host, manager).map_err(|e| format!("save colony: {e:?}"))?;
+    .ok_or("upgraded building missing")?;
+    let parent = match root.get(&"parentSchem".into()) {
+        None => [0, 0, 0],
+        Some(value) => crate::hut_removal::position(value).ok_or("invalid parent")?,
+    };
+    let pending = if parent == [0, 0, 0] {
+        Some(crate::building_claims::prepare_upgrade(
+            host,
+            level,
+            claim,
+            anchor,
+            new_level,
+            crate::hut_removal::claim_removals(&manager.colonies[index], &[anchor])?,
+        )?)
+    } else {
+        None
+    };
+    let result = (|| -> Result<(), String> {
+        structurize::build_tool::paste_complete(host, player, message, blueprint)?;
+        for hut in &huts {
+            let entity = host
+                .block_entity(level, hut.pos)
+                .ok_or("pasted hut has no block entity")?;
+            let mut data: Compound = [
+                ("colony".into(), Tag::Int(claim)),
+                ("pack".into(), Tag::String(message.pack.as_str().into())),
+                ("mirror".into(), Tag::Byte(i8::from(mirrored))),
+            ]
+            .into();
+            if hut.pos == anchor {
+                data.insert("path".into(), Tag::String(message.path.as_str().into()));
+                let saved = entity.data(host).ok_or("pasted hut data unavailable")?;
+                let mut schematic = match saved.get(&"blueprintDataProvider".into()) {
+                    Some(Tag::Compound(value)) => value.clone(),
+                    None => Compound::new(),
+                    _ => return Err("invalid blueprint data provider".into()),
+                };
+                let offset = transformed.primary_offset();
+                let (sx, sy, sz) = transformed.size();
+                schematic.insert(
+                    "schematicName".into(),
+                    Tag::String(
+                        message
+                            .path
+                            .strip_suffix(".blueprint")
+                            .unwrap_or(&message.path)
+                            .into(),
+                    ),
+                );
+                schematic.insert("pack".into(), Tag::String(message.pack.as_str().into()));
+                schematic.insert("path".into(), Tag::String(message.path.as_str().into()));
+                schematic.insert(
+                    "corner1".into(),
+                    position([-offset.x, -offset.y, -offset.z]),
+                );
+                schematic.insert(
+                    "corner2".into(),
+                    position([
+                        i32::from(sx) - offset.x - 1,
+                        i32::from(sy) - offset.y - 1,
+                        i32::from(sz) - offset.z - 1,
+                    ]),
+                );
+                schematic
+                    .entry("posTagMap".into())
+                    .or_insert_with(|| Tag::List(Vec::new()));
+                data.insert("blueprintDataProvider".into(), Tag::Compound(schematic));
+            }
+            crate::rack::merge_data(host, entity, data)
+                .map_err(|e| format!("hut block entity: {e:?}"))?;
+        }
+        crate::colony_manager::write_level(host, manager)
+            .map_err(|e| format!("save colony: {e:?}"))?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        if let Some(pending) = pending {
+            pending.cancel(host);
+        }
+        return Err(error);
+    }
+    if let Some(pending) = pending {
+        pending.enqueue(host)?;
+    }
     // TODO(Library) build_tool_creative::place: notify external mods of EntityPlaceEvent.
     Ok(())
 }
@@ -339,5 +385,34 @@ mod tests {
             second.get(&"parentSchem".into()),
             Some(&position([5, 64, 5]))
         );
+    }
+
+    #[test]
+    fn creative_upgrade_claims_use_the_new_level() {
+        let colony: Compound = [
+            ("center".into(), position([5, 64, 5])),
+            (
+                "buildingManager".into(),
+                Tag::Compound([("buildings".into(), Tag::List(vec![]))].into()),
+            ),
+        ]
+        .into();
+        let huts = [Hut {
+            pos: [5, 64, 5],
+            block: "minecolonies:blockhutbuilder".into(),
+        }];
+        let updated = prepare(
+            &colony,
+            &huts,
+            "Oak",
+            "builder4.blueprint",
+            [5, 64, 5],
+            false,
+            0,
+        )
+        .unwrap();
+        let claims = crate::hut_removal::claim_removals(&updated, &[[5, 64, 5]]).unwrap();
+        assert_eq!(claims.len(), 25);
+        assert!(claims.contains(&([5, 64, 5], [2, 2])));
     }
 }

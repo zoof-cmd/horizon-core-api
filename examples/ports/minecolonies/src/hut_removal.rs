@@ -101,7 +101,9 @@ fn pos(tag: &Tag) -> Option<[i32; 3]> {
     Some([get("x")?, get("y")?, get("z")?])
 }
 
-fn claim_removals(colony: &Compound, removed: &[[i32; 3]]) -> Result<Vec<([i32; 3], [i32; 2])>, String> {
+pub(crate) fn position(tag: &Tag) -> Option<[i32; 3]> { pos(tag) }
+
+pub(crate) fn claim_removals(colony: &Compound, removed: &[[i32; 3]]) -> Result<Vec<([i32; 3], [i32; 2])>, String> {
     let center = colony.get(&"center".into()).and_then(pos).ok_or("invalid colony center")?;
     let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
         return Err("invalid building manager".into());
