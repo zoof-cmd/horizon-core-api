@@ -181,6 +181,38 @@ fn event(host: &mut dyn ServerHost, level: LevelRef, action: Action<'_>) {
     }
 }
 
+/// Notify the quest manager after a building reaches `new_level`.
+/// Call within the same transaction as the building update so both roll back
+/// together if persisting the objective or rewards fails.
+// TODO(Port) group 4: invoke after completing a construction or upgrade.
+pub(crate) fn on_building_level_changed(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    colony_id: i32,
+    building: &str,
+    new_level: u32,
+) -> Result<(), String> {
+    if colony_id <= 0 || new_level == 0 || level.dimension().id(host).as_deref() != Some(host.dimension()) {
+        return Err("invalid building event".into());
+    }
+    mod_api::Identifier::parse(building).map_err(|e| e.to_string())?;
+    let reg = crate::research_data::quests().ok_or("quests unavailable")?;
+    let global = crate::research_data::research().ok_or("research unavailable")?;
+    let difficulty = level.difficulty(host).ok_or("difficulty unavailable")?.to_ascii_uppercase();
+    let mut state = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut matches = state.colonies.iter().enumerate().filter(|(_, colony)|
+        matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id));
+    let index = matches.next().ok_or("colony unavailable")?.0;
+    if matches.next().is_some() { return Err("duplicate colony id".into()); }
+    let changed = level.with_random(host, |random|
+        advance(&mut state.colonies[index], &reg, &global, &difficulty, random, &Action::Building(building, new_level))
+    ).ok_or("level random unavailable")??;
+    if changed {
+        crate::colony_manager::write_level(host, state).map_err(|e| format!("{e:?}"))?;
+    }
+    Ok(())
+}
+
 pub(crate) fn block_destroyed(host: &mut dyn ServerHost, e: &mod_api::PlayerDestroyedBlockEvent) {
     let Some(player) = host.players().acting_player() else { return };
     let Some(level) = player.entity().level(host) else { return };
@@ -385,5 +417,33 @@ mod tests {
             &Action::Place(41, "minecraft:torch")), Ok(false));
         assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
             &Action::Place(42, "minecraft:torch")), Ok(true));
+    }
+    #[test]
+    fn building_upgrade_advances_only_matching_objective() {
+        let data = serde_json::json!({
+            "name":"Test", "parents":[], "rewards":[], "triggers":[],
+            "objectives":[{"type":"minecolonies:buildbuilding","details":{
+                "type":"minecolonies:builder", "qty":1, "lvl":2,
+                "count-existing":false, "next-objective":1, "target":0
+            }}]
+        });
+        let reg = QuestRegistry::from_json(&[("test:quest".to_owned(), data)].into());
+        assert!(reg.errors.is_empty(), "{:?}", reg.errors);
+        let mut manager = QuestManager::new();
+        manager.in_progress.insert("test:quest".into(), minecolonies_quests::QuestInstance {
+            id:"test:quest".into(), giver:Some(3), participants:vec![], assignment_start:0,
+            objective:0, progress:Some(0), player:Some(42),
+        });
+        let mut colony: Compound = [
+            ("citizens".into(), Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(3))].into())])),
+            ("quest_manager".into(), Tag::Compound(crate::quest_nbt::save(&manager, &Compound::new()).unwrap())),
+        ].into();
+        let mut random = mod_api::LegacyRandom::new(1);
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Building("minecolonies:builder", 1)), Ok(false));
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Building("minecolonies:builder", 2)), Ok(true));
+        let Some(Tag::Compound(saved)) = colony.get(&"quest_manager".into()) else { panic!() };
+        assert_eq!(crate::quest_nbt::load(&reg, saved).unwrap().finished.get("test:quest"), Some(&1));
     }
 }
