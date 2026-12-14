@@ -1,225 +1,221 @@
 # Сверка Domum Ornamentum и Structurize — не завершена
 
-Автоматическое извлечение ниже — **не подтверждение полного соответствия**: выражения Java могут ссылаться на константы, наследуемые конструкторы и динамические свойства. Неполные и неоднозначные случаи требуют ручной проверки. Источник записей: `decl.tsv`; состояния извлечены из variants/multipart blockstates и могут не включать неотрисованные Java-состояния.
+Регистрация охватывает шаблон, прочность, звук, свет, occlusion, состояния и формы; поведение учитывается отдельно. «Не проверено» означает, что оснований считать регистрацию перенесённой или классифицировать её как ограничение библиотеки пока нет.
 
-У материально-текстурируемых блоков DO материал хранится в `MateriallyTexturedBlockEntity`, а не определяется идентификатором шаблона. Например, `PaperWallBlock.setPlacedBy` переносит `textureData` из предмета в block entity; сам шаблон панели не воспроизводит динамическую текстуру. Также материалы могут влиять на прочность и звук; это не сводится к одному статическому значению.
+Материально-текстурируемые блоки DO получают материал из `MateriallyTexturedBlockEntity`: например, `PaperWallBlock.setPlacedBy` переносит `textureData` из предмета. Обычный статический шаблон не воспроизводит выбор текстур, динамические прочность и звук, перенос данных в предмет и обратно.
 
-Частично вручную проверены `blockpaperwall` и `blocktiledpaperwall` (наследуют панель, а не стену), а также четыре блока Structurize: только `blocksubstitution` и `blocktagsubstitution` имеют уменьшенную форму. Условное прохождение с scan tool, форма опоры, данные block entity и clone item не перенесены.
-
-| Тип и ID | Java-класс → прямой базовый класс | Свойства в исходнике класса | Значения в blockstate | Статус |
-| --- | --- | --- | --- | --- |
-| block `domum_ornamentum:architectscutter` | `ArchitectsCutterBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(3.5F)` | facing=east/north/south/west | TODO(Port) ArchitectsCutterBlock: форма и свойства перенесены; взаимодействие и размещение |
-| block `domum_ornamentum:beige_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:beige_stone_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:black_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:black_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:blockbarreldeco_onside` | `BarrelBlock` → `AbstractBlock` | `.strength(3f, 1f)` | facing=east/north/south/west | TODO(Port) BarrelBlock: форма, прочность и состояния перенесены; размещение и вода |
-| block `domum_ornamentum:blockbarreldeco_standing` | `BarrelBlock` → `AbstractBlock` | `.strength(3f, 1f)` | facing=east/north/south/west | TODO(Port) BarrelBlock: форма, прочность и состояния перенесены; размещение и вода |
-| block `domum_ornamentum:blockpaperwall` | `PaperWallBlock` → `AbstractBlockPane` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | north=false/true, south=false/true, west=false/true, east=false/true | TODO(Port) PaperWallBlock: панель и состояния через шаблон; динамические материалы, обработка размещения и occlusion |
-| block `domum_ornamentum:blockpillar` | `PillarBlock` → `AbstractBlock` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | column=full_pillar/pillar_base/pillar_capital/pillar_column | TODO(Port) PillarBlock: форма выбора, полная коллизия и состояние перенесены; соединение и динамический материал |
-| block `domum_ornamentum:blocktiledpaperwall` | `PaperWallBlock` → `AbstractBlockPane` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | north=false/true, south=false/true, west=false/true, east=false/true | TODO(Port) PaperWallBlock: панель и состояния через шаблон; динамические материалы, обработка размещения и occlusion |
-| block `domum_ornamentum:blockypillar` | `PillarBlock` → `AbstractBlock` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | column=full_pillar/pillar_base/pillar_capital/pillar_column | TODO(Port) PillarBlock: форма выбора, полная коллизия и состояние перенесены; соединение и динамический материал |
-| block `domum_ornamentum:blue_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:blue_cobblestone_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:blue_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:brown_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:brown_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:brown_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:brown_stone_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:cactus_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:center_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:cobblestone_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:cream_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:cream_stone_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:crossed_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:cyan_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:cyan_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:dark_brick` | `AllBrickBlock` → `AbstractBlock` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) AllBrickBlock: динамические материалы и block entity |
-| block `domum_ornamentum:dark_brick_stair` | `AllBrickStairBlock` → `AbstractBlockStairs` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) AllBrickStairBlock: динамические материалы и block entity |
-| block `domum_ornamentum:double_crossed` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:down_gated` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:dynamic_timberframe` | `DynamicTimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) DynamicTimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:fancy_door` | `FancyDoorBlock` → `AbstractBlockDoor` | `.noOcclusion(); .strength(3.0F)` | facing=east/north/south/west, half=lower/upper, hinge=left/right, open=false/true, type=creeper/full | TODO(Port) FancyDoorBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:fancy_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:fancy_trapdoors` | `FancyTrapdoorBlock` → `AbstractBlockTrapdoor` | `.noOcclusion(); .strength(3.0F)` | type=creeper/full, facing=east/north/south/west, half=bottom/top, open=false/true | TODO(Port) FancyTrapdoorBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:four_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:framed` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:framed_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:gray_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:gray_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:green_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:green_cactus_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:green_cobblestone_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:green_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:horizontal_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:horizontal_plain` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:light_blue_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:light_blue_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:light_brick` | `AllBrickBlock` → `AbstractBlock` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) AllBrickBlock: динамические материалы и block entity |
-| block `domum_ornamentum:light_brick_stair` | `AllBrickStairBlock` → `AbstractBlockStairs` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) AllBrickStairBlock: динамические материалы и block entity |
-| block `domum_ornamentum:light_gray_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:light_gray_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:lime_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:lime_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:magenta_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:magenta_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:mossy_cobblestone_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:one_crossed_lr` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:one_crossed_rl` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:orange_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:orange_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:panel` | `PanelBlock` → `AbstractPanelBlockTrapdoor` | `.noOcclusion(); .strength(3.0F)` | type=boss/coffer/full/horizontal_bars/horizontally_squiggly_striped/horizontally_striped/moulding/port_manteau/porthole/roundel/slot/vertical_bars/vertically_squiggly_striped/vertically_striped/waffle, facing=east/north/south/west, half=bottom/top, open=false/true | TODO(Port) PanelBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:paper_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:pink_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:pink_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:plain` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:post` | `PostBlock` → `AbstractPostBlock` | `.strength(3.0F)` | type=double/heavy/pinched/plain/quad/turned, conditional=false/true, facing=down/east/north/south/up/west | TODO(Port) PostBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:purple_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:purple_cobblestone_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:purple_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:red_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:red_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:roan_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:roan_stone_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:sand_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:sand_stone_bricks` | `BrickBlock` → `AbstractBlock` | `.sound(SoundType.STONE); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) BrickBlock: статические свойства перенесены; проверка шаблона и предмета |
-| block `domum_ornamentum:shingle` | `ShingleBlock` → `AbstractBlockStairs` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:shingle_flat` | `ShingleBlock` → `AbstractBlockStairs` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:shingle_flat_lower` | `ShingleBlock` → `AbstractBlockStairs` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:shingle_slab` | `ShingleSlabBlock` → `AbstractBlockDirectional` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, shape=curved/four_way/one_way/three_way/top/two_way | TODO(Port) ShingleSlabBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:shingle_steep` | `ShingleBlock` → `AbstractBlockStairs` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:shingle_steep_lower` | `ShingleBlock` → `AbstractBlockStairs` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:side_framed` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:side_framed_horizontal` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:squarepillar` | `PillarBlock` → `AbstractBlock` | `.strength(BLOCK_HARDNESS, RESISTANCE)` | column=full_pillar/pillar_base/pillar_capital/pillar_column | TODO(Port) PillarBlock: форма выбора, полная коллизия и состояние перенесены; соединение и динамический материал |
-| block `domum_ornamentum:up_gated` | `TimberFrameBlock` → `AbstractBlock` | `.noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_doors_compat` | `DoorBlock` → `AbstractBlockDoor` | `.noOcclusion(); .strength(3.0F)` | facing=east/north/south/west, half=lower/upper, hinge=left/right, open=false/true, type=full/port_manteau/vertically_striped/waffle | TODO(Port) DoorBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_fence_compat` | `FenceBlock` → `AbstractBlockFence` | `.strength(2.0F, 3.0F)` | north=true, south=true, west=true, east=true | TODO(Port) FenceBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_fence_gate_compat` | `FenceGateBlock` → `AbstractBlockFenceGate` | `.strength(2.0F, 3.0F)` | facing=east/north/south/west, in_wall=false/true, open=false/true | TODO(Port) FenceGateBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_slab_compat` | `SlabBlock` → `AbstractBlockSlab` | `.noOcclusion(); .strength(2.0F, 3.0F)` | type=bottom/double/top | TODO(Port) SlabBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_stairs_compat` | `StairBlock` → `net.minecraft.world.level.block.StairBlock` | `.noOcclusion(); .strength(2.0F, 3.0F)` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) StairBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_trapdoors_compat` | `TrapdoorBlock` → `AbstractBlockTrapdoor` | `.noOcclusion(); .strength(3.0F)` | type=boss/coffer/full/horizontal_bars/horizontally_squiggly_striped/horizontally_striped/moulding/port_manteau/porthole/roundel/slot/vertical_bars/vertically_squiggly_striped/vertically_striped/waffle, facing=east/north/south/west, half=bottom/top, open=false/true | TODO(Port) TrapdoorBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vanilla_wall_compat` | `WallBlock` → `AbstractBlockWall` | `.strength(2.0F, 3.0F)` | up=true, north=low/tall, south=low/tall, west=low/tall, east=low/tall | TODO(Port) WallBlock: сверка конструктора, шаблона и поведения |
-| block `domum_ornamentum:vertical_light` | `FramedLightBlock` → `AbstractBlock` | `.lightLevel(state -> 15); .noOcclusion(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) FramedLightBlock: свет и статические свойства перенесены; динамический материал и поведение block entity |
-| block `domum_ornamentum:wheat_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:white_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:white_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| block `domum_ornamentum:white_paper_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:yellow_brick_extra` | `ExtraBlock` → `AbstractBlock` | `.sound(type.getSoundType(); .strength(BLOCK_HARDNESS, RESISTANCE)` | нет условий | TODO(Port) ExtraBlock: статические свойства перенесены; уточнить adjustProperties и материал каждого варианта |
-| block `domum_ornamentum:yellow_floating_carpet` | `FloatingCarpetBlock` → `AbstractBlock` | `.sound(SoundType.WOOL); .strength(0.1F)` | нет условий | TODO(Port) FloatingCarpetBlock: форма и статические свойства перенесены; устранить зависимость от опоры шаблона |
-| blockitem `domum_ornamentum:architectscutter` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | facing=east/north/south/west | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:beige_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:beige_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:black_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:black_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blockbarreldeco_onside` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | facing=east/north/south/west | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blockbarreldeco_standing` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | facing=east/north/south/west | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blockpaperwall` | `PaperwallBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | north=false/true, south=false/true, west=false/true, east=false/true | TODO(Port) PaperwallBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blockpillar` | `PillarBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | column=full_pillar/pillar_base/pillar_capital/pillar_column | TODO(Port) PillarBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blocktiledpaperwall` | `PaperwallBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | north=false/true, south=false/true, west=false/true, east=false/true | TODO(Port) PaperwallBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blockypillar` | `PillarBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | column=full_pillar/pillar_base/pillar_capital/pillar_column | TODO(Port) PillarBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blue_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blue_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:blue_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:brown_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:brown_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:brown_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:brown_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:cactus_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:center_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:cream_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:cream_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:crossed_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:cyan_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:cyan_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:dark_brick` | `AllBrickBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) AllBrickBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:dark_brick_stair` | `AllBrickStairBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) AllBrickStairBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:double_crossed` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:down_gated` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:dynamic_timberframe` | `DynamicTimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) DynamicTimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:fancy_door` | `FancyDoorBlockItem` → `DoubleHighBlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=lower/upper, hinge=left/right, open=false/true, type=creeper/full | TODO(Port) FancyDoorBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:fancy_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:fancy_trapdoors` | `FancyTrapdoorBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=creeper/full, facing=east/north/south/west, half=bottom/top, open=false/true | TODO(Port) FancyTrapdoorBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:four_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:framed` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:framed_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:gray_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:gray_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:green_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:green_cactus_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:green_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:green_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:horizontal_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:horizontal_plain` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:light_blue_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:light_blue_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:light_brick` | `AllBrickBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) AllBrickBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:light_brick_stair` | `AllBrickStairBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) AllBrickStairBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:light_gray_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:light_gray_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:lime_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:lime_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:magenta_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:magenta_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:mossy_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:one_crossed_lr` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:one_crossed_rl` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:orange_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:orange_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:panel` | `PanelBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=boss/coffer/full/horizontal_bars/horizontally_squiggly_striped/horizontally_striped/moulding/port_manteau/porthole/roundel/slot/vertical_bars/vertically_squiggly_striped/vertically_striped/waffle, facing=east/north/south/west, half=bottom/top, open=false/true | TODO(Port) PanelBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:paper_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:pink_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:pink_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:plain` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:post` | `PostBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=double/heavy/pinched/plain/quad/turned, conditional=false/true, facing=down/east/north/south/up/west | TODO(Port) PostBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:purple_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:purple_cobblestone_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:purple_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:red_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:red_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:roan_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:roan_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:sand_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:sand_stone_bricks` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:shingle` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:shingle_flat` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:shingle_flat_lower` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:shingle_slab` | `ShingleSlabBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, shape=curved/four_way/one_way/three_way/top/two_way | TODO(Port) ShingleSlabBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:shingle_steep` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:shingle_steep_lower` | `ShingleBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) ShingleBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:side_framed` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:side_framed_horizontal` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:squarepillar` | `PillarBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | column=full_pillar/pillar_base/pillar_capital/pillar_column | TODO(Port) PillarBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:up_gated` | `TimberFrameBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=down/east/north/south/up/west | TODO(Port) TimberFrameBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_doors_compat` | `DoorBlockItem` → `DoubleHighBlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=lower/upper, hinge=left/right, open=false/true, type=full/port_manteau/vertically_striped/waffle | TODO(Port) DoorBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_fence_compat` | `FenceBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | north=true, south=true, west=true, east=true | TODO(Port) FenceBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_fence_gate_compat` | `FenceGateBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, in_wall=false/true, open=false/true | TODO(Port) FenceGateBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_slab_compat` | `SlabBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=bottom/double/top | TODO(Port) SlabBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_stairs_compat` | `StairsBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | facing=east/north/south/west, half=bottom/top, shape=inner_left/inner_right/outer_left/outer_right/straight | TODO(Port) StairsBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_trapdoors_compat` | `TrapdoorBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | type=boss/coffer/full/horizontal_bars/horizontally_squiggly_striped/horizontally_striped/moulding/port_manteau/porthole/roundel/slot/vertical_bars/vertically_squiggly_striped/vertically_striped/waffle, facing=east/north/south/west, half=bottom/top, open=false/true | TODO(Port) TrapdoorBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vanilla_wall_compat` | `WallBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | up=true, north=low/tall, south=low/tall, west=low/tall, east=low/tall | TODO(Port) WallBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:vertical_light` | `FramedLightBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) FramedLightBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:wheat_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:white_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:white_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:white_paper_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:yellow_brick_extra` | `ExtraBlockItem` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ExtraBlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `domum_ornamentum:yellow_floating_carpet` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| block `structurize:blockfluidsubstitution` | `BlockFluidSubstitution` → `Block` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockFluidSubstitution: сверка конструктора, шаблона и поведения |
-| block `structurize:blocksolidsubstitution` | `BlockSolidSubstitution` → `Block` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockSolidSubstitution: сверка конструктора, шаблона и поведения |
-| block `structurize:blocksubstitution` | `BlockSubstitution` → `Block` | `.explosionResistance(Blocks.OAK_PLANKS.getExplosionResistance(); .instabreak(); .noOcclusion(); .sound(SoundType.WOOD)` | нет условий | TODO(Port) BlockSubstitution: сверка конструктора, шаблона и поведения |
-| block `structurize:blocktagsubstitution` | `BlockTagSubstitution` → `BlockSubstitution` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockTagSubstitution: сверка конструктора, шаблона и поведения |
-| blockitem `structurize:blockfluidsubstitution` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `structurize:blocksolidsubstitution` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `structurize:blocksubstitution` | `BlockItem` → `Item` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) BlockItem: сверка конструктора, шаблона и поведения |
-| blockitem `structurize:blocktagsubstitution` | `ItemTagSubstitution` → `BlockItem` | `в классе не найдены / унаследованы` | нет условий | TODO(Port) ItemTagSubstitution: сверка конструктора, шаблона и поведения |
-| item `structurize:caliper` | `ItemCaliper` → `AbstractItemWithPosSelector` | `.stacksTo(1)` | нет условий | TODO(Port) ItemCaliper: сверка конструктора, шаблона и поведения |
-| item `structurize:sceptergold` | `ItemBuildTool` → `AbstractItemStructurize` | `.stacksTo(1)` | нет условий | TODO(Port) ItemBuildTool: сверка конструктора, шаблона и поведения |
-| item `structurize:sceptersteel` | `ItemScanTool` → `AbstractItemWithPosSelector` | `.durability(0); .rarity(Rarity.UNCOMMON)` | нет условий | TODO(Port) ItemScanTool: сверка конструктора, шаблона и поведения |
-| item `structurize:sceptertag` | `ItemTagTool` → `AbstractItemWithPosSelector` | `.durability(0); .rarity(Rarity.UNCOMMON)` | нет условий | TODO(Port) ItemTagTool: сверка конструктора, шаблона и поведения |
-| item `structurize:shapetool` | `ItemShapeTool` → `AbstractItemStructurize` | `.stacksTo(1)` | нет условий | TODO(Port) ItemShapeTool: сверка конструктора, шаблона и поведения |
-
-Показано 213 из 213 записей; дальнейшая проверка обязательна.
+| Запись | Регистрация | Поведение |
+| --- | --- | --- |
+| block `domum_ornamentum:architectscutter` | перенесено | TODO(Port) ArchitectsCutterBlock |
+| block `domum_ornamentum:beige_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:beige_stone_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:black_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:black_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:blockbarreldeco_onside` | перенесено | TODO(Port) BarrelBlock |
+| block `domum_ornamentum:blockbarreldeco_standing` | перенесено | TODO(Port) BarrelBlock |
+| block `domum_ornamentum:blockpaperwall` | не проверено | TODO(Port) PaperWallBlock |
+| block `domum_ornamentum:blockpillar` | перенесено | TODO(Port) PillarBlock |
+| block `domum_ornamentum:blocktiledpaperwall` | не проверено | TODO(Port) PaperWallBlock |
+| block `domum_ornamentum:blockypillar` | перенесено | TODO(Port) PillarBlock |
+| block `domum_ornamentum:blue_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:blue_cobblestone_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:blue_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:brown_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:brown_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:brown_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:brown_stone_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:cactus_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:center_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:cobblestone_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:cream_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:cream_stone_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:crossed_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:cyan_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:cyan_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:dark_brick` | не проверено | TODO(Port) AllBrickBlock |
+| block `domum_ornamentum:dark_brick_stair` | не проверено | TODO(Port) AllBrickStairBlock |
+| block `domum_ornamentum:double_crossed` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:down_gated` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:dynamic_timberframe` | не проверено | TODO(Port) DynamicTimberFrameBlock |
+| block `domum_ornamentum:fancy_door` | не проверено | TODO(Port) FancyDoorBlock |
+| block `domum_ornamentum:fancy_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:fancy_trapdoors` | не проверено | TODO(Port) FancyTrapdoorBlock |
+| block `domum_ornamentum:four_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:framed` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:framed_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:gray_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:gray_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:green_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:green_cactus_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:green_cobblestone_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:green_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:horizontal_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:horizontal_plain` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:light_blue_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:light_blue_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:light_brick` | не проверено | TODO(Port) AllBrickBlock |
+| block `domum_ornamentum:light_brick_stair` | не проверено | TODO(Port) AllBrickStairBlock |
+| block `domum_ornamentum:light_gray_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:light_gray_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:lime_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:lime_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:magenta_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:magenta_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:mossy_cobblestone_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:one_crossed_lr` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:one_crossed_rl` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:orange_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:orange_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:panel` | не проверено | TODO(Port) PanelBlock |
+| block `domum_ornamentum:paper_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:pink_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:pink_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:plain` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:post` | не проверено | TODO(Port) PostBlock |
+| block `domum_ornamentum:purple_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:purple_cobblestone_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:purple_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:red_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:red_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:roan_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:roan_stone_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:sand_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:sand_stone_bricks` | перенесено | TODO(Port) BrickBlock |
+| block `domum_ornamentum:shingle` | не проверено | TODO(Port) ShingleBlock |
+| block `domum_ornamentum:shingle_flat` | не проверено | TODO(Port) ShingleBlock |
+| block `domum_ornamentum:shingle_flat_lower` | не проверено | TODO(Port) ShingleBlock |
+| block `domum_ornamentum:shingle_slab` | не проверено | TODO(Port) ShingleSlabBlock |
+| block `domum_ornamentum:shingle_steep` | не проверено | TODO(Port) ShingleBlock |
+| block `domum_ornamentum:shingle_steep_lower` | не проверено | TODO(Port) ShingleBlock |
+| block `domum_ornamentum:side_framed` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:side_framed_horizontal` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:squarepillar` | перенесено | TODO(Port) PillarBlock |
+| block `domum_ornamentum:up_gated` | не проверено | TODO(Port) TimberFrameBlock |
+| block `domum_ornamentum:vanilla_doors_compat` | не проверено | TODO(Port) DoorBlock |
+| block `domum_ornamentum:vanilla_fence_compat` | не проверено | TODO(Port) FenceBlock |
+| block `domum_ornamentum:vanilla_fence_gate_compat` | не проверено | TODO(Port) FenceGateBlock |
+| block `domum_ornamentum:vanilla_slab_compat` | не проверено | TODO(Port) SlabBlock |
+| block `domum_ornamentum:vanilla_stairs_compat` | не проверено | TODO(Port) StairBlock |
+| block `domum_ornamentum:vanilla_trapdoors_compat` | не проверено | TODO(Port) TrapdoorBlock |
+| block `domum_ornamentum:vanilla_wall_compat` | не проверено | TODO(Port) WallBlock |
+| block `domum_ornamentum:vertical_light` | не проверено | TODO(Port) FramedLightBlock |
+| block `domum_ornamentum:wheat_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:white_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:white_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| block `domum_ornamentum:white_paper_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:yellow_brick_extra` | не проверено | TODO(Port) ExtraBlock |
+| block `domum_ornamentum:yellow_floating_carpet` | не проверено | TODO(Port) FloatingCarpetBlock |
+| blockitem `domum_ornamentum:architectscutter` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:beige_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:beige_stone_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:black_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:black_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:blockbarreldeco_onside` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:blockbarreldeco_standing` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:blockpaperwall` | не проверено | TODO(Port) block item / PaperwallBlockItem |
+| blockitem `domum_ornamentum:blockpillar` | не проверено | TODO(Port) block item / PillarBlockItem |
+| blockitem `domum_ornamentum:blocktiledpaperwall` | не проверено | TODO(Port) block item / PaperwallBlockItem |
+| blockitem `domum_ornamentum:blockypillar` | не проверено | TODO(Port) block item / PillarBlockItem |
+| blockitem `domum_ornamentum:blue_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:blue_cobblestone_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:blue_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:brown_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:brown_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:brown_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:brown_stone_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:cactus_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:center_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:cobblestone_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:cream_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:cream_stone_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:crossed_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:cyan_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:cyan_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:dark_brick` | не проверено | TODO(Port) block item / AllBrickBlockItem |
+| blockitem `domum_ornamentum:dark_brick_stair` | не проверено | TODO(Port) block item / AllBrickStairBlockItem |
+| blockitem `domum_ornamentum:double_crossed` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:down_gated` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:dynamic_timberframe` | не проверено | TODO(Port) block item / DynamicTimberFrameBlockItem |
+| blockitem `domum_ornamentum:fancy_door` | не проверено | TODO(Port) block item / FancyDoorBlockItem |
+| blockitem `domum_ornamentum:fancy_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:fancy_trapdoors` | не проверено | TODO(Port) block item / FancyTrapdoorBlockItem |
+| blockitem `domum_ornamentum:four_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:framed` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:framed_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:gray_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:gray_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:green_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:green_cactus_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:green_cobblestone_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:green_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:horizontal_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:horizontal_plain` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:light_blue_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:light_blue_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:light_brick` | не проверено | TODO(Port) block item / AllBrickBlockItem |
+| blockitem `domum_ornamentum:light_brick_stair` | не проверено | TODO(Port) block item / AllBrickStairBlockItem |
+| blockitem `domum_ornamentum:light_gray_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:light_gray_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:lime_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:lime_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:magenta_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:magenta_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:mossy_cobblestone_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:one_crossed_lr` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:one_crossed_rl` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:orange_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:orange_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:panel` | не проверено | TODO(Port) block item / PanelBlockItem |
+| blockitem `domum_ornamentum:paper_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:pink_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:pink_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:plain` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:post` | не проверено | TODO(Port) block item / PostBlockItem |
+| blockitem `domum_ornamentum:purple_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:purple_cobblestone_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:purple_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:red_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:red_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:roan_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:roan_stone_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:sand_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:sand_stone_bricks` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:shingle` | не проверено | TODO(Port) block item / ShingleBlockItem |
+| blockitem `domum_ornamentum:shingle_flat` | не проверено | TODO(Port) block item / ShingleBlockItem |
+| blockitem `domum_ornamentum:shingle_flat_lower` | не проверено | TODO(Port) block item / ShingleBlockItem |
+| blockitem `domum_ornamentum:shingle_slab` | не проверено | TODO(Port) block item / ShingleSlabBlockItem |
+| blockitem `domum_ornamentum:shingle_steep` | не проверено | TODO(Port) block item / ShingleBlockItem |
+| blockitem `domum_ornamentum:shingle_steep_lower` | не проверено | TODO(Port) block item / ShingleBlockItem |
+| blockitem `domum_ornamentum:side_framed` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:side_framed_horizontal` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:squarepillar` | не проверено | TODO(Port) block item / PillarBlockItem |
+| blockitem `domum_ornamentum:up_gated` | не проверено | TODO(Port) block item / TimberFrameBlockItem |
+| blockitem `domum_ornamentum:vanilla_doors_compat` | не проверено | TODO(Port) block item / DoorBlockItem |
+| blockitem `domum_ornamentum:vanilla_fence_compat` | не проверено | TODO(Port) block item / FenceBlockItem |
+| blockitem `domum_ornamentum:vanilla_fence_gate_compat` | не проверено | TODO(Port) block item / FenceGateBlockItem |
+| blockitem `domum_ornamentum:vanilla_slab_compat` | не проверено | TODO(Port) block item / SlabBlockItem |
+| blockitem `domum_ornamentum:vanilla_stairs_compat` | не проверено | TODO(Port) block item / StairsBlockItem |
+| blockitem `domum_ornamentum:vanilla_trapdoors_compat` | не проверено | TODO(Port) block item / TrapdoorBlockItem |
+| blockitem `domum_ornamentum:vanilla_wall_compat` | не проверено | TODO(Port) block item / WallBlockItem |
+| blockitem `domum_ornamentum:vertical_light` | не проверено | TODO(Port) block item / FramedLightBlockItem |
+| blockitem `domum_ornamentum:wheat_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:white_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:white_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `domum_ornamentum:white_paper_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:yellow_brick_extra` | не проверено | TODO(Port) block item / ExtraBlockItem |
+| blockitem `domum_ornamentum:yellow_floating_carpet` | не проверено | TODO(Port) block item / BlockItem |
+| block `structurize:blockfluidsubstitution` | не проверено | TODO(Port) BlockFluidSubstitution |
+| block `structurize:blocksolidsubstitution` | не проверено | TODO(Port) BlockSolidSubstitution |
+| block `structurize:blocksubstitution` | не проверено | TODO(Port) BlockSubstitution |
+| block `structurize:blocktagsubstitution` | не проверено | TODO(Port) BlockTagSubstitution |
+| blockitem `structurize:blockfluidsubstitution` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `structurize:blocksolidsubstitution` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `structurize:blocksubstitution` | не проверено | TODO(Port) block item / BlockItem |
+| blockitem `structurize:blocktagsubstitution` | не проверено | TODO(Port) block item / ItemTagSubstitution |
+| item `structurize:caliper` | не проверено | TODO(Port) ItemCaliper |
+| item `structurize:sceptergold` | не проверено | TODO(Port) ItemBuildTool |
+| item `structurize:sceptersteel` | не проверено | TODO(Port) ItemScanTool |
+| item `structurize:sceptertag` | не проверено | TODO(Port) ItemTagTool |
+| item `structurize:shapetool` | не проверено | TODO(Port) ItemShapeTool |

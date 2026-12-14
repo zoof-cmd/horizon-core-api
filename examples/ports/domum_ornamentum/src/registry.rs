@@ -411,6 +411,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 // TODO(Port): BarrelBlock's waterlogged fluid and placement behaviour.
                 block.state_properties.insert("waterlogged".into(), mod_api::BlockStateProperty::Boolean);
                 block.default_state.insert("waterlogged".into(), "false".into());
+                block.default_state.insert("facing".into(), "north".into());
             }
             // BrickBlock
             "domum_ornamentum:beige_bricks"
@@ -479,6 +480,11 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                     properties: Vec::new(),
                     values: Default::default(),
                     default: Some(vec![[0.25, 0.0, 0.25, 0.75, 1.0, 0.75]]),
+                });
+                block.collision_shapes = Some(mod_api::BlockShapes {
+                    properties: Vec::new(),
+                    values: Default::default(),
+                    default: Some(vec![[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]),
                 });
                 block.default_state.insert("column".into(), "full_pillar".into());
             }
