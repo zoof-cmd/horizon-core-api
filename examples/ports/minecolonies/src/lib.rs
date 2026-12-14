@@ -8,6 +8,8 @@ pub use minecolonies_research;
 
 mod registry;
 mod block_entities;
+mod build_tool_orders;
+mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;
 mod commands;
@@ -73,6 +75,8 @@ impl mod_api::Hooks for MineColonies {
         commands::run(host, event)
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        structurize::build_tool::register_building_handler(build_tool_placement::place)
+            .expect("unique MineColonies building handler");
         let validity = block_entities::register(r);
         let controller = r.register_ticket_controller("colony_claim", false);
         colony_creation::register(r, validity.colonybuilding, controller, self.claims.clone());
