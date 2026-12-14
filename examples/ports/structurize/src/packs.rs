@@ -87,6 +87,24 @@ impl ResourcePacks {
     ) -> Option<structurize_blueprint::Blueprint> {
         structurize_blueprint::Blueprint::from_bytes(self.blueprint_data(pack, sub)?).ok()
     }
+
+    /// Server-owned paths, sorted and relative to the selected pack root.
+    pub(crate) fn blueprint_paths(&self, pack: &str) -> Vec<String> {
+        let Some((namespace, root)) = self.roots.get(pack) else {
+            return Vec::new();
+        };
+        let prefix = format!("{root}/");
+        self.files
+            .keys()
+            .filter_map(|(ns, path)| {
+                if ns != namespace {
+                    return None;
+                }
+                let sub = path.strip_prefix(&prefix)?;
+                self.blueprint_data(pack, sub).map(|_| sub.to_owned())
+            })
+            .collect()
+    }
 }
 
 static MODS: RwLock<Vec<String>> = RwLock::new(Vec::new());
@@ -149,6 +167,51 @@ mod tests {
 
     fn sample(name: &str, required: &str) -> Vec<u8> {
         format!(r#"{{"name":"{name}","icon":"i","authors":[],"desc":"","mods":["{required}"],"version":1,"pack-format":1}}"#).into_bytes()
+    }
+
+    #[test]
+    fn lists_only_blueprints_beneath_the_selected_pack() {
+        let files: Files = [
+            (
+                ("minecolonies".into(), "minecolonies/oak/pack.json".into()),
+                sample("Oak", "minecolonies"),
+            ),
+            (
+                (
+                    "minecolonies".into(),
+                    "minecolonies/oak/huts/builder1.blueprint".into(),
+                ),
+                vec![1],
+            ),
+            (
+                (
+                    "minecolonies".into(),
+                    "minecolonies/oak/huts/builder2.blueprint".into(),
+                ),
+                vec![2],
+            ),
+            (
+                (
+                    "minecolonies".into(),
+                    "minecolonies/oak/huts/info.json".into(),
+                ),
+                vec![3],
+            ),
+            (
+                (
+                    "minecolonies".into(),
+                    "minecolonies/other/secret.blueprint".into(),
+                ),
+                vec![4],
+            ),
+        ]
+        .into();
+        let packs = ResourcePacks::load(files, &["minecolonies".into()]);
+        assert_eq!(
+            packs.blueprint_paths("Oak"),
+            vec!["huts/builder1.blueprint", "huts/builder2.blueprint"]
+        );
+        assert!(packs.blueprint_paths("Unknown").is_empty());
     }
 
     #[test]

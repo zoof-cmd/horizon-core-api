@@ -5,6 +5,7 @@ pub use structurize_blueprint;
 pub use structurize_packs;
 pub use structurize_placement;
 
+mod build_tool;
 mod commands;
 mod migration;
 mod packs;
@@ -16,6 +17,9 @@ struct Structurize;
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for Structurize {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        build_tool::register(r);
+    }
     fn blocks(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
         packs::set_mods(context.mods().ids().map(str::to_owned).collect());
         registry::blocks(event);
