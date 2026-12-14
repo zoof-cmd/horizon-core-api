@@ -77,7 +77,7 @@ pub(crate) struct OwnedColony {
 
 fn encode_owner(owner: &OwnedColony) -> Result<Compound, AttachmentError> {
     Ok([
-        ("dimension".into(), Tag::String(owner.dimension.clone().into())),
+        ("dimension".into(), Tag::String(owner.dimension.as_str().into())),
         ("id".into(), Tag::Int(owner.id)),
     ].into())
 }
