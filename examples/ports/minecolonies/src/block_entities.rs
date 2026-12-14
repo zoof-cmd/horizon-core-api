@@ -16,6 +16,9 @@ fn new_compost_barrel() -> Compound {
 struct CompostBarrel;
 
 #[mod_api::horizon_part]
+impl mod_api::BlockPart for CompostBarrel {}
+
+#[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for CompostBarrel {
     fn block_entity(
         &self,
