@@ -86,9 +86,9 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let Some(identities) = citizens.iter().map(crate::citizen::identity::Identity::read)
             .collect::<Option<Vec<_>>>() else { continue };
         if citizens.len() >= INITIAL_COUNT { continue; }
+        let Some(level_value) = crate::citizen::schedule::townhall_level(colony) else { continue };
         let interval = timers.entry((level, id)).or_insert(600);
-        *interval -= 500;
-        if *interval > 0 { continue; }
+        if !crate::citizen::schedule::initial_settler_due(interval, level_value) { continue; }
         let Some(spawn) = spawn_position(host, level, pos) else { *interval = 1200; continue };
         let Some(entity) = level.spawn_mob(host, "minecolonies:citizen",
             [f64::from(spawn[0]) + 0.5, f64::from(spawn[1]) + 0.1, f64::from(spawn[2]) + 0.5],

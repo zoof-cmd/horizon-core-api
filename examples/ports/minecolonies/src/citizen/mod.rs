@@ -8,6 +8,7 @@ use serde_json::Value;
 mod inventory;
 pub(crate) mod identity;
 mod decode;
+pub(crate) mod schedule;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {
