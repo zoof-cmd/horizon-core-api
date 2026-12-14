@@ -34,21 +34,24 @@ fn zero_pos() -> Tag {
     Tag::Compound([("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0))].into())
 }
 
-/// Rack -> AbstractTileEntityColonyBuilding -> TileEntityColonyBuilding.
-fn new_building(warehouse: bool) -> Compound {
-    let mut data = new_rack();
-    data.insert("inWarehouse".into(), Tag::Byte(i8::from(warehouse)));
-    // The subclass writes an int under the same key as Rack's byte.
-    data.insert("version".into(), Tag::Int(0));
-    let blueprint: Compound = [
+fn empty_blueprint() -> Tag {
+    Tag::Compound([
         ("schematicName".into(), Tag::String("".into())),
         ("corner1".into(), zero_pos()),
         ("corner2".into(), zero_pos()),
         ("posTagMap".into(), Tag::List(vec![])),
         ("pack".into(), Tag::String("".into())),
         ("path".into(), Tag::String("".into())),
-    ].into();
-    data.insert("blueprintDataProvider".into(), Tag::Compound(blueprint));
+    ].into())
+}
+
+/// Rack -> AbstractTileEntityColonyBuilding -> TileEntityColonyBuilding.
+fn new_building(warehouse: bool) -> Compound {
+    let mut data = new_rack();
+    data.insert("inWarehouse".into(), Tag::Byte(i8::from(warehouse)));
+    // The subclass writes an int under the same key as Rack's byte.
+    data.insert("version".into(), Tag::Int(0));
+    data.insert("blueprintDataProvider".into(), empty_blueprint());
     data.insert("colony".into(), Tag::Int(0));
     data.insert("mirror".into(), Tag::Byte(0));
     data.insert("pack".into(), Tag::String("".into()));
@@ -89,6 +92,39 @@ fn simple_defaults(block: &str) -> Option<Compound> {
         "minecolonies:blockhutfield" => Some([
             ("radius".into(), Tag::IntArray(vec![5; 4])),
         ].into()),
+        "minecolonies:colonysign" => Some([
+            ("colony".into(), Tag::Int(-1)),
+            ("name".into(), Tag::String("".into())),
+            ("rotation".into(), Tag::Float(0.0)),
+            ("targetcolony".into(), Tag::Int(-1)),
+            ("targetname".into(), Tag::String("".into())),
+            ("distance".into(), Tag::Int(0)),
+            ("targetdistance".into(), Tag::Int(0)),
+            ("cachedabove".into(), Tag::Int(-1)),
+            ("nextpos".into(), zero_pos()),
+            ("prevpos".into(), zero_pos()),
+        ].into()),
+        "minecolonies:decorationcontroller" => Some([
+            ("blueprintDataProvider".into(), empty_blueprint()),
+            ("mirror".into(), Tag::Byte(0)),
+        ].into()),
+        "minecolonies:blockhutplantationfield" => Some([
+            ("blueprintDataProvider".into(), empty_blueprint()),
+            ("rotation".into(), Tag::Int(0)),
+            ("mirror".into(), Tag::Byte(0)),
+            ("name".into(), Tag::String("".into())),
+            ("path".into(), Tag::String("".into())),
+            ("pack".into(), Tag::String("".into())),
+        ].into()),
+        "minecolonies:blockminecoloniesgrave" => {
+            let mut data = new_rack();
+            let empty = Tag::Compound([("empty".into(), Tag::Byte(1))].into());
+            data.insert("inventory".into(), Tag::List(vec![empty; 54]));
+            data.insert("tagSIze".into(), Tag::Int(3));
+            data.insert("decaytimer".into(), Tag::Int(12000));
+            data.insert("decayed".into(), Tag::Byte(0));
+            Some(data)
+        },
         _ => None,
     }
 }
@@ -162,16 +198,16 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
         ("colony_flag", &["colony_banner", "colony_wall_banner"][..]),
         ("namedgrave", &["blockminecoloniesnamedgrave"][..]),
         ("scarecrow", &["blockhutfield"][..]),
+        ("colonysign", &["colonysign"][..]),
+        ("decorationcontroller", &["decorationcontroller"][..]),
+        ("plantationfield", &["blockhutplantationfield"][..]),
+        ("grave", &["blockminecoloniesgrave"][..]),
     ] {
         let kind = r.block_entity_type(id).blocks(blocks).build();
         r.block_entity_part(&kind, SimpleDefaults).expect("default part registration");
     }
     for (id, blocks) in [
-        ("colonysign", &["colonysign"][..]),
         ("composteddirt", &["composted_dirt"][..]),
-        ("decorationcontroller", &["decorationcontroller"][..]),
-        ("grave", &["blockminecoloniesgrave"][..]),
-        ("plantationfield", &["blockhutplantationfield"][..]),
     ] {
         r.block_entity_type(id).blocks(blocks).build();
     }
@@ -226,6 +262,22 @@ mod tests {
         let field = simple_defaults("minecolonies:blockhutfield").unwrap();
         assert_eq!(field.get(&"radius".into()), Some(&Tag::IntArray(vec![5; 4])));
         assert!(simple_defaults("minecolonies:other").is_none());
+    }
+
+    #[test]
+    fn remaining_defaults_include_inherited_and_typed_java_fields() {
+        let grave = simple_defaults("minecolonies:blockminecoloniesgrave").unwrap();
+        assert_eq!(grave.get(&"tagSIze".into()), Some(&Tag::Int(3)));
+        assert_eq!(grave.get(&"decaytimer".into()), Some(&Tag::Int(12000)));
+        assert!(matches!(grave.get(&"inventory".into()), Some(Tag::List(slots)) if slots.len() == 54));
+        let sign = simple_defaults("minecolonies:colonysign").unwrap();
+        assert_eq!(sign.get(&"rotation".into()), Some(&Tag::Float(0.0)));
+        assert_eq!(sign.get(&"cachedabove".into()), Some(&Tag::Int(-1)));
+        assert!(sign.get(&"pos".into()).is_none());
+        for block in ["minecolonies:decorationcontroller", "minecolonies:blockhutplantationfield"] {
+            let data = simple_defaults(block).unwrap();
+            assert_eq!(data.get(&"blueprintDataProvider".into()), Some(&empty_blueprint()));
+        }
     }
 
     #[test]
