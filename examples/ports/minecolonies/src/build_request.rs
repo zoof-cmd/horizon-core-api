@@ -220,6 +220,55 @@ fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, Stri
     Ok((updated, result_path))
 }
 
+fn select_builder(
+    colony: &mut Compound,
+    order_at: [i32; 3],
+    builder_at: [i32; 3],
+) -> Result<(), String> {
+    if builder_at == [0, 0, 0] {
+        return Ok(());
+    }
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let builder = buildings.iter().find_map(|entry| match entry {
+        Tag::Compound(b) if b.get(&"location".into()).and_then(pos) == Some(builder_at) => Some(b),
+        _ => None,
+    }).ok_or("selected builder missing")?;
+    let kind = text(builder, "type")?;
+    if !minecolonies_colony::workorders::is_structure_builder(&kind) {
+        return Err("selected building is not a builder".into());
+    }
+    let builder_level = match builder.get(&"schematicLevel".into()) {
+        Some(Tag::Int(level)) if *level >= 0 => *level,
+        _ => return Err("invalid builder level".into()),
+    };
+    let Some(Tag::Compound(work)) = colony.get_mut(&"work".into()) else {
+        return Err("invalid work manager".into());
+    };
+    let Some(Tag::List(orders)) = work.get_mut(&"workOrders".into()) else {
+        return Err("invalid work orders".into());
+    };
+    let order = orders.iter_mut().find_map(|entry| match entry {
+        Tag::Compound(order) if order.get(&"location".into()).and_then(pos) == Some(order_at)
+            && matches!(order.get(&"type".into()), Some(Tag::String(kind)) if kind.to_string().ok().as_deref() == Some("building")) => Some(order),
+        _ => None,
+    }).ok_or("created order missing")?;
+    let decoded = crate::work_order_nbt::read(order, &|_| None)?;
+    if builder_level < decoded.target_level {
+        return Err("selected builder level is too low".into());
+    }
+    order.insert("claimedByBuilding".into(), Tag::Compound([
+        ("x".into(), Tag::Int(builder_at[0])),
+        ("y".into(), Tag::Int(builder_at[1])),
+        ("z".into(), Tag::Int(builder_at[2])),
+    ].into()));
+    Ok(())
+}
+
 pub(crate) fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let mut reg = payloads.registrar("1").optional();
@@ -296,10 +345,8 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                 }
                 return Ok(());
             }
-            if m.builder != 0 {
-                return Err("specific builder selection is not implemented".into());
-            }
-            let (updated, path) = prepare(colony, at, m.mode)?;
+            let (mut updated, path) = prepare(colony, at, m.mode)?;
+            select_builder(&mut updated, at, unpack(m.builder))?;
             let Tag::Compound(building_manager) = colony
                 .get(&"buildingManager".into())
                 .ok_or("missing building manager")?
@@ -331,6 +378,28 @@ pub(crate) fn register(r: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn selected_builder_is_validated_and_saved_on_new_order() {
+        let target = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
+        let mut builder = Building::new("minecolonies:builder", [4, 64, 2], "Oak", "builder1.blueprint");
+        builder.level = 1;
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound(crate::build_tool_orders::as_compound(target.to_json()).unwrap()),
+                Tag::Compound(crate::build_tool_orders::as_compound(builder.to_json()).unwrap()),
+            ])),
+        ].into()))].into();
+        let (mut updated, _) = prepare(&colony, [1, 64, 2], 0).unwrap();
+        let before = updated.clone();
+        assert!(select_builder(&mut updated, [1, 64, 2], [99, 64, 2]).is_err());
+        assert_eq!(updated, before);
+        select_builder(&mut updated, [1, 64, 2], [4, 64, 2]).unwrap();
+        let Some(Tag::Compound(work)) = updated.get(&"work".into()) else { panic!() };
+        let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else { panic!() };
+        let Tag::Compound(order) = &orders[0] else { panic!() };
+        assert_eq!(order.get(&"claimedByBuilding".into()).and_then(pos), Some([4, 64, 2]));
+    }
+
     #[test]
     fn builds_level_zero_and_rejects_duplicate_order_without_mutation() {
         let building = Building::new(
