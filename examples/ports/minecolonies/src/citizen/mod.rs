@@ -11,6 +11,7 @@ mod decode;
 pub(crate) mod schedule;
 pub(crate) mod names;
 mod capacity;
+pub(crate) mod uuid;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {
