@@ -235,4 +235,9 @@
 | `minecolonies:mediumquarry` (block) | частично | `AbstractColonyBlock`: hardness 10, WOOD, noOcclusion, facing; бесконечную resistance отклоняет `horizon-mod-package/src/content.rs::check_block`; шаблон barrel добавляет лишнее состояние open. |
 | `minecolonies:simplequarry` (block) | частично | `AbstractColonyBlock`: hardness 10, WOOD, noOcclusion, facing; бесконечную resistance отклоняет `horizon-mod-package/src/content.rs::check_block`; шаблон barrel добавляет лишнее состояние open. |
 
+| `minecolonies:sifter_mesh_string` | перенесено | `ItemSifterMesh`: durability 500, stack 1, setNoRepair; шаблон stick. |
+| `minecolonies:sifter_mesh_flint` | перенесено | `ItemSifterMesh`: durability 1000, stack 1, setNoRepair; шаблон stick. |
+| `minecolonies:sifter_mesh_iron` | перенесено | `ItemSifterMesh`: durability 1500, stack 1, setNoRepair; шаблон stick. |
+| `minecolonies:sifter_mesh_diamond` | перенесено | `ItemSifterMesh`: durability 2000, stack 1, setNoRepair; шаблон stick. |
+
 Источник: `ModItemsInitializer.java:241–244`, `ItemLargeBottle.java:37–40,44–120`.
