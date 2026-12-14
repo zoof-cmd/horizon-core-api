@@ -45,7 +45,9 @@ pub(crate) fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>)
         return Flow::Cancel;
     }
     if let CommandSource::Player { player, .. } = event.source {
-        if player.dimension(host).as_deref() != Some(host.dimension()) { return Flow::Cancel; }
+        if player.dimension(host).map(|id| id.to_string()).as_deref() != Some(host.dimension()) {
+            return Flow::Cancel;
+        }
     }
     let manager = match crate::colony_manager::read_level(host) {
         Ok(manager) => manager,
