@@ -17,6 +17,7 @@ mod research_payment;
 mod research_view;
 pub mod research_effects;
 mod quest_nbt;
+mod quest_delivery;
 mod quest_rewards;
 mod quest_snbt;
 mod quest_runtime;

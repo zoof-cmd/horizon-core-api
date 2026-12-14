@@ -1,7 +1,7 @@
 //! Server colony tick for the quest manager and datapack triggers.
 use minecolonies_quests::{QuestColony, QuestEvent, QuestManager, QuestRegistry};
 use minecolonies_quests::manager::CitizenQuests;
-use mod_api::{Compound, LevelRef, RandomSource, ServerHost, Tag};
+use mod_api::{Compound, HostTransaction, LevelRef, RandomSource, ServerHost, Tag};
 use serde_json::Value;
 
 fn json(tag: &Tag, key: &str) -> Value {
@@ -193,6 +193,81 @@ pub(crate) fn mob_died(host: &mut dyn ServerHost, e: &mod_api::MobDiedEvent<'_>)
     let Some(player) = killer.known_uuid(host).and_then(|id| host.player(id)) else { return };
     let Some(level) = player.entity().level(host) else { return };
     event(host, level, Action::Kill(player.uuid(), e.kind));
+}
+
+/// Process a delivery dialogue response. The caller must first authorize the
+/// player's interaction with the target citizen and colony.
+pub(crate) fn respond_delivery(
+    host: &mut dyn ServerHost, level: LevelRef, player: mod_api::PlayerRef,
+    colony_id: i32, citizen_id: i32, quest: &str, option: usize,
+) -> Result<minecolonies_quests::Reply, String> {
+    if level.dimension().id(host).as_deref() != Some(host.dimension()) { return Err("wrong level".into()); }
+    let registry = crate::research_data::quests().ok_or("quests unavailable")?;
+    let global = crate::research_data::research().ok_or("research unavailable")?;
+    let difficulty = level.difficulty(host).ok_or("difficulty unavailable")?.to_ascii_uppercase();
+    let mut state = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut found = state.colonies.iter().enumerate().filter(|(_, c)|
+        matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id));
+    let index = found.next().ok_or("colony unavailable")?.0;
+    if found.next().is_some() { return Err("duplicate colony id".into()); }
+    let colony = &state.colonies[index];
+    let mut citizens = crate::colony_manager::ColonyManager::citizens(colony).map_err(|e| format!("{e:?}"))?;
+    let old = match colony.get(&"quest_manager".into()) {
+        Some(Tag::Compound(value)) => value.clone(), _ => return Err("quest manager unavailable".into()),
+    };
+    let mut manager = crate::quest_nbt::load(&registry, &old)?;
+    for citizen in &citizens {
+        let Some(Tag::Int(id)) = citizen.get(&"id".into()) else { return Err("invalid citizen".into()) };
+        if manager.citizens.insert(*id, citizen_quests(citizen)?).is_some() {
+            return Err("duplicate citizen id".into());
+        }
+    }
+    let current = manager.get(quest).ok_or("quest unavailable")?;
+    if current.player.is_some_and(|id| id != player.uuid()) { return Err("quest assigned to another player".into()); }
+    let objective = registry.get(quest).and_then(|t| t.objectives.get(current.objective)).ok_or("objective unavailable")?;
+    let minecolonies_quests::ObjectiveKind::Delivery { item, nbt, any_nbt, .. } = &objective.kind else {
+        return Err("not a delivery objective".into());
+    };
+    let inventory = player.entity().capability(host, &mod_api::ENTITY_ITEMS, ()).ok_or("player inventory unavailable")?;
+    let mut delivery = crate::quest_delivery::Delivery::snapshot(host, &*inventory, item, nbt.as_deref(), *any_nbt)?;
+    let mut conversation = manager.open(&registry, quest, citizen_id, &delivery).ok_or("dialogue unavailable")?;
+    let result = level.with_random(host, |random| {
+        let context = Context { colony, citizens: &citizens, global: &global, difficulty, random };
+        manager.respond(&registry, &context, &mut conversation, option, player.uuid(), &mut delivery)
+    }).ok_or("level random unavailable")?;
+    let events = manager.take_events();
+    let mut staged = colony.clone();
+    crate::quest_rewards::enqueue(&mut staged, &events)?;
+    let mut pending = match staged.get(&"horizon:pending_quest_interactions".into()) {
+        None => Vec::new(), Some(Tag::List(values)) => values.clone(), _ => return Err("invalid quest interactions".into()),
+    };
+    for event in events {
+        if let QuestEvent::OpenDialogue { quest, citizen, objective } = event {
+            pending.push(Tag::Compound([
+                ("quest".into(), Tag::String(quest.as_str().into())),
+                ("citizen".into(), Tag::Int(citizen)),
+                ("objective".into(), Tag::Int(i32::try_from(objective).map_err(|_| "objective overflow")?)),
+            ].into()));
+        }
+    }
+    if !pending.is_empty() { staged.insert("horizon:pending_quest_interactions".into(), Tag::List(pending)); }
+    for citizen in &mut citizens {
+        let Some(Tag::Int(id)) = citizen.get(&"id".into()) else { return Err("invalid citizen".into()) };
+        if let Some(q) = manager.citizens.get(id) {
+            put_strings(citizen, "avquests", &q.available);
+            put_strings(citizen, "partquests", &q.participating);
+            put_strings(citizen, "finavquests", &q.finished);
+            put_strings(citizen, "finpartquests", &q.finished_participation);
+        }
+    }
+    crate::colony_manager::ColonyManager::set_citizens(&mut staged, citizens);
+    staged.insert("quest_manager".into(), Tag::Compound(crate::quest_nbt::save(&manager, &old)?));
+    state.colonies[index] = staged;
+    host.transaction(|host, tx| -> Result<(), String> {
+        delivery.extract(host, tx, &*inventory)?;
+        crate::colony_manager::write_level(host, state).map_err(|e| format!("{e:?}"))
+    })?;
+    Ok(result)
 }
 
 struct QuestPlacement;
