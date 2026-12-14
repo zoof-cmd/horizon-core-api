@@ -1,0 +1,176 @@
+//! Java `StandardFactoryController` / `LocalResearchFactory` records.
+use minecolonies_research::{ColonyResearch, EffectManager, GlobalResearchTree, LocalResearch, ResearchState};
+use mod_api::{Compound, Tag};
+
+const LOCAL_RESEARCH_ID: i16 = 29;
+
+fn string(data: &Compound, key: &str) -> Result<String, String> {
+    match data.get(&key.into()) {
+        Some(Tag::String(value)) => value.to_string().map_err(|_| format!("invalid {key}")),
+        _ => Err(format!("missing or invalid {key}")),
+    }
+}
+fn number(data: &Compound, key: &str) -> Result<u32, String> {
+    match data.get(&key.into()) {
+        Some(Tag::Int(value)) if *value >= 0 => Ok(*value as u32),
+        _ => Err(format!("missing or invalid {key}")),
+    }
+}
+
+/// Decode the `NType`/`Data` wrapper used in the colony's `research.researchTree`.
+pub(crate) fn read_record(wrapper: &Compound) -> Result<LocalResearch, String> {
+    if wrapper.get(&"NType".into()) != Some(&Tag::Short(LOCAL_RESEARCH_ID)) {
+        return Err("not a local research factory record".into());
+    }
+    let Some(Tag::Compound(data)) = wrapper.get(&"Data".into()) else {
+        return Err("missing research Data".into());
+    };
+    let state = match number(data, "state")? {
+        0 => ResearchState::NotStarted,
+        1 => ResearchState::InProgress,
+        2 => ResearchState::Finished,
+        _ => return Err("invalid research state".into()),
+    };
+    Ok(LocalResearch {
+        id: string(data, "id")?,
+        branch: string(data, "branch")?,
+        depth: number(data, "depth")?,
+        progress: number(data, "progress")?,
+        state,
+    })
+}
+
+/// Update a prior wrapper in place, retaining fields owned by other mods.
+pub(crate) fn write_record(research: &LocalResearch, original: Option<&Compound>) -> Result<Compound, String> {
+    let mut wrapper = original.cloned().unwrap_or_default();
+    let mut data = match wrapper.get(&"Data".into()) {
+        Some(Tag::Compound(data)) => data.clone(),
+        None => Compound::new(),
+        _ => return Err("invalid research Data".into()),
+    };
+    let depth = i32::try_from(research.depth).map_err(|_| "research depth overflow")?;
+    let progress = i32::try_from(research.progress).map_err(|_| "research progress overflow")?;
+    let state = match research.state {
+        ResearchState::NotStarted => 0,
+        ResearchState::InProgress => 1,
+        ResearchState::Finished => 2,
+    };
+    data.insert("state".into(), Tag::Int(state));
+    data.insert("id".into(), Tag::String(research.id.as_str().into()));
+    data.insert("branch".into(), Tag::String(research.branch.as_str().into()));
+    data.insert("progress".into(), Tag::Int(progress));
+    data.insert("depth".into(), Tag::Int(depth));
+    wrapper.insert("NType".into(), Tag::Short(LOCAL_RESEARCH_ID));
+    wrapper.insert("Data".into(), Tag::Compound(data));
+    Ok(wrapper)
+}
+
+/// Load the Java `research` compound. Malformed entries are refused, not dropped.
+pub(crate) fn load_tree(global: &GlobalResearchTree, research: &Compound) -> Result<ColonyResearch, String> {
+    let entries = match research.get(&"researchTree".into()) {
+        None => Vec::new(),
+        Some(Tag::List(values)) => values.iter().map(|value| match value {
+            Tag::Compound(wrapper) => read_record(wrapper),
+            _ => Err("invalid researchTree entry".into()),
+        }).collect::<Result<Vec<_>, _>>()?,
+        _ => return Err("invalid researchTree".into()),
+    };
+    Ok(ColonyResearch::load(global, entries))
+}
+
+/// Save the model into the Java compound, keeping wrapper extensions.
+pub(crate) fn save_tree(model: &ColonyResearch, original: &Compound) -> Result<Compound, String> {
+    let previous = match original.get(&"researchTree".into()) {
+        None => &[][..],
+        Some(Tag::List(entries)) => entries.as_slice(),
+        _ => return Err("invalid researchTree".into()),
+    };
+    let previous = previous.iter().map(|entry| match entry {
+        Tag::Compound(wrapper) => Ok((read_record(wrapper)?, wrapper)),
+        _ => Err("invalid researchTree entry".into()),
+    }).collect::<Result<Vec<_>, String>>()?;
+    if previous.iter().any(|(old, _)| !model.all().any(|item| item.id == old.id && item.branch == old.branch)) {
+        return Err("research migration needs explicit preservation of old records".into());
+    }
+    let mut entries = Vec::new();
+    for item in model.all() {
+        let original = previous.iter()
+            .find(|(old, _)| old.id == item.id && old.branch == item.branch)
+            .map(|(_, wrapper)| *wrapper);
+        entries.push(Tag::Compound(write_record(item, original)?));
+    }
+    let mut out = original.clone();
+    out.insert("researchTree".into(), Tag::List(entries));
+    Ok(out)
+}
+
+/// Advance a loaded university research step; the caller owns persistence.
+pub(crate) fn advance(
+    global: &GlobalResearchTree,
+    original: &Compound,
+    researchers: usize,
+) -> Result<(Compound, Vec<String>, EffectManager), String> {
+    let mut model = load_tree(global, original)?;
+    let finished = model.university_tick(global, researchers);
+    let saved = save_tree(&model, original)?;
+    Ok((saved, finished, model.effects))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn java_factory_record_roundtrips_and_preserves_extensions() {
+        let research = LocalResearch {
+            id: "minecolonies:civil/a".into(), branch: "minecolonies:civil".into(),
+            depth: 2, progress: 17, state: ResearchState::InProgress,
+        };
+        let mut wrapper = write_record(&research, None).unwrap();
+        assert_eq!(wrapper.get(&"NType".into()), Some(&Tag::Short(29)));
+        wrapper.insert("foreign".into(), Tag::Byte(1));
+        let Tag::Compound(data) = wrapper.get_mut(&"Data".into()).unwrap() else { panic!() };
+        data.insert("extra".into(), Tag::Int(8));
+        assert_eq!(read_record(&wrapper).unwrap(), research);
+        assert_eq!(write_record(&research, Some(&wrapper)).unwrap(), wrapper);
+    }
+    #[test]
+    fn rejects_wrong_type_and_overflow_instead_of_truncating() {
+        assert!(read_record(&Compound::new()).is_err());
+        let research = LocalResearch {
+            id: "a:b".into(), branch: "a:c".into(), depth: u32::MAX,
+            progress: 0, state: ResearchState::NotStarted,
+        };
+        assert!(write_record(&research, None).is_err());
+    }
+    #[test]
+    fn colony_tree_load_save_keeps_java_wrappers_and_other_fields() {
+        let research = LocalResearch {
+            id: "minecolonies:civil/a".into(), branch: "minecolonies:civil".into(),
+            depth: 1, progress: 17, state: ResearchState::InProgress,
+        };
+        let mut record = write_record(&research, None).unwrap();
+        record.insert("extension".into(), Tag::Int(9));
+        let original: Compound = [
+            ("researchTree".into(), Tag::List(vec![Tag::Compound(record)])),
+            ("other".into(), Tag::Byte(1)),
+        ].into();
+        let global = GlobalResearchTree::from_json(&Default::default());
+        let model = load_tree(&global, &original).unwrap();
+        assert_eq!(save_tree(&model, &original).unwrap(), original);
+    }
+    #[test]
+    fn advance_preserves_factory_record_and_progresses() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        files.insert("minecolonies:civil/a".into(), serde_json::json!({"branch":"minecolonies:civil","researchLevel":1}));
+        let global = GlobalResearchTree::from_json(&files);
+        let research = LocalResearch {
+            id: "minecolonies:civil/a".into(), branch: "minecolonies:civil".into(),
+            depth: 1, progress: 1, state: ResearchState::InProgress,
+        };
+        let original: Compound = [("researchTree".into(), Tag::List(vec![Tag::Compound(write_record(&research, None).unwrap())]))].into();
+        let (saved, _, _) = advance(&global, &original, 1).unwrap();
+        let loaded = load_tree(&global, &saved).unwrap();
+        assert_eq!(loaded.get("minecolonies:civil", "minecolonies:civil/a").unwrap().progress, 2);
+    }
+}

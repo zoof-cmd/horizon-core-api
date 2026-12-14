@@ -10,6 +10,7 @@ mod registry;
 mod block_entities;
 mod rack;
 mod research_data;
+mod research_nbt;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
