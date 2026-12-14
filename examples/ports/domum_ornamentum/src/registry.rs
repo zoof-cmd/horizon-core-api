@@ -387,6 +387,13 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 block.properties.explosion_resistance = Some(3.5);
                 block.properties.requires_tool = Some(true);
                 block.properties.sounds = Some("minecraft:stone".into());
+                let shape = mod_api::BlockShapes {
+                    properties: Vec::new(),
+                    values: Default::default(),
+                    default: Some(vec![[0.000625, 0.000625, 0.000625, 0.999375, 0.61875, 0.999375]]),
+                };
+                block.shapes = Some(shape.clone());
+                block.collision_shapes = Some(shape);
             }
             // BarrelBlock
             "domum_ornamentum:blockbarreldeco_onside"
@@ -394,6 +401,16 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 block.properties.hardness = Some(3.0);
                 block.properties.explosion_resistance = Some(1.0);
                 block.properties.sounds = Some("minecraft:oak_planks".into());
+                let shape = mod_api::BlockShapes {
+                    properties: Vec::new(),
+                    values: Default::default(),
+                    default: Some(vec![[0.0, 0.0, 0.0, 0.9375, 0.9375, 0.9375]]),
+                };
+                block.shapes = Some(shape.clone());
+                block.collision_shapes = Some(shape);
+                // TODO(Port): BarrelBlock's waterlogged fluid and placement behaviour.
+                block.state_properties.insert("waterlogged".into(), mod_api::BlockStateProperty::Boolean);
+                block.default_state.insert("waterlogged".into(), "false".into());
             }
             // BrickBlock
             "domum_ornamentum:beige_bricks"
@@ -627,6 +644,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
         // and crates/horizon-gameplay/src/api_values/content_declarations.rs::TryIntoEngine::try_into_engine.
         match id {
             "domum_ornamentum:architectscutter" => {
+                block.default_state.insert("facing".into(), "north".into());
                 block.state_properties.insert(
                     "facing".into(),
                     mod_api::BlockStateProperty::Enum {
