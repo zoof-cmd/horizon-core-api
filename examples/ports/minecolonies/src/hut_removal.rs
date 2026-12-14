@@ -11,6 +11,45 @@ fn pos(tag: &Tag) -> Option<[i32; 3]> {
     Some([get("x")?, get("y")?, get("z")?])
 }
 
+fn removed_corners(before: &Compound, after: &Compound) -> Vec<([i32; 3], [i32; 3])> {
+    fn buildings(colony: &Compound) -> Option<&[Tag]> {
+        let Tag::Compound(manager) = colony.get(&"buildingManager".into())? else {
+            return None;
+        };
+        let Tag::List(buildings) = manager.get(&"buildings".into())? else {
+            return None;
+        };
+        Some(buildings)
+    }
+    let Some(before) = buildings(before) else {
+        return Vec::new();
+    };
+    let Some(after) = buildings(after) else {
+        return Vec::new();
+    };
+    let remaining: HashSet<_> = after
+        .iter()
+        .filter_map(|entry| match entry {
+            Tag::Compound(c) => c.get(&"location".into()).and_then(pos),
+            _ => None,
+        })
+        .collect();
+    before
+        .iter()
+        .filter_map(|entry| {
+            let Tag::Compound(c) = entry else { return None };
+            let location = c.get(&"location".into()).and_then(pos)?;
+            if remaining.contains(&location) {
+                return None;
+            }
+            Some((
+                c.get(&"corner1".into()).and_then(pos)?,
+                c.get(&"corner2".into()).and_then(pos)?,
+            ))
+        })
+        .collect()
+}
+
 fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, String> {
     let mut result = colony.clone();
     let Some(Tag::Compound(manager)) = result.get_mut(&"buildingManager".into()) else {
@@ -138,8 +177,19 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
             .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == claim))
             .ok_or("colony missing")?;
         if let Some(updated) = remove(colony, p)? {
+            let corners = removed_corners(colony, &updated);
             *colony = updated;
             crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
+            if !corners.is_empty() {
+                let level = host
+                    .players()
+                    .acting_player()
+                    .and_then(|player| player.entity().level(host))
+                    .ok_or("cannot find level for construction tape")?;
+                for (a, b) in corners {
+                    crate::construction_tape::remove(host, level, a, b)?;
+                }
+            }
         }
         Ok(())
     })();
@@ -150,7 +200,7 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
             &format!("hut removal: {error}"),
         );
     }
-    // TODO(Port) AbstractBuilding::destroy: notify modules, citizens, requests and remove construction tape.
+    // TODO(Port) AbstractBuilding::destroy: notify modules, citizens and requests.
 }
 
 #[cfg(test)]
@@ -260,6 +310,36 @@ mod tests {
         let original = colony.clone();
         assert!(remove(&colony, [1, 64, 0]).is_err());
         assert_eq!(colony, original);
+    }
+
+    #[test]
+    fn tape_cleanup_only_uses_removed_building_corners() {
+        let building = |x| {
+            Tag::Compound(
+                [
+                    ("location".into(), p(x)),
+                    ("corner1".into(), p(x - 1)),
+                    ("corner2".into(), p(x + 1)),
+                ]
+                .into(),
+            )
+        };
+        let colony: Compound = [(
+            "buildingManager".into(),
+            Tag::Compound(
+                [(
+                    "buildings".into(),
+                    Tag::List(vec![building(1), building(5)]),
+                )]
+                .into(),
+            ),
+        )]
+        .into();
+        let after = remove(&colony, [1, 64, 0]).unwrap().unwrap();
+        assert_eq!(
+            removed_corners(&colony, &after),
+            vec![([0, 64, 0], [2, 64, 0])]
+        );
     }
 
     #[test]

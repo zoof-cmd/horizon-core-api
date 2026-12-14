@@ -21,6 +21,7 @@ mod work_order_messages;
 mod work_order_nbt;
 mod hut_lifecycle;
 mod hut_removal;
+mod construction_tape;
 mod build_request;
 mod build_window;
 mod build_tool_placement;

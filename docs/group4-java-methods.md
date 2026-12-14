@@ -173,7 +173,7 @@
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `deserializeNBT(final CompoundTag compound)` (стр. 327) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::from_json`; request system и runtime-модули не восстановлены |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `serializeNBT()` (стр. 369) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::to_json`; нет сериализации runtime-модулей и request system |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `destroy()` (стр. 400) | частично: `examples/ports/minecolonies/src/hut_removal.rs::destroyed`; отсутствуют Java callbacks, запросы и жители |
-| `minecolonies.core.colony.buildings.AbstractBuilding` | `onDestroyed()` (стр. 417) | TODO(Port) группа 4: освобождение чанков, лента и callbacks модулей отсутствуют |
+| `minecolonies.core.colony.buildings.AbstractBuilding` | `onDestroyed()` (стр. 417) | частично: `examples/ports/minecolonies/src/construction_tape.rs::remove`; нет вычисления углов, освобождения чанков и callbacks модулей |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `canDeconstruct()` (стр. 522) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager::request_work_order`; базовый true и исключение barracks tower учтены лишь в модели |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `canBeBuiltByBuilder(final int newLevel)` (стр. 533) | TODO(Port) группа 4: базовый Java-метод возвращает false; dispatch overrides в сервере не подключён |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `markDirty()` (стр. 539) | TODO(Port) группа 4: нет общего dirty-флага здания и синхронизации subscribers |
@@ -501,4 +501,4 @@
 | `SimpleQuarry` | `getHutName()` (стр. 21) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; Java alias simple quarry не проверен в игре |
 | `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4: mapping Java building entry simple quarry не проверен |
 
-Всего методов: 491; перенесено: 164; частично: 110; не нужно: 4; TODO: 213.
+Всего методов: 491; перенесено: 164; частично: 111; не нужно: 4; TODO: 212.
