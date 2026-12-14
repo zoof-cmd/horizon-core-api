@@ -98,6 +98,10 @@ impl mod_api::BlockEntityPart for Building {
     fn can_place_item(&self, event: &mut mod_api::CanPlaceItemEvent<'_>) -> Option<bool> {
         (event.slot >= active_slots(&event.entity.nbt)).then_some(false)
     }
+
+    fn block_entity_update_tag(&self, event: &mut mod_api::BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        Some(event.entity.nbt.clone())
+    }
 }
 
 fn simple_defaults(block: &str) -> Option<Compound> {
@@ -154,6 +158,10 @@ impl mod_api::BlockEntityPart for SimpleDefaults {
     fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
         simple_defaults(event.block)
     }
+
+    fn block_entity_update_tag(&self, event: &mut mod_api::BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        Some(event.entity.nbt.clone())
+    }
 }
 
 #[mod_api::horizon_part]
@@ -169,6 +177,10 @@ impl mod_api::BlockEntityPart for Rack {
     fn can_place_item(&self, event: &mut mod_api::CanPlaceItemEvent<'_>) -> Option<bool> {
         (event.slot >= active_slots(&event.entity.nbt)).then_some(false)
     }
+
+    fn block_entity_update_tag(&self, event: &mut mod_api::BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        Some(event.entity.nbt.clone())
+    }
 }
 
 #[mod_api::horizon_part]
@@ -179,6 +191,10 @@ impl mod_api::BlockEntityPart for CompostBarrel {
         event: &mut mod_api::BlockEntityEvent<'_>,
     ) -> Option<Compound> {
         (event.block == "minecolonies:barrel_block").then(new_compost_barrel)
+    }
+
+    fn block_entity_update_tag(&self, event: &mut mod_api::BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        Some(event.entity.nbt.clone())
     }
 }
 
