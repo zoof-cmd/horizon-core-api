@@ -13,7 +13,7 @@ fn add(
     let kind = registry
         .types
         .values()
-        .find(|kind| format!("minecolonies:{}", kind.block.to_ascii_lowercase()) == block)
+        .find(|kind| crate::registry::building_block_id(&kind.block) == block)
         .ok_or("unknown hut")?;
     let location = Tag::Compound(
         [
@@ -113,7 +113,10 @@ fn placed(
 
 pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
     for kind in BuildingRegistry::minecolonies().types.values() {
-        let id = format!("minecolonies:{}", kind.block.to_ascii_lowercase());
+        let id = crate::registry::building_block_id(&kind.block);
+        if !crate::registry::has_block_item(&id) {
+            continue;
+        }
         let key = r.item_key(&id);
         r.item_part(key, HutItem);
     }
@@ -122,6 +125,17 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_declared_block_items_can_get_placement_parts() {
+        assert!(crate::registry::has_block_item(
+            "minecolonies:blockhutbuilder"
+        ));
+        for field in ["blockHutHome", "blockSimpleQuarry", "blockMediumQuarry"] {
+            assert!(crate::registry::has_block_item(
+                &crate::registry::building_block_id(field)
+            ));
+        }
+    }
     #[test]
     fn item_placement_registers_once_without_creating_an_order() {
         let mut colony: Compound = [(

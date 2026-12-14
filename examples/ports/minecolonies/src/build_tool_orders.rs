@@ -69,7 +69,7 @@ pub(crate) fn prepare(
     let mut matching = registry
         .types
         .values()
-        .filter(|b| format!("minecolonies:{}", b.block.to_ascii_lowercase()) == block);
+        .filter(|b| crate::registry::building_block_id(&b.block) == block);
     let kind = matching.next().ok_or("unknown hut block")?;
     if matching.next().is_some() {
         return Err("ambiguous hut block".into());

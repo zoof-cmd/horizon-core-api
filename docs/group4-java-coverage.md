@@ -12,7 +12,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `structurize.network.messages.BuildToolPlacementMessage` | Частично: поля и байты проверены; обработчики не полны. |
 | `minecolonies.core.placementhandlers.main.SurvivalHandler` | Частично: `build_tool_placement.rs`, только воздух и overworld; есть отличия проверок. |
 | `minecolonies.api.util.CreativeBuildingStructureHandler` | Частично: `build_tool_creative.rs` регистрирует распознанные хижины после вставки, сохраняет поворот основного здания и пишет часть blueprint-данных. Нет полного `triggerSuccess`, регистрации всех блоков, completion-хуков и игрового теста. |
-| `minecolonies.api.blocks.AbstractBlockHut` | Частично: установка через build tool и регистрация обычного block item через `hut_lifecycle.rs`; полная обработка разрушения отсутствует. |
+| `minecolonies.api.blocks.AbstractBlockHut` | Частично: установка через build tool и регистрация обычного block item через `hut_lifecycle.rs`, включая home и карьеры; полная обработка разрушения отсутствует. |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | Частично: запись здания в attachment; нет полного `addNewBuilding`, уведомлений и completion-хуков. |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | Частично: начальные поля BE; schematic data и жизненный цикл не полны. |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | Частично: чистая модель buildings; синхронизация уровней/данных неполная. |

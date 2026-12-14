@@ -1564,3 +1564,19 @@ pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
         event.items.push(item);
     }
 }
+
+/// Whether the port declares a block item for this id.
+pub(crate) fn has_block_item(id: &str) -> bool {
+    BLOCKS.iter().any(|&(block, _, item)| block == id && item)
+}
+
+/// The model stores Java `ModBlocks` field names, not always registry ids.
+pub(crate) fn building_block_id(java_field: &str) -> String {
+    let name = match java_field {
+        "blockHutHome" => "blockhutcitizen",
+        "blockSimpleQuarry" => "simplequarry",
+        "blockMediumQuarry" => "mediumquarry",
+        other => return format!("minecolonies:{}", other.to_ascii_lowercase()),
+    };
+    format!("minecolonies:{name}")
+}

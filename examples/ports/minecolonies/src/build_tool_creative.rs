@@ -16,7 +16,7 @@ fn huts(bp: &Blueprint, anchor: [i32; 3]) -> Result<Vec<Hut>, String> {
     let registered: std::collections::HashSet<String> = registry
         .types
         .values()
-        .map(|kind| format!("minecolonies:{}", kind.block.to_ascii_lowercase()))
+        .map(|kind| crate::registry::building_block_id(&kind.block))
         .collect();
     let mut result = Vec::new();
     for (x, y, z, state) in bp.iter_blocks() {
@@ -86,7 +86,7 @@ fn prepare(
         let kind = registry
             .types
             .values()
-            .find(|b| format!("minecolonies:{}", b.block.to_ascii_lowercase()) == hut.block)
+            .find(|b| crate::registry::building_block_id(&b.block) == hut.block)
             .ok_or("unknown creative hut")?;
         let location = position(hut.pos);
         let existing = buildings.iter_mut().find_map(|item| match item {

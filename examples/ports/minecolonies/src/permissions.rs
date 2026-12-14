@@ -60,7 +60,15 @@ fn permit(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], action: A
 }
 
 fn is_hut(host: &dyn ServerHost, state: mod_api::BlockState) -> bool {
-    host.block_state_string(state).is_some_and(|id| id.starts_with("minecolonies:blockhut"))
+    host.block_state_string(state).is_some_and(|id| is_hut_id(id.split('[').next().unwrap_or_default()))
+}
+
+fn is_hut_id(id: &str) -> bool {
+    if id.starts_with("minecolonies:blockhut") { return true; }
+    static IDS: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
+    IDS.get_or_init(|| minecolonies_colony::buildings::BuildingRegistry::minecolonies()
+        .types.values().map(|kind| crate::registry::building_block_id(&kind.block)).collect())
+        .contains(id)
 }
 
 fn has_rack_access_rule(block: &str) -> bool {
@@ -68,7 +76,7 @@ fn has_rack_access_rule(block: &str) -> bool {
 }
 
 fn needs_building_window(block: &str) -> bool {
-    block.starts_with("minecolonies:blockhut") && block != "minecolonies:blockhuttownhall"
+    is_hut_id(block) && block != "minecolonies:blockhuttownhall"
 }
 
 pub(crate) fn break_block(host: &mut dyn ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> Flow {
@@ -176,6 +184,8 @@ mod tests {
     #[test]
     fn hut_use_does_not_open_the_vanilla_barrel_template() {
         assert!(needs_building_window("minecolonies:blockhutbuilder"));
+        assert!(needs_building_window("minecolonies:simplequarry"));
+        assert!(needs_building_window("minecolonies:blockhutcitizen"));
         assert!(!needs_building_window("minecolonies:blockhuttownhall"));
         assert!(!needs_building_window("minecolonies:blockminecoloniesrack"));
     }
