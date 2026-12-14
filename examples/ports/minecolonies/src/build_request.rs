@@ -1,6 +1,6 @@
 //! Server-side `BuildRequestMessage` (automatic builder selection only).
 use minecolonies_colony::buildings::{Building, BuildingManager, BuildingRegistry};
-use minecolonies_colony::workorders::{WorkOrder, WorkOrderType};
+use minecolonies_colony::workorders::{WorkOrder, WorkOrderKind, WorkOrderType};
 use mod_api::{Compound, PayloadCodec, PayloadId, Registrar, Tag};
 
 #[derive(PayloadCodec)]
@@ -132,7 +132,7 @@ fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, Stri
         let Tag::Compound(existing) = entry else {
             return Err("invalid work order".into());
         };
-        crate::work_order_nbt::read(existing, &|_| None)?;
+        let decoded = crate::work_order_nbt::read(existing, &|_| None)?;
         let Some(Tag::Int(id)) = existing.get(&"id".into()) else {
             return Err("invalid order id".into());
         };
@@ -144,7 +144,7 @@ fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, Stri
             .get(&"location".into())
             .and_then(pos)
             .ok_or("invalid order location")?;
-        if location == at {
+        if location == at && matches!(decoded.kind, WorkOrderKind::Building { .. }) {
             return Err("building already has a work order".into());
         }
     }
@@ -268,6 +268,64 @@ mod tests {
         assert_eq!(path, "builder1.blueprint");
         assert!(prepare(&result, [1, 64, 2], 0).is_err());
         assert!(!colony.contains_key(&"work".into()));
+    }
+    #[test]
+    fn decoration_at_building_position_does_not_block_building_order() {
+        let building = Building::new(
+            "minecolonies:builder",
+            [1, 64, 2],
+            "Oak",
+            "builder1.blueprint",
+        );
+        let mut decoration = WorkOrder::decoration(
+            WorkOrderType::Build,
+            "Oak",
+            "decoration1.blueprint",
+            "",
+            [1, 64, 2],
+            0,
+            false,
+            0,
+        );
+        decoration.id = 1;
+        let colony: Compound = [
+            (
+                "buildingManager".into(),
+                Tag::Compound(
+                    [(
+                        "buildings".into(),
+                        Tag::List(vec![Tag::Compound(
+                            crate::build_tool_orders::as_compound(building.to_json()).unwrap(),
+                        )]),
+                    )]
+                    .into(),
+                ),
+            ),
+            (
+                "work".into(),
+                Tag::Compound(
+                    [
+                        ("newsystem".into(), Tag::Byte(1)),
+                        (
+                            "workOrders".into(),
+                            Tag::List(vec![Tag::Compound(
+                                crate::work_order_nbt::write(&decoration).unwrap(),
+                            )]),
+                        ),
+                    ]
+                    .into(),
+                ),
+            ),
+        ]
+        .into();
+        let (updated, _) = prepare(&colony, [1, 64, 2], 0).unwrap();
+        let Some(Tag::Compound(work)) = updated.get(&"work".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else {
+            panic!()
+        };
+        assert_eq!(orders.len(), 2);
     }
     #[test]
     fn java_wire_includes_building_and_builder_positions() {

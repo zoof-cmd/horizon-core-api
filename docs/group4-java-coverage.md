@@ -1,34 +1,34 @@
 # Группа 4: соответствие Java
 
-Статус на `33094ba0`. «Частично» означает наличие только названного среза,
+«TODO(Port) группа 4» означает наличие только названного среза,
 не эквивалентность Java и не проверку в игре. Источник: локальные Java-деревья
 MineColonies и Structurize 1.20.1; границы группы — `port-plan-minecolonies.md`,
 §4 и запрос на Complete, work orders, хуки хижин и окно постройки.
 
 | Java-класс | Статус и порт |
 |---|---|
-| `structurize.items.ItemBuildTool` | Частично: `structurize/src/build_tool_client.rs`, нужен игровой тест. |
-| `structurize.client.gui.WindowExtendedBuildTool` | Частично: каталог BlockUI и контур габаритов; модели не рендерятся. |
-| `structurize.network.messages.BuildToolPlacementMessage` | Частично: поля и байты проверены; обработчики не полны. |
-| `minecolonies.core.placementhandlers.main.SurvivalHandler` | Частично: `build_tool_placement.rs`, только воздух и overworld; есть отличия проверок. |
-| `minecolonies.api.util.CreativeBuildingStructureHandler` | Частично: `build_tool_creative.rs` регистрирует распознанные хижины после вставки, сохраняет поворот основного здания и пишет часть blueprint-данных. Нет полного `triggerSuccess`, регистрации всех блоков, completion-хуков и игрового теста. |
-| `minecolonies.api.blocks.AbstractBlockHut` | Частично: установка block item и удаление записей здания, дочерних зданий и заказов при разрушении игроком. Нет полной очистки жителей, запросов, ленты и обработки неигровых разрушений. |
-| `minecolonies.core.colony.managers.RegisteredStructureManager` | Частично: запись здания в attachment; нет полного `addNewBuilding`, уведомлений и completion-хуков. |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | Частично: начальные поля BE; schematic data и жизненный цикл не полны. |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | Частично: чистая модель buildings; синхронизация уровней/данных неполная. |
-| `minecolonies.core.colony.buildings.AbstractBuilding` | Частично: чистая модель `minecolonies-colony/src/buildings.rs`; серверный жизненный цикл не полон. |
-| `minecolonies.core.colony.workorders.WorkManager` | Частично: чистая модель `workorders.rs` и добавление одного заказа; интеграция менеджера не полна. |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | Частично: чтение и запись NBT проверяются round-trip для режимов здания, декорации, поля и шахты; неизвестные теги сохраняются только при явном объединении с исходным NBT. Серверные переходы не полны. |
-| `minecolonies.core.colony.workorders.WorkOrderBuilding` | Частично: создаётся заказ level 0→1; запросы upgrade/repair/remove не подключены к серверу. |
-| `minecolonies.core.colony.workorders.WorkOrderDecoration` | Частично: чистая модель; игровая интеграция отсутствует. |
-| `minecolonies.core.colony.workorders.WorkOrderPlantationField` | Частично: чистая модель; игровая интеграция отсутствует. |
-| `minecolonies.core.colony.workorders.WorkOrderMiner` | Частично: чистая модель; игровая интеграция отсутствует. |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | Частично: данные и логика вендора; работа строителя — группа 5. |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | Частично: XML открыт для авторизованного клика; кнопки build/repair/remove отправляют запрос. Стили, выбор строителя и список ресурсов не подключены. |
-| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | Частично: проверка измерения, расстояния, колонии, прав, уровня и чертежа; автоматический выбор строителя пока заглушка, дочерние здания и отмена ожидающего заказа не реализованы. |
-| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | Не готов. |
-| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | Не готов. |
-| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | Частично: смена приоритета и удаление незанятого заказа; занятые заказы отклоняются, completion/отмена строителя и удаление ленты ещё не подключены. |
+| `structurize.items.ItemBuildTool` | TODO(Port) группа 4: `structurize/src/build_tool_client.rs`, нужен игровой тест. |
+| `structurize.client.gui.WindowExtendedBuildTool` | TODO(Port) группа 4: каталог BlockUI и контур габаритов; модели не рендерятся. |
+| `structurize.network.messages.BuildToolPlacementMessage` | TODO(Port) группа 4: поля и байты проверены; обработчики не полны. |
+| `minecolonies.core.placementhandlers.main.SurvivalHandler` | TODO(Port) группа 4: `build_tool_placement.rs`, только воздух и overworld; есть отличия проверок. |
+| `minecolonies.api.util.CreativeBuildingStructureHandler` | TODO(Port) группа 4: `build_tool_creative.rs` регистрирует распознанные хижины; нет полного `triggerSuccess`, регистрации всех блоков, completion-хуков и игрового теста. |
+| `minecolonies.api.blocks.AbstractBlockHut` | TODO(Port) группа 4: установка и частичная очистка записей при разрушении игроком; нет полной очистки жителей, запросов, ленты и обработки неигровых разрушений. |
+| `minecolonies.core.colony.managers.RegisteredStructureManager` | TODO(Port) группа 4: запись здания в attachment; нет полного `addNewBuilding`, уведомлений и completion-хуков. |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | TODO(Port) группа 4: начальные поля BE; schematic data и жизненный цикл не полны. |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | TODO(Port) группа 4: чистая модель buildings; синхронизация уровней и данных неполная. |
+| `minecolonies.core.colony.buildings.AbstractBuilding` | TODO(Port) группа 4: чистая модель `minecolonies-colony/src/buildings.rs`; серверный жизненный цикл не полон. |
+| `minecolonies.core.colony.workorders.WorkManager` | TODO(Port) группа 4: чистая модель `workorders.rs` и добавление заказа; интеграция менеджера не полна. |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | TODO(Port) группа 4: известные NBT проверены round-trip; неизвестные теги сохраняются только при явном объединении, серверные переходы не полны. |
+| `minecolonies.core.colony.workorders.WorkOrderBuilding` | TODO(Port) группа 4: есть обработчик запросов, но проверки и жизненный цикл неполные. |
+| `minecolonies.core.colony.workorders.WorkOrderDecoration` | TODO(Port) группа 4: чистая модель; игровая интеграция отсутствует. |
+| `minecolonies.core.colony.workorders.WorkOrderPlantationField` | TODO(Port) группа 4: чистая модель; игровая интеграция отсутствует. |
+| `minecolonies.core.colony.workorders.WorkOrderMiner` | TODO(Port) группа 5: чистая модель; игровая интеграция отсутствует. |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | TODO(Port) группа 5: данные и логика вендора; работа строителя не подключена. |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | TODO(Port) группа 4: XML открыт для авторизованного клика; стили, выбор строителя и список ресурсов не подключены. |
+| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | TODO(Port) группа 4: проверки частичны; дочерние здания и отмена ожидающего заказа не реализованы. Выбор строителя — группа 5. |
+| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | TODO(Port) группа 4: обработчик отсутствует. |
+| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | TODO(Port) группа 4: обработчик отсутствует. |
+| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | TODO(Port) группа 4: смена приоритета и удаление незанятого заказа; отмена строителя и удаление ленты не подключены. |
 
 `core.blocks.huts.*` — семейство конкретных хижин; общая регистрация блоков
 не равна переносу специфичных Java-условий и хуков каждого класса. Полный
@@ -39,60 +39,60 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 
 ### Классы `core.blocks.huts`
 
-Все строки ниже: **частично** — блоки зарегистрированы, но специфичное Java-поведение и хуки каждого класса не подтверждены.
+Блоки зарегистрированы, но специфичное Java-поведение и хуки каждого класса не подтверждены.
 
-- `BlockHutAlchemist`
-- `BlockHutArchery`
-- `BlockHutBaker`
-- `BlockHutBarracks`
-- `BlockHutBarracksTower`
-- `BlockHutBeekeeper`
-- `BlockHutBlacksmith`
-- `BlockHutBuilder`
-- `BlockHutChickenHerder`
-- `BlockHutCitizen`
-- `BlockHutCombatAcademy`
-- `BlockHutComposter`
-- `BlockHutConcreteMixer`
-- `BlockHutCook`
-- `BlockHutCowboy`
-- `BlockHutCrusher`
-- `BlockHutDeliveryman`
-- `BlockHutDyer`
-- `BlockHutEnchanter`
-- `BlockHutFarmer`
-- `BlockHutFisherman`
-- `BlockHutFletcher`
-- `BlockHutFlorist`
-- `BlockHutGateHouse`
-- `BlockHutGlassblower`
-- `BlockHutGraveyard`
-- `BlockHutGuardTower`
-- `BlockHutHospital`
-- `BlockHutKitchen`
-- `BlockHutLibrary`
-- `BlockHutLumberjack`
-- `BlockHutMechanic`
-- `BlockHutMiner`
-- `BlockHutMysticalSite`
-- `BlockHutNetherWorker`
-- `BlockHutPlantation`
-- `BlockHutRabbitHutch`
-- `BlockHutSawmill`
-- `BlockHutSchool`
-- `BlockHutShepherd`
-- `BlockHutSifter`
-- `BlockHutSmeltery`
-- `BlockHutStable`
-- `BlockHutStoneSmeltery`
-- `BlockHutStonemason`
-- `BlockHutSwineHerder`
-- `BlockHutTavern`
-- `BlockHutTownHall`
-- `BlockHutUniversity`
-- `BlockHutWareHouse`
-- `BlockPostBox`
-- `BlockStash`
-- `LargeQuarry`
-- `MediumQuarry`
-- `SimpleQuarry`
+- `BlockHutAlchemist` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutArchery` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutBaker` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutBarracks` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutBarracksTower` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutBeekeeper` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutBlacksmith` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutBuilder` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutChickenHerder` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutCitizen` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutCombatAcademy` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutComposter` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutConcreteMixer` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutCook` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutCowboy` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutCrusher` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutDeliveryman` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutDyer` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutEnchanter` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutFarmer` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutFisherman` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutFletcher` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutFlorist` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutGateHouse` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutGlassblower` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutGraveyard` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutGuardTower` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutHospital` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutKitchen` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutLibrary` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutLumberjack` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutMechanic` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutMiner` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutMysticalSite` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutNetherWorker` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutPlantation` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutRabbitHutch` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutSawmill` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutSchool` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutShepherd` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutSifter` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutSmeltery` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutStable` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutStoneSmeltery` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutStonemason` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutSwineHerder` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutTavern` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutTownHall` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutUniversity` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockHutWareHouse` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockPostBox` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `BlockStash` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `LargeQuarry` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `MediumQuarry` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
+- `SimpleQuarry` — TODO(Port) группа 4: поклассовая сверка поведения и хуков.
