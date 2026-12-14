@@ -103,6 +103,25 @@ TODO(Library): `crates/horizon-client/src/game/modding/native_block_entity_refs.
 декларация намеренно ограничена исходными 27 слотами; увеличенные и двойные
 стойки и их меню пока не эквивалентны Java.
 
+Адаптация по решению пользователя: резервировать максимум и запрещать
+неактивные слоты в моде. Добавлена проверка серверной вставки по `tagSIze`
+(`BlockEntityPart::can_place_item`), но декларация пока остаётся 27: её нельзя
+безопасно увеличить до подключения серверного запрета для меню. Конкретный
+TODO(Library): `crates/horizon-mod-vocab/src/item/menu.rs::MenuSlotContext`
+передаёт позицию без уровня и данных BlockEntity, а
+`crates/horizon-client/src/game/modding/slot_rules_tests.rs::a_lan_hub_click_asks_the_same_questions_in_the_same_order`
+показывает, что `Host::player` для гостя во время LAN-клика недоступен. Поэтому
+`menu_slot_rules` не может надёжно определить `tagSIze` в нужном измерении;
+нужен уровень/handle или снимок данных контейнера в контексте. До этого
+открывать более 27 слотов небезопасно. Для двойных стоек Java
+`TileEntityRack::getOtherChest` и `ContainerRack` требуют доступа к двум
+отдельным инвентарям; это ещё не подключено.
+
+Postbox и warehouse при обычном клике открывают окно здания через
+`AbstractColonyBlock::use`, а инвентарь вызывается отдельно через
+`OpenInventoryMessage::doHutInventory`; считать отсутствие автоматического
+контейнерного меню полным переносом нельзя.
+
 ## Блоки и предметы
 
 Журнал охватывает 316 объявлений: **30 перенесено**, **286 частично**,

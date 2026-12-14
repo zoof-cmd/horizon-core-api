@@ -62,6 +62,15 @@ struct Rack;
 struct SimpleDefaults;
 struct Building;
 
+/// Each warehouse upgrade adds a row; the warehouse permits three upgrades.
+fn active_slots(nbt: &Compound) -> u32 {
+    let upgrades = match nbt.get(&"tagSIze".into()) {
+        Some(Tag::Int(size)) => (*size).clamp(0, 3) as u32,
+        _ => 0,
+    };
+    27 + upgrades * 9
+}
+
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for CompostBarrel {}
 #[mod_api::horizon_part]
@@ -75,6 +84,10 @@ impl mod_api::BlockPart for Building {}
 impl mod_api::BlockEntityPart for Building {
     fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
         Some(new_building(event.block == "minecolonies:blockhutwarehouse"))
+    }
+
+    fn can_place_item(&self, event: &mut mod_api::CanPlaceItemEvent<'_>) -> Option<bool> {
+        (event.slot >= active_slots(&event.entity.nbt)).then_some(false)
     }
 }
 
@@ -142,6 +155,10 @@ impl mod_api::BlockEntityPart for Rack {
         event: &mut mod_api::BlockEntityEvent<'_>,
     ) -> Option<Compound> {
         (event.block == "minecolonies:blockminecoloniesrack").then(new_rack)
+    }
+
+    fn can_place_item(&self, event: &mut mod_api::CanPlaceItemEvent<'_>) -> Option<bool> {
+        (event.slot >= active_slots(&event.entity.nbt)).then_some(false)
     }
 }
 
@@ -318,5 +335,15 @@ mod tests {
         assert!(rack.faces.iter().all(|face| *face == rack.inputs));
         assert_eq!(rack.menu.as_deref(), Some("minecraft:generic_9x3"));
         assert!(rack_container(None).menu.is_none());
+    }
+
+    #[test]
+    fn upgrade_controls_insert_limit_and_invalid_sizes_are_bounded() {
+        let mut data = new_rack();
+        assert_eq!(active_slots(&data), 27);
+        for (upgrade, slots) in [(1, 36), (2, 45), (3, 54), (-1, 27), (99, 54)] {
+            data.insert("tagSIze".into(), Tag::Int(upgrade));
+            assert_eq!(active_slots(&data), slots);
+        }
     }
 }
