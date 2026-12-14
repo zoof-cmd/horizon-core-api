@@ -27,6 +27,14 @@ fn button_visibility(level: i32, max_level: i32) -> (bool, bool, bool) {
     (level < max_level, level > 0, level > 0)
 }
 
+fn build_label_key(level: i32) -> &'static str {
+    if level == 0 {
+        "com.minecolonies.coremod.gui.workerhuts.build"
+    } else {
+        "com.minecolonies.coremod.gui.workerhuts.upgrade"
+    }
+}
+
 fn pack([x, y, z]: [i32; 3]) -> i64 {
     ((i64::from(x) & 0x3ff_ffff) << 38)
         | ((i64::from(z) & 0x3ff_ffff) << 12)
@@ -201,6 +209,10 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
             blockui::set_visible("build", build);
             blockui::set_visible("repair", repair);
             blockui::set_visible("deconstruct", deconstruct);
+            blockui::set_text_component(
+                "build",
+                mod_api::Text::translate(build_label_key(reply.level), vec![]),
+            );
             *CURRENT.lock().unwrap() = Some(reply);
         }
     }
@@ -271,6 +283,17 @@ mod tests {
         assert_eq!(button_visibility(0, 5), (true, false, false));
         assert_eq!(button_visibility(3, 5), (true, true, true));
         assert_eq!(button_visibility(5, 5), (false, true, true));
+    }
+    #[test]
+    fn unbuilt_hut_uses_the_java_build_label() {
+        assert_eq!(
+            build_label_key(0),
+            "com.minecolonies.coremod.gui.workerhuts.build"
+        );
+        assert_eq!(
+            build_label_key(1),
+            "com.minecolonies.coremod.gui.workerhuts.upgrade"
+        );
     }
     #[test]
     fn shipped_window_has_the_three_request_buttons() {
