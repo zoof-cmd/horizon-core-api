@@ -22,6 +22,7 @@ struct WindowReply {
     level: i32,
     max_level: i32,
     parent_allows_upgrade: bool,
+    deconstructed: bool,
 }
 
 fn button_visibility(
@@ -46,6 +47,14 @@ fn build_label_key(level: i32) -> &'static str {
         "com.minecolonies.coremod.gui.workerhuts.build"
     } else {
         "com.minecolonies.coremod.gui.workerhuts.upgrade"
+    }
+}
+
+fn repair_label_key(deconstructed: bool) -> &'static str {
+    if deconstructed {
+        "com.minecolonies.coremod.gui.workerhuts.build"
+    } else {
+        "com.minecolonies.coremod.gui.workerhuts.repair"
     }
 }
 
@@ -142,6 +151,11 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         if *level < 0 {
             return Ok(());
         }
+        let deconstructed = match building.get(&"deconstructed".into()) {
+            Some(Tag::Byte(value)) => *value != 0,
+            None => false,
+            _ => return Ok(()),
+        };
         let parent = building
             .get(&"parentSchem".into())
             .and_then(position)
@@ -184,6 +198,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                     level: *level,
                     max_level: definition.max_level,
                     parent_allows_upgrade: parent_allows_upgrade(*level, parent_levels),
+                    deconstructed,
                 },
             );
         }
@@ -258,6 +273,10 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
             blockui::set_text_component(
                 "build",
                 mod_api::Text::translate(build_label_key(reply.level), vec![]),
+            );
+            blockui::set_text_component(
+                "repair",
+                mod_api::Text::translate(repair_label_key(reply.deconstructed), vec![]),
             );
             *CURRENT.lock().unwrap() = Some(reply);
         }
@@ -344,6 +363,17 @@ mod tests {
         assert_eq!(
             build_label_key(1),
             "com.minecolonies.coremod.gui.workerhuts.upgrade"
+        );
+    }
+    #[test]
+    fn deconstructed_hut_uses_build_label_for_repair() {
+        assert_eq!(
+            repair_label_key(true),
+            "com.minecolonies.coremod.gui.workerhuts.build"
+        );
+        assert_eq!(
+            repair_label_key(false),
+            "com.minecolonies.coremod.gui.workerhuts.repair"
         );
     }
     #[test]
