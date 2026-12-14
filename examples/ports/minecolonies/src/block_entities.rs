@@ -187,6 +187,8 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     for (block, menu) in [
         ("minecolonies:blockminecoloniesrack", Some("minecraft:generic_9x3")),
         ("minecolonies:blockstash", None),
+        ("minecolonies:blockpostbox", None),
+        ("minecolonies:blockhutwarehouse", None),
     ] {
         let key = r.block_key(block);
         r.block_container(&key, rack_container(menu));

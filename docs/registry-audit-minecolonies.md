@@ -39,7 +39,7 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 | --- | --- | --- |
 | `barrel` | `barrel_block` | `items`, `timer`, `done`; TODO(Port): `TileEntityBarrel::tick`. |
 | `colony_flag` | `colony_banner`, `colony_wall_banner` | Начальные `Patterns` и `colony = -1`; TODO(Port): `TileEntityColonyFlag::load`, `AbstractColonyFlagBanner::setPlacedBy`. |
-| `colonybuilding` | `ModBlocks.getHuts()` | Начальные данные стойки и `blueprintDataProvider`, `version` как int (перезаписывает byte родителя), `colony`, `mirror`, `pack`, `path`. TODO(Port): `TileEntityColonyBuilding::load`, `tick`, меню и инвентарь. |
+| `colonybuilding` | `ModBlocks.getHuts()` | Начальные данные стойки и `blueprintDataProvider`, `version` как int (перезаписывает byte родителя), `colony`, `mirror`, `pack`, `path`. `blockpostbox`: 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, составной инвентарь и расширение. Игровая проверка не выполнена. |
 | `colonysign` | `colonysign` | Начальные Java-поля, без необязательного `pos`; TODO(Port): `TileEntityColonySign::load`, `tick`. |
 | `composteddirt` | `composted_dirt` | Собственных полей save/load нет; TODO(Port): `TileEntityCompostedDirt::tick`. |
 | `decorationcontroller` | `decorationcontroller` | Начальные `blueprintDataProvider`, `mirror`; устаревшие `path`, `pack`, `name` читаются Java. TODO(Port): `TileEntityDecorationController::load`, обновление blueprint. |
@@ -50,7 +50,7 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 | `rack` | `blockminecoloniesrack` | 27 слотов 26.3 и меню 9×3; TODO(Port): `TileEntityRack::load`, расширение и объединение с соседней стойкой, точный заголовок Java. Игровая проверка не выполнена. |
 | `scarecrow` | `blockhutfield` | Начальный `radius` — int array из четырёх 5; TODO(Port): `TileEntityScarecrow::load`, обработка поля. |
 | `stash` | `blockstash` | Начальные данные `colonybuilding`, 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, уведомления доставщика и расширение. Игровая проверка не выполнена. |
-| `warehouse` | `blockhutwarehouse` | Начальные данные `colonybuilding` и стойки, `inWarehouse = 1`; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, инвентарь. |
+| `warehouse` | `blockhutwarehouse` | Начальные данные `colonybuilding` и стойки, `inWarehouse = 1`, 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, составной инвентарь и расширение. Игровая проверка не выполнена. |
 
 В Java `colonybuilding` допускает также `blockhutenchanter`,
 `blockhutwarehouse`, `blockstash`, но эти три блока создают специальные типы.
@@ -71,7 +71,8 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 (`inventory`, `Count`, `tag`). Импорт старых миров и обратное преобразование не
 требуются. TODO(Port): подключить слоты и меню к `Items`, не выдавать старый
 список `inventory` за актуальное содержимое. API меню
-`Registrar::block_container` используется для стойки и тайника.
+`Registrar::block_container` используется для стойки, тайника, почтового ящика
+и склада.
 
 ## Блоки и предметы
 
