@@ -81,6 +81,10 @@ impl mod_api::Hooks for MineColonies {
     }
     fn player_destroyed_block(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::PlayerDestroyedBlockEvent) {
         hut_removal::destroyed(host, event);
+        quest_runtime::block_destroyed(host, event);
+    }
+    fn mob_died(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::MobDiedEvent<'_>) {
+        quest_runtime::mob_died(host, event);
     }
     fn entity_place(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
         permissions::place(host, event)

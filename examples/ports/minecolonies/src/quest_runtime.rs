@@ -81,8 +81,10 @@ impl QuestColony for Context<'_> {
     }
 }
 
+enum Action<'a> { Tick, Break(u128, &'a str), Kill(u128, &'a str), Place(u128, &'a str), Research(&'a str), Building(&'a str, u32) }
+
 fn advance(colony: &mut Compound, reg: &QuestRegistry, global: &minecolonies_research::GlobalResearchTree,
-           difficulty: &str, random: &mut mod_api::LegacyRandom) -> Result<bool, String> {
+           difficulty: &str, random: &mut mod_api::LegacyRandom, action: &Action<'_>) -> Result<bool, String> {
     let mut citizens = crate::colony_manager::ColonyManager::citizens(colony).map_err(|e| format!("{e:?}"))?;
     let old = match colony.get(&"quest_manager".into()) {
         None => Compound::new(), Some(Tag::Compound(c)) => c.clone(), _ => return Err("invalid quest manager".into()),
@@ -93,7 +95,15 @@ fn advance(colony: &mut Compound, reg: &QuestRegistry, global: &minecolonies_res
         if manager.citizens.insert(*id, citizen_quests(c)?).is_some() { return Err("duplicate citizen id".into()); }
     }
     let before = manager.clone();
-    manager.tick(reg, &mut Context { colony, citizens: &citizens, global, difficulty: difficulty.into(), random });
+    let mut context = Context { colony, citizens: &citizens, global, difficulty: difficulty.into(), random };
+    match action {
+        Action::Tick => manager.tick(reg, &mut context),
+        Action::Break(player, block) => manager.on_block_break(reg, &context, *player, block),
+        Action::Kill(player, entity) => manager.on_entity_kill(reg, &context, *player, entity),
+        Action::Place(player, block) => manager.on_block_place(reg, &context, *player, block),
+        Action::Research(id) => manager.on_research_complete(reg, &context, id),
+        Action::Building(id, level) => manager.on_building_upgrade(reg, &context, id, *level),
+    }
     let events = manager.take_events();
     if manager == before && events.is_empty() { return Ok(false); }
     let mut staged = colony.clone();
@@ -135,7 +145,7 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
     let changed = level.with_random(host, |random| {
         let mut changed = false;
         for colony in &mut state.colonies {
-            match advance(colony, &reg, &global, &difficulty, random) {
+            match advance(colony, &reg, &global, &difficulty, random, &Action::Tick) {
                 Ok(result) => changed |= result,
                 Err(error) => eprintln!("minecolonies: quest tick skipped: {error}"),
             }
@@ -147,6 +157,42 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             eprintln!("minecolonies: quest state not saved: {error:?}");
         }
     }
+}
+
+fn event(host: &mut dyn ServerHost, level: LevelRef, action: Action<'_>) {
+    if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
+    let (Some(reg), Some(global)) = (crate::research_data::quests(), crate::research_data::research()) else { return };
+    let Some(difficulty) = level.difficulty(host).map(str::to_ascii_uppercase) else { return };
+    let Ok(mut state) = crate::colony_manager::read_level(host) else { return };
+    let changed = level.with_random(host, |random| {
+        let mut changed = false;
+        for colony in &mut state.colonies {
+            match advance(colony, &reg, &global, &difficulty, random, &action) {
+                Ok(value) => changed |= value,
+                Err(error) => eprintln!("minecolonies: quest event skipped: {error}"),
+            }
+        }
+        changed
+    }).unwrap_or(false);
+    if changed {
+        if let Err(error) = crate::colony_manager::write_level(host, state) {
+            eprintln!("minecolonies: quest event save failed: {error:?}");
+        }
+    }
+}
+
+pub(crate) fn block_destroyed(host: &mut dyn ServerHost, e: &mod_api::PlayerDestroyedBlockEvent) {
+    let Some(player) = host.players().acting_player() else { return };
+    let Some(level) = player.entity().level(host) else { return };
+    let Some(state) = host.block_state_string(e.state) else { return };
+    event(host, level, Action::Break(player.uuid(), state.split('[').next().unwrap_or("")));
+}
+
+pub(crate) fn mob_died(host: &mut dyn ServerHost, e: &mod_api::MobDiedEvent<'_>) {
+    let Some(killer) = host.entity(e.killer) else { return };
+    let Some(player) = killer.known_uuid(host).and_then(|id| host.player(id)) else { return };
+    let Some(level) = player.entity().level(host) else { return };
+    event(host, level, Action::Kill(player.uuid(), e.kind));
 }
 
 #[cfg(test)]
@@ -165,7 +211,7 @@ mod tests {
             ("citizens".into(), Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(3))].into())])),
         ].into();
         let mut random = mod_api::LegacyRandom::new(1);
-        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random), Ok(true));
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random, &Action::Tick), Ok(true));
         let Some(Tag::Compound(saved)) = colony.get(&"quest_manager".into()) else { panic!() };
         let manager = crate::quest_nbt::load(&reg, saved).unwrap();
         assert_eq!(manager.available["test:quest"].giver, Some(3));
@@ -173,7 +219,7 @@ mod tests {
         let Some(Tag::List(citizens)) = colony.get(&"citizens".into()) else { panic!() };
         let Tag::Compound(citizen) = &citizens[0] else { panic!() };
         assert_eq!(strings(citizen, "avquests").unwrap(), vec!["test:quest"]);
-        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random), Ok(false));
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random, &Action::Tick), Ok(false));
     }
     #[test]
     fn corrupt_pending_outbox_does_not_persist_new_quest() {
@@ -187,7 +233,34 @@ mod tests {
             ("horizon:pending_quest_rewards".into(), Tag::Int(1)),
         ].into();
         let original = colony.clone();
-        assert!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut mod_api::LegacyRandom::new(1)).is_err());
+        assert!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut mod_api::LegacyRandom::new(1), &Action::Tick).is_err());
         assert_eq!(colony, original);
+    }
+    #[test]
+    fn break_event_only_advances_assigned_player() {
+        let data = serde_json::json!({
+            "name":"Test", "parents":[], "rewards":[], "triggers":[],
+            "objectives":[{"type":"minecolonies:breakblock","details":{
+                "block":"minecraft:stone", "qty":1, "next-objective":1, "target":0
+            }}]
+        });
+        let reg = QuestRegistry::from_json(&[("test:quest".to_owned(), data)].into());
+        assert!(reg.errors.is_empty(), "{:?}", reg.errors);
+        let mut manager = QuestManager::new();
+        manager.in_progress.insert("test:quest".into(), minecolonies_quests::QuestInstance {
+            id:"test:quest".into(), giver:Some(3), participants:vec![], assignment_start:0,
+            objective:0, progress:Some(0), player:Some(42),
+        });
+        let mut colony: Compound = [
+            ("citizens".into(), Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(3))].into())])),
+            ("quest_manager".into(), Tag::Compound(crate::quest_nbt::save(&manager, &Compound::new()).unwrap())),
+        ].into();
+        let mut random = mod_api::LegacyRandom::new(1);
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Break(41, "minecraft:stone")), Ok(false));
+        assert_eq!(advance(&mut colony, &reg, &Default::default(), "NORMAL", &mut random,
+            &Action::Break(42, "minecraft:stone")), Ok(true));
+        let Some(Tag::Compound(data)) = colony.get(&"quest_manager".into()) else { panic!() };
+        assert_eq!(crate::quest_nbt::load(&reg, data).unwrap().finished.get("test:quest"), Some(&1));
     }
 }
