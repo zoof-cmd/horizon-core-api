@@ -269,6 +269,7 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             });
             if near && crate::permissions::allowed(&permissions, player.uuid(), Action::AccessHuts, false) {
                 let _ = token.send(host, player, &view);
+                crate::research_view::send(host, player, colony, view.colony_id, &dimension);
                 if let (Some(token), Some(p)) = (SEND_PERMISSIONS.get(),
                     permissions_view_for(view.colony_id, &dimension, &permissions, player.uuid())) {
                     let _ = token.send(host, player, &p);

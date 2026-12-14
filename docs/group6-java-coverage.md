@@ -9,7 +9,8 @@
 | `QuestManager`, обработчики заданий и наград | Логика есть в вендорном крейте; интеграция с игроками, событиями и сохранением отсутствует. |
 | `GlobalResearch`, `GlobalResearchBranch`, `GlobalResearchEffect`, `ResearchEffectCategory` | Модели и разбор в вендорном `minecolonies-research::global`. |
 | `LocalResearch` | Модель в `minecolonies-research::local`; Java-запись адаптируется в `research_nbt`. |
-| `GlobalResearchTreeMessage`, `ColonyViewResearchManagerViewMessage` | Сетевой протокол не подключён. |
+| `GlobalResearchTreeMessage` | Сетевой протокол глобального дерева не подключён. |
+| `ColonyViewResearchManagerViewMessage` | Java-порядок id, dimension и NBT дерева; снимок отправляется подписанным игрокам, клиент хранит его до выгрузки мира. |
 | `TryResearchMessage` | Проверяются колония, права, расстояние, университет и требования; оплата из инвентаря игрока и запись исследования объединены транзакцией. Java сначала использует инвентарь университета: это пока не подключено. Сброс и синхронизация интерфейса не подключены. |
 | `QuestInstance`, `QuestParsingConstants` | Модели и разбор в `minecolonies-quests`; жизненный цикл в игре не подключён. |
 | `RandomQuestTriggerTemplate`, `StateQuestTriggerTemplate`, `CitizenQuestTriggerTemplate`, `UnlockQuestTriggerTemplate`, `QuestReputationTriggerTemplate`, `WorldDifficultyTriggerTemplate` | Разбор и логика в вендорном крейте; события игры не подключены. |

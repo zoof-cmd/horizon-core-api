@@ -14,6 +14,7 @@ mod research_nbt;
 mod research_runtime;
 mod research_messages;
 mod research_payment;
+mod research_view;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
@@ -101,6 +102,7 @@ impl mod_api::Hooks for MineColonies {
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         research_messages::register(r);
+        research_view::register(r);
         build_request::register(r);
         build_window::register(r);
         hut_lifecycle::register(r);
@@ -133,6 +135,7 @@ impl mod_api::Hooks for MineColonies {
         }
     }
     fn client_level_unload(&self, _: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientLevelUnloadEvent<'_>) {
+        research_view::clear();
         colony_view::clear();
         townhall_manage::clear();
         build_window::clear();
