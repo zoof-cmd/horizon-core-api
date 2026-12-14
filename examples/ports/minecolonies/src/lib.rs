@@ -11,11 +11,13 @@ mod block_entities;
 mod colony_creation;
 mod colony_manager;
 mod commands;
+mod citizens;
 
 #[derive(Default)]
 struct MineColonies {
     block_entity_validity: std::sync::Mutex<Option<block_entities::AdditionalValidity>>,
     claims: std::sync::Arc<std::sync::Mutex<Vec<colony_creation::ClaimRequest>>>,
+    citizen_timers: std::sync::Mutex<std::collections::HashMap<(mod_api::LevelRef, i32), i32>>,
 }
 
 #[mod_api::horizon_mod]
@@ -35,10 +37,14 @@ impl mod_api::Hooks for MineColonies {
     fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
         if let mod_api::HostSide::Server(host) = host {
             colony_creation::tick(host, event.level, &self.claims);
+            citizens::tick(host, event.level, &self.citizen_timers);
         }
     }
     fn level_unload(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
         colony_creation::unload(host, event.dimension, &self.claims);
+        self.citizen_timers.lock().unwrap().retain(|(level, _), _| {
+            level.dimension().id(host).as_deref() != Some(event.dimension)
+        });
     }
     fn block_entity_type_add_blocks(
         &self,
