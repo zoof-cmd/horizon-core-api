@@ -20,6 +20,13 @@
 | `HappinessRewardTemplate`, `ItemRewardTemplate`, `QuestReputationRewardTemplate`, `RaidAdjustmentRewardTemplate`, `RelationshipRewardTemplate`, `ResearchCompleteRewardTemplate`, `SkillRewardTemplate`, `UnlockQuestRewardTemplate` | Вендорные модели наград; применение к игре и защита от повторной выдачи не подключены. |
 | `ICitizenQuestSideEffect`, `IQuestSideEffect`, `WorkerIdleSideEffect` | Игровые побочные эффекты не подключены. |
 
+Очередь `horizon:pending_quest_rewards` сохраняет адресата и параметры наград.
+Обычные предметы выдаются только полностью, транзакционно с удалением записи;
+предметы с Java SNBT остаются в очереди: TODO(Port) группа 6, преобразование
+старых компонентов предметов. Счастье, навыки и отношения жителей остаются в
+очереди: TODO(Port) группа 5; изменение рейдов — группа 7; завершение
+исследования — группа 6. Репутация и разблокировка управляются QuestManager.
+
 ## Потребители исследовательских эффектов
 
 `research_effects::snapshot` регистрирует все категории из активных датапаков,

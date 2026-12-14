@@ -1,6 +1,6 @@
 //! Durable quest reward outbox. Entries are removed only by a successful consumer.
 use minecolonies_quests::{QuestEvent, Reward};
-use mod_api::{Compound, Tag};
+use mod_api::{Compound, HostTransaction, LevelRef, Tag};
 
 const PENDING: &str = "horizon:pending_quest_rewards";
 
@@ -62,6 +62,54 @@ pub(crate) fn enqueue(colony: &mut Compound, events: &[QuestEvent]) -> Result<()
         pending.push(Tag::Compound(data));
     }
     if !pending.is_empty() { colony.insert(PENDING.into(), Tag::List(pending)); }
+    Ok(())
+}
+
+fn player_id(data: &Compound) -> Option<u128> {
+    let Some(Tag::IntArray(words)) = data.get(&"player".into()) else { return None };
+    if words.len() != 4 { return None; }
+    Some(words.iter().fold(0_u128, |id, word| (id << 32) | u128::from(*word as u32)))
+}
+
+/// Deliver plain item rewards to online players. Inventory insertion and
+/// removal from the durable outbox share one host transaction.
+pub(crate) fn deliver_items(host: &mut dyn mod_api::ServerHost, level: LevelRef) -> Result<(), String> {
+    let players = level.online_players(host).ok_or("players unavailable")?;
+    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    for colony_index in 0..manager.colonies.len() {
+        let mut index = 0;
+        loop {
+            let mut current = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+            let Some(colony) = current.colonies.get_mut(colony_index) else { break };
+            let Some(Tag::List(pending)) = colony.get_mut(&PENDING.into()) else { break };
+            let Some(Tag::Compound(entry)) = pending.get(index) else { break };
+            let Some(Tag::String(kind)) = entry.get(&"type".into()) else { index += 1; continue };
+            if kind.to_string_lossy() != "minecolonies:item" || entry.contains_key(&"nbt".into()) {
+                index += 1; continue;
+            }
+            let Some(player) = player_id(entry).and_then(|id| players.iter().find(|p| p.uuid() == id).copied()) else {
+                index += 1; continue;
+            };
+            let Some(Tag::String(item)) = entry.get(&"item".into()) else { index += 1; continue };
+            let Ok(id) = mod_api::Identifier::parse(&item.to_string_lossy()) else { index += 1; continue };
+            let Some(key) = host.item_key(&id) else { index += 1; continue };
+            let Some(Tag::Long(amount)) = entry.get(&"quantity".into()) else { index += 1; continue };
+            let Ok(amount) = u32::try_from(*amount) else { index += 1; continue };
+            let Some(stack) = mod_api::ItemStack::new(key, 1) else { index += 1; continue };
+            let Some(inventory) = player.entity().capability(host, &mod_api::ENTITY_ITEMS, ()) else {
+                index += 1; continue;
+            };
+            let resource = mod_api::ItemResource::of(&stack);
+            pending.remove(index);
+            let result = host.transaction(|host, tx| -> Result<(), String> {
+                if inventory.insert_any(host, tx, &resource, amount) != amount {
+                    return Err("quest reward inventory full".into());
+                }
+                crate::colony_manager::write_level(host, current).map_err(|e| format!("{e:?}"))
+            });
+            if result.is_err() { index += 1; }
+        }
+    }
     Ok(())
 }
 

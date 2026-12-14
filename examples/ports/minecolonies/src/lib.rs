@@ -136,6 +136,11 @@ impl mod_api::Hooks for MineColonies {
             colony_creation::tick(host, event.level, &self.claims);
             citizens::tick(host, event.level, &self.citizen_timers);
             research_runtime::tick(host, event.level);
+            if event.level.game_time(host).is_some_and(|time| time % 20 == 0) {
+                if let Err(error) = quest_rewards::deliver_items(host, event.level) {
+                    eprintln!("minecolonies: quest item rewards deferred: {error}");
+                }
+            }
             colony_view::tick(host, event.level);
         }
     }
