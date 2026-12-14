@@ -4,8 +4,8 @@
 означают завершения аудита. Статус «частично» сохраняет известные расхождения.
 
 Из 57 ранее неразобранных записей: 6 перенесены (обычные предметы),
-16 — `TODO(Port)` (молотки, ворота, особый хлеб, предметы и блоки),
-0 — подтверждённый `TODO(Library)`, 35 ещё ожидают сверки и классификации.
+31 — `TODO(Port)` (молотки, ворота, особый хлеб, предметы и блоки),
+3 — также с подтверждённым `TODO(Library)` (resistance), 20 ещё ожидают сверки и классификации.
 Это не сводка всех ранее выявленных ограничений.
 Все 14 ранее выделенных block item сверены по наследованию.
 
@@ -281,25 +281,25 @@
 | `minecolonies:farmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:floodedfarmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 
-| `minecolonies:barrel_block` (block) | TODO | `BlockBarrel`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockBarrel.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockconstructiontape` (block) | TODO | `BlockConstructionTape`, `minecolonies/src/main/java/com/minecolonies/core/blocks/decorative/BlockConstructionTape.java:40`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:barrel_block` (block) | частично | WOOD, hardness 5, resistance 1; facing/variant. Шаблон добавляет open. TODO(Port): block entity и `BlockBarrel::use`. |
+| `minecolonies:blockconstructiontape` (block) | частично | WOOD, hardness/resistance 0, DESTROY, без коллизии; facing и соединения. TODO(Port): события `BlockConstructionTape::updateShape` и `onLand`; replaceable/forceSolidOff не перенесены. |
 | `minecolonies:blockhutfield` (block) | частично | strength 10/10, WOOD; состояния facing/half/lantern. TODO(Port): события `BlockScarecrow::use`, `getLightEmission`, `neighborChanged` и block entity. |
 | `minecolonies:blockhutplantationfield` (block) | частично | strength 5/1, WOOD; facing/mirror. TODO(Port): block entity и события `BlockPlantationField::use`, `setPlacedBy`. |
-| `minecolonies:blockminecoloniesgrave` (block) | TODO | `BlockMinecoloniesGrave`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesGrave.java:54`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockminecoloniesnamedgrave` (block) | TODO | `BlockMinecoloniesNamedGrave`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesNamedGrave.java:42`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockminecoloniesrack` (block) | TODO | `BlockMinecoloniesRack`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockMinecoloniesRack.java:71`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockpostbox` (block) | TODO | `BlockPostBox`, `minecolonies/src/main/java/com/minecolonies/core/blocks/huts/BlockPostBox.java:31`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockstash` (block) | TODO | `BlockStash`, `minecolonies/src/main/java/com/minecolonies/core/blocks/huts/BlockStash.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:blockwaypoint` (block) | TODO | `BlockWaypoint`, `minecolonies/src/main/java/com/minecolonies/core/blocks/schematic/BlockWaypoint.java:22`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:colony_banner` (block) | TODO | `BlockColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractColonyFlagBanner.java:32`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:colony_wall_banner` (block) | TODO | `BlockColonyFlagWallBanner`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractColonyFlagBanner.java:33`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:colonysign` (block) | TODO | `BlockColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:composted_dirt` (block) | TODO | `BlockCompostedDirt`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockCompostedDirt.java:28`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:decorationcontroller` (block) | TODO | `BlockDecorationController`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockDecorationController.java:61`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:blockminecoloniesgrave` (block) | частично | STONE, hardness 1.5, resistance 5; facing/variant. TODO(Port): block entity и `BlockMinecoloniesGrave::use`; у шаблона лишнее open. |
+| `minecolonies:blockminecoloniesnamedgrave` (block) | частично | STONE, hardness 5, resistance 1; facing. TODO(Port): block entity и `BlockMinecoloniesNamedGrave::setPlacedBy`; у шаблона лишнее open. |
+| `minecolonies:blockminecoloniesrack` (block) | частично | WOOD, hardness 10, resistance бесконечна; facing/variant. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность. TODO(Port): block entity и `BlockMinecoloniesRack::use`. |
+| `minecolonies:blockpostbox` (block) | частично | WOOD, hardness 10, resistance бесконечна, noOcclusion, facing. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность. TODO(Port): `BlockPostBox::getShape` и события колонии. |
+| `minecolonies:blockstash` (block) | частично | WOOD, hardness 10, resistance бесконечна, noOcclusion, facing. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность. TODO(Port): `BlockStash::use` и `getShape`. |
+| `minecolonies:blockwaypoint` (block) | частично | WOOD, hardness 0, resistance 1, без коллизии. TODO(Port): события навигации жителей через waypoint. |
+| `minecolonies:colony_banner` (block) | частично | WOOD, hardness/resistance 1, без коллизии, rotation. TODO(Port): block entity `AbstractColonyFlagBanner::newBlockEntity` и `setPlacedBy`. |
+| `minecolonies:colony_wall_banner` (block) | частично | WOOD, hardness/resistance 1, без коллизии, facing. TODO(Port): block entity `AbstractColonyFlagBanner::newBlockEntity` и `setPlacedBy`. |
+| `minecolonies:colonysign` (block) | частично | WOOD, hardness 5, resistance 1, без коллизии, connected. TODO(Port): block entity `BlockColonySign::newBlockEntity` и `setPlacedBy`. |
+| `minecolonies:composted_dirt` (block) | частично | GRAVEL, hardness 5, resistance 1. TODO(Port): block entity `BlockCompostedDirt::newBlockEntity` и `canSustainPlant`. |
+| `minecolonies:decorationcontroller` (block) | частично | WOOD, hardness 5, resistance 1, без коллизии, facing/mirror/waterlogged. TODO(Port): block entity и `BlockDecorationController::use`. |
 | `minecolonies:farmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=false. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
 | `minecolonies:floodedfarmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=true. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
-| `minecolonies:gate_iron` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:45`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:gate_wood` (block) | TODO | `BlockGate`, `minecolonies/src/main/java/com/minecolonies/api/blocks/decorative/AbstractBlockGate.java:46`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:gate_iron` (block) | частично | WOOD, hardness 10, resistance 50, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
+| `minecolonies:gate_wood` (block) | частично | WOOD, hardness 7, resistance 35, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
 | `minecolonies:colony_banner` (block item) | TODO | `ItemColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:301`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:colonysign` (block item) | TODO | `ItemColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
 | `minecolonies:gate_iron` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |

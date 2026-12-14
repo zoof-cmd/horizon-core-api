@@ -386,6 +386,37 @@ const ITEMS: &[(&str, &str)] = &[
 pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
     for &(id, template, has_item) in BLOCKS {
         let mut block = mod_api::Block::new(id, template).with_item(has_item);
+        if matches!(
+            id,
+            "minecolonies:barrel_block"
+                | "minecolonies:blockconstructiontape"
+                | "minecolonies:blockminecoloniesgrave"
+                | "minecolonies:blockminecoloniesnamedgrave"
+                | "minecolonies:blockminecoloniesrack"
+                | "minecolonies:blockpostbox"
+                | "minecolonies:blockstash"
+                | "minecolonies:blockwaypoint"
+                | "minecolonies:colony_banner"
+                | "minecolonies:colony_wall_banner"
+                | "minecolonies:colonysign"
+                | "minecolonies:composted_dirt"
+                | "minecolonies:decorationcontroller"
+                | "minecolonies:gate_iron"
+                | "minecolonies:gate_wood"
+        ) {
+            block.properties.requires_tool = Some(false);
+        }
+        if matches!(id, "minecolonies:colony_banner" | "minecolonies:colony_wall_banner") {
+            block.properties.hardness = Some(1.0);
+            block.properties.explosion_resistance = Some(1.0);
+            block.properties.sounds = Some("minecraft:oak_planks".into());
+            block.properties.occludes = Some(false);
+            block.collision_shapes = Some(mod_api::BlockShapes {
+                properties: Vec::new(),
+                values: Default::default(),
+                default: Some(Vec::new()),
+            });
+        }
         if id == "minecolonies:colony_banner" {
             // ItemColonyFlagBanner limits its standing/wall item to 16.
             block.components.push((
@@ -494,6 +525,9 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 block
                     .state_properties
                     .insert("mirror".into(), mod_api::BlockStateProperty::Boolean);
+                block
+                    .state_properties
+                    .insert("waterlogged".into(), mod_api::BlockStateProperty::Boolean);
             }
             _ => {}
         }
