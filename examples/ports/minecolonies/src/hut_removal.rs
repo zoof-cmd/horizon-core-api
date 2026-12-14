@@ -2,6 +2,94 @@
 use mod_api::{Compound, ServerHost, Tag};
 use std::collections::HashSet;
 
+/// The request-manager port will replace this single integration point.
+fn cancel_building_requests(_colony: &mut Compound, _building_id: [i32; 3]) {
+    // TODO(Port) группа 5: remove building requesters/providers and cancel citizen requests.
+}
+
+fn release_assigned(colony: &mut Compound, removed: &HashSet<[i32; 3]>) -> Result<(), String> {
+    let citizens =
+        crate::colony_manager::ColonyManager::citizens(colony).map_err(|_| "invalid citizens")?;
+    if citizens.is_empty() {
+        return Ok(());
+    }
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let registry = minecolonies_colony::buildings::BuildingRegistry::minecolonies();
+    let mut workers = HashSet::new();
+    let mut residents = HashSet::new();
+    for entry in buildings {
+        let Tag::Compound(building) = entry else {
+            return Err("invalid building".into());
+        };
+        if !building
+            .get(&"location".into())
+            .and_then(pos)
+            .is_some_and(|p| removed.contains(&p))
+        {
+            continue;
+        }
+        let Some(Tag::String(kind)) = building.get(&"type".into()) else {
+            return Err("missing removed building type".into());
+        };
+        let kind = kind
+            .to_string()
+            .map_err(|_| "invalid removed building type")?;
+        let definition = registry.get(&kind).ok_or("unknown removed building type")?;
+        for key in &definition.modules {
+            let module = registry.modules.get(key).ok_or("unknown building module")?;
+            let is_home = matches!(
+                module.kind.as_str(),
+                "LivingBuildingModule" | "TavernLivingBuildingModule"
+            );
+            if !is_home && module.worker.is_none() {
+                continue;
+            }
+            let assigned =
+                crate::citizen::housing::read(building, key).ok_or("invalid assigned citizens")?;
+            if is_home {
+                residents.extend(assigned.residents.iter().copied());
+            }
+            if module.worker.is_some() {
+                workers.extend(assigned.residents);
+            }
+        }
+    }
+    let ids: HashSet<_> = citizens
+        .iter()
+        .filter_map(|citizen| match citizen.get(&"id".into()) {
+            Some(Tag::Int(id)) => Some(*id),
+            _ => None,
+        })
+        .collect();
+    for id in workers.intersection(&ids) {
+        crate::citizen::work::remove(colony, *id).ok_or("cannot release worker")?;
+    }
+    let mut citizens =
+        crate::colony_manager::ColonyManager::citizens(colony).map_err(|_| "invalid citizens")?;
+    for citizen in &mut citizens {
+        if matches!(citizen.get(&"id".into()), Some(Tag::Int(id)) if residents.contains(id)) {
+            citizen.insert(
+                "beds".into(),
+                Tag::Compound(
+                    [
+                        ("x".into(), Tag::Int(0)),
+                        ("y".into(), Tag::Int(0)),
+                        ("z".into(), Tag::Int(0)),
+                    ]
+                    .into(),
+                ),
+            );
+        }
+    }
+    crate::colony_manager::ColonyManager::set_citizens(colony, citizens);
+    Ok(())
+}
+
 fn pos(tag: &Tag) -> Option<[i32; 3]> {
     let Tag::Compound(c) = tag else { return None };
     let get = |key: &str| match c.get(&key.into()) {
@@ -93,12 +181,29 @@ fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, Strin
             break;
         }
     }
+    let removed_in_order: Vec<_> = links
+        .iter()
+        .filter_map(|(position, _)| removed.contains(position).then_some(*position))
+        .collect();
+    release_assigned(&mut result, &removed)?;
+    for building_id in removed_in_order {
+        // Keep the building record available until the group-5 request hook
+        // can inspect its requester and datastore tokens.
+        cancel_building_requests(&mut result, building_id);
+    }
+    let Some(Tag::Compound(manager)) = result.get_mut(&"buildingManager".into()) else {
+        unreachable!()
+    };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else {
+        unreachable!()
+    };
     buildings.retain(|entry| match entry {
         Tag::Compound(c) => {
             !removed.contains(&c.get(&"location".into()).and_then(pos).expect("validated"))
         }
         _ => unreachable!(),
     });
+    let mut cancelled_builders = Vec::new();
     if let Some(work) = result.get_mut(&"work".into()) {
         let Tag::Compound(work) = work else {
             return Err("invalid work manager".into());
@@ -115,6 +220,25 @@ fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, Strin
             }
             if !matches!(order.get(&"type".into()), Some(Tag::String(_))) {
                 return Err("invalid work order type".into());
+            }
+            let is_removed_building_order = matches!(order.get(&"type".into()),
+                Some(Tag::String(kind)) if kind.to_string().ok().as_deref() == Some("building"))
+                && order
+                    .get(&"location".into())
+                    .and_then(pos)
+                    .is_some_and(|p| removed.contains(&p));
+            if is_removed_building_order {
+                if matches!(order.get(&"claimedBy".into()), Some(Tag::Int(id)) if *id != 0) {
+                    return Err("legacy claimed order requires citizen resolution".into());
+                }
+                if let Some(claimed) = order.get(&"claimedByBuilding".into()).and_then(pos) {
+                    if claimed != [0, 0, 0] {
+                        let Some(Tag::Int(id)) = order.get(&"id".into()) else {
+                            return Err("claimed order has invalid id".into());
+                        };
+                        cancelled_builders.push((claimed, *id));
+                    }
+                }
             }
         }
         orders.retain(|entry| match entry {
@@ -147,6 +271,43 @@ fn remove(colony: &Compound, target: [i32; 3]) -> Result<Option<Compound>, Strin
                 );
             }
         }
+    }
+    let Some(Tag::Compound(manager)) = result.get_mut(&"buildingManager".into()) else {
+        unreachable!()
+    };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else {
+        unreachable!()
+    };
+    let mut builders_to_cancel = Vec::new();
+    for entry in buildings {
+        let Tag::Compound(building) = entry else {
+            unreachable!()
+        };
+        let Some(location) = building.get(&"location".into()).and_then(pos) else {
+            unreachable!()
+        };
+        let Some(Tag::String(kind)) = building.get(&"type".into()) else {
+            continue;
+        };
+        let Ok(kind) = kind.to_string() else { continue };
+        if !minecolonies_colony::workorders::is_structure_builder(&kind) {
+            continue;
+        }
+        let Some(Tag::Int(active)) = building.get(&"workorder".into()) else {
+            continue;
+        };
+        if cancelled_builders
+            .iter()
+            .any(|(builder, id)| *builder == location && *id == *active)
+        {
+            building.remove(&"workorder".into());
+            building.remove(&"newProgressPos".into());
+            building.remove(&"newProgressStage".into());
+            builders_to_cancel.push(location);
+        }
+    }
+    for builder in builders_to_cancel {
+        cancel_building_requests(&mut result, builder);
     }
     Ok(Some(result))
 }
@@ -181,6 +342,11 @@ pub(crate) fn destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestro
             let corners = removed_corners(colony, &updated);
             *colony = updated;
             crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
+            let _ = host.messages().console_log(
+                "minecolonies",
+                mod_api::ConsoleLevel::Warn,
+                "hut removed; request-manager cleanup is pending group 5",
+            );
             if !corners.is_empty() {
                 let level = host
                     .players()
@@ -311,6 +477,198 @@ mod tests {
         let original = colony.clone();
         assert!(remove(&colony, [1, 64, 0]).is_err());
         assert_eq!(colony, original);
+    }
+
+    #[test]
+    fn removed_homes_and_workplaces_release_assigned_citizens() {
+        let building = |kind: &str, x, module: &str, id| {
+            Tag::Compound(
+                [
+                    ("type".into(), Tag::String(kind.into())),
+                    ("location".into(), p(x)),
+                    ("schematicLevel".into(), Tag::Int(1)),
+                    (
+                        "building_modules".into(),
+                        Tag::Compound(
+                            [(
+                                module.into(),
+                                Tag::Compound(
+                                    [("residents".into(), Tag::IntArray(vec![id]))].into(),
+                                ),
+                            )]
+                            .into(),
+                        ),
+                    ),
+                ]
+                .into(),
+            )
+        };
+        let mut home = match building("minecolonies:residence", 2, "living", 1) {
+            Tag::Compound(c) => c,
+            _ => unreachable!(),
+        };
+        home.insert("parentSchem".into(), p(1));
+        let citizen = |id, with_job| {
+            Tag::Compound(
+                [
+                    ("id".into(), Tag::Int(id)),
+                    ("beds".into(), p(9)),
+                    (
+                        "job".into(),
+                        if with_job {
+                            Tag::Compound(
+                                [
+                                    ("type".into(), Tag::String("minecolonies:builder".into())),
+                                    ("workPos".into(), p(1)),
+                                ]
+                                .into(),
+                            )
+                        } else {
+                            Tag::Compound(
+                                [("type".into(), Tag::String("minecolonies:baker".into()))].into(),
+                            )
+                        },
+                    ),
+                ]
+                .into(),
+            )
+        };
+        let colony: Compound = [
+            (
+                "buildingManager".into(),
+                Tag::Compound(
+                    [(
+                        "buildings".into(),
+                        Tag::List(vec![
+                            building("minecolonies:builder", 1, "builder_work", 1),
+                            Tag::Compound(home),
+                            building("minecolonies:baker", 3, "baker_work", 2),
+                        ]),
+                    )]
+                    .into(),
+                ),
+            ),
+            (
+                "citizens".into(),
+                Tag::List(vec![citizen(1, true), citizen(2, false)]),
+            ),
+        ]
+        .into();
+        let after = remove(&colony, [1, 64, 0]).unwrap().unwrap();
+        let citizens = crate::colony_manager::ColonyManager::citizens(&after).unwrap();
+        assert!(!citizens[0].contains_key(&"job".into()));
+        assert_eq!(
+            citizens[0].get(&"beds".into()).and_then(pos),
+            Some([0, 0, 0])
+        );
+        assert!(citizens[1].contains_key(&"job".into()));
+        assert_eq!(
+            citizens[1].get(&"beds".into()).and_then(pos),
+            Some([9, 64, 0])
+        );
+    }
+
+    #[test]
+    fn malformed_assignments_leave_original_colony_unchanged() {
+        let colony: Compound = [
+            (
+                "citizens".into(),
+                Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(1))].into())]),
+            ),
+            (
+                "buildingManager".into(),
+                Tag::Compound(
+                    [(
+                        "buildings".into(),
+                        Tag::List(vec![Tag::Compound(
+                            [
+                                ("type".into(), Tag::String("minecolonies:builder".into())),
+                                ("location".into(), p(1)),
+                                (
+                                    "building_modules".into(),
+                                    Tag::Compound(
+                                        [(
+                                            "builder_work".into(),
+                                            Tag::Compound(
+                                                [("residents".into(), Tag::Int(42))].into(),
+                                            ),
+                                        )]
+                                        .into(),
+                                    ),
+                                ),
+                            ]
+                            .into(),
+                        )]),
+                    )]
+                    .into(),
+                ),
+            ),
+        ]
+        .into();
+        let before = colony.clone();
+        assert!(remove(&colony, [1, 64, 0]).is_err());
+        assert_eq!(colony, before);
+    }
+
+    #[test]
+    fn removing_claimed_order_clears_only_matching_builder_progress() {
+        let target = Tag::Compound([("location".into(), p(1))].into());
+        let builder = |x, order_id| {
+            Tag::Compound(
+                [
+                    ("type".into(), Tag::String("minecolonies:builder".into())),
+                    ("location".into(), p(x)),
+                    ("workorder".into(), Tag::Int(order_id)),
+                    ("newProgressPos".into(), p(4)),
+                    ("newProgressStage".into(), Tag::Int(2)),
+                ]
+                .into(),
+            )
+        };
+        let order = Tag::Compound(
+            [
+                ("type".into(), Tag::String("building".into())),
+                ("location".into(), p(1)),
+                ("id".into(), Tag::Int(7)),
+                ("claimedByBuilding".into(), p(2)),
+            ]
+            .into(),
+        );
+        let colony: Compound = [
+            (
+                "buildingManager".into(),
+                Tag::Compound(
+                    [(
+                        "buildings".into(),
+                        Tag::List(vec![target, builder(2, 7), builder(3, 8)]),
+                    )]
+                    .into(),
+                ),
+            ),
+            (
+                "work".into(),
+                Tag::Compound([("workOrders".into(), Tag::List(vec![order]))].into()),
+            ),
+        ]
+        .into();
+        let after = remove(&colony, [1, 64, 0]).unwrap().unwrap();
+        let Some(Tag::Compound(manager)) = after.get(&"buildingManager".into()) else {
+            panic!()
+        };
+        let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+            panic!()
+        };
+        let Tag::Compound(changed) = &buildings[0] else {
+            panic!()
+        };
+        let Tag::Compound(untouched) = &buildings[1] else {
+            panic!()
+        };
+        assert!(!changed.contains_key(&"workorder".into()));
+        assert!(!changed.contains_key(&"newProgressPos".into()));
+        assert!(!changed.contains_key(&"newProgressStage".into()));
+        assert_eq!(untouched.get(&"workorder".into()), Some(&Tag::Int(8)));
+        assert_eq!(untouched.get(&"newProgressPos".into()), Some(&p(4)));
     }
 
     #[test]

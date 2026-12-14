@@ -14,7 +14,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `structurize.network.messages.BuildToolPlacementMessage` | TODO(Port) группа 4: поля и байты проверены; обработчики не полны. |
 | `minecolonies.core.placementhandlers.main.SurvivalHandler` | TODO(Port) группа 4: `build_tool_placement.rs`, только воздух и overworld; есть отличия проверок. |
 | `minecolonies.api.util.CreativeBuildingStructureHandler` | TODO(Port) группа 4: `build_tool_creative.rs` регистрирует распознанные хижины; нет полного `triggerSuccess`, регистрации всех блоков, completion-хуков и игрового теста. |
-| `minecolonies.api.blocks.AbstractBlockHut` | TODO(Port) группа 4: установка и частичная очистка записей при разрушении игроком; нет полной очистки жителей, запросов, ленты и обработки неигровых разрушений. |
+| `minecolonies.api.blocks.AbstractBlockHut` | TODO(Port) группа 4: при разрушении игроком очищаются записи, известные назначения жителей и лента по сохранённым углам; нет полной очистки запросов, claims и обработки неигровых разрушений. |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | TODO(Port) группа 4: запись здания в attachment; нет полного `addNewBuilding`, уведомлений и completion-хуков. |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | TODO(Port) группа 4: начальные поля BE; schematic data и жизненный цикл не полны. |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | TODO(Port) группа 4: чистая модель buildings; синхронизация уровней и данных неполная. |
@@ -54,8 +54,12 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 - Разрушение в Java вызывается из `ColonyPermissionEventHandler.on(BreakEvent)`,
   а выпадение инвентаря — из `AbstractColonyBlock.onRemove`. Порт обрабатывает
   только успешное разрушение игроком и ещё не воспроизводит выпадение инвентаря,
-  отпускание чанков, модули, жителей, животных, request manager и
-  оповещение подписчиков. Лента удаляется по сохранённым углам после записи
+  отпускание чанков, полные callbacks модулей, животных, request manager и
+  оповещение подписчиков. Назначения известных жителей очищаются по модулям;
+  `hut_removal.rs::cancel_building_requests` — согласованная заглушка группы 5.
+  `colony_manager.rs::Claim` хранит только ID колонии, но не владельцев зданий:
+  безопасно отозвать пересекающиеся claims по Java пока невозможно.
+  Лента удаляется по сохранённым углам после записи
   данных (`construction_tape.rs::remove`); вычисление отсутствующих углов,
   атомарность с миром и обработка незагруженных чанков не реализованы.
   Удаление заказов и дочерних зданий тоже требует
