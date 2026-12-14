@@ -1,13 +1,10 @@
 # Аудит реестра MineColonies
 
-Журнал охватывает все 316 объявлений; строки `TODO` ещё не сверены и не
-означают завершения аудита. Статус «частично» сохраняет известные расхождения.
-
-Из 57 ранее неразобранных записей: 6 перенесены (обычные предметы),
-31 — `TODO(Port)` (молотки, ворота, особый хлеб, предметы и блоки),
-3 — также с подтверждённым `TODO(Library)` (resistance), 20 ещё ожидают сверки и классификации.
-Это не сводка всех ранее выявленных ограничений.
-Все 14 ранее выделенных block item сверены по наследованию.
+Журнал охватывает 316 объявлений: **30 перенесено**, **286 частично**,
+неразобранных строк со статусом `TODO` нет.
+Явные пометки есть у 52 записей `TODO(Port)` и 4 записей `TODO(Library)`;
+все 4 входят также в число `TODO(Port)`. Остальные частичные записи содержат
+описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
 | ID | Статус | Причина |
 | --- | --- | --- |
@@ -300,8 +297,8 @@
 | `minecolonies:floodedfarmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=true. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
 | `minecolonies:gate_iron` (block) | частично | WOOD, hardness 10, resistance 50, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
 | `minecolonies:gate_wood` (block) | частично | WOOD, hardness 7, resistance 35, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
-| `minecolonies:colony_banner` (block item) | TODO | `ItemColonyFlagBanner`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:301`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:colonysign` (block item) | TODO | `ItemColonySign`, `minecolonies/src/main/java/com/minecolonies/core/blocks/BlockColonySign.java:56`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:colony_banner` (block item) | частично | BannerItem stack 16; TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` не принимает wall_block для флагов. TODO(Port): `ItemColonyFlagBanner::useOn`. |
+| `minecolonies:colonysign` (block item) | частично | BlockItem stack 64. TODO(Port): `ItemColonySign::canPlace` и `useOn`. |
 | `minecolonies:gate_iron` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |
 | `minecolonies:gate_wood` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |
 | `minecolonies:adventure_token` | частично | Item.Properties по умолчанию; TODO(Port): tooltip/название `ItemAdventureToken::appendHoverText`, `getName`. |
@@ -309,34 +306,34 @@
 | `minecolonies:assistanthammer_diamond` | частично | durability 1000, stack 1; TODO(Port): событие использования молотка и радиус 3 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:assistanthammer_gold` | частично | durability 200, stack 1; TODO(Port): событие использования молотка и радиус 1 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:assistanthammer_iron` | частично | durability 400, stack 1; TODO(Port): событие использования молотка и радиус 2 (`ItemAssistantHammer::useOn`, `use`). |
-| `minecolonies:banner_rally_guards` | TODO | `ItemBannerRallyGuards`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:253`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:banner_rally_guards` | частично | stack 1, durability 0. TODO(Port): события `ItemBannerRallyGuards::useOn` и `use`. |
 | `minecolonies:bread_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:build_goggles` | TODO | `ItemBuildGoggles`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:310`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта. TODO(Port): экипировка и `ItemBuildGoggles::appendHoverText`. |
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:chiefsword` | TODO | `ItemChiefSword`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:256`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
 | `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; TODO(Port): событие `ItemChorusBread::finishUsingItem` — телепортация на поверхность и подсказка. |
-| `minecolonies:clipboard` | TODO | `ItemClipboard`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:257`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:colonymap` | TODO | `ItemColonyMap`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:268`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:clipboard` | частично | stack 64. TODO(Port): меню и события `ItemClipboard::use` и `useOn`. |
+| `minecolonies:colonymap` | частично | stack 64. TODO(Port): меню и события `ItemColonyMap::use` и `useOn`. |
 | `minecolonies:compost` | частично | stack 64; TODO(Port): событие `ItemCompost::useOn` (рост культур). |
 | `minecolonies:cookie_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:firearrow` | TODO | `ItemFireArrow`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:263`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:firearrow` | частично | шаблон arrow, stack 64. TODO(Port): снаряд `ItemFireArrow::createArrow` и `createEntity`. |
 | `minecolonies:golden_bread` | частично | еда 5/6, tier 1; TODO(Port): событие `ItemGoldenBread::finishUsingItem` — лечение на 4 и подсказка. |
-| `minecolonies:iron_scimitar` | TODO | `ItemIronScimitar`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:260`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:iron_scimitar` | перенесено | Iron SwordItem: шаблон iron_sword, stack 1, durability 250. |
 | `minecolonies:magicpotion` | перенесено | `ItemMagicPotion`: stack 16, иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:milky_bread` | частично | еда 5/6, tier 1; TODO(Port): событие `ItemMilkyBread::finishUsingItem` — снятие излечимых молоком эффектов и подсказка. |
 | `minecolonies:mistletoe` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:pharaoscepter` | TODO | `ItemPharaoScepter`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:262`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:questlog` | TODO | `ItemQuestLog`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:267`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:pharaoscepter` | частично | шаблон bow, stack 1, durability 384. TODO(Port): снаряд и события `ItemPharaoScepter::releaseUsing`, `customArrow`. |
+| `minecolonies:questlog` | частично | stack 64. TODO(Port): меню и события `ItemQuestLog::use` и `useOn`. |
 | `minecolonies:raw_pumpkin_pie` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:resourcescroll` | TODO | `ItemResourceScroll`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:259`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:scan_analyzer` | TODO | `ItemScanAnalyzer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:247`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:scepterbeekeeper` | TODO | `ItemScepterBeekeeper`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:264`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:scepterguard` | TODO | `ItemScepterGuard`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:249`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:scepterlumberjack` | TODO | `ItemScepterLumberjack`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:261`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:scepterpermission` | TODO | `ItemScepterPermission`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:248`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:spear` | TODO | `ItemSpear`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:266`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:resourcescroll` | частично | stack 64. TODO(Port): меню и события `ItemResourceScroll::use`, `useOn`, `appendHoverText`. |
+| `minecolonies:scan_analyzer` | частично | stack 1, rarity UNCOMMON, без ремонта, durability 0. TODO(Port): события `ItemScanAnalyzer::useOn`, `use`, `saveStructure`. |
+| `minecolonies:scepterbeekeeper` | частично | stack 1. TODO(Port): события `ItemScepterBeekeeper::useOn` и `getOverlayBoxes`. |
+| `minecolonies:scepterguard` | частично | stack 1, durability 2. TODO(Port): событие `ItemScepterGuard::useOn`. |
+| `minecolonies:scepterlumberjack` | частично | stack 1. TODO(Port): события `ItemScepterLumberjack::useOn`, `getDestroySpeed` и `getOverlayBoxes`. |
+| `minecolonies:scepterpermission` | частично | stack 1, durability 2. TODO(Port): события `ItemScepterPermission::useOn`, `use`, `getOverlayBoxes`. |
+| `minecolonies:spear` | частично | шаблон trident, stack 1, durability 250. TODO(Port): снаряд `ItemSpear::releaseUsing`, `getDamage` и рендер. |
 | `minecolonies:sugary_bread` | частично | еда 6/8.4, tier 1, скорость 600 тиков; TODO(Port): событие `ItemSugaryBread::finishUsingItem` — снятие яда и подсказка. |
-| `minecolonies:supplycampdeployer` | TODO | `ItemSupplyCampDeployer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:254`: требуется сверить наследование, свойства и поведение с реестром. |
-| `minecolonies:supplychestdeployer` | TODO | `ItemSupplyChestDeployer`, `minecolonies/src/main/java/com/minecolonies/apiimp/initializer/ModItemsInitializer.java:246`: требуется сверить наследование, свойства и поведение с реестром. |
+| `minecolonies:supplycampdeployer` | частично | stack 1. TODO(Port): меню и событие `ItemSupplyCampDeployer::useOn` и `use`. |
+| `minecolonies:supplychestdeployer` | частично | stack 1. TODO(Port): меню и событие `ItemSupplyChestDeployer::useOn` и `use`. |
 
 Источник: `ModItemsInitializer.java:241–244`, `ItemLargeBottle.java:37–40,44–120`.

@@ -251,7 +251,7 @@ const ITEMS: &[(&str, &str)] = &[
     ("minecolonies:cheese_pizza", "minecraft:bread"),
     ("minecolonies:cheese_ravioli", "minecraft:bread"),
     ("minecolonies:chicken_broth", "minecraft:bread"),
-    ("minecolonies:chiefsword", "minecraft:iron_sword"),
+    ("minecolonies:chiefsword", "minecraft:diamond_sword"),
     ("minecolonies:chorus_bread", "minecraft:bread"),
     ("minecolonies:clipboard", "minecraft:stick"),
     ("minecolonies:colonymap", "minecraft:stick"),
@@ -274,7 +274,7 @@ const ITEMS: &[(&str, &str)] = &[
     ("minecolonies:eggdrop_soup", "minecraft:bread"),
     ("minecolonies:eggplant_dolma", "minecraft:bread"),
     ("minecolonies:feta_cheese", "minecraft:bread"),
-    ("minecolonies:firearrow", "minecraft:stick"),
+    ("minecolonies:firearrow", "minecraft:arrow"),
     ("minecolonies:fish_dinner", "minecraft:bread"),
     ("minecolonies:fish_n_chips", "minecraft:bread"),
     ("minecolonies:flatbread", "minecraft:bread"),
@@ -312,7 +312,7 @@ const ITEMS: &[(&str, &str)] = &[
     ("minecolonies:pea_soup", "minecraft:bread"),
     ("minecolonies:pepper_hummus", "minecraft:bread"),
     ("minecolonies:pharaoegg", "minecraft:pig_spawn_egg"),
-    ("minecolonies:pharaoscepter", "minecraft:stick"),
+    ("minecolonies:pharaoscepter", "minecraft:bow"),
     ("minecolonies:pierogi", "minecraft:bread"),
     ("minecolonies:pirate_boots", "minecraft:iron_boots"),
     ("minecolonies:pirate_cap", "minecraft:iron_helmet"),
@@ -361,7 +361,7 @@ const ITEMS: &[(&str, &str)] = &[
     ("minecolonies:sifter_mesh_iron", "minecraft:stick"),
     ("minecolonies:sifter_mesh_string", "minecraft:stick"),
     ("minecolonies:soysauce", "minecraft:stick"),
-    ("minecolonies:spear", "minecraft:stick"),
+    ("minecolonies:spear", "minecraft:trident"),
     ("minecolonies:spicy_eggplant", "minecraft:bread"),
     ("minecolonies:spicy_grilled_chicken", "minecraft:bread"),
     ("minecolonies:squash_soup", "minecraft:bread"),
@@ -806,6 +806,9 @@ pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
                 item.max_stack_size = Some(1);
                 item.rarity = Some(mod_api::Rarity::Uncommon);
                 item.components.push(("minecraft:repairable".into(), None));
+                if id == "minecolonies:build_goggles" {
+                    item.components.push(("minecraft:max_damage".into(), Some(mod_api::Tag::Int(22))));
+                }
             }
             "minecolonies:scepterbeekeeper"
             | "minecolonies:scepterlumberjack"
