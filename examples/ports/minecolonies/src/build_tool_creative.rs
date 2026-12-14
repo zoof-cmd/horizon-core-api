@@ -12,9 +12,15 @@ struct Hut {
 
 fn huts(bp: &Blueprint, anchor: [i32; 3]) -> Result<Vec<Hut>, String> {
     let offset = bp.primary_offset();
+    let registry = BuildingRegistry::minecolonies();
+    let registered: std::collections::HashSet<String> = registry
+        .types
+        .values()
+        .map(|kind| format!("minecolonies:{}", kind.block.to_ascii_lowercase()))
+        .collect();
     let mut result = Vec::new();
     for (x, y, z, state) in bp.iter_blocks() {
-        if !state.name.starts_with("minecolonies:blockhut") {
+        if !registered.contains(&state.name) {
             continue;
         }
         let local = [
@@ -270,6 +276,17 @@ pub(crate) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn excludes_non_building_hut_blocks_from_registration() {
+        use structurize::structurize_blueprint::{BlockState, Pos};
+        let mut bp = Blueprint::new(2, 1, 1);
+        bp.stored_primary_offset = Some(Pos::new(0, 0, 0));
+        assert!(bp.set_block(0, 0, 0, BlockState::new("minecolonies:blockhutbuilder")));
+        assert!(bp.set_block(1, 0, 0, BlockState::new("minecolonies:blockhutfield")));
+        let found = huts(&bp, [12, 64, 8]).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].pos, [12, 64, 8]);
+    }
     #[test]
     fn creative_registers_parent_and_nested_huts_without_losing_unknown_data() {
         let colony: Compound = [(
