@@ -27,6 +27,10 @@ pub(crate) struct RackShape {
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for RackShape {
+    fn contents_changed(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::ContentsChangedEvent) {
+        refresh_contents(host, event.level, [event.pos.x, event.pos.y, event.pos.z]);
+    }
+
     fn update_shape(
         &self,
         _: &mut dyn mod_api::LevelTicksHost,
@@ -39,6 +43,65 @@ impl mod_api::BlockPart for RackShape {
         }
         self.queue.enqueue(event.dimension.key().id(), pos, neighbour);
         None
+    }
+}
+
+fn visible_variant(variant: &str, is_empty: bool) -> Option<&'static str> {
+    match variant {
+        "blockrackemptysingle" | "blockrackfullsingle" =>
+            Some(if is_empty { "blockrackemptysingle" } else { "blockrackfullsingle" }),
+        "blockrackempty" | "blockrackfull" =>
+            Some(if is_empty { "blockrackempty" } else { "blockrackfull" }),
+        _ => None,
+    }
+}
+
+fn neighbour_pos(pos: [i32; 3], facing: &str) -> Option<[i32; 3]> {
+    let (dx, dz) = match facing {
+        "east" => (1, 0), "west" => (-1, 0), "south" => (0, 1), "north" => (0, -1),
+        _ => return None,
+    };
+    Some([pos[0].checked_add(dx)?, pos[1], pos[2].checked_add(dz)?])
+}
+
+fn refresh_contents(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef, pos: [i32; 3]) {
+    let Some(state) = level.block_state(host, pos) else { return };
+    let states = host.block_states();
+    let Ok(Some(variant)) = state.property(&states, "variant") else { return };
+    let Ok(Some(facing)) = state.property(&states, "facing") else { return };
+    let variant = variant.to_owned();
+    let facing = facing.to_owned();
+    drop(states);
+    let Some(here_empty) = empty(host, level, pos) else { return };
+    let (visible_pos, visible_state, all_empty) = if double(&variant) {
+        let Some(other_pos) = neighbour_pos(pos, &facing) else { return };
+        if !level.is_loaded(host, other_pos) { return; }
+        let Some(other) = level.block_state(host, other_pos) else { return };
+        if other.block() != state.block() { return; }
+        let states = host.block_states();
+        let Ok(Some(other_variant)) = other.property(&states, "variant") else { return };
+        let Ok(Some(other_facing)) = other.property(&states, "facing") else { return };
+        let Some((_, opposite)) = direction(pos, other_pos) else { return };
+        if !double(other_variant) || other_facing != opposite { return; }
+        let other_variant = other_variant.to_owned();
+        drop(states);
+        let Some(other_empty) = empty(host, level, other_pos) else { return };
+        if variant == "blockrackair" {
+            if other_variant == "blockrackair" { return; }
+            (other_pos, other, here_empty && other_empty)
+        } else {
+            (pos, state, here_empty && other_empty)
+        }
+    } else {
+        (pos, state, here_empty)
+    };
+    let states = host.block_states();
+    let Ok(Some(current)) = visible_state.property(&states, "variant") else { return };
+    let Some(variant) = visible_variant(current, all_empty) else { return };
+    let Ok(new_state) = visible_state.with(&states, "variant", variant) else { return };
+    drop(states);
+    if new_state != visible_state && level.block_state(host, visible_pos) == Some(visible_state) {
+        let _ = level.set_block(host, visible_pos, new_state, mod_api::BlockUpdateFlags::NEIGHBORS | mod_api::BlockUpdateFlags::CLIENTS);
     }
 }
 
@@ -227,5 +290,13 @@ mod tests {
         assert_eq!(decide("blockrackfull", "east", "east", "west", Some(("blockrackfull", "west")), false, None), Some(Action::Hide));
         assert_eq!(decide("blockrackempty", "east", "west", "east", None, true, None), None);
         assert_eq!(decide("blockrackemptysingle", "north", "east", "west", Some(("blockrackemptysingle", "south")), true, None), None);
+    }
+    #[test]
+    fn inventory_changes_choose_java_visible_variants() {
+        assert_eq!(visible_variant("blockrackempty", false), Some("blockrackfull"));
+        assert_eq!(visible_variant("blockrackfull", true), Some("blockrackempty"));
+        assert_eq!(visible_variant("blockrackemptysingle", false), Some("blockrackfullsingle"));
+        assert_eq!(visible_variant("blockrackair", false), None);
+        assert_eq!(neighbour_pos([i32::MAX, 0, 0], "east"), None);
     }
 }
