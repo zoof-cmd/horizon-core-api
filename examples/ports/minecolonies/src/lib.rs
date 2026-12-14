@@ -7,12 +7,27 @@ pub use minecolonies_quests;
 pub use minecolonies_research;
 
 mod registry;
+mod block_entities;
 
 #[derive(Default)]
-struct MineColonies;
+struct MineColonies {
+    block_entity_validity: std::sync::Mutex<Option<block_entities::AdditionalValidity>>,
+}
 
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        *self.block_entity_validity.lock().unwrap() = Some(block_entities::register(r));
+    }
+    fn block_entity_type_add_blocks(
+        &self,
+        _: &mod_api::RegistrationContext,
+        event: &mut mod_api::BlockEntityTypeAddBlocksEvent<'_>,
+    ) {
+        if let Some(validity) = self.block_entity_validity.lock().unwrap().as_ref() {
+            event.modify(validity.colonybuilding, &validity.specialized);
+        }
+    }
     fn blocks(&self, _: &mod_api::RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
         registry::blocks(event);
     }
