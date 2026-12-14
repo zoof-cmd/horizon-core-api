@@ -156,6 +156,10 @@ fn item_id(_host: &dyn ClientHost, key: ItemKey) -> String {
 // ---------------------------------------------------------------- building
 
 /// Every recipe type the game knows: vanilla's and other mods' machines.
+///
+/// TODO(Library): iterate a registry's current entries. The SDK call is
+/// `Host::registry_entries("minecraft:recipe_type")`; the library only offers typed
+/// `Registries` keys and references, with no entry listing.
 fn recipe_types(host: &dyn mod_api::Host) -> Vec<String> {
     host.registry_entries("minecraft:recipe_type")
         .map(|ids| ids.iter().map(|i| i.to_string()).collect())
@@ -407,6 +411,8 @@ fn add_builtin_recipes(index: &mut RecipeIndex) {
 }
 
 fn build(host: &mut dyn ClientHost, tooltips: &HashMap<String, String>) -> Option<Viewer> {
+    // TODO(Library): the SDK's `Host::item_keys` has no library wrapper; the library's
+    // `Registries` cannot list the items of the `minecraft:item` registry.
     let item_keys = host.item_keys();
     if item_keys.is_empty() {
         return None;
@@ -443,6 +449,8 @@ fn build(host: &mut dyn ClientHost, tooltips: &HashMap<String, String>) -> Optio
     let mut tags = HashMap::new();
     for tag in tag_names {
         let json = format!("\"#{}\"", tag.0);
+        // TODO(Library): parse a recipe ingredient JSON with its tag expansion; the SDK call
+        // is `Host::recipe_ingredient`. The library registers recipe types but has no parser.
         if let Ok(Some(ing)) = host.recipe_ingredient(&json) {
             tags.insert(tag, ing.order.iter().map(|i| Id::parse(i)).collect());
         }
@@ -455,6 +463,8 @@ fn build(host: &mut dyn ClientHost, tooltips: &HashMap<String, String>) -> Optio
         .iter()
         .map(|(id, key)| {
             let item = Id::parse(id);
+            // TODO(Library): `Host::hover_name` (an item stack's display name) is not wrapped;
+            // `world::ItemStackExt` only exposes presence and durability.
             let name = host.hover_name(&ItemStack::of(*key));
             let tags = index.tags().tags_of(&item).to_vec();
             let tooltip = tooltips
@@ -605,6 +615,8 @@ fn show_items(host: &mut dyn ClientHost, state: &mut State) {
             .collect()
     };
     host.panel_items(MOD_ID, items);
+    // TODO(Library): Horizon's own item panel (`Host::panel_items` / `panel_style` / `panel_event`)
+    // has no Java API to mirror; the library has no panel module either.
 }
 
 // ---------------------------------------------------------------- recipe screen
@@ -758,6 +770,8 @@ fn resolve_jei_stack(host: &dyn ClientHost, v: &Viewer, st: &JeiStack) -> Option
             return Some(es.clone());
         }
         let snbt = format!("{{id:\"{}\",count:1,components:{}}}", st.item.0, comp);
+        // TODO(Library): parse an item stack from SNBT with its components; the SDK call is
+        // `Host::item_from_snbt`, the library has no component/SNBT stack parser.
         if let Some(parsed) = host.item_from_snbt(&snbt) {
             return Some(parsed);
         }
@@ -1323,6 +1337,9 @@ fn hover_stack(
 // ---------------------------------------------------------------- bookmarks
 
 fn load_bookmarks(host: &dyn ClientHost, state: &mut State) {
+    // TODO(Library): the client's own writable mod data files. The SDK calls are
+    // `Host::data_files()` (read/write `bookmarks.txt`); the library's `resources` module
+    // covers server data packs and reload listeners only.
     if state.bookmarks_loaded {
         return;
     }
@@ -1793,6 +1810,8 @@ fn draw_left_inventory_effects(
     container: [f32; 4],
     mouse: [f32; 2],
 ) {
+    // TODO(Library): the client's local player. The SDK call is `ClientHost::local_player`;
+    // the library has no client local-player getter.
     let Some(player) = host.local_player() else { return };
     let Some(effects) = mod_api::LivingRef::new(player.entity()).effects(host) else { return };
     let shown: Vec<_> = effects.into_iter().filter(|e| e.show_icon).collect();
@@ -1916,6 +1935,9 @@ fn draw_left_inventory_effects(
     }
 }
 
+// TODO(Library): the SDK's settings registry (`SettingSpec`, `Host::setting_bool`,
+// `Host::set_setting`, `SettingChangedEvent`) has no settings module in the library. The
+// library wraps config files (`forge::ModConfig`, `fabric::AutoConfig`) instead.
 fn cheat_mode(host: &dyn ClientHost) -> bool {
     host.setting_bool("cheat_mode").unwrap_or(false)
 }
@@ -2002,6 +2024,8 @@ fn client_tick(host: &mut dyn ClientHost) {
         s.seconds += 0.05;
         for p in std::mem::take(&mut s.pending) {
             match p {
+                // TODO(Library): NeoForge's recipe transfer handler. The SDK call is
+                // `Host::transfer_recipe_id`; the library's `transfer` works on storages only.
                 Pending::Transfer { recipe, max } => host.transfer_recipe_id(&recipe, max),
                 Pending::UiClick => {
                     let _ = horizon_core_api::client_fx::SoundManager::play(
@@ -2011,6 +2035,9 @@ fn client_tick(host: &mut dyn ClientHost) {
                     );
                 }
                 Pending::Give { item, components, count } => {
+                    // TODO(Library): client chat/command sending and the creative-mode give.
+                    // The SDK calls are `ClientHost::send_chat` and `ClientHost::give`; the
+                    // library exposes message hooks and server inventory operations only.
                     if let Some(comp) = components.filter(|c| !c.is_empty()) {
                         let _ = host.send_chat(&format!("/give @s {item}{comp} {count}"));
                     } else if let Some(&k) = s.viewer.as_ref().and_then(|v| v.keys.get(&item)) {
@@ -2024,6 +2051,9 @@ fn client_tick(host: &mut dyn ClientHost) {
             show_items(host, s);
         }
         s.missing_recipes.clear();
+        // TODO(Library): query the open client menu and its slot kinds. The SDK calls are
+        // `ClientHost::screen_menu`, `Menu::slot_kinds` and `Menu::slot`; the library models
+        // server-side menus only.
         if let Some(menu) = host.screen_menu()
             && let Some(kinds) = menu.slot_kinds(&*host)
         {

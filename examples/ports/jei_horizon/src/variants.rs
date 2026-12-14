@@ -55,6 +55,8 @@ pub fn expand_entries(
             let mut patch = Compound::new();
             patch.insert("minecraft:potion_contents".into(), Tag::Compound(pot_comp));
             let st = make_nbt_stack(host, key, item_id, patch);
+            // TODO(Library): item display name and enchantment enumeration. The SDK calls are
+            // `Host::hover_name` and `Host::enchantments`; neither is wrapped.
             let name = host.hover_name(&st);
             let label = title_case(pot.split(':').nth(1).unwrap_or(pot));
             let mut e = Entry::new(Id::parse(item_id), &name, "Minecraft", vec![label], Vec::new());
