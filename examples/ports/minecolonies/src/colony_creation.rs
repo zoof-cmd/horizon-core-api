@@ -101,7 +101,7 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntity
                 let Some(level) = player.entity().level(host) else {
                     return Ok(());
                 };
-                if host.dimension_key_id(level.dimension()).as_deref() != Some(host.dimension()) {
+                if level.dimension().id(host).as_deref() != Some(host.dimension()) {
                     return Ok(());
                 }
                 let valid_hut = host.block_entity(level, target)
@@ -141,10 +141,10 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntity
                 let chunks = claim_chunks(target, INITIAL_SIZE);
                 let mut tickets = Vec::new();
                 for &chunk in &chunks {
-                    match host.level_request_chunk(level, chunk, controller, true) {
+                    match level.request_chunk(host, chunk, controller, true) {
                         Some(ticket) => tickets.push(ticket),
                         None => {
-                            for ticket in tickets { host.chunk_request_ticket_release(ticket); }
+                            for ticket in tickets { ticket.release(host); }
                             tell(host, player, "com.minecolonies.coremod.gui.colony.create.failed", vec![]);
                             return Ok(());
                         }
@@ -189,7 +189,7 @@ fn finish(host: &mut dyn mod_api::ServerHost, req: &ClaimRequest) -> Result<(), 
         }
     }
     let id = colonies.next_id().ok_or("invalid or exhausted colony ids")?;
-    let dimension = host.dimension_key_id(level.dimension()).ok_or("unknown dimension")?;
+    let dimension = level.dimension().id(host).ok_or("unknown dimension")?;
     let building: Compound = [
         ("type".into(), Tag::String("minecolonies:townhall".into())),
         ("location".into(), Tag::Compound(position_tag(pos))),
@@ -233,7 +233,7 @@ fn finish(host: &mut dyn mod_api::ServerHost, req: &ClaimRequest) -> Result<(), 
 }
 
 pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef, queue: &Queue) {
-    if host.dimension_key_id(level.dimension()).as_deref() != Some(host.dimension()) { return; }
+    if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
     let Ok(mut pending) = queue.lock() else { return };
     let mut i = 0;
     while i < pending.len() {
@@ -242,7 +242,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef,
         let mut ready = true;
         let mut failed = pending[i].ticks >= MAX_WAIT_TICKS || host.player(pending[i].player).is_none();
         for &ticket in &pending[i].tickets {
-            match host.chunk_request_ticket_state(ticket) {
+            match ticket.state(host) {
                 Some(mod_api::ChunkTicketState::Ready) => {}
                 Some(mod_api::ChunkTicketState::Pending) => ready = false,
                 _ => failed = true,
@@ -257,7 +257,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef,
                 tell(host, player, "com.minecolonies.coremod.gui.colony.create.failed", vec![]);
             }
         }
-        for ticket in req.tickets { host.chunk_request_ticket_release(ticket); }
+        for ticket in req.tickets { ticket.release(host); }
     }
 }
 
@@ -265,8 +265,8 @@ pub(crate) fn unload(host: &mut dyn mod_api::ServerHost, dimension: &str, queue:
     let Ok(mut pending) = queue.lock() else { return };
     let mut i = 0;
     while i < pending.len() {
-        if host.dimension_key_id(pending[i].level.dimension()).as_deref() != Some(dimension) { i += 1; continue; }
-        for ticket in pending.remove(i).tickets { host.chunk_request_ticket_release(ticket); }
+        if pending[i].level.dimension().id(host).as_deref() != Some(dimension) { i += 1; continue; }
+        for ticket in pending.remove(i).tickets { ticket.release(host); }
     }
 }
 
