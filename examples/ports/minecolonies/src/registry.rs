@@ -624,6 +624,18 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 block.properties.explosion_resistance = Some(0.0);
                 block.properties.sounds = Some("minecraft:wheat".into());
                 block.properties.push_reaction = Some(mod_api::PushReaction::Popped);
+                // ItemCrop adds food properties to the block item.
+                block.components.push((
+                    "minecraft:food".into(),
+                    Some(mod_api::Tag::compound([
+                        ("nutrition", mod_api::Tag::Int(1)),
+                        ("saturation", mod_api::Tag::Float(0.6_f32.to_bits())),
+                    ])),
+                ));
+                block.components.push((
+                    "minecraft:consumable".into(),
+                    Some(mod_api::Tag::compound(Vec::<(&str, mod_api::Tag)>::new())),
+                ));
             }
             _ => {}
         }
