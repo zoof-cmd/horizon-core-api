@@ -1,13 +1,30 @@
 //! The wire fields and pure checks of Java's `CreateColonyMessage`.
 //!
-//! The server handler currently fails closed: founding is not available until
-//! chunk claims, building creation and cross-dimension ownership are implemented.
+//! Chunk loading is asynchronous; founding finishes on a later level tick.
 //!
 //! TODO(Library): `ModStateHost::attachments` uses the current dimension's
 //! `Holder::Level`; a scoped overworld attachment cannot be accessed from a
 //! different dimension. The player attachment is a best-effort ownership
 //! index, not a substitute for scanning all levels. TODO(Port): connect
 //! WindowTownHallColonyManage and the colony/building managers.
+
+use std::sync::{Arc, Mutex};
+use mod_api::{Compound, Tag};
+
+const INITIAL_SIZE: i32 = 4;
+const MIN_DISTANCE: i32 = 8 * 16;
+const MAX_WAIT_TICKS: u32 = 1200;
+type Queue = Arc<Mutex<Vec<ClaimRequest>>>;
+
+pub(crate) struct ClaimRequest {
+    level: mod_api::LevelRef,
+    player: u128,
+    message: CreateColonyMessage,
+    hut: mod_api::BlockEntityTypeKey,
+    chunks: Vec<[i32; 2]>,
+    tickets: Vec<mod_api::ChunkRequestTicket>,
+    ticks: u32,
+}
 
 /// Java writes a packed BlockPos, followed by a boolean and three UTF strings.
 #[derive(Debug, Clone, PartialEq, Eq, mod_api::PayloadCodec)]
@@ -63,7 +80,8 @@ pub(crate) fn claim_chunks(target: [i32; 3], radius: i32) -> Vec<[i32; 2]> {
     chunks
 }
 
-pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntityTypeKey) {
+pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntityTypeKey,
+    controller: mod_api::TicketController, queue: Queue) {
     r.payload_handlers()
         .registrar("1")
         .optional()
@@ -83,6 +101,9 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntity
                 let Some(level) = player.entity().level(host) else {
                     return Ok(());
                 };
+                if host.dimension_key_id(level.dimension()).as_deref() != Some(host.dimension()) {
+                    return Ok(());
+                }
                 let valid_hut = host.block_entity(level, target)
                     .and_then(|entity| entity.kind(host))
                     == Some(hut);
@@ -104,16 +125,149 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar, hut: mod_api::BlockEntity
                     ));
                     return Ok(());
                 }
-                // TODO(Port): validate spawn/config/claims and create the colony,
-                // town-hall building and their links atomically before reporting success.
-                // TODO(Library): cross-level attachment reads are required for owner checks.
-                let _ = player.tell(host, mod_api::Text::translate(
-                    "com.minecolonies.coremod.gui.colony.create.failed",
-                    vec![],
-                ));
+                match level_colonies.nearby(target, MIN_DISTANCE) {
+                    Ok(Some(name)) => {
+                        tell(host, player, "com.minecolonies.coremod.gui.colony.denied.tooclose",
+                            vec![mod_api::Text::literal(name)]);
+                        return Ok(());
+                    }
+                    Err(()) => return Err("invalid colony center".into()),
+                    Ok(None) => {}
+                }
+                let mut pending = queue.lock().map_err(|e| format!("{e}"))?;
+                if pending.iter().any(|request| request.player == player.uuid()) {
+                    return Ok(());
+                }
+                let chunks = claim_chunks(target, INITIAL_SIZE);
+                let mut tickets = Vec::new();
+                for &chunk in &chunks {
+                    match host.level_request_chunk(level, chunk, controller, true) {
+                        Some(ticket) => tickets.push(ticket),
+                        None => {
+                            for ticket in tickets { host.chunk_request_ticket_release(ticket); }
+                            tell(host, player, "com.minecolonies.coremod.gui.colony.create.failed", vec![]);
+                            return Ok(());
+                        }
+                    }
+                }
+                pending.push(ClaimRequest { level, player: player.uuid(), message, hut, chunks, tickets, ticks: 0 });
                 Ok(())
             },
         );
+}
+
+fn tell(host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef, key: &str, args: Vec<mod_api::Text>) {
+    let _ = player.tell(host, mod_api::Text::translate(key, args));
+}
+
+fn position_tag(pos: [i32; 3]) -> Compound {
+    [("x".into(), Tag::Int(pos[0])), ("y".into(), Tag::Int(pos[1])),
+     ("z".into(), Tag::Int(pos[2]))].into()
+}
+
+fn finish(host: &mut dyn mod_api::ServerHost, req: &ClaimRequest) -> Result<(), String> {
+    use crate::colony_manager as manager;
+    let player = host.player(req.player).ok_or("player disconnected")?;
+    let level = req.level;
+    let pos = req.message.position();
+    if player.entity().level(host) != Some(level)
+        || !player.entity().position(host).is_some_and(|p| in_range(p.map(|n| n.floor() as i32), pos))
+        || host.block_entity(level, pos).and_then(|e| e.kind(host)) != Some(req.hut) {
+        return Err("player or town hall moved".into());
+    }
+    let mut colonies = manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    if colonies.has_owner(req.player) || manager::read_owner(host, player).map_err(|e| format!("{e:?}"))?.is_some() {
+        return Err("player already owns a colony".into());
+    }
+    if let Some(name) = colonies.nearby(pos, MIN_DISTANCE).map_err(|()| "invalid colony center")? {
+        tell(host, player, "com.minecolonies.coremod.gui.colony.denied.tooclose", vec![mod_api::Text::literal(name)]);
+        return Err("too close".into());
+    }
+    for &chunk in &req.chunks {
+        if manager::read_claim(host, chunk).map_err(|e| format!("{e:?}"))?.is_some() {
+            return Err("chunk already claimed".into());
+        }
+    }
+    let id = colonies.next_id().ok_or("invalid or exhausted colony ids")?;
+    let dimension = host.dimension_key_id(level.dimension()).ok_or("unknown dimension")?;
+    let building: Compound = [
+        ("type".into(), Tag::String("minecolonies:townhall".into())),
+        ("location".into(), Tag::Compound(position_tag(pos))),
+        ("pack".into(), Tag::String(req.message.pack_name.as_str().into())),
+        ("path".into(), Tag::String(req.message.path_name.as_str().into())),
+    ].into();
+    let buildings: Compound = [("buildings".into(), Tag::List(vec![Tag::Compound(building)]))].into();
+    let colony: Compound = [
+        ("id".into(), Tag::Int(id)),
+        ("name".into(), Tag::String(req.message.colony_name.as_str().into())),
+        ("dimension".into(), Tag::String(dimension.as_str().into())),
+        ("center".into(), Tag::Compound(position_tag(pos))),
+        ("ownerid".into(), Tag::String(manager::uuid_string(req.player).as_str().into())),
+        ("pack".into(), Tag::String(req.message.pack_name.as_str().into())),
+        ("buildingManager".into(), Tag::Compound(buildings)),
+    ].into();
+    let original = colonies.clone();
+    colonies.colonies.push(colony);
+    let mut written = Vec::new();
+    let result: Result<(), String> = (|| {
+        for &chunk in &req.chunks {
+            manager::write_claim(host, chunk, id).map_err(|e| format!("{e:?}"))?;
+            written.push(chunk);
+        }
+        manager::write_owner(host, player, manager::OwnedColony { dimension, id })
+            .map_err(|e| format!("{e:?}"))?;
+        manager::write_level(host, colonies).map_err(|e| format!("{e:?}"))?;
+        Ok(())
+    })();
+    if result.is_err() {
+        // Best-effort compensation: report a rollback error instead of silently hiding it.
+        for chunk in written {
+            if let Err(e) = manager::remove_claim(host, chunk) { eprintln!("minecolonies: claim rollback: {e:?}"); }
+        }
+        if let Err(e) = manager::remove_owner(host, player) { eprintln!("minecolonies: owner rollback: {e:?}"); }
+        if let Err(e) = manager::write_level(host, original) { eprintln!("minecolonies: manager rollback: {e:?}"); }
+        return result;
+    }
+    tell(host, player, "com.minecolonies.coremod.progress.colony_founded", vec![]);
+    Ok(())
+}
+
+pub(crate) fn tick(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef, queue: &Queue) {
+    if host.dimension_key_id(level.dimension()).as_deref() != Some(host.dimension()) { return; }
+    let Ok(mut pending) = queue.lock() else { return };
+    let mut i = 0;
+    while i < pending.len() {
+        if pending[i].level != level { i += 1; continue; }
+        pending[i].ticks += 1;
+        let mut ready = true;
+        let mut failed = pending[i].ticks >= MAX_WAIT_TICKS || host.player(pending[i].player).is_none();
+        for &ticket in &pending[i].tickets {
+            match host.chunk_request_ticket_state(ticket) {
+                Some(mod_api::ChunkTicketState::Ready) => {}
+                Some(mod_api::ChunkTicketState::Pending) => ready = false,
+                _ => failed = true,
+            }
+        }
+        if !ready && !failed { i += 1; continue; }
+        let req = pending.remove(i);
+        let result = if failed { Err("chunk loading failed or timed out".into()) } else { finish(host, &req) };
+        if let Err(error) = result {
+            eprintln!("minecolonies: founding failed: {error}");
+            if let Some(player) = host.player(req.player) {
+                tell(host, player, "com.minecolonies.coremod.gui.colony.create.failed", vec![]);
+            }
+        }
+        for ticket in req.tickets { host.chunk_request_ticket_release(ticket); }
+    }
+}
+
+pub(crate) fn unload(host: &mut dyn mod_api::ServerHost, dimension: &str, queue: &Queue) {
+    let Ok(mut pending) = queue.lock() else { return };
+    let mut i = 0;
+    while i < pending.len() {
+        if host.dimension_key_id(pending[i].level.dimension()).as_deref() != Some(dimension) { i += 1; continue; }
+        for ticket in pending.remove(i).tickets { host.chunk_request_ticket_release(ticket); }
+    }
 }
 
 #[cfg(test)]

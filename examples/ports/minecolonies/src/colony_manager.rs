@@ -8,7 +8,7 @@ pub(crate) struct ColonyManager {
     pub colonies: Vec<Compound>,
 }
 
-fn uuid_string(uuid: u128) -> String {
+pub(crate) fn uuid_string(uuid: u128) -> String {
     let hex = format!("{uuid:032x}");
     format!("{}-{}-{}-{}-{}", &hex[0..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..32])
 }
@@ -22,6 +22,65 @@ impl ColonyManager {
                 if value.to_string_lossy() == owner)
         })
     }
+
+    pub(crate) fn next_id(&self) -> Option<i32> {
+        self.colonies.iter().try_fold(0_i32, |max, colony| {
+            match colony.get(&"id".into()) {
+                Some(Tag::Int(id)) if *id > 0 => Some(max.max(*id)),
+                _ => None,
+            }
+        })?.checked_add(1)
+    }
+
+    /// Refuse unknown records rather than silently ignoring a nearby colony.
+    pub(crate) fn nearby(&self, target: [i32; 3], distance: i32) -> Result<Option<String>, ()> {
+        for colony in &self.colonies {
+            let Some(Tag::Compound(center)) = colony.get(&"center".into()) else { return Err(()) };
+            let (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) =
+                (center.get(&"x".into()), center.get(&"y".into()), center.get(&"z".into()))
+                else { return Err(()) };
+            let squared: i128 = [*x, *y, *z].iter().zip(target)
+                .map(|(&a, b)| { let d = i128::from(a) - i128::from(b); d * d }).sum();
+            if squared < i128::from(distance) * i128::from(distance) {
+                let name = match colony.get(&"name".into()) {
+                    Some(Tag::String(name)) => name.to_string_lossy(),
+                    _ => String::new(),
+                };
+                return Ok(Some(name));
+            }
+        }
+        Ok(None)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct Claim { id: i32 }
+
+fn encode_claim(value: &Claim) -> Result<Compound, AttachmentError> {
+    Ok([("id".into(), Tag::Int(value.id))].into())
+}
+fn decode_claim(value: &Compound) -> Result<Claim, AttachmentError> {
+    match value.get(&"id".into()) {
+        Some(Tag::Int(id)) if *id > 0 => Ok(Claim { id: *id }),
+        _ => Err(AttachmentError::Decode),
+    }
+}
+static CLAIM: AttachmentType<Claim> = AttachmentType {
+    namespace: "minecolonies", name: "colony_claim", default: Claim::default,
+    codec: Some(AttachmentCodec { encode: encode_claim, decode: decode_claim }),
+    copy_on_death: false, sync: false,
+};
+pub(crate) fn read_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2]) -> Result<Option<i32>, AttachmentError> {
+    Ok(CLAIM.get_existing(host, Holder::Chunk(chunk))?.map(|claim| claim.id))
+}
+pub(crate) fn write_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2], id: i32) -> Result<(), AttachmentError> {
+    CLAIM.set(host, Holder::Chunk(chunk), Claim { id })
+}
+pub(crate) fn remove_claim(host: &mut dyn mod_api::ServerHost, chunk: [i32; 2]) -> Result<(), AttachmentError> {
+    CLAIM.remove(host, Holder::Chunk(chunk)).map(|_| ())
+}
+pub(crate) fn remove_owner(host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef) -> Result<(), AttachmentError> {
+    OWNER.remove(host, Holder::Player(player.uuid())).map(|_| ())
 }
 
 fn encode(manager: &ColonyManager) -> Result<Compound, AttachmentError> {
@@ -160,5 +219,20 @@ mod tests {
         let manager = ColonyManager { colonies: vec![colony] };
         assert!(manager.has_owner(uuid));
         assert!(!manager.has_owner(uuid + 1));
+    }
+
+    #[test]
+    fn ids_and_distance_are_per_level_and_fail_closed_for_bad_records() {
+        let center: Compound = [("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(64)),
+            ("z".into(), Tag::Int(0))].into();
+        let colony: Compound = [("id".into(), Tag::Int(9)), ("center".into(), Tag::Compound(center)),
+            ("name".into(), Tag::String("A".into()))].into();
+        let manager = ColonyManager { colonies: vec![colony] };
+        assert_eq!(manager.next_id(), Some(10));
+        assert_eq!(manager.nearby([127, 64, 0], 128), Ok(Some("A".into())));
+        assert_eq!(manager.nearby([128, 64, 0], 128), Ok(None));
+        let bad = ColonyManager { colonies: vec![Compound::default()] };
+        assert!(bad.next_id().is_none());
+        assert!(bad.nearby([0, 0, 0], 128).is_err());
     }
 }
