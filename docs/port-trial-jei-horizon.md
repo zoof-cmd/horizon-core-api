@@ -84,3 +84,72 @@ module is API-bearing work; line counts are from the inspected revision.
   credits for mezz's MIT textures.
 * The port keeps the upstream item-panel and recipe-page behaviour; it does not
   add or remove recipes, tabs or search features.
+
+## Adaptations and API ownership
+
+| Upstream code | Port change | Owner |
+|---|---|---|
+| `#[mod_api::horizon_mod] impl Hooks` with 15 hooks, all dispatched by the SDK | `Hooks` keeps the five moments the library does not shape (settings, recipes received, screen effects, setting change, panel event). The other ten are registered once from `register` by `listen()` through `fabric`/`screen_input`/`forge` events; their bodies moved unchanged into plain functions. No hook is both registered and kept, so nothing is dispatched twice. | Library — existing events |
+| `Hooks::client_tick_post`, `client_player_logging_in/out`, `datapack_sync` | `fabric::ClientTickEvents::END_CLIENT_TICK`, `ClientPlayConnectionEvents::{JOIN,DISCONNECT}`, `forge::OnDatapackSyncEvent` | Library — existing events |
+| `Hooks::screen_closing`, `screen_render_post`, `item_tooltip`, three screen-input pre hooks | `fabric::ScreenEvents::{REMOVE,AFTER_RENDER}`, `ItemTooltipCallback::EVENT`, `screen_input::{KEY_PRESSED,MOUSE_PRESSED,MOUSE_SCROLLED}` | Library — existing events; `Flow` replaces the SDK's `cancelled` flag |
+| `Host::recipes_of_type(kind)` | `horizon_core_api::recipes::recipes_of_type(host, kind)` | Library — existing function |
+| `Host::play_local_sound(&SoundPlay, 0)` | `horizon_core_api::client_fx::SoundManager::play(host, &SoundPlay::ui(..), 0)` | Library — existing function |
+| `horizon-mod.toml`: `api = "0.2"`, wasm `[wasm]` block, `capabilities = ["registries"]` | Native consumer manifest: wasm block removed, `[native] game = "26.3"`, `horizon = "83fb8bb…"`, `mixins = "e59da90…"`, `[dependencies] horizon_core_api = "^0.1"`; capabilities kept | Library consumer |
+| `MOD_ID`, settings keys, assets, `en_us.json`, credits | Unchanged; `credits.md` and the 54 GUI sprites live under `assets/jei_horizon/` because the packager rejects files outside the allowed package paths | none |
+| `src/game_tests.rs`: 10 tests drive `Jei.client_tick_post`, `Jei.client_player_logging_in/out` | The same tests call `client_tick`, `on_join`, `on_logout`; fake-host setup and assertions unchanged | none (port's own `cargo test`) |
+
+No `TODO(Fork)` remains: every gap is a missing Java-shaped wrapper, not a missing engine
+capability. The fork would only be needed if the library chose to model Horizon's own item
+panel as a Java API, which has no counterpart.
+
+## Skipped integrations
+
+Upstream is already a Horizon-native reimplementation and has no JEI, REI or ModMenu
+compatibility modules to port: the `R`/`U`/`A` keys are JEI's own and the recipe categories
+come from the server's recipe types. Nothing from that family was skipped. Third-party
+machines appear because `datapack_sync` asks for their recipe types, not through a plugin API.
+
+## Verification
+
+`build.yml` packages `jei_horizon-hmod`, enables it with `horizon_core_api` and the other
+five mods, and fails if any of them is left out or does not build. Unit tests cover the
+viewer index, search, recipe grouping and the fake-host hook paths on the host machine.
+
+Automated game check: `tools/jei-horizon-test.sh` builds and launches the isolated profile,
+then checks four moments:
+
+1. joining asks for every recipe type and the first viewer build leaves the client in play;
+2. the inventory opens and JEI's overlay draws with the library's screen callbacks active;
+3. hovering a filled slot runs the tooltip capture behind `#tooltip` search;
+4. `/reload` re-sends recipes through the same server event while the overlay stays open.
+
+Manual scenario for the parts the control socket cannot inject (`R`, `U`, `A`, `+`, wheel):
+
+1. Open a crafting table: the item list appears on the right, the bookmark column on the
+   left, the search bar at the bottom.
+2. Hover `minecraft:stone` and press `R`: the recipe screen shows the stone recipe with a
+   category tab; the wheel and `<`/`>` turn pages; `Esc` closes the recipe screen, a second
+   `Esc` closes the container.
+3. Press `U` over `minecraft:iron_ingot`: every recipe that uses it appears, including a
+   furnace and a blast furnace tab.
+4. Press `A` over an item, close and rejoin: the bookmark is still in the left column;
+   Shift-click it to remove it; `Ctrl+O` hides and shows the overlay.
+5. Enable Cheat Mode in the mod settings and click a list entry: the item is given once
+   (right click gives a stack).
+6. On a crafting table, press `+` beside a recipe: the ingredients move into the grid;
+   Shift gives as many as fit.
+7. Run `/reload` with the overlay open: new data-pack recipes appear without reopening the
+   screen.
+
+## Totals
+
+| Measure | Count |
+|---|---:|
+| Upstream source | 5101 lines (`lib.rs` 2855, `window.rs` 427, `variants.rs` 109, `jei/*` 1011, tests 699) |
+| Port source | 5155 lines (`lib.rs` 2907, `window.rs` 427, `variants.rs` 111, `jei/*` 1011, tests 699); growth is the `listen()` glue and the `TODO(Library)` comments |
+| Hooks | 15: 5 full and 5 partial through library events, 5 SDK-direct |
+| Host methods | 20: 2 through library functions, 18 SDK-direct with `TODO(Library)` |
+| Fork gaps | 0 |
+| Assets | 54 GUI textures with 8 `.mcmeta` files, `en_us.json`, MIT credits |
+| Unit tests | 10 upstream tests kept |
+| Game checks | 4 automated moments; the 7-step manual scenario above |
