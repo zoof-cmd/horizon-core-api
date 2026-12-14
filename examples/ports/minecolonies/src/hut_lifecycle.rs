@@ -104,8 +104,7 @@ fn placed(
         return Ok(());
     }
     host.transaction(|host, _| -> Result<(), String> {
-        entity
-            .merge_data(host, [("colony".into(), Tag::Int(claim))].into())
+        crate::rack::merge_data(host, entity, [("colony".into(), Tag::Int(claim))].into())
             .map_err(|e| format!("hut data: {e:?}"))?;
         crate::colony_manager::write_level(host, manager).map_err(|e| format!("colony: {e:?}"))
     })

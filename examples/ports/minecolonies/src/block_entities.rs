@@ -98,7 +98,7 @@ fn load_defaults(
     }
     let missing = missing_defaults(&saved, defaults);
     if !missing.is_empty() {
-        if let Err(error) = event.entity.merge_data(host, missing) {
+        if let Err(error) = crate::rack::merge_data(host, event.entity, missing) {
             eprintln!("minecolonies: failed to migrate block entity at {pos:?}: {error:?}");
         }
     }

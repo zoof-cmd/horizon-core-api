@@ -105,6 +105,29 @@ fn refresh_contents(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef
     }
 }
 
+/// Route mod-owned block-entity payload writes through this boundary so an
+/// `Items` replacement refreshes the rack even when the engine sends no notice.
+pub(crate) fn merge_data(
+    host: &mut dyn mod_api::ServerHost,
+    entity: mod_api::BlockEntityRef,
+    data: mod_api::Compound,
+) -> Result<bool, mod_api::BlockEntityError> {
+    let inventory_changed = data.contains_key(&"Items".into());
+    let location = if inventory_changed {
+        entity.level(host).zip(entity.position(host))
+    } else { None };
+    let changed = entity.merge_data(host, data)?;
+    if changed {
+        if let Some((level, pos)) = location {
+            let is_rack = level.block_state(host, pos)
+                .and_then(|state| host.block_state_string(state))
+                .is_some_and(|state| state.split('[').next() == Some("minecolonies:blockminecoloniesrack"));
+            if is_rack { refresh_contents(host, level, pos); }
+        }
+    }
+    Ok(changed)
+}
+
 fn direction(pos: [i32; 3], neighbour: [i32; 3]) -> Option<(&'static str, &'static str)> {
     match (i64::from(neighbour[0]) - i64::from(pos[0]), i64::from(neighbour[1]) - i64::from(pos[1]), i64::from(neighbour[2]) - i64::from(pos[2])) {
         (1, 0, 0) => Some(("east", "west")),

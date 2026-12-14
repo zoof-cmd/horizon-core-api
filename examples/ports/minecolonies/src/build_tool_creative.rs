@@ -264,8 +264,7 @@ pub(crate) fn place(
                 .or_insert_with(|| Tag::List(Vec::new()));
             data.insert("blueprintDataProvider".into(), Tag::Compound(schematic));
         }
-        entity
-            .merge_data(host, data)
+        crate::rack::merge_data(host, entity, data)
             .map_err(|e| format!("hut block entity: {e:?}"))?;
     }
     crate::colony_manager::write_level(host, manager).map_err(|e| format!("save colony: {e:?}"))?;

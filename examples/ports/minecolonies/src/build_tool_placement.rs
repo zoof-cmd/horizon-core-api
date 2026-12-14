@@ -263,8 +263,7 @@ pub(crate) fn place(
         let entity = host
             .block_entity(level, pos)
             .ok_or("hut block entity was not created")?;
-        entity
-            .merge_data(host, data.clone())
+        crate::rack::merge_data(host, entity, data.clone())
             .map_err(|e| format!("write hut data: {e:?}"))?;
         let saved = entity
             .data(host)
