@@ -1,5 +1,8 @@
 # Группа 5: статус порта жителей
 
+Автоматический перечень методов и неподтверждённые совпадения имён:
+[`group5-java-methods.md`](group5-java-methods.md); генератор — `tools/group5_methods.py`.
+
 | Java | Статус |
 |---|---|
 | `CitizenManager.read/write` | Список `citizens` в attachment колонии читается и записывается как список compound; неизвестные теги сохраняются. |
@@ -12,4 +15,5 @@
 | `CitizenData.getUUID` | Java UUID v3 из id жителя, id колонии и dimension вычисляется и применяется при первоначальном спавне; игровой прогон и восстановление после выгрузки не проверены. |
 | `EntityCitizen` связь с `CitizenData` | Есть attachment с идентификаторами колонии и жителя; восстановление связи при загрузке сущности не реализовано. |
 | `EntityAIWork*` | Вне текущего объёма. |
+| `ModJobs` / `JobEntry` | Реестр содержит 51 Java-регистрацию и типы view, включая устаревший `cookassistant`; трансляционный ключ используется в пакете. TODO(Port) группа 5: работа и здание ещё не назначаются runtime, NBT и job-specific view не завершены. |
 | Базовые sleep/food/wander goals | Не перенесены; `horizon-mod-vocab/src/entity/goals.rs` предоставляет `EntityPart::register_goals` и `GoalContext`. |

@@ -105,7 +105,9 @@ fn view(colony: &Compound, dimension: &str, data: &Compound) -> Option<CitizenVi
     out.f64(5.5);
     let Tag::Compound(skills) = super::tag(&c.skills.to_json())? else { return None };
     super::view_nbt::write(&mut out, &skills)?;
-    out.str_within("", 32767);
+    let job_name = c.job.as_ref().and_then(|job| super::job_registry::get(&job.kind))
+        .map_or_else(String::new, |entry| entry.translation_key());
+    out.str_within(&job_name, 32767);
     out.i32(*colony_id);
     let mut inventory = Compound::default();
     loaded.inventory.write(&mut inventory);

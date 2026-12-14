@@ -16,6 +16,7 @@ pub(crate) mod reproduction;
 pub(crate) mod housing;
 mod view_nbt;
 pub(crate) mod view;
+pub(crate) mod job_registry;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {
