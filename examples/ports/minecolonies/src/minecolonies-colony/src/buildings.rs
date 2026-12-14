@@ -339,7 +339,7 @@ impl Building {
             "mirror": self.mirrored,
             "height": self.height,
             "rotation": self.rotation,
-            "isDeconstructed": self.deconstructed,
+            "deconstructed": self.deconstructed,
             "parentSchem": pos(&self.parent),
             "customName": self.custom_name,
             "assigned": self.assigned,
@@ -369,7 +369,8 @@ impl Building {
         b.height = v.get("height").and_then(Value::as_i64).unwrap_or(0) as i32;
         b.rotation = v.get("rotation").and_then(Value::as_i64).unwrap_or(0) as i32;
         b.deconstructed = v
-            .get("isDeconstructed")
+            .get("deconstructed")
+            .or_else(|| v.get("isDeconstructed"))
             .and_then(Value::as_bool)
             .unwrap_or(false);
         b.parent = pos("parentSchem").unwrap_or([0, 0, 0]);
@@ -536,6 +537,22 @@ impl BuildingManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deconstructed_uses_java_key_and_reads_legacy_port_saves() {
+        let mut b = Building::new("minecolonies:builder", [1, 64, 2], "Oak", "builder1.blueprint");
+        b.deconstructed = true;
+        let java = b.to_json();
+        assert_eq!(java["deconstructed"], true);
+        assert!(java.get("isDeconstructed").is_none());
+        assert!(Building::from_json(&java).unwrap().deconstructed);
+        let mut legacy = java.clone();
+        legacy.as_object_mut().unwrap().remove("deconstructed");
+        legacy["isDeconstructed"] = json!(true);
+        assert!(Building::from_json(&legacy).unwrap().deconstructed);
+        legacy["deconstructed"] = json!(false);
+        assert!(!Building::from_json(&legacy).unwrap().deconstructed);
+    }
 
     #[test]
     fn registry() {
