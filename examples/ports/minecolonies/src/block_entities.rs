@@ -1,5 +1,5 @@
-//! MineColonies block-entity registrations. Payloads remain raw NBT compounds,
-//! preserving unknown Java keys; behavior and inventory capabilities are not yet ported.
+//! MineColonies block-entity registrations. Item slots use the 26.3 `Items`
+//! representation; non-item payloads remain raw NBT compounds.
 
 use mod_api::{Compound, Tag};
 
@@ -15,7 +15,6 @@ fn new_compost_barrel() -> Compound {
 
 /// TileEntityRack.saveAdditional on a newly constructed, unassigned rack.
 fn new_rack() -> Compound {
-    let empty = Tag::Compound([("empty".into(), Tag::Byte(1))].into());
     let pos = Tag::Compound([
         ("x".into(), Tag::Int(0)),
         ("y".into(), Tag::Int(0)),
@@ -23,7 +22,6 @@ fn new_rack() -> Compound {
     ].into());
     [
         ("tagSIze".into(), Tag::Int(0)),
-        ("inventory".into(), Tag::List(vec![empty; 27])),
         ("inWarehouse".into(), Tag::Byte(0)),
         ("pos".into(), pos),
         ("version".into(), Tag::Byte(0)),
@@ -186,6 +184,13 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     r.block_entity_part(&barrel, CompostBarrel).expect("barrel part registration");
     let rack = r.block_entity_type("rack").blocks(&["blockminecoloniesrack"]).build();
     r.block_entity_part(&rack, Rack).expect("rack part registration");
+    for (block, menu) in [
+        ("minecolonies:blockminecoloniesrack", Some("minecraft:generic_9x3")),
+        ("minecolonies:blockstash", None),
+    ] {
+        let key = r.block_key(block);
+        r.block_container(&key, rack_container(menu));
+    }
     for (id, block) in [
         ("enchanter", "blockhutenchanter"),
         ("stash", "blockstash"),
@@ -224,6 +229,18 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     }
 }
 
+/// Java RackInventory's unfiltered 27 default slots, accessible from all faces.
+fn rack_container(menu: Option<&str>) -> mod_api::ModContainer {
+    let slots: Vec<usize> = (0..27).collect();
+    mod_api::ModContainer {
+        slots: 27,
+        faces: std::array::from_fn(|_| slots.clone()),
+        inputs: slots.clone(),
+        outputs: slots,
+        menu: menu.map(str::to_owned),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,11 +255,9 @@ mod tests {
     }
 
     #[test]
-    fn new_rack_has_java_empty_slots_and_owner_position() {
+    fn new_rack_uses_engine_item_storage_and_java_owner_position() {
         let nbt = new_rack();
-        let Some(Tag::List(slots)) = nbt.get(&"inventory".into()) else { panic!("missing slots") };
-        assert_eq!(slots.len(), 27);
-        assert!(slots.iter().all(|slot| *slot == Tag::Compound([("empty".into(), Tag::Byte(1))].into())));
+        assert!(nbt.get(&"inventory".into()).is_none());
         assert_eq!(nbt.get(&"tagSIze".into()), Some(&Tag::Int(0)));
         assert_eq!(nbt.get(&"version".into()), Some(&Tag::Byte(0)));
         assert_eq!(nbt.get(&"inWarehouse".into()), Some(&Tag::Byte(0)));
@@ -287,8 +302,19 @@ mod tests {
             assert_eq!(data.get(&"version".into()), Some(&Tag::Int(0)));
             assert_eq!(data.get(&"inWarehouse".into()), Some(&Tag::Byte(i8::from(warehouse))));
             assert_eq!(data.get(&"colony".into()), Some(&Tag::Int(0)));
-            assert!(matches!(data.get(&"inventory".into()), Some(Tag::List(slots)) if slots.len() == 27));
+            assert!(data.get(&"inventory".into()).is_none());
             assert!(matches!(data.get(&"blueprintDataProvider".into()), Some(Tag::Compound(_))));
         }
+    }
+
+    #[test]
+    fn rack_slots_are_sided_and_menu_is_opt_in() {
+        let rack = rack_container(Some("minecraft:generic_9x3"));
+        assert_eq!(rack.slots, 27);
+        assert_eq!(rack.inputs, (0..27).collect::<Vec<_>>());
+        assert_eq!(rack.outputs, rack.inputs);
+        assert!(rack.faces.iter().all(|face| *face == rack.inputs));
+        assert_eq!(rack.menu.as_deref(), Some("minecraft:generic_9x3"));
+        assert!(rack_container(None).menu.is_none());
     }
 }

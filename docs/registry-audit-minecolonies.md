@@ -31,7 +31,7 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 
 `blueprintDataProvider` содержит `schematicName`, `corner1`, `corner2`,
 `posTagMap` (вложенные `tagPos`, `tagNameList`, `tagName`), `pack`, `path`.
-Данные стойки: `tagSIze`, `inventory` (элементы ItemStack или `empty`),
+Данные стойки: `tagSIze`, `Items` (слоты движка 26.3),
 `inWarehouse`, `pos`, `version`. Позиции кодируются Java `BlockPosUtil`.
 Ни ключи, ни незнакомые поля намеренно не переименовываются.
 
@@ -47,9 +47,9 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 | `grave` | `blockminecoloniesgrave` | Начальные 54 слота стойки, `tagSIze = 3`, `decaytimer = 12000`, `decayed = 0`; TODO(Port): `TileEntityGrave::load`, инвентарь, логика могилы. |
 | `namedgrave` | `blockminecoloniesnamedgrave` | Начальный `content = ["Unknown Citizen"]`; TODO(Port): `AbstractTileEntityNamedGrave::load`, отображение текста. |
 | `plantationfield` | `blockhutplantationfield` | Начальные `blueprintDataProvider`, `rotation`, `mirror`, `name`, `path`, `pack`; TODO(Port): `TileEntityPlantationField::load`, логика blueprint. |
-| `rack` | `blockminecoloniesrack` | Данные стойки; TODO(Port): `TileEntityRack::load`, инвентарь и меню. |
+| `rack` | `blockminecoloniesrack` | 27 слотов 26.3 и меню 9×3; TODO(Port): `TileEntityRack::load`, расширение и объединение с соседней стойкой, точный заголовок Java. Игровая проверка не выполнена. |
 | `scarecrow` | `blockhutfield` | Начальный `radius` — int array из четырёх 5; TODO(Port): `TileEntityScarecrow::load`, обработка поля. |
-| `stash` | `blockstash` | Начальные данные `colonybuilding` и стойки; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, инвентарь. |
+| `stash` | `blockstash` | Начальные данные `colonybuilding`, 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, уведомления доставщика и расширение. Игровая проверка не выполнена. |
 | `warehouse` | `blockhutwarehouse` | Начальные данные `colonybuilding` и стойки, `inWarehouse = 1`; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, инвентарь. |
 
 В Java `colonybuilding` допускает также `blockhutenchanter`,
@@ -60,24 +60,18 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 На сохранении `crates/horizon-client/src/save/block_entity_encode.rs::encode`
 копирует произвольный `m.nbt`, добавляет `id/x/y/z` и отдельно записывает SDK
 слоты в `Items`. На загрузке `crates/horizon-client/src/save.rs::decode_mod_block_entity`
-выделяет лишь совместимый `Items`; Java `inventory` остаётся сырым NBT и не
-превращается автоматически в слоты. TODO(Port): адаптер в обе стороны и
-Java-миграции; неизвестные поля нельзя отбрасывать. Проверить в игре: заполнить
+выделяет лишь совместимый `Items`; старый Java `inventory` не превращается
+автоматически в слоты. Проверить в игре: заполнить
 слоты предметами с данными, закрыть меню, выгрузить чанк, перезапустить мир,
 сравнить содержимое, количество и NBT, включая незнакомые теги; отдельно
 проверить отсутствие смешивания предметов соседних сущностей.
 
-**Блокер точного адаптера:** Java-эталон использует Minecraft 1.20.1
-`ItemStack.save` (`Count`, `tag`), а
-`crates/horizon-mod-vocab/src/item/item_stack.rs::ItemStack::from_nbt`
-читает `count` и `components`: передача старого compound напрямую потеряет
-количество и данные предмета. `ItemStack::to_nbt` пишет современный формат.
-`crates/horizon-mod-vocab/src/host/world_edit.rs::data_fix` не предлагает
-тип item stack, и обратного преобразования в 1.20.1 нет. TODO(Library): точное
-двустороннее преобразование ItemStack NBT и компонентов с отказом без изменения
-инвентаря при непереносимых данных; до этого не подключать меню к сырому
-`inventory`, иначе можно потерять предметы или их теги. Это ограничение не
-означает отсутствия API меню: `Registrar::block_container` существует.
+**Адаптация, владелец: порт MineColonies.** Предметы сохраняются в формате
+движка Minecraft 26.3 (`Items`, `count`, `components`), а не Java 1.20.1
+(`inventory`, `Count`, `tag`). Импорт старых миров и обратное преобразование не
+требуются. TODO(Port): подключить слоты и меню к `Items`, не выдавать старый
+список `inventory` за актуальное содержимое. API меню
+`Registrar::block_container` используется для стойки и тайника.
 
 ## Блоки и предметы
 
