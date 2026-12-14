@@ -19,8 +19,8 @@ impl Default for Inventory {
 
 impl Inventory {
     pub fn read(citizen: &Compound) -> Option<Self> {
-        fn int(c: &Compound, key: &str) -> Option<i32> {
-            match c.get(&key.into()) { Some(Tag::Int(v)) => Some(*v), _ => None }
+        fn int(c: &Compound, key: &str) -> i32 {
+            match c.get(&key.into()) { Some(Tag::Int(v)) => *v, _ => 0 }
         }
         fn list(c: &Compound, key: &str) -> Option<Vec<Compound>> {
             let Tag::List(values) = c.get(&key.into())? else { return None };
@@ -29,12 +29,26 @@ impl Inventory {
                 _ => None,
             }).collect()
         }
+        // CitizenData only invokes InventoryCitizen.read when inventory exists.
+        if citizen.get(&"inventory".into()).is_none() {
+            return Some(Self::default());
+        }
+        let mut main = list(citizen, "inventory")?;
+        let (saved_size, armor) = if citizen.get(&"armorinventory".into()).is_some() {
+            (int(citizen, "invsize"), list(citizen, "armorinventory")?)
+        } else {
+            // Pre-armor saves store the inventory size in the first list entry.
+            let size = main.first().map(|header| int(header, "tagSIze")).unwrap_or(0);
+            if !main.is_empty() { main.remove(0); }
+            (size, Vec::new())
+        };
+        let size = if saved_size > 27 { saved_size - saved_size % 9 } else { 27 };
         Some(Self {
-            size: int(citizen, "invsize")?,
-            main: list(citizen, "inventory")?,
-            armor: list(citizen, "armorinventory")?,
-            main_hand: int(citizen, "HeldItemSlot")?,
-            off_hand: int(citizen, "OffhandHeldItemSlot")?,
+            size,
+            main,
+            armor,
+            main_hand: int(citizen, "HeldItemSlot"),
+            off_hand: int(citizen, "OffhandHeldItemSlot"),
         })
     }
 
@@ -80,5 +94,30 @@ mod tests {
         Inventory::default().write(&mut value);
         value.insert("inventory".into(), Tag::List(vec![Tag::Int(1)]));
         assert!(Inventory::read(&value).is_none());
+    }
+
+    #[test]
+    fn absent_inventory_keeps_java_constructor_defaults() {
+        assert_eq!(Inventory::read(&Compound::default()), Some(Inventory::default()));
+    }
+
+    #[test]
+    fn reads_legacy_size_header_and_rounds_to_rows() {
+        let citizen: Compound = [
+            ("inventory".into(), Tag::List(vec![
+                Tag::Compound([("tagSIze".into(), Tag::Int(38))].into()),
+                Tag::Compound([
+                    ("Slot".into(), Tag::Byte(1)),
+                    ("id".into(), Tag::String("minecraft:stone".into())),
+                    ("count".into(), Tag::Int(2)),
+                ].into()),
+            ])),
+        ].into();
+        let inventory = Inventory::read(&citizen).unwrap();
+        assert_eq!(inventory.size, 36);
+        assert_eq!(inventory.main.len(), 1);
+        assert!(inventory.armor.is_empty());
+        assert_eq!(inventory.main_hand, 0);
+        assert_eq!(inventory.off_hand, 0);
     }
 }
