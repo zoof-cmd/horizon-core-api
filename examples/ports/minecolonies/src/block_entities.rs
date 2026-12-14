@@ -1,6 +1,31 @@
 //! MineColonies block-entity registrations. Payloads remain raw NBT compounds,
 //! preserving unknown Java keys; behavior and inventory capabilities are not yet ported.
 
+use mod_api::{Compound, Tag};
+
+/// TileEntityBarrel.saveAdditional: the MineColonies barrel is a composter,
+/// not a vanilla barrel inventory.
+fn new_compost_barrel() -> Compound {
+    [
+        ("items".into(), Tag::Int(0)),
+        ("timer".into(), Tag::Int(0)),
+        ("done".into(), Tag::Byte(0)),
+    ].into()
+}
+
+struct CompostBarrel;
+
+#[mod_api::horizon_part]
+impl mod_api::BlockEntityPart for CompostBarrel {
+    fn block_entity(
+        &self,
+        _: mod_api::LevelSide<'_>,
+        event: &mut mod_api::BlockEntityEvent<'_>,
+    ) -> Option<Compound> {
+        (event.block == "minecolonies:barrel_block").then(new_compost_barrel)
+    }
+}
+
 const HUTS: &[&str] = &[
     "blockhutalchemist", "blockhutarchery", "blockhutbaker", "blockhutbarracks",
     "blockhutbarrackstower", "blockhutbeekeeper", "blockhutblacksmith", "blockhutbuilder",
@@ -24,8 +49,9 @@ pub(crate) struct AdditionalValidity {
 
 pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     let colonybuilding = r.block_entity_type("colonybuilding").blocks(HUTS).build();
+    let barrel = r.block_entity_type("barrel").blocks(&["barrel_block"]).build();
+    r.block_entity_part(&barrel, CompostBarrel).expect("barrel part registration");
     for (id, blocks) in [
-        ("barrel", &["barrel_block"][..]),
         ("colony_flag", &["colony_banner", "colony_wall_banner"][..]),
         ("colonysign", &["colonysign"][..]),
         ("composteddirt", &["composted_dirt"][..]),
@@ -51,5 +77,19 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
             r.block_key("minecolonies:blockhutwarehouse"),
             r.block_key("minecolonies:blockstash"),
         ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_compost_barrel_uses_java_nbt_names_types_and_defaults() {
+        let nbt = new_compost_barrel();
+        assert_eq!(nbt.get(&"items".into()), Some(&Tag::Int(0)));
+        assert_eq!(nbt.get(&"timer".into()), Some(&Tag::Int(0)));
+        assert_eq!(nbt.get(&"done".into()), Some(&Tag::Byte(0)));
+        assert_eq!(nbt.len(), 3);
     }
 }
