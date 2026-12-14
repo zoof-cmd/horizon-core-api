@@ -1,0 +1,217 @@
+//! Atomic NBT updates for `WorkerBuildingModule` assignments.
+use minecolonies_colony::buildings::{Building, BuildingRegistry};
+use minecolonies_colony::jobs::Hiring;
+use mod_api::{Compound, Tag};
+
+fn position(data: &Compound) -> Option<[i32; 3]> {
+    let Tag::Compound(pos) = data.get(&"location".into())? else { return None };
+    match (pos.get(&"x".into()), pos.get(&"y".into()), pos.get(&"z".into())) {
+        (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) => Some([*x, *y, *z]),
+        _ => None,
+    }
+}
+
+fn building(data: &Compound) -> Option<Building> {
+    let Tag::String(kind) = data.get(&"type".into())? else { return None };
+    let mut b = Building::new(&kind.to_string_lossy(), position(data)?, "", "");
+    b.level = match data.get(&"schematicLevel".into()) {
+        None => 0, Some(Tag::Int(level)) => *level, _ => return None,
+    };
+    Some(b)
+}
+
+pub(crate) fn apply_message(colony: &mut Compound, pos: [i32; 3], module_id: i32, id: i32, hire: bool) -> Option<bool> {
+    let registry = BuildingRegistry::minecolonies();
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return None };
+    let Some(Tag::List(entries)) = manager.get(&"buildings".into()) else { return None };
+    let data = entries.iter().find_map(|entry| match entry {
+        Tag::Compound(data) if position(data) == Some(pos) => Some(data), _ => None,
+    })?;
+    let b = building(data)?;
+    let definition = registry.get(&b.type_id)?;
+    let key = definition.modules.get(usize::try_from(module_id).ok()?)?;
+    if !registry.workers(&b.type_id).any(|(module, _)| &module.key == key) { return None; }
+    let assigned = super::housing::read(data, key)?.residents.contains(&id);
+    let mut next = colony.clone();
+    let changed = if hire { assign(&mut next, pos, key, id)? }
+        else if assigned { remove(&mut next, id)? } else { false };
+    let mut citizens = crate::colony_manager::ColonyManager::citizens(&next).ok()?;
+    let citizen = citizens.iter_mut().find(|c| c.get(&"id".into()) == Some(&Tag::Int(id)))?;
+    let was_paused = matches!(citizen.get(&"paused".into()), Some(Tag::Byte(value)) if *value != 0);
+    citizen.insert("paused".into(), Tag::Byte(0));
+    crate::colony_manager::ColonyManager::set_citizens(&mut next, citizens);
+    *colony = next;
+    Some(changed || was_paused)
+}
+
+/// Assign one citizen, changing the worker modules and the job in a private
+/// copy first. Unknown citizen, job, building and module tags are preserved.
+pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -> Option<bool> {
+    let registry = BuildingRegistry::minecolonies();
+    let mut next = colony.clone();
+    let mut citizens = crate::colony_manager::ColonyManager::citizens(&next).ok()?;
+    let citizen = citizens.iter().position(|c| c.get(&"id".into()) == Some(&Tag::Int(id)))?;
+    let child = match citizens[citizen].get(&"child".into()) {
+        None => false, Some(Tag::Byte(child)) => *child != 0, _ => return None,
+    };
+    let Some(Tag::Compound(manager)) = next.get_mut(&"buildingManager".into()) else { return None };
+    let Some(Tag::List(entries)) = manager.get_mut(&"buildings".into()) else { return None };
+    let target = entries.iter().position(|entry| match entry {
+        Tag::Compound(b) => position(b) == Some(pos), _ => false,
+    })?;
+    let Tag::Compound(target_data) = &entries[target] else { return None };
+    let mut target_building = building(target_data)?;
+    let (module, worker) = registry.workers(&target_building.type_id).find(|(module, _)| module.key == key)?;
+    if child != (module.kind == "ChildrenBuildingModule") { return Some(false); }
+    if super::job_registry::get(&worker.job).is_none() { return None; }
+    let living = super::housing::read(target_data, key)?;
+    if living.residents.contains(&id) { return Some(false); }
+    for (module, _) in registry.workers(&target_building.type_id) {
+        target_building.assigned.insert(module.key.clone(), super::housing::read(target_data, &module.key)?.residents);
+    }
+    if Hiring::new(&registry).is_full(&target_building, key) { return Some(false); }
+    let job_id = worker.job.clone();
+    // TODO(Port) group 5: constructors for crafter/delivery and other jobs
+    // allocate request data stores and save subclass fields. Do not create an
+    // incomplete record; an already saved matching job can still be restored.
+    if job_id != "minecolonies:builder" && !matches!(citizens[citizen].get(&"job".into()),
+        Some(Tag::Compound(job)) if job.get(&"type".into()) == Some(&Tag::String(job_id.as_str().into()))) {
+        return None;
+    }
+
+    // The old work module is left before the new one is assigned.
+    let mut had_assignment = false;
+    for entry in entries.iter_mut() {
+        let Tag::Compound(data) = entry else { return None };
+        let b = building(data)?;
+        for (module, _) in registry.workers(&b.type_id) {
+            let mut residents = super::housing::read(data, &module.key)?.residents;
+            if residents.contains(&id) {
+                had_assignment = true;
+                residents.retain(|old| *old != id);
+                super::housing::write_residents(data, &module.key, &residents)?;
+            }
+        }
+    }
+    if had_assignment && job_id != "minecolonies:builder" { return None; }
+    let Tag::Compound(target_data) = &mut entries[target] else { return None };
+    let mut residents = super::housing::read(target_data, key)?.residents;
+    residents.push(id);
+    super::housing::write_residents(target_data, key, &residents)?;
+
+    let mut job = match citizens[citizen].get(&"job".into()) {
+        // An unbound job of the same type is reused on loading.
+        Some(Tag::Compound(job)) if !had_assignment
+            && job.get(&"type".into()) == Some(&Tag::String(job_id.as_str().into())) => job.clone(),
+        Some(Tag::Compound(_)) | None => [
+            ("type".into(), Tag::String(job_id.as_str().into())),
+            ("asyncRequests".into(), Tag::List(Vec::new())),
+            ("actionsDone".into(), Tag::Int(0)),
+        ].into(),
+        _ => return None,
+    };
+    job.insert("workPos".into(), Tag::Compound([
+        ("x".into(), Tag::Int(pos[0])), ("y".into(), Tag::Int(pos[1])), ("z".into(), Tag::Int(pos[2])),
+    ].into()));
+    citizens[citizen].insert("job".into(), Tag::Compound(job));
+    crate::colony_manager::ColonyManager::set_citizens(&mut next, citizens);
+    *colony = next;
+    Some(true)
+}
+
+/// Remove a citizen from every worker module, then clear their job atomically.
+pub(crate) fn remove(colony: &mut Compound, id: i32) -> Option<bool> {
+    let registry = BuildingRegistry::minecolonies();
+    let mut next = colony.clone();
+    let mut citizens = crate::colony_manager::ColonyManager::citizens(&next).ok()?;
+    let citizen = citizens.iter().position(|c| c.get(&"id".into()) == Some(&Tag::Int(id)))?;
+    let Some(Tag::Compound(manager)) = next.get_mut(&"buildingManager".into()) else { return None };
+    let Some(Tag::List(entries)) = manager.get_mut(&"buildings".into()) else { return None };
+    let mut removed = false;
+    for entry in entries.iter_mut() {
+        let Tag::Compound(data) = entry else { return None };
+        let b = building(data)?;
+        for (module, _) in registry.workers(&b.type_id) {
+            let mut residents = super::housing::read(data, &module.key)?.residents;
+            if residents.contains(&id) {
+                removed = true;
+                residents.retain(|old| *old != id);
+                super::housing::write_residents(data, &module.key, &residents)?;
+            }
+        }
+    }
+    if removed { citizens[citizen].remove(&"job".into()); }
+    crate::colony_manager::ColonyManager::set_citizens(&mut next, citizens);
+    *colony = next;
+    // TODO(Port) group 5: cancel citizen requests and move equipment on removal.
+    Some(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> Compound {
+        [
+            ("citizens".into(), Tag::List(vec![Tag::Compound([
+                ("id".into(), Tag::Int(7)),
+                ("child".into(), Tag::Byte(0)),
+                ("opaque".into(), Tag::Long(8)),
+                ("job".into(), Tag::Compound([
+                    ("type".into(), Tag::String("minecolonies:builder".into())),
+                    ("actionsDone".into(), Tag::Int(3)),
+                    ("future".into(), Tag::LongArray(vec![1, -2])),
+                ].into())),
+            ].into())])),
+            ("buildingManager".into(), Tag::Compound([("buildings".into(), Tag::List(vec![
+                Tag::Compound([
+                    ("type".into(), Tag::String("minecolonies:builder".into())),
+                    ("location".into(), Tag::Compound([
+                        ("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(2)), ("z".into(), Tag::Int(3)),
+                    ].into())),
+                    ("schematicLevel".into(), Tag::Int(1)),
+                    ("opaque".into(), Tag::Long(9)),
+                ].into()),
+            ]))].into())),
+        ].into()
+    }
+
+    #[test]
+    fn loads_unbound_job_and_persists_worker_without_losing_tags() {
+        let mut colony = fixture();
+        assert_eq!(assign(&mut colony, [1, 2, 3], "builder_work", 7), Some(true));
+        assert_eq!(assign(&mut colony, [1, 2, 3], "builder_work", 7), Some(false));
+        let citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+        let Some(Tag::Compound(job)) = citizens[0].get(&"job".into()) else { panic!() };
+        assert_eq!(job.get(&"actionsDone".into()), Some(&Tag::Int(3)));
+        assert_eq!(job.get(&"future".into()), Some(&Tag::LongArray(vec![1, -2])));
+        assert!(matches!(job.get(&"workPos".into()), Some(Tag::Compound(_))));
+        let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { panic!() };
+        let Some(Tag::List(entries)) = manager.get(&"buildings".into()) else { panic!() };
+        let Tag::Compound(b) = &entries[0] else { panic!() };
+        assert_eq!(super::super::housing::read(b, "builder_work").unwrap().residents, vec![7]);
+        assert_eq!(b.get(&"opaque".into()), Some(&Tag::Long(9)));
+        assert_eq!(remove(&mut colony, 7), Some(true));
+        assert!(crate::colony_manager::ColonyManager::citizens(&colony).unwrap()[0].get(&"job".into()).is_none());
+        assert_eq!(remove(&mut colony, 7), Some(false));
+    }
+
+    #[test]
+    fn invalid_assignment_does_not_change_colony() {
+        let mut colony = fixture();
+        let old = colony.clone();
+        assert_eq!(assign(&mut colony, [1, 2, 3], "unknown", 7), None);
+        assert_eq!(colony, old);
+    }
+
+    #[test]
+    fn message_uses_registry_module_index_and_unpauses() {
+        let mut colony = fixture();
+        let mut citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+        citizens[0].insert("paused".into(), Tag::Byte(1));
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, citizens);
+        assert_eq!(apply_message(&mut colony, [1, 2, 3], 0, 7, true), Some(true));
+        assert_eq!(crate::colony_manager::ColonyManager::citizens(&colony).unwrap()[0].get(&"paused".into()), Some(&Tag::Byte(0)));
+        assert_eq!(apply_message(&mut colony, [1, 2, 3], 0, 7, false), Some(true));
+    }
+}
