@@ -49,6 +49,10 @@ jobs:
         run: |
           rustup default stable
           cargo test --manifest-path pure-tests/Cargo.toml
+      - name: Run World Atlas seed-math tests
+        run: |
+          rustup default stable
+          cargo test --manifest-path examples/ports/world_atlas/atlas-explore/Cargo.toml
 
   build:
     name: package and build

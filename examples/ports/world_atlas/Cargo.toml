@@ -7,3 +7,4 @@ publish = false
 
 [dependencies]
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+atlas-explore = { path = "atlas-explore" }
