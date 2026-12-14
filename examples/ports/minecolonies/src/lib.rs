@@ -8,6 +8,8 @@ pub use minecolonies_research;
 
 mod registry;
 mod block_entities;
+mod colony_creation;
+mod colony_manager;
 
 #[derive(Default)]
 struct MineColonies {
@@ -17,7 +19,9 @@ struct MineColonies {
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for MineColonies {
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
-        *self.block_entity_validity.lock().unwrap() = Some(block_entities::register(r));
+        let validity = block_entities::register(r);
+        colony_creation::register(r, validity.colonybuilding);
+        *self.block_entity_validity.lock().unwrap() = Some(validity);
     }
     fn block_entity_type_add_blocks(
         &self,
