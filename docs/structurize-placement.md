@@ -16,3 +16,21 @@ BlockEntity получает NBT через `replace_data`, оповещение
   сущностями отклоняется до изменений.
 - `TODO(Library) placement.rs::ServerWorld::set_block_entity`: различать отказ
   `replace_data` от неизменившегося значения (`Ok(false)`).
+
+## Команда для проверки
+
+`/structurize paste <pos> <pack> <path> [rotation [mirror [pretty]]]` —
+только оператор уровня 2 в creative. Как в Java, точки в имени пакета
+заменяются пробелами, а в пути — разделителями каталогов; суффикс
+`.blueprint` добавляется автоматически. Например:
+
+```
+/structurize paste ~ ~ ~ Medieval.Oak military.guardtower2 0 false false
+```
+
+Поворот: `0` — без поворота, `1` — 90° по часовой, `2` — 180°,
+`3` — 90° против часовой; `mirror` и `pretty` — `true`/`false`.
+Территория должна быть загружена. `TODO(Library) commands.rs::run` — Java
+также принимает необязательного целевого игрока и допускает creative-игрока
+без требования уровня оператора; остальные команды Structurize не подключены.
+Команда не проверена в игре.

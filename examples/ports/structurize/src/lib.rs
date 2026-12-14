@@ -5,6 +5,7 @@ pub use structurize_blueprint;
 pub use structurize_packs;
 pub use structurize_placement;
 
+mod commands;
 mod packs;
 mod placement;
 mod registry;
@@ -30,5 +31,19 @@ impl mod_api::Hooks for Structurize {
     }
     fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         packs::clear();
+    }
+    fn register_commands(
+        &self,
+        _: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::RegisterCommandsEvent<'_>,
+    ) {
+        commands::register(event);
+    }
+    fn run_mod_command(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::RunModCommandEvent<'_>,
+    ) -> mod_api::Flow {
+        commands::run(host, event)
     }
 }

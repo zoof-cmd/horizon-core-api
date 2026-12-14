@@ -123,6 +123,7 @@ pub(crate) fn place(
     mut blueprint: structurize_blueprint::Blueprint,
     anchor: Pos,
     orientation: structurize_blueprint::RotationMirror,
+    pretty: bool,
 ) -> Result<(), String> {
     if !blueprint.entities.is_empty() {
         return Err("blueprint entities are not supported".into());
@@ -169,7 +170,7 @@ pub(crate) fn place(
         level,
         error: RefCell::new(None),
     };
-    let outcome = run_placer(&mut world, &blueprint, anchor);
+    let outcome = run_placer(&mut world, &blueprint, anchor, pretty);
     if let Some(error) = world.error.into_inner() {
         return Err(error);
     }
@@ -186,6 +187,7 @@ fn run_placer(
     world: &mut dyn World,
     blueprint: &structurize_blueprint::Blueprint,
     anchor: Pos,
+    pretty: bool,
 ) -> structurize_placement::placer::PhaseResult {
     use structurize_placement::placer::{Iteration, NULL_POS};
     use structurize_placement::{
@@ -194,7 +196,10 @@ fn run_placer(
     let rules = HeuristicRules;
     let structure = Structure::new(blueprint, anchor, &rules);
     let mut placer = StructurePlacer::new(&structure);
-    let mut builder = CreativeBuilder::default();
+    let mut builder = CreativeBuilder {
+        fancy: pretty,
+        ..CreativeBuilder::default()
+    };
     let iteration = Iteration {
         up: true,
         skip: Box::new(|_, _, _, _, _| false),
@@ -291,7 +296,7 @@ mod tests {
         let te_pos = structurize_blueprint::te_pos(&blueprint.tile_entities[0]).unwrap();
         let chest_pos = structure.world_pos(te_pos);
         let mut world = MemoryWorld::new();
-        let result = run_placer(&mut world, &blueprint, anchor);
+        let result = run_placer(&mut world, &blueprint, anchor, false);
         assert_eq!(result.block.kind, ResultKind::Finished);
         assert_eq!(world.block(chest_pos).name, "minecraft:chest");
         assert_eq!(
