@@ -53,6 +53,7 @@ fn prepare(
     path: &str,
     anchor: [i32; 3],
     mirrored: bool,
+    rotation: i32,
 ) -> Result<Compound, String> {
     let registry = BuildingRegistry::minecolonies();
     let mut next = colony.clone();
@@ -97,6 +98,7 @@ fn prepare(
                 entry.insert("path".into(), Tag::String(path.into()));
                 entry.insert("schematicLevel".into(), Tag::Int(level));
                 entry.insert("isBuilt".into(), Tag::Byte(1));
+                entry.insert("rotation".into(), Tag::Int(rotation));
             } else {
                 entry.insert("parentSchem".into(), position(anchor));
             }
@@ -111,6 +113,7 @@ fn prepare(
             if hut.pos == anchor {
                 building.level = level;
                 building.built = true;
+                building.rotation = rotation;
             } else {
                 building.parent = anchor;
             }
@@ -133,6 +136,18 @@ pub(crate) fn place(
         .level(host)
         .ok_or("player level unavailable")?;
     let anchor = message.pos();
+    let original = blueprint.primary_offset();
+    let original_state = blueprint
+        .block_at(
+            u16::try_from(original.x).map_err(|_| "invalid blueprint anchor")?,
+            u16::try_from(original.y).map_err(|_| "invalid blueprint anchor")?,
+            u16::try_from(original.z).map_err(|_| "invalid blueprint anchor")?,
+        )
+        .ok_or("invalid blueprint anchor")?;
+    let original_facing = original_state
+        .properties
+        .get("facing")
+        .ok_or("hut has no facing")?;
     let mut transformed = blueprint.clone();
     transformed.set_rotation_mirror(message.orientation().ok_or("invalid orientation")?);
     let offset = transformed.primary_offset();
@@ -150,6 +165,15 @@ pub(crate) fn place(
     if huts.is_empty() {
         return Err("blueprint contains no huts".into());
     }
+    if !huts.iter().any(|hut| hut.pos == anchor) {
+        return Err("primary anchor is not a hut".into());
+    }
+    let state = transformed
+        .block_at(offset.x as u16, offset.y as u16, offset.z as u16)
+        .ok_or("invalid transformed anchor")?;
+    let facing = state.properties.get("facing").ok_or("hut has no facing")?;
+    let rotation = crate::build_tool_placement::rotation_from_facing(original_facing, facing)
+        .ok_or("invalid hut facing")?;
     let claim = crate::colony_manager::read_claim(
         host,
         [anchor[0].div_euclid(16), anchor[2].div_euclid(16)],
@@ -181,6 +205,7 @@ pub(crate) fn place(
         &message.path,
         anchor,
         mirrored,
+        rotation,
     )?;
 
     structurize::build_tool::paste_complete(host, player, message, blueprint)?;
@@ -275,6 +300,7 @@ mod tests {
             "builder3.blueprint",
             [5, 64, 5],
             true,
+            2,
         )
         .unwrap();
         let Some(Tag::Compound(mgr)) = out.get(&"buildingManager".into()) else {
@@ -289,6 +315,7 @@ mod tests {
             panic!()
         };
         assert_eq!(first.get(&"schematicLevel".into()), Some(&Tag::Int(3)));
+        assert_eq!(first.get(&"rotation".into()), Some(&Tag::Int(2)));
         let Tag::Compound(second) = &list[1] else {
             panic!()
         };

@@ -298,7 +298,7 @@ pub(crate) fn place(
     Ok(())
 }
 
-fn rotation_from_facing(original: &str, placed: &str) -> Option<i32> {
+pub(crate) fn rotation_from_facing(original: &str, placed: &str) -> Option<i32> {
     let direction = |name| match name {
         "south" => Some(0),
         "west" => Some(1),
