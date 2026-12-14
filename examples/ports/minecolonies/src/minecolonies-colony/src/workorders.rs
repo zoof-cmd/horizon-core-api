@@ -307,6 +307,27 @@ impl WorkOrder {
         self.claimed_by != ZERO
     }
 
+    /// Refresh the building and parent names as in `WorkOrderBuilding.setCustomName`.
+    pub fn set_custom_name(&mut self, building: &Building, buildings: &BuildingManager) {
+        let WorkOrderKind::Building {
+            custom_name,
+            custom_parent_name,
+            parent_translation_key,
+        } = &mut self.kind
+        else {
+            return;
+        };
+        *custom_name = building.custom_name.clone();
+        custom_parent_name.clear();
+        parent_translation_key.clear();
+        if building.parent != ZERO
+            && let Some(parent) = buildings.get(building.parent)
+        {
+            *custom_parent_name = parent.custom_name.clone();
+            *parent_translation_key = building_translation_key(&parent.type_id);
+        }
+    }
+
     pub fn set_claimed_by(&mut self, pos: Option<BlockPos>) {
         self.changed = true;
         self.claimed_by = pos.unwrap_or(ZERO);
@@ -1043,6 +1064,31 @@ mod tests {
     const HALL: BlockPos = [0, 64, 0];
     const BUILDER_HUT: BlockPos = [10, 64, 0];
     const HOUSE: BlockPos = [20, 64, 0];
+
+    #[test]
+    fn refresh_building_order_names_clears_stale_parent() {
+        let (mut buildings, _) = colony();
+        buildings.get_mut(BUILDER_HUT).unwrap().custom_name = "Parent".into();
+        let child = buildings.get_mut(HOUSE).unwrap();
+        child.custom_name = "Child".into();
+        child.parent = BUILDER_HUT;
+        let mut order = WorkOrder::for_building(
+            WorkOrderType::Build,
+            buildings.get(HOUSE).unwrap(),
+            &buildings,
+        );
+        order.set_custom_name(buildings.get(HOUSE).unwrap(), &buildings);
+        assert!(matches!(&order.kind, WorkOrderKind::Building {
+            custom_name, custom_parent_name, parent_translation_key
+        } if custom_name == "Child" && custom_parent_name == "Parent"
+            && parent_translation_key == "com.minecolonies.building.builder"));
+        buildings.get_mut(HOUSE).unwrap().parent = [999, 64, 0];
+        buildings.get_mut(HOUSE).unwrap().custom_name = "Renamed".into();
+        order.set_custom_name(buildings.get(HOUSE).unwrap(), &buildings);
+        assert!(matches!(&order.kind, WorkOrderKind::Building {
+            custom_name, custom_parent_name, parent_translation_key
+        } if custom_name == "Renamed" && custom_parent_name.is_empty() && parent_translation_key.is_empty()));
+    }
 
     #[test]
     fn java_progress_setters_mark_even_unchanged_values_dirty() {
