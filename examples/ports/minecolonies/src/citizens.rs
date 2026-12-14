@@ -89,10 +89,19 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         let interval = timers.entry((level, id)).or_insert(600);
         if !crate::citizen::schedule::initial_settler_due(interval, level_value) { continue; }
         let Some(spawn) = spawn_position(host, level, pos) else { *interval = 1200; continue };
-        let Some(entity) = level.spawn_mob(host, "minecolonies:citizen",
+        let Some(citizen_id) = (1..=i32::MAX).find(|n| !identities.iter().any(|c| c.id == *n))
+            else { continue };
+        let Some(dimension) = level.dimension().id(host) else { continue };
+        let uuid = crate::citizen::uuid::citizen_uuid(citizen_id, id, &dimension);
+        // Do not replace an already-loaded entity: it may have been saved
+        // before the colony attachment was committed.
+        if host.entity_by_uuid(mod_api::EntityUuid(uuid)).is_some() { continue; }
+        let entity_nbt: Compound = [("UUID".into(), crate::citizen::uuid::nbt_uuid(uuid))].into();
+        let Some(entity_id) = host.summon(&dimension, "minecolonies:citizen",
             [f64::from(spawn[0]) + 0.5, f64::from(spawn[1]) + 0.1, f64::from(spawn[2]) + 0.5],
-            mod_api::SpawnReason::Event) else { *interval = 1200; continue };
-        let Some(uuid) = entity.known_uuid(host) else { let _ = entity.discard(host); continue };
+            entity_nbt) else { continue };
+        let Some(entity) = host.entity(entity_id) else { continue };
+        if entity.known_uuid(host) != Some(uuid) { let _ = entity.discard(host); continue; }
         let Some(mob) = host.mob(entity) else { let _ = entity.discard(host); continue };
         if !mob.set_persistence_required(host) { let _ = entity.discard(host); continue; }
         let Some(names) = crate::citizen::names::for_colony(colony) else {
@@ -100,8 +109,6 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         };
         let taken: Vec<String> = identities.iter().map(|c| c.name.clone()).collect();
         let female_count = identities.iter().filter(|c| c.female).count();
-        let Some(citizen_id) = (1..=i32::MAX).find(|n| !identities.iter().any(|c| c.id == *n))
-            else { let _ = entity.discard(host); continue };
         let mut rand = JavaRandom::new(time ^ i64::from(id) ^ uuid as i64);
         let mut citizen = CitizenData::new_civilian(&NewCitizen {
             id: citizen_id, names: &names, name_taken: &|s| taken.iter().any(|n| n == s),

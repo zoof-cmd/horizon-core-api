@@ -57,6 +57,16 @@ pub(crate) fn citizen_uuid(citizen_id: i32, colony_id: i32, dimension: &str) -> 
     u128::from_be_bytes(hash)
 }
 
+/// The entity UUID compound field uses four big-endian 32-bit words.
+pub(crate) fn nbt_uuid(uuid: u128) -> mod_api::Tag {
+    mod_api::Tag::IntArray(vec![
+        (uuid >> 96) as u32 as i32,
+        (uuid >> 64) as u32 as i32,
+        (uuid >> 32) as u32 as i32,
+        uuid as u32 as i32,
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,5 +85,12 @@ mod tests {
             0xecc3b422fd4c3fe4a2dfd34b0ccac141);
         assert_ne!(citizen_uuid(7, 2, "minecraft:the_nether"),
             citizen_uuid(7, 2, "minecraft:overworld"));
+    }
+
+    #[test]
+    fn uuid_uses_entity_nbt_word_order() {
+        assert_eq!(nbt_uuid(0x00112233445566778899aabbccddeeff),
+            mod_api::Tag::IntArray(vec![0x00112233, 0x44556677,
+                0x8899aabbu32 as i32, 0xccddeeffu32 as i32]));
     }
 }
