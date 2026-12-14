@@ -12,6 +12,7 @@ mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;
 mod work_order_nbt;
+mod hut_lifecycle;
 mod build_tool_placement;
 mod colony_creation;
 mod colony_manager;
@@ -79,6 +80,7 @@ impl mod_api::Hooks for MineColonies {
         commands::run(host, event)
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        hut_lifecycle::register(r);
         work_order_messages::register(r);
         structurize::build_tool::register_building_handler(build_tool_placement::place)
             .expect("unique MineColonies building handler");

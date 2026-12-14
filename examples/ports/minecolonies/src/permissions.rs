@@ -67,6 +67,10 @@ fn has_rack_access_rule(block: &str) -> bool {
     matches!(block, "minecolonies:blockminecoloniesrack" | "minecolonies:blockstash")
 }
 
+fn needs_building_window(block: &str) -> bool {
+    block.starts_with("minecolonies:blockhut") && block != "minecolonies:blockhuttownhall"
+}
+
 pub(crate) fn break_block(host: &mut dyn ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> Flow {
     let Some(player) = host.players().acting_player() else { return Flow::Cancel };
     let action = if is_hut(host, event.state) { Action::BreakHuts } else { Action::BreakBlocks };
@@ -111,7 +115,15 @@ pub(crate) fn click(host: HostSide<'_>, event: &mut mod_api::RightClickBlockEven
         && (is_hut(host, state) || host.block_entity(level, event.click.pos).is_none()
             || (permit(host, player, event.click.pos, Action::OpenContainer)
                 && permit(host, player, event.click.pos, Action::RightclickEntity)));
-    if permitted { Flow::Continue } else {
+    if permitted && needs_building_window(block) {
+        // TODO(Port) AbstractColonyBlock::use / AbstractBuildingView::openGui:
+        // open the building-specific window instead of the barrel template.
+        if event.click.hand == mod_api::Hand::Main {
+            let _ = player.tell(host, mod_api::Text::literal("Building window is not yet available"));
+        }
+        *event.cancellation_result = InteractionResult::Consume;
+        Flow::Cancel
+    } else if permitted { Flow::Continue } else {
         *event.cancellation_result = InteractionResult::Fail;
         Flow::Cancel
     }
@@ -160,6 +172,12 @@ mod tests {
         assert!(has_rack_access_rule("minecolonies:blockminecoloniesrack"));
         assert!(has_rack_access_rule("minecolonies:blockstash"));
         assert!(!has_rack_access_rule("minecolonies:blockpostbox"));
+    }
+    #[test]
+    fn hut_use_does_not_open_the_vanilla_barrel_template() {
+        assert!(needs_building_window("minecolonies:blockhutbuilder"));
+        assert!(!needs_building_window("minecolonies:blockhuttownhall"));
+        assert!(!needs_building_window("minecolonies:blockminecoloniesrack"));
     }
     #[test]
     fn owner_and_neutral_permissions_and_codec() {
