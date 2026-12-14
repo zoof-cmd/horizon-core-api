@@ -23,9 +23,9 @@
 14. [x] Стиль текстур (`UTF`): `default`; TODO(Port), группа 5: выбор.
 15. [x] Стиль имён (`UTF`): `default`; TODO(Port), группа 5: выбор.
 16. [x] Список доступных файлов имён: пустой int-список; TODO(Port), группа 5: реестр datapack.
-17. [ ] Флаг и условные данные request manager, TODO(Port), группа 5.
-18. [ ] Точки спавна налётчиков: int-количество и BlockPos, TODO(Port), группа 7.
-19. [ ] Цвет команды (`int`), TODO(Port), группа 2.
+17. [x] Флаг request manager: false (без данных); TODO(Port), группа 5: сериализация.
+18. [x] Точки спавна налётчиков: пустой int-список; TODO(Port), группа 7.
+19. [x] Цвет команды (`int`): WHITE = 15; TODO(Port), группа 2: изменение цвета.
 20. [ ] Узор флага (`NBT compound`), TODO(Port), группа 2.
 21. [ ] Время найма (`long`), TODO(Port), группа 7.
 22. [ ] Стиль построек (`UTF`), TODO(Port), группа 4.
@@ -46,14 +46,14 @@
 
 - [x] ACCESS_HUTS; [x] PLACE_HUTS; [x] BREAK_HUTS.
 - [x] EDIT_PERMISSIONS; [x] MANAGE_HUTS.
-- [ ] RECEIVE_MESSAGES; [ ] USE_SCAN_TOOL.
+- [ ] RECEIVE_MESSAGES — TODO(Port), группа 2; [ ] USE_SCAN_TOOL — TODO(Port), группа 2.
 - [x] PLACE_BLOCKS; [x] BREAK_BLOCKS.
-- [ ] TOSS_ITEM; [ ] PICKUP_ITEM; [x] FILL_BUCKET.
+- [ ] TOSS_ITEM — TODO(Port), группа 2; [ ] PICKUP_ITEM — TODO(Port), группа 2; [x] FILL_BUCKET.
 - [x] OPEN_CONTAINER; [x] RIGHTCLICK_BLOCK; [x] RIGHTCLICK_ENTITY (только BlockEntity).
-- [ ] THROW_POTION; [ ] SHOOT_ARROW; [x] ATTACK_CITIZEN; [x] ATTACK_ENTITY.
-- [ ] TELEPORT_TO_COLONY; [ ] EXPLODE; [ ] RALLY_GUARDS.
-- [ ] HURT_CITIZEN; [ ] HURT_VISITOR.
-- [ ] MAP_BORDER; [ ] MAP_DEATHS; [x] ACCESS_TOGGLEABLES.
+- [ ] THROW_POTION — TODO(Port), группа 2; [ ] SHOOT_ARROW — TODO(Port), группа 2; [x] ATTACK_CITIZEN; [x] ATTACK_ENTITY.
+- [ ] TELEPORT_TO_COLONY — TODO(Port), группа 2; [ ] EXPLODE — TODO(Port), группа 2; [ ] RALLY_GUARDS — TODO(Port), группа 7.
+- [ ] HURT_CITIZEN — TODO(Port), группа 7; [ ] HURT_VISITOR — TODO(Port), группа 7.
+- [ ] MAP_BORDER — TODO(Port), группа 2; [ ] MAP_DEATHS — TODO(Port), группа 2; [x] ACCESS_TOGGLEABLES.
 
 TODO(Port), группа 2: условия защищённой территории, free-block list,
 имена и уведомления, события и все непомеченные проверки. Java разрешает

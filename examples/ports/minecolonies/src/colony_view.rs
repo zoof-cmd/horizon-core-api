@@ -24,6 +24,9 @@ pub struct ColonyView {
     pub texture_style: String,
     pub name_style: String,
     pub name_file_count: i32,
+    pub has_request_manager: bool,
+    pub raid_spawn_points_count: i32,
+    pub team_color: i32,
 }
 
 static SEND: OnceLock<ToClient<ColonyView>> = OnceLock::new();
@@ -86,7 +89,8 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             if view.dimension != view.view_dimension { return Err("colony view dimension mismatch".into()); }
             if view.dimension.len() > 256 || view.name.len() > 1024 || view.colony_id <= 0
                 || view.free_blocks_count != 0 || view.free_positions_count != 0
-                || view.waypoints_count != 0 || view.name_file_count != 0 {
+                || view.waypoints_count != 0 || view.name_file_count != 0
+                || view.has_request_manager || view.raid_spawn_points_count != 0 {
                 return Err("invalid colony view".into());
             }
             let mut cache = VIEWS.get_or_init(|| Mutex::new(HashMap::new())).lock()
@@ -146,6 +150,9 @@ fn make_view(colony: &mod_api::Compound, dimension: &str) -> Option<(ColonyView,
         free_blocks_count: 0, free_positions_count: 0, happiness: 5.5,
         waypoints_count: 0, last_contact_hours: 0, texture_style: "default".into(),
         name_style: "default".into(), name_file_count: 0,
+        // TODO(Port): group 5 request manager and group 7 raid state.
+        has_request_manager: false, raid_spawn_points_count: 0,
+        team_color: 15, // ChatFormatting.WHITE ordinal.
     }, [*x, *y, *z]))
 }
 
@@ -187,7 +194,8 @@ mod tests {
             max_citizens: 1, potential_max_citizens: 1, free_blocks_count: 0,
             free_positions_count: 0, happiness: 5.5, waypoints_count: 0,
             last_contact_hours: 0, texture_style: "default".into(), name_style: "default".into(),
-            name_file_count: 0 };
+            name_file_count: 0, has_request_manager: false, raid_spawn_points_count: 0,
+            team_color: 15 };
         let bytes = mod_api::encode_payload(&view, 256).unwrap();
         assert_eq!(&bytes[..9], &[0, 0, 0, 3, 1, 3, b'a', b':', b'b']);
     }
