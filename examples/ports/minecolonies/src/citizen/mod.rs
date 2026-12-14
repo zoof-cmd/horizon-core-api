@@ -7,13 +7,13 @@ use mod_api::{Compound, Tag};
 use serde_json::Value;
 mod inventory;
 pub(crate) mod identity;
-mod decode;
+pub(crate) mod decode;
 pub(crate) mod schedule;
 pub(crate) mod names;
 mod capacity;
 pub(crate) mod uuid;
-mod reproduction;
-mod housing;
+pub(crate) mod reproduction;
+pub(crate) mod housing;
 
 fn tag(value: &Value) -> Option<Tag> {
     match value {

@@ -11,11 +11,12 @@ const INITIAL_COUNT: usize = 4;
 pub(crate) struct CitizenTimers {
     initial: i32,
     entity_check: i32,
+    child: Option<i32>,
 }
 
 impl Default for CitizenTimers {
     fn default() -> Self {
-        Self { initial: 600, entity_check: 6000 }
+        Self { initial: 600, entity_check: 6000, child: None }
     }
 }
 
@@ -154,6 +155,32 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
                     return;
                 }
             }
+        }
+        let mut rand = JavaRandom::new(time ^ i64::from(id));
+        let child_timer = timer.child.get_or_insert_with(|| 6000 + rand.next_int(12000) as i32);
+        let mut candidate = manager.colonies[i].clone();
+        if let Some((new_id, name, home)) = crate::citizen::reproduction::birth(&mut candidate, child_timer, &mut rand) {
+            let spawned = spawn_position(host, level, home)
+                .and_then(|spawn| spawn_linked(host, &dimension, spawn, id, new_id, &name).map(|entity| (entity, spawn)));
+            if let Some((_, spawn)) = &spawned {
+                if let Ok(mut records) = crate::colony_manager::ColonyManager::citizens(&candidate) {
+                    if let Some(record) = records.iter_mut().find(|c| c.get(&"id".into()) == Some(&Tag::Int(new_id))) {
+                        record.insert("pos".into(), Tag::Compound([
+                            ("x".into(), Tag::Int(spawn[0])), ("y".into(), Tag::Int(spawn[1])),
+                            ("z".into(), Tag::Int(spawn[2])),
+                        ].into()));
+                    }
+                    crate::colony_manager::ColonyManager::set_citizens(&mut candidate, records);
+                }
+            }
+            manager.colonies[i] = candidate;
+            if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
+                eprintln!("minecolonies: cannot save newborn: {error:?}");
+                if let Some((entity, _)) = spawned { let _ = entity.discard(host); }
+                return;
+            }
+            // Continue with fresh records on the next colony pass.
+            continue;
         }
         if citizens.len() >= INITIAL_COUNT { continue; }
         if !crate::citizen::schedule::initial_settler_due(&mut timer.initial, level_value) { continue; }
