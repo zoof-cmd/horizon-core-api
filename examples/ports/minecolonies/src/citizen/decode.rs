@@ -59,7 +59,23 @@ pub(crate) fn read(
     make_name: &mut dyn FnMut(&mut dyn Rand, bool) -> String,
 ) -> Option<LoadedCitizen> {
     let inventory = Inventory::read(original)?;
-    let mut data = object(original)?;
+    // Only fields understood by the pure model are converted. Opaque NBT,
+    // including item components and chat handlers, stays in `original`.
+    // Converting the whole compound would make an unrelated NaN or End tag
+    // prevent loading otherwise valid citizen fields.
+    const MODEL_FIELDS: &[&str] = &[
+        "id", "name", "suffix", "soundProfile", "female", "paused", "child", "texture",
+        "newSkills", "pos", "nextrespawnpos", "saturation", "job", "newhappinesshandler",
+        "mourning", "deceased", "lastfoods", "disease", "beds", "asleep", "justAte",
+        "jobStatus", "parentA", "parentB", "siblings", "children", "partner", "active",
+        "leisureSites", "avquests", "partquests", "finavquests", "finpartquests", "height",
+    ];
+    let mut data = Map::new();
+    for &key in MODEL_FIELDS {
+        if let Some(tag) = original.get(&key.into()) {
+            data.insert(key.to_owned(), value(tag, key)?);
+        }
+    }
     if let Some(raw) = original.get(&"textureUUID".into()) {
         data.insert("textureUUID".into(), Value::String(uuid(raw)?));
     }
@@ -104,5 +120,22 @@ mod tests {
             uuid(&Tag::IntArray(vec![0x00112233, 0x44556677, 0x8899aabbu32 as i32, 0xccddeeffu32 as i32])),
             Some("00112233-4455-6677-8899-aabbccddeeff".into())
         );
+    }
+
+    #[test]
+    fn unknown_nbt_does_not_prevent_decoding_and_is_preserved() {
+        let mut data: Compound = [
+            ("id".into(), Tag::Int(7)),
+            ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())),
+            ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())),
+            ("future".into(), Tag::Double(f64::NAN.to_bits())),
+        ].into();
+        Inventory::default().write(&mut data);
+        let mut rng = JavaRandom::new(2);
+        let loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert_eq!(loaded.model.name, "Ada");
+        assert_eq!(loaded.original, data);
     }
 }
