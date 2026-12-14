@@ -9,46 +9,46 @@
 
 | Класс | Метод Java | Статус |
 |---|---|---|
-| `structurize.items.ItemBuildTool` | `useOn(final UseOnContext context)` (стр. 32) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.items.ItemBuildTool` | `use(final Level worldIn, final Player playerIn, final InteractionHand handIn)` (стр. 42) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.items.ItemBuildTool` | `getCraftingRemainingItem(final ItemStack itemStack)` (стр. 55) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.items.ItemBuildTool` | `hasCraftingRemainingItem(final ItemStack itemStack)` (стр. 66) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `confirmClicked()` (стр. 194) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `onOpened()` (стр. 266) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `cancelClicked()` (стр. 290) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `hideOtherGuiForPlacement()` (стр. 304) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `handlePlacement(final BuildToolPlacementMessage.HandlerType type, final String id)` (стр. 319) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `onUpdate()` (стр. 340) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `settingsClicked()` (стр. 456) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `updateFolders(final List<StructurePacks.Category> inputCategories, final String prevCat)` (стр. 484) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `updateBlueprints(final List<Blueprint> inputBluePrints, final String depth)` (стр. 569) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `updateAlternatives(final Map<String, List<Blueprint>> bluePrintMapping, final String depth)` (стр. 701) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `updateLevels(final List<Blueprint> blueprints, final String depth, final boolean hasAlternatives)` (стр. 746) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.client.gui.WindowExtendedBuildTool` | `onButtonClicked(final Button button)` (стр. 943) | TODO(Port) группа 4; совпадений имени нет |
+| `structurize.items.ItemBuildTool` | `useOn(final UseOnContext context)` (стр. 32) | частично: `examples/ports/structurize/src/build_tool_client.rs::click_block`; полный Java placement flow не проверен |
+| `structurize.items.ItemBuildTool` | `use(final Level worldIn, final Player playerIn, final InteractionHand handIn)` (стр. 42) | частично: `examples/ports/structurize/src/build_tool_client.rs::click_air`; обработка без выбранной позиции не полна |
+| `structurize.items.ItemBuildTool` | `getCraftingRemainingItem(final ItemStack itemStack)` (стр. 55) | TODO(Port) группа 4: остаток инструмента после крафта не подключён |
+| `structurize.items.ItemBuildTool` | `hasCraftingRemainingItem(final ItemStack itemStack)` (стр. 66) | TODO(Port) группа 4: правило непустого инструмента после крафта не подключено |
+| `structurize.client.gui.WindowExtendedBuildTool` | `confirmClicked()` (стр. 194) | TODO(Port) группа 4: выбор placement handler и подтверждение всех Java условий неполны |
+| `structurize.client.gui.WindowExtendedBuildTool` | `onOpened()` (стр. 266) | частично: `examples/ports/structurize/src/build_tool_client.rs::tick`; каталог и состояние не соответствуют полному Java UI |
+| `structurize.client.gui.WindowExtendedBuildTool` | `cancelClicked()` (стр. 290) | частично: `examples/ports/structurize/src/build_tool_client.rs::tick`; возврат к родительскому окну не подтверждён |
+| `structurize.client.gui.WindowExtendedBuildTool` | `hideOtherGuiForPlacement()` (стр. 304) | TODO(Port) группа 4: Java-скрытие других экранов при placement не подключено |
+| `structurize.client.gui.WindowExtendedBuildTool` | `handlePlacement(final BuildToolPlacementMessage.HandlerType type, final String id)` (стр. 319) | TODO(Port) группа 4: dispatch всех Java handler types и futures не завершён |
+| `structurize.client.gui.WindowExtendedBuildTool` | `onUpdate()` (стр. 340) | частично: `examples/ports/structurize/src/build_tool_client.rs::tick`; обновление превью и каталогов неполное |
+| `structurize.client.gui.WindowExtendedBuildTool` | `settingsClicked()` (стр. 456) | TODO(Port) группа 4: окно настроек placement не подключено |
+| `structurize.client.gui.WindowExtendedBuildTool` | `updateFolders(final List<StructurePacks.Category> inputCategories, final String prevCat)` (стр. 484) | частично: `examples/ports/structurize/src/build_tool_client.rs::receive`; папки без полного Java отображения |
+| `structurize.client.gui.WindowExtendedBuildTool` | `updateBlueprints(final List<Blueprint> inputBluePrints, final String depth)` (стр. 569) | частично: `examples/ports/structurize/src/build_tool_client.rs::receive`; список без полного Java отображения |
+| `structurize.client.gui.WindowExtendedBuildTool` | `updateAlternatives(final Map<String, List<Blueprint>> bluePrintMapping, final String depth)` (стр. 701) | TODO(Port) группа 4: альтернативы blueprint в окне не подключены |
+| `structurize.client.gui.WindowExtendedBuildTool` | `updateLevels(final List<Blueprint> blueprints, final String depth, final boolean hasAlternatives)` (стр. 746) | TODO(Port) группа 4: выбор уровней blueprint в окне не подключён |
+| `structurize.client.gui.WindowExtendedBuildTool` | `onButtonClicked(final Button button)` (стр. 943) | частично: `examples/ports/structurize/src/build_tool_client.rs::tick`; не все Java кнопки обработаны |
 | `structurize.network.messages.BuildToolPlacementMessage` | `toBytes(final FriendlyByteBuf buf)` (стр. 124) | частично: `examples/ports/structurize/src/build_tool.rs::BuildToolPlacementMessage`; байты проверены, полная интеграция не подтверждена |
-| `structurize.network.messages.BuildToolPlacementMessage` | `getExecutionSide()` (стр. 138) | TODO(Port) группа 4; совпадений имени нет |
-| `structurize.network.messages.BuildToolPlacementMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer)` (стр. 144) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.placementhandlers.main.SurvivalHandler` | `getId()` (стр. 57) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.placementhandlers.main.SurvivalHandler` | `getDisplayName()` (стр. 63) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.placementhandlers.main.SurvivalHandler` | `canHandle(final Blueprint blueprint, final ClientLevel clientLevel, final Player player, final BlockPos blockPos, final PlacementSettings placementSettings)` (стр. 70) | TODO(Port) группа 4; совпадений имени нет |
+| `structurize.network.messages.BuildToolPlacementMessage` | `getExecutionSide()` (стр. 138) | не нужно в Horizon: регистрация typed payload определяет серверную сторону вместо Forge LogicalSide |
+| `structurize.network.messages.BuildToolPlacementMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer)` (стр. 144) | частично: `examples/ports/structurize/src/build_tool.rs::register`; Java handlers и условия неполны |
+| `minecolonies.core.placementhandlers.main.SurvivalHandler` | `getId()` (стр. 57) | TODO(Port) группа 4: Java идентификатор survival placement handler не сопоставлен с каталогом |
+| `minecolonies.core.placementhandlers.main.SurvivalHandler` | `getDisplayName()` (стр. 63) | TODO(Port) группа 4: локализованное имя survival handler не подключено |
+| `minecolonies.core.placementhandlers.main.SurvivalHandler` | `canHandle(final Blueprint blueprint, final ClientLevel clientLevel, final Player player, final BlockPos blockPos, final PlacementSettings placementSettings)` (стр. 70) | TODO(Port) группа 4: клиентская проверка anchor, blueprint и требований survival не полна |
 | `minecolonies.core.placementhandlers.main.SurvivalHandler` | `handle(final Blueprint blueprint, final String packName, final String blueprintPath, final boolean clientPack, final Level world, final Player player, final BlockPos blockPos, final PlacementSettings placementSettings)` (стр. 82) | частично: `examples/ports/minecolonies/src/build_tool_placement.rs::place`; поддержка измерений и проверок неполная |
-| `minecolonies.api.util.CreativeBuildingStructureHandler` | `triggerSuccess(final BlockPos pos, final List<ItemStack> list, final boolean placement)` (стр. 95) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.api.util.CreativeBuildingStructureHandler` | `triggerSuccess(final BlockPos pos, final List<ItemStack> list, final boolean placement)` (стр. 95) | частично: `examples/ports/minecolonies/src/build_tool_creative.rs::place`; регистрация блоков и BE не соответствует Java полностью |
 | `minecolonies.api.util.CreativeBuildingStructureHandler` | `isStackFree(@Nullable final ItemStack itemStack)` (стр. 132) | TODO(Port) группа 4: Java-проверка листьев и decoration placeholder не подключена к creative placement |
-| `minecolonies.api.util.CreativeBuildingStructureHandler` | `loadAndPlaceStructureWithRotation(final Level worldObj, @NotNull final Future<Blueprint> future, @NotNull final BlockPos pos, final Rotation rotation, @NotNull final Mirror mirror, final boolean fancyPlacement, @Nullable final ServerPlayer player)` (стр. 152) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.util.CreativeBuildingStructureHandler` | `onCompletion()` (стр. 177) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `onBlockPlacedByBuildTool(@NotNull final Level worldIn, @NotNull final BlockPos pos, final BlockState state, final LivingEntity placer, final ItemStack stack, final boolean mirror, final String style, final String blueprintPath)` (стр. 103) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.api.util.CreativeBuildingStructureHandler` | `loadAndPlaceStructureWithRotation(final Level worldObj, @NotNull final Future<Blueprint> future, @NotNull final BlockPos pos, final Rotation rotation, @NotNull final Mirror mirror, final boolean fancyPlacement, @Nullable final ServerPlayer player)` (стр. 152) | частично: `examples/ports/minecolonies/src/build_tool_creative.rs::place`; async загрузка и Java rotation path неполны |
+| `minecolonies.api.util.CreativeBuildingStructureHandler` | `onCompletion()` (стр. 177) | TODO(Port) группа 4: completion и побочные эффекты творческой вставки не подключены |
+| `minecolonies.api.blocks.AbstractBlockHut` | `onBlockPlacedByBuildTool(@NotNull final Level worldIn, @NotNull final BlockPos pos, final BlockState state, final LivingEntity placer, final ItemStack stack, final boolean mirror, final String style, final String blueprintPath)` (стр. 103) | частично: `examples/ports/minecolonies/src/build_tool_placement.rs::place`; установка BE и вызовы placement неполны |
 | `minecolonies.api.blocks.AbstractBlockHut` | `isVisible(@Nullable final CompoundTag beData)` (стр. 125) | TODO(Port) группа 4: проверка positioned blueprint tags не подключена |
-| `minecolonies.api.blocks.AbstractBlockHut` | `getRequirements(final ClientLevel level, final BlockPos pos, final LocalPlayer player)` (стр. 133) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `areRequirementsMet(final ClientLevel level, final BlockPos pos, final LocalPlayer player)` (стр. 166) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `getDesc()` (стр. 176) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `getBlueprintDisplayName()` (стр. 185) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `getLevel(final CompoundTag beData)` (стр. 191) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `getStructureHandler(final Level level, final BlockPos blockPos, final Blueprint blueprint, final PlacementSettings placementSettings, final boolean b)` (стр. 210) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.api.blocks.AbstractBlockHut` | `getRequirements(final ClientLevel level, final BlockPos pos, final LocalPlayer player)` (стр. 133) | TODO(Port) группа 4: требования колонии, инвентаря и исследований не выводятся |
+| `minecolonies.api.blocks.AbstractBlockHut` | `areRequirementsMet(final ClientLevel level, final BlockPos pos, final LocalPlayer player)` (стр. 166) | TODO(Port) группа 4: проверка creative и требований blueprint на клиенте не подключена |
+| `minecolonies.api.blocks.AbstractBlockHut` | `getDesc()` (стр. 176) | TODO(Port) группа 4: локализованные имя и описание blueprint anchor не подключены |
+| `minecolonies.api.blocks.AbstractBlockHut` | `getBlueprintDisplayName()` (стр. 185) | TODO(Port) группа 4: локализованное имя building entry в browser не подключено |
+| `minecolonies.api.blocks.AbstractBlockHut` | `getLevel(final CompoundTag beData)` (стр. 191) | TODO(Port) группа 4: извлечение цифр из schematicName block entity не подключено |
+| `minecolonies.api.blocks.AbstractBlockHut` | `getStructureHandler(final Level level, final BlockPos blockPos, final Blueprint blueprint, final PlacementSettings placementSettings, final boolean b)` (стр. 210) | TODO(Port) группа 4: выбор creative structure handler для anchor не подключён полностью |
 | `minecolonies.api.blocks.AbstractBlockHut` | `setup(final ServerPlayer player, final Level world, final BlockPos pos, final Blueprint blueprint, final PlacementSettings settings, final boolean fancyPlacement, final String pack, final String path)` (стр. 216) | частично: `examples/ports/minecolonies/src/build_tool_placement.rs::place` и `examples/ports/minecolonies/src/build_tool_creative.rs::place`; Java completion неполон |
-| `minecolonies.api.blocks.AbstractBlockHut` | `getBlueprintName()` (стр. 345) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `registerBlockItem(final IForgeRegistry<Item> registry, final Item.Properties properties)` (стр. 351) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `canRightClickWithoutPermissions()` (стр. 360) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.api.blocks.AbstractBlockHut` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 372) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.api.blocks.AbstractBlockHut` | `getBlueprintName()` (стр. 345) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::get`; обратное имя anchor в browser не подключено |
+| `minecolonies.api.blocks.AbstractBlockHut` | `registerBlockItem(final IForgeRegistry<Item> registry, final Item.Properties properties)` (стр. 351) | частично: `examples/ports/minecolonies/src/registry.rs::register`; Java ItemBlockHut поведение не полное |
+| `minecolonies.api.blocks.AbstractBlockHut` | `canRightClickWithoutPermissions()` (стр. 360) | TODO(Port) группа 4: Java базовый false и override gatehouse не представлены как диспетчер блоков |
+| `minecolonies.api.blocks.AbstractBlockHut` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 372) | TODO(Port) группа 4: Java базовый true и специализированные overrides не связаны с placement |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `read(@NotNull final CompoundTag compound)` (стр. 129) | частично: `examples/ports/minecolonies/src/colony_manager.rs::read_level`; структуры сохранены как сырые NBT, менеджер не восстановлен полностью |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `write(@NotNull final CompoundTag compound)` (стр. 249) | частично: `examples/ports/minecolonies/src/colony_manager.rs::write_level`; нет всех Java lifecycle-уведомлений |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `clearDirty()` (стр. 275) | TODO(Port) группа 4: сброс dirty-флагов зданий и extensions не подключён |
@@ -90,26 +90,26 @@
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `getMatchingBuildingExtension(final IBuildingExtension.ExtensionId extensionId)` (стр. 899) | TODO(Port) группа 4: поиск building extension по predicate или id отсутствует |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `addBuildingExtensionIfMissing(final BuildingExtensionRegistries.BuildingExtensionEntry buildingExtensionEntry, final BlockPos pos, final Player player)` (стр. 905) | TODO(Port) группа 4: создание building extension через registry отсутствует |
 | `minecolonies.core.colony.managers.RegisteredStructureManager` | `getColony()` (стр. 915) | TODO(Port) группа 4: объект manager с ссылкой на live colony не создан |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getColonyId()` (стр. 150) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getColony()` (стр. 161) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getPosition()` (стр. 215) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getPositionOfChestWithItemStack(@NotNull final Predicate<ItemStack> itemStackSelectionPredicate)` (стр. 228) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setColony(final IColony c)` (стр. 263) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setChanged()` (стр. 271) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getUpdatePacket()` (стр. 281) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getUpdateTag()` (стр. 288) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `handleUpdateTag(final CompoundTag tag)` (стр. 294) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `onDataPacket(final Connection net, final ClientboundBlockEntityDataPacket packet)` (стр. 300) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `onLoad()` (стр. 308) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getBuilding()` (стр. 322) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setBuilding(final IBuilding b)` (стр. 337) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getDisplayName()` (стр. 344) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getBuildingView()` (стр. 355) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getColonyId()` (стр. 150) | перенесено: `examples/ports/minecolonies/src/block_entities.rs::new_building` поле colony |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getColony()` (стр. 161) | TODO(Port) группа 4: кеш live colony для BE не подключён |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getPosition()` (стр. 215) | TODO(Port) группа 4: нет Java buildingPos с fallback на положение BE и проверкой валидности |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getPositionOfChestWithItemStack(@NotNull final Predicate<ItemStack> itemStackSelectionPredicate)` (стр. 228) | TODO(Port) группа 4: поиск подходящего подключённого контейнера BE отсутствует |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setColony(final IColony c)` (стр. 263) | TODO(Port) группа 4: привязка live colony и сохранение colony ID BE не подключены полностью |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setChanged()` (стр. 271) | TODO(Port) группа 4: dirty building и базовый dirty BE не синхронизируются совместно |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getUpdatePacket()` (стр. 281) | TODO(Port) группа 4: live обновления building BE клиенту не подтверждены |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getUpdateTag()` (стр. 288) | TODO(Port) группа 4: полное состояние building BE для клиента не сверено |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `handleUpdateTag(final CompoundTag tag)` (стр. 294) | TODO(Port) группа 4: чтение клиентского update tag building BE не подключено |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `onDataPacket(final Connection net, final ClientboundBlockEntityDataPacket packet)` (стр. 300) | TODO(Port) группа 4: приём клиентского пакета building BE не подключён |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `onLoad()` (стр. 308) | TODO(Port) группа 4: регистрация живой building BE и восстановление колонии не подключены |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getBuilding()` (стр. 322) | TODO(Port) группа 4: разрешение building по colonyId и buildingPos отсутствует |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setBuilding(final IBuilding b)` (стр. 337) | TODO(Port) группа 4: обновление live building и buildingPos BE отсутствует |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getDisplayName()` (стр. 344) | TODO(Port) группа 4: displayName inventory BE не подключён |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getBuildingView()` (стр. 355) | TODO(Port) группа 4: клиентский lookup building view не подключён |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `load(@NotNull final CompoundTag compound)` (стр. 362) | частично: `examples/ports/minecolonies/src/block_entities.rs`; Java-миграции style и lifecycle не завершены |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `saveAdditional(@NotNull final CompoundTag compound)` (стр. 439) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `saveAdditional(@NotNull final CompoundTag compound)` (стр. 439) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; сохранение live изменений и миграции не полны |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `tick()` (стр. 453) | TODO(Port) группа 4: привязка колонии и combined inventory на каждом тике отсутствуют |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `isUsableByPlayer(@NotNull final Player player)` (стр. 527) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `hasAccessPermission(final Player player)` (стр. 539) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `isUsableByPlayer(@NotNull final Player player)` (стр. 527) | TODO(Port) группа 4: проверка существования BE, расстояния и доступа не воспроизведена целиком |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `hasAccessPermission(final Player player)` (стр. 539) | частично: `examples/ports/minecolonies/src/permissions.rs::click`; Java fallback для отсутствующего здания не доказан |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `setMirror(final boolean mirror)` (стр. 551) | перенесено: `examples/ports/minecolonies/src/block_entities.rs::new_building` поле mirror |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `isMirrored()` (стр. 562) | перенесено: `examples/ports/minecolonies/src/block_entities.rs::new_building` поле mirror |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getStructurePack()` (стр. 573) | TODO(Port) группа 4: разрешение packMeta в StructurePackMeta не подключено |
@@ -120,18 +120,18 @@
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getBlueprintPath()` (стр. 607) | перенесено: `examples/ports/minecolonies/src/block_entities.rs::new_building` поле path |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getBuildingName()` (стр. 613) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; нет полного Java fallback по блоку |
 | `minecolonies.core.tileentities.TileEntityColonyBuilding` | `updateBlockState()` (стр. 623) | не нужно в Horizon: Java-реализация пуста |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getCapability(@NotNull final Capability<T> capability, @Nullable final Direction side)` (стр. 630) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `createMenu(final int id, @NotNull final Inventory inv, @NotNull final Player player)` (стр. 672) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `reactivate()` (стр. 681) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `hashCode()` (стр. 124) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `equals(final Object o)` (стр. 130) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `getCapability(@NotNull final Capability<T> capability, @Nullable final Direction side)` (стр. 630) | TODO(Port) группа 4: замена Forge item capability на Horizon sided inventory не завершена |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `createMenu(final int id, @NotNull final Inventory inv, @NotNull final Player player)` (стр. 672) | TODO(Port) группа 4: building-specific контейнерное меню не подключено |
+| `minecolonies.core.tileentities.TileEntityColonyBuilding` | `reactivate()` (стр. 681) | TODO(Port) группа 4: удаление deactivated tag и регистрация здания не подключены |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `hashCode()` (стр. 124) | TODO(Port) группа 4: Java identity hash по packed BlockPos не реализован |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `equals(final Object o)` (стр. 130) | TODO(Port) группа 4: Java equality по BlockPos отличается от полного структурного PartialEq |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `isDeconstructed()` (стр. 136) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.deconstructed` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setDeconstructed()` (стр. 142) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.deconstructed` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getBlueprintPath()` (стр. 148) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.path` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setBlueprintPath(final String path)` (стр. 154) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.path`; нет обновления BE и markDirty |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `serializeNBT()` (стр. 163) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::to_json`; corner fallback и BE не полны |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `deserializeNBT(final CompoundTag compound)` (стр. 189) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::from_json`; нет legacy style mapping |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getColony()` (стр. 255) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getColony()` (стр. 255) | TODO(Port) группа 4: live ссылка colony на schematic provider отсутствует |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getPosition()` (стр. 261) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.pos` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setCorners(final BlockPos pos1, final BlockPos pos2)` (стр. 267) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::set_corners` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getCorners()` (стр. 274) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.corners`; отсутствует вычисление по blueprint |
@@ -141,18 +141,18 @@
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setParent(final BlockPos pos)` (стр. 309) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.parent`; Java проверяет валидность родителя |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getChildren()` (стр. 324) | частично: `examples/ports/minecolonies/src/hut_removal.rs::remove`; обход parentSchem без полного Java isParentValid |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getRotation()` (стр. 333) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.rotation`; нет lazy вычисления из BE |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `safeUpdateTEDataFromSchematic()` (стр. 345) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `onColonyTick(final IColony colony)` (стр. 376) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `asyncPrestigeRecalc()` (стр. 408) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `safeUpdateTEDataFromSchematic()` (стр. 345) | TODO(Port) группа 4: обновление blueprint data живого BE отсутствует |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `onColonyTick(final IColony colony)` (стр. 376) | TODO(Port) группа 4: тики schematic provider и prestige не подключены |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `asyncPrestigeRecalc()` (стр. 408) | TODO(Port) группа 4: асинхронный расчёт prestige по blueprint не подключён |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getStructurePack()` (стр. 449) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.pack`; нет наследования от родителя |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setStructurePack(final String pack)` (стр. 465) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.pack`; нет обновления BE и markDirty |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getBuildingLevel()` (стр. 474) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.level` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setBuildingLevel(final int level)` (стр. 480) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.level`; проверки максимума и markDirty не универсальны |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setIsMirrored(final boolean isMirrored)` (стр. 493) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.mirrored` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `isMirrored()` (стр. 499) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.mirrored` |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `isInBuilding(@NotNull final BlockPos positionVec)` (стр. 505) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `upgradeBuildingLevelToSchematicData()` (стр. 524) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `onUpgradeSchematicTo(final String oldSchematic, final String newSchematic, final IBlueprintDataProviderBE blueprintDataProvider)` (стр. 569) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `isInBuilding(@NotNull final BlockPos positionVec)` (стр. 505) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.corners`; Java границы и lazy расчёт не интегрированы |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `upgradeBuildingLevelToSchematicData()` (стр. 524) | TODO(Port) группа 4: синхронизация уровня из schematic BE не подключена |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `onUpgradeSchematicTo(final String oldSchematic, final String newSchematic, final IBlueprintDataProviderBE blueprintDataProvider)` (стр. 569) | TODO(Port) группа 4: обновление schematic и callbacks не подключены |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getBuildingType()` (стр. 575) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.type_id` |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setBuildingType(final BuildingEntry buildingType)` (стр. 581) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.type_id` |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `getModules()` (стр. 178) | TODO(Port) группа 4: runtime-модули здания не созданы |
@@ -260,9 +260,9 @@
 | `minecolonies.core.colony.workorders.WorkManager` | `getOrderedList(@NotNull Predicate<IServerWorkOrder> predicate, final BlockPos builder)` (стр. 506) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager::ordered_list`; нет серверной интеграции |
 | `minecolonies.core.colony.workorders.WorkManager` | `isDirty()` (стр. 521) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager.dirty` |
 | `minecolonies.core.colony.workorders.WorkManager` | `setDirty(final boolean dirty)` (стр. 532) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager.dirty` |
-| `minecolonies.core.colony.workorders.WorkManager` | `getColony()` (стр. 538) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `createFromNBT(@NotNull final CompoundTag compound, final WorkManager manager)` (стр. 232) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `createWorkOrderView(final FriendlyByteBuf buf)` (стр. 290) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.WorkManager` | `getColony()` (стр. 538) | TODO(Port) группа 4: WorkManager не хранит ссылку на live colony |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `createFromNBT(@NotNull final CompoundTag compound, final WorkManager manager)` (стр. 232) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::read`; фабрика и регистрация всех Java mappings неполны |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `createWorkOrderView(final FriendlyByteBuf buf)` (стр. 290) | TODO(Port) группа 4: фабрика и десериализация клиентского work order view не подключены |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getID()` (стр. 362) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.id` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `setID(int id)` (стр. 368) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.id` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getPriority()` (стр. 374) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.priority` |
@@ -272,7 +272,7 @@
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `isClaimed()` (стр. 414) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::is_claimed` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getStructurePath()` (стр. 420) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.path` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getStructurePack()` (стр. 426) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.pack` |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `loadBlueprint(final Level world, final Consumer<Blueprint> afterLoad)` (стр. 432) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `loadBlueprint(final Level world, final Consumer<Blueprint> afterLoad)` (стр. 432) | TODO(Port) группа 4: Java async загрузка blueprint для заказа не подключена |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getTranslationKey()` (стр. 454) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.translation_key` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getWorkOrderType()` (стр. 460) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.order_type` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getLocation()` (стр. 466) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.location` |
@@ -290,21 +290,21 @@
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `setRequested(final boolean requested)` (стр. 541) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::set_requested` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `isDirty()` (стр. 548) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.changed` |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `resetChange()` (стр. 554) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.changed` |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getDisplayName()` (стр. 565) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `setBlueprint(final Blueprint blueprint, final Level world)` (стр. 571) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getBlueprint()` (стр. 589) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `clearBlueprint()` (стр. 595) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getBoundingBox()` (стр. 602) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getColony()` (стр. 613) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `setColony(final IColony colony)` (стр. 619) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getDisplayName()` (стр. 565) | TODO(Port) группа 4: локализованное отображение заказа не подключено |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `setBlueprint(final Blueprint blueprint, final Level world)` (стр. 571) | TODO(Port) группа 4: transient blueprint и вычисление bounding box не подключены |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getBlueprint()` (стр. 589) | TODO(Port) группа 4: transient blueprint заказа не хранится |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `clearBlueprint()` (стр. 595) | TODO(Port) группа 4: transient blueprint заказа не хранится |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getBoundingBox()` (стр. 602) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.bbox`; lazy вычисление по blueprint не подключено |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getColony()` (стр. 613) | TODO(Port) группа 4: заказ не хранит ссылку на live colony |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `setColony(final IColony colony)` (стр. 619) | TODO(Port) группа 4: присваивание live colony заказу не подключено |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `canBuild(final IBuilding citizen)` (стр. 630) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build`; модель без серверного цикла строителя |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `isValid(final IColony colony)` (стр. 642) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::is_valid`; базовый Java-метод всегда true, модель объединяет подклассы |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `read(@NotNull final CompoundTag compound, final IWorkManager manager)` (стр. 654) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::read`; обработка неизвестных тегов и интеграция неполные |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `write(@NotNull final CompoundTag compound)` (стр. 710) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::write`; неизвестные теги требуют объединения |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `serializeViewNetworkData(@NotNull final FriendlyByteBuf buf)` (стр. 750) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 798) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `serializeViewNetworkData(@NotNull final FriendlyByteBuf buf)` (стр. 750) | TODO(Port) группа 4: Java сериализация work order view не подключена |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 798) | TODO(Port) группа 4: Java lifecycle добавления и зависимые callbacks не подключены |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `onCompleted(final IColony colony, ICitizenData citizen)` (стр. 814) | TODO(Port) группа 4: Java completion и уведомление жителя не подключены |
-| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `onRemoved(final IColony colony)` (стр. 868) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.AbstractWorkOrder` | `onRemoved(final IColony colony)` (стр. 868) | TODO(Port) группа 4: Java lifecycle удаления не подключён |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `canBeResolved(final IColony colony, final int level)` (стр. 883) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_be_resolved`; только модель |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `tooFarFromAnyBuilder(final IColony colony, final int level)` (стр. 900) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::too_far_from_any_builder`; серверная интеграция отсутствует |
 | `minecolonies.core.colony.workorders.AbstractWorkOrder` | `getStage()` (стр. 906) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder.stage` |
@@ -313,65 +313,65 @@
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `getCustomName()` (стр. 103) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrderKind::Building.custom_name` |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `getCustomParentName()` (стр. 108) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrderKind::Building.custom_parent_name` |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `getParentTranslationKey()` (стр. 113) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrderKind::Building.parent_translation_key` |
-| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `setCustomName(@NotNull final IBuilding building)` (стр. 118) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `getDisplayName()` (стр. 136) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `setCustomName(@NotNull final IBuilding building)` (стр. 118) | TODO(Port) группа 4: обновление customName из live building не подключено |
+| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `getDisplayName()` (стр. 136) | TODO(Port) группа 4: перевод имени здания и родителя не подключён |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `canBuild(final IBuilding building)` (стр. 154) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build`; игровая интеграция строителя не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `canBuildIgnoringDistance(@NotNull IBuilding building, @NotNull final BlockPos builderLocation, final int builderLevel)` (стр. 175) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build_ignoring_distance`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `tooFarFromAnyBuilder(final IColony colony, final int level)` (стр. 185) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::too_far_from_any_builder`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `isValid(@NotNull final IColony colony)` (стр. 202) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::is_valid`; автоматическое удаление не подключено |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `read(@NotNull final CompoundTag compound, final IWorkManager manager)` (стр. 214) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::read`; интеграция неполная |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `write(@NotNull final CompoundTag compound)` (стр. 228) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::write`; интеграция неполная |
-| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `serializeViewNetworkData(@NotNull FriendlyByteBuf buf)` (стр. 237) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `serializeViewNetworkData(@NotNull FriendlyByteBuf buf)` (стр. 237) | TODO(Port) группа 4: передача трёх имён building order view не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderBuilding` | `onCompleted(final IColony colony, ICitizenData citizen)` (стр. 246) | TODO(Port) группа 4: completion-хуки здания не подключены |
-| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 262) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `onRemoved(final IColony colony)` (стр. 275) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 262) | TODO(Port) группа 4: создание construction tape и callbacks заказа не подключены |
+| `minecolonies.core.colony.workorders.WorkOrderBuilding` | `onRemoved(final IColony colony)` (стр. 275) | TODO(Port) группа 4: удаление construction tape и dirty здания не подключены |
 | `minecolonies.core.colony.workorders.WorkOrderDecoration` | `create(@NotNull final WorkOrderType type, final String packName, final String path, final String translationKey, final BlockPos location, final int rotation, final boolean mirror, final int currentLevel)` (стр. 22) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::decoration`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderDecoration` | `canBuild(final IBuilding building)` (стр. 80) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderDecoration` | `canBuildIgnoringDistance(@NotNull IBuilding building, final BlockPos position, final int level)` (стр. 93) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build_ignoring_distance`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderDecoration` | `isValid(final IColony colony)` (стр. 99) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::is_valid`; серверная проверка не подключена |
-| `minecolonies.core.colony.workorders.WorkOrderDecoration` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 105) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.WorkOrderDecoration` | `onRemoved(final IColony colony)` (стр. 116) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.colony.workorders.WorkOrderDecoration` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 105) | TODO(Port) группа 4: установка construction tape и сообщение менеджерам не подключены |
+| `minecolonies.core.colony.workorders.WorkOrderDecoration` | `onRemoved(final IColony colony)` (стр. 116) | TODO(Port) группа 4: удаление construction tape не подключено |
 | `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `create(@NotNull final WorkOrderType type, final String packName, final String path, final String translationKey, final BlockPos location, final int rotation, final boolean mirror, final int currentLevel)` (стр. 36) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::plantation_field`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `canBuild(final IBuilding building)` (стр. 65) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `canBuildIgnoringDistance(final @NotNull IBuilding building, final BlockPos position, final int level)` (стр. 80) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build_ignoring_distance`; игровая интеграция не подключена |
 | `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `isValid(final IColony colony)` (стр. 86) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::is_valid`; серверная проверка не подключена |
-| `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 92) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `onRemoved(final IColony colony)` (стр. 103) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.colony.workorders.WorkOrderMiner` | `loadBlueprint(final Level world, final Consumer<Blueprint> afterLoad)` (стр. 64) | TODO(Port) группа 5; совпадений имени нет |
+| `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `onAdded(final IColony colony, final boolean readingFromNbt)` (стр. 92) | TODO(Port) группа 4: установка construction tape и сообщение менеджерам не подключены |
+| `minecolonies.core.colony.workorders.WorkOrderPlantationField` | `onRemoved(final IColony colony)` (стр. 103) | TODO(Port) группа 4: удаление construction tape не подключено |
+| `minecolonies.core.colony.workorders.WorkOrderMiner` | `loadBlueprint(final Level world, final Consumer<Blueprint> afterLoad)` (стр. 64) | TODO(Port) группа 5: async blueprint выбор шахты и стили не подключены |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | `canBuild(IBuilding building)` (стр. 90) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build`; работа шахтёра — группа 5 |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | `canBuildIgnoringDistance(@NotNull IBuilding building,final BlockPos position, final int level)` (стр. 105) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::can_build_ignoring_distance`; работа шахтёра — группа 5 |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | `isValid(final IColony colony)` (стр. 111) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrder::is_valid`; серверная проверка — группа 5 |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | `read(@NotNull final CompoundTag compound, final IWorkManager manager)` (стр. 123) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::read`; игровая интеграция — группа 5 |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | `write(@NotNull final CompoundTag compound)` (стр. 135) | частично: `examples/ports/minecolonies/src/work_order_nbt.rs::write`; игровая интеграция — группа 5 |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | `getMinerBuilding()` (стр. 146) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkOrderKind::Miner.miner_building` |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `getSchematicName()` (стр. 85) | TODO(Port) группа 5; совпадений имени нет |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `getSchematicName()` (стр. 85) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::get` поле schematic для builder |
 | `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `onWakeUp()` (стр. 91) | TODO(Port) группа 5: поведение строителя не подключено |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `deserializeNBT(final CompoundTag compound)` (стр. 97) | TODO(Port) группа 5; совпадений имени нет |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `serializeNBT()` (стр. 104) | TODO(Port) группа 5; совпадений имени нет |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `setPurgedMobsToday(final boolean purgedMobsToday)` (стр. 116) | TODO(Port) группа 5; совпадений имени нет |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `hasPurgedMobsToday()` (стр. 126) | TODO(Port) группа 5; совпадений имени нет |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `getManualMode()` (стр. 136) | TODO(Port) группа 5; совпадений имени нет |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `setWorkOrder(int orderId, final NetworkEvent.Context ctxIn)` (стр. 146) | TODO(Port) группа 5; совпадений имени нет |
-| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `canBeBuiltByBuilder(final int newLevel)` (стр. 189) | TODO(Port) группа 5; совпадений имени нет |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `deserializeNBT(final CompoundTag compound)` (стр. 97) | TODO(Port) группа 5: загрузка purgedMobsToday в live builder отсутствует |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `serializeNBT()` (стр. 104) | TODO(Port) группа 5: запись purgedMobsToday live builder отсутствует |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `setPurgedMobsToday(final boolean purgedMobsToday)` (стр. 116) | TODO(Port) группа 5: поле purgedMobsToday отсутствует |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `hasPurgedMobsToday()` (стр. 126) | TODO(Port) группа 5: поле purgedMobsToday отсутствует |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `getManualMode()` (стр. 136) | TODO(Port) группа 5: setting MODE живого строителя не подключён |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `setWorkOrder(int orderId, final NetworkEvent.Context ctxIn)` (стр. 146) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager::builder_order`; присваивание и сообщения live builder отсутствуют |
+| `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `canBeBuiltByBuilder(final int newLevel)` (стр. 189) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager::request_work_order`; серверный dispatch overrides отсутствует |
 | `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `canAssignCitizens()` (стр. 195) | TODO(Port) группа 5: Java override возвращает true, серверное назначение не подключено |
 | `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | `canEat(final ItemStack stack)` (стр. 201) | TODO(Port) группа 5: нет исключения ресурсов для активного строительства |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | `canBeUpgraded()` (стр. 167) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | `addNeededResource(@Nullable final ItemStack res, final int amount)` (стр. 363) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | `onOpened()` (стр. 470) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | `onUpdate()` (стр. 478) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | `updateResourceList()` (стр. 487) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 63) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 70) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony, final IBuilding building)` (стр. 77) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 36) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 42) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony, final IBuilding building)` (стр. 48) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 42) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 48) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony, final IBuilding building)` (стр. 54) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 60) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 73) | TODO(Port) группа 4; совпадений имени нет |
-| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony)` (стр. 81) | TODO(Port) группа 4; совпадений имени нет |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | `canBeUpgraded()` (стр. 167) | частично: `examples/ports/minecolonies/src/build_window.rs::parent_allows_upgrade`; серверные дочерние заказы отклоняются |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | `addNeededResource(@Nullable final ItemStack res, final int amount)` (стр. 363) | TODO(Port) группа 4: расчёт item ресурсов из blueprint и мира отсутствует |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | `onOpened()` (стр. 470) | частично: `examples/ports/minecolonies/src/build_window.rs::tick`; списки styles, builders и resources не загружаются |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | `onUpdate()` (стр. 478) | частично: `examples/ports/minecolonies/src/build_window.rs::tick`; периодический расчёт ресурсов отсутствует |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | `updateResourceList()` (стр. 487) | TODO(Port) группа 4: заполнение и сортировка списка ресурсов отсутствуют |
+| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 63) | перенесено: `examples/ports/minecolonies/src/build_request.rs::BuildRequest` (PayloadCodec) |
+| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 70) | перенесено: `examples/ports/minecolonies/src/build_request.rs::BuildRequest` (PayloadCodec) |
+| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony, final IBuilding building)` (стр. 77) | частично: `examples/ports/minecolonies/src/build_request.rs::register`; отмена, выбранный строитель и дочерние здания не реализованы |
+| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 36) | TODO(Port) группа 4: серверный пакет pickup здания не зарегистрирован |
+| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 42) | TODO(Port) группа 4: клиентский пакет pickup здания не зарегистрирован |
+| `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony, final IBuilding building)` (стр. 48) | TODO(Port) группа 4: pickup здания не реализован |
+| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 42) | TODO(Port) группа 4: пакет выбора стиля не зарегистрирован |
+| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 48) | TODO(Port) группа 4: пакет выбора стиля не зарегистрирован |
+| `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony, final IBuilding building)` (стр. 54) | TODO(Port) группа 4: проверки и запись стиля здания не подключены |
+| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | `fromBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 60) | перенесено: `examples/ports/minecolonies/src/work_order_messages.rs::WorkOrderChange` (PayloadCodec) |
+| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | `toBytesOverride(@NotNull final FriendlyByteBuf buf)` (стр. 73) | перенесено: `examples/ports/minecolonies/src/work_order_messages.rs::WorkOrderChange` (PayloadCodec) |
+| `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | `onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer, final IColony colony)` (стр. 81) | частично: `examples/ports/minecolonies/src/work_order_messages.rs::change`; отмена занятого заказа и callbacks отсутствуют |
 | `BlockHutAlchemist` | `getHutName()` (стр. 15) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutalchemist`) |
 | `BlockHutAlchemist` | `getBuildingEntry()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:alchemist`) |
 | `BlockHutArchery` | `getHutName()` (стр. 15) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutarchery`) |
@@ -411,7 +411,7 @@
 | `BlockHutDyer` | `getBuildingEntry()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:dyer`) |
 | `BlockHutEnchanter` | `getHutName()` (стр. 17) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutenchanter`) |
 | `BlockHutEnchanter` | `getBuildingEntry()` (стр. 23) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:enchanter`) |
-| `BlockHutEnchanter` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 30) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockHutEnchanter` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 30) | TODO(Port) группа 4: Java enchanter BE и её runtime-поведение не подтверждены |
 | `BlockHutFarmer` | `getHutName()` (стр. 22) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutfarmer`) |
 | `BlockHutFarmer` | `getBuildingEntry()` (стр. 28) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:farmer`) |
 | `BlockHutFisherman` | `getHutName()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutfisherman`) |
@@ -422,11 +422,11 @@
 | `BlockHutFlorist` | `getBuildingEntry()` (стр. 18) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:florist`) |
 | `BlockHutGateHouse` | `getHutName()` (стр. 37) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutgatehouse`) |
 | `BlockHutGateHouse` | `getBuildingEntry()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:gatehouse`) |
-| `BlockHutGateHouse` | `canRightClickWithoutPermissions()` (стр. 49) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockHutGateHouse` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 56) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockHutGateHouse` | `canRightClickWithoutPermissions()` (стр. 49) | TODO(Port) группа 4: gatehouse должен разрешать клик без прав на хижину |
+| `BlockHutGateHouse` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 56) | TODO(Port) группа 4: gatehouse взаимодействие без прав и открытие GUI не подключено |
 | `BlockHutGlassblower` | `getHutName()` (стр. 15) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutglassblower`) |
 | `BlockHutGlassblower` | `getBuildingEntry()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:glassblower`) |
-| `BlockHutGraveyard` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 33) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockHutGraveyard` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 33) | TODO(Port) группа 4: Java нестандартная форма graveyard не подключена |
 | `BlockHutGraveyard` | `getHutName()` (стр. 40) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutgraveyard`) |
 | `BlockHutGraveyard` | `getBuildingEntry()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:graveyard`) |
 | `BlockHutGuardTower` | `getHutName()` (стр. 24) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutguardtower`) |
@@ -471,34 +471,34 @@
 | `BlockHutSwineHerder` | `getBuildingEntry()` (стр. 27) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:swineherder`) |
 | `BlockHutTavern` | `getHutName()` (стр. 31) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (blockhuttavern) |
 | `BlockHutTavern` | `getBuildingEntry()` (стр. 37) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (tavern) |
-| `BlockHutTavern` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 50) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockHutTownHall` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter blockReader, @NotNull final BlockPos pos)` (стр. 75) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockHutTownHall` | `getRequirements(final ClientLevel level, final BlockPos pos, final LocalPlayer player)` (стр. 134) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockHutTownHall` | `getValidBreak()` (стр. 150) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockHutTavern` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 50) | TODO(Port) группа 4: проверка числа таверн и условий замены не подключена целиком |
+| `BlockHutTownHall` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter blockReader, @NotNull final BlockPos pos)` (стр. 75) | TODO(Port) группа 4: Java validBreak и особенности скорости разрушения ратуши не перенесены |
+| `BlockHutTownHall` | `getRequirements(final ClientLevel level, final BlockPos pos, final LocalPlayer player)` (стр. 134) | TODO(Port) группа 4: Java требования основания колонии не показаны в browser |
+| `BlockHutTownHall` | `getValidBreak()` (стр. 150) | TODO(Port) группа 4: состояние validBreak ратуши не подключено |
 | `BlockHutTownHall` | `getHutName()` (стр. 157) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhuttownhall`) |
 | `BlockHutTownHall` | `getBuildingEntry()` (стр. 163) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:townhall`) |
-| `BlockHutTownHall` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 181) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockHutTownHall` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 219) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockHutTownHall` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 181) | частично: `examples/ports/minecolonies/src/townhall_manage.rs::click`; Java UX и обработка хижины не полны |
+| `BlockHutTownHall` | `canPlaceAt(final BlockPos pos, final Player player)` (стр. 219) | TODO(Port) группа 4: все Java условия постановки ратуши не подтверждены |
 | `BlockHutUniversity` | `getHutName()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutuniversity`) |
 | `BlockHutUniversity` | `getBuildingEntry()` (стр. 27) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:university`) |
 | `BlockHutWareHouse` | `getHutName()` (стр. 28) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutwarehouse`) |
-| `BlockHutWareHouse` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 35) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockHutWareHouse` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 35) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; специализированное поведение склада неполное |
 | `BlockHutWareHouse` | `getBuildingEntry()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:warehouse`) |
-| `BlockPostBox` | `getHutName()` (стр. 29) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockPostBox` | `getBuildingEntry()` (стр. 35) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockPostBox` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter world, @NotNull final BlockPos pos)` (стр. 41) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockPostBox` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 48) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockStash` | `getHutName()` (стр. 43) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockStash` | `newBlockEntity(final @NotNull BlockPos blockPos, final @NotNull BlockState blockState)` (стр. 49) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockStash` | `getBuildingEntry()` (стр. 57) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockStash` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter world, @NotNull final BlockPos pos)` (стр. 63) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockStash` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 70) | TODO(Port) группа 4; совпадений имени нет |
-| `BlockStash` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 87) | TODO(Port) группа 4; совпадений имени нет |
-| `LargeQuarry` | `getHutName()` (стр. 20) | TODO(Port) группа 4; совпадений имени нет |
-| `LargeQuarry` | `getBuildingEntry()` (стр. 26) | TODO(Port) группа 4; совпадений имени нет |
-| `MediumQuarry` | `getHutName()` (стр. 21) | TODO(Port) группа 4; совпадений имени нет |
-| `MediumQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4; совпадений имени нет |
-| `SimpleQuarry` | `getHutName()` (стр. 21) | TODO(Port) группа 4; совпадений имени нет |
-| `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4; совпадений имени нет |
+| `BlockPostBox` | `getHutName()` (стр. 29) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (blockpostbox) |
+| `BlockPostBox` | `getBuildingEntry()` (стр. 35) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building` (postbox); полная привязка building entry не доказана |
+| `BlockPostBox` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter world, @NotNull final BlockPos pos)` (стр. 41) | TODO(Port) группа 4: Java расчёт скорости разрушения postbox не подключён |
+| `BlockPostBox` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 48) | TODO(Port) группа 4: Java voxel shape postbox не подключён |
+| `BlockStash` | `getHutName()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (blockstash) |
+| `BlockStash` | `newBlockEntity(final @NotNull BlockPos blockPos, final @NotNull BlockState blockState)` (стр. 49) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; live stash inventory и callbacks неполны |
+| `BlockStash` | `getBuildingEntry()` (стр. 57) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building` (stash); building entry не полностью подключён |
+| `BlockStash` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter world, @NotNull final BlockPos pos)` (стр. 63) | TODO(Port) группа 4: Java расчёт скорости разрушения stash не подключён |
+| `BlockStash` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 70) | TODO(Port) группа 4: Java voxel shape stash не подключён |
+| `BlockStash` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 87) | частично: `examples/ports/minecolonies/src/permissions.rs::click`; поведение inventory stash не подтверждено |
+| `LargeQuarry` | `getHutName()` (стр. 20) | TODO(Port) группа 4: Java registry name large quarry не подтвержден в регистрации |
+| `LargeQuarry` | `getBuildingEntry()` (стр. 26) | TODO(Port) группа 4: mapping Java building entry large quarry не проверен |
+| `MediumQuarry` | `getHutName()` (стр. 21) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; Java alias medium quarry не проверен в игре |
+| `MediumQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4: mapping Java building entry medium quarry не проверен |
+| `SimpleQuarry` | `getHutName()` (стр. 21) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; Java alias simple quarry не проверен в игре |
+| `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4: mapping Java building entry simple quarry не проверен |
 
-Всего методов: 491; перенесено: 156; частично: 76; не нужно: 3; TODO: 256.
+Всего методов: 491; перенесено: 164; частично: 110; не нужно: 4; TODO: 213.
