@@ -13,6 +13,7 @@ mod research_data;
 mod research_nbt;
 mod research_runtime;
 mod research_messages;
+mod research_payment;
 mod build_tool_orders;
 mod build_tool_creative;
 mod work_order_messages;

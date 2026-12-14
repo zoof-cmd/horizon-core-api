@@ -1,5 +1,5 @@
-//! The cost-free subset of Java's server-authoritative TryResearchMessage.
-use mod_api::{Compound, PayloadCodec, PayloadId, Registrar, Tag};
+//! Server-authoritative TryResearchMessage and atomic player-inventory payment.
+use mod_api::{Compound, HostTransaction, PayloadCodec, PayloadId, Registrar, Tag};
 use minecolonies_research::GlobalResearchTree;
 
 #[derive(PayloadCodec)]
@@ -18,27 +18,27 @@ fn position(value: &Tag) -> Option<[i32; 3]> {
     Some([get("x")?, get("y")?, get("z")?])
 }
 
-fn start(colony: &mut Compound, global: &GlobalResearchTree, message: &TryResearch) -> Result<bool, String> {
-    // Reset and resource consumption are deliberately refused until their
-    // inventory operations can be performed transactionally.
+fn start(colony: &mut Compound, global: &GlobalResearchTree, message: &TryResearch, paid: bool, creative: bool) -> Result<bool, String> {
+    // Reset is deliberately refused until its resource refund is implemented.
     if message.reset { return Ok(false); }
-    let Some(research) = global.research(&message.branch, &message.research) else { return Ok(false) };
-    if !research.costs.is_empty() { return Ok(false); }
+    if global.research(&message.branch, &message.research).is_none() { return Ok(false); }
     let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return Ok(false) };
     let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else { return Ok(false) };
     let mut known = Vec::new();
     let mut university = None;
+    let mut matched_position = false;
     for value in buildings {
         let Tag::Compound(building) = value else { return Err("invalid building".into()) };
         let Some(Tag::String(kind)) = building.get(&"type".into()) else { return Err("invalid building type".into()) };
         let kind = kind.to_string().map_err(|_| "invalid building type")?;
-        let level = match building.get(&"buildingLevel".into()) {
+        let level = match building.get(&"buildingLevel".into()).or_else(|| building.get(&"schematicLevel".into())) {
             Some(Tag::Int(n)) if *n >= 0 => *n as u32,
             None => 0,
             _ => return Err("invalid building level".into()),
         };
         if position(building.get(&"location".into()).ok_or("missing building location")?) == Some(crate::build_request::unpack(message.building)) {
-            if university.is_some() { return Err("duplicate building position".into()); }
+            if matched_position { return Err("duplicate building position".into()); }
+            matched_position = true;
             if kind == "minecolonies:university" { university = Some(level); }
         }
         known.push((kind, level));
@@ -50,8 +50,13 @@ fn start(colony: &mut Compound, global: &GlobalResearchTree, message: &TryResear
         _ => return Err("invalid research data".into()),
     };
     let mut model = crate::research_nbt::load_tree(global, &original)?;
-    if model.try_start(global, &known, &message.research, level, 5, &mut |costs| costs.is_empty()).is_err() {
-        return Ok(false);
+    if creative {
+        if model.get(&message.branch, &message.research).is_some() { return Ok(false); }
+        model.start_free(global, &message.research);
+    } else {
+        if model.try_start(global, &known, &message.research, level, 5, &mut |costs| costs.is_empty() || paid).is_err() {
+            return Ok(false);
+        }
     }
     let saved = crate::research_nbt::save_tree(&model, &original)?;
     colony.insert("research".into(), Tag::Compound(saved));
@@ -80,9 +85,31 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let Some(colony) = manager.colonies.iter_mut().find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == message.colony_id)) else { return Ok(()) };
         let permissions = crate::permissions::read(colony).map_err(|_| "invalid permissions")?;
         if !crate::permissions::allowed(&permissions, player.uuid(), minecolonies_colony::permissions::Action::ManageHuts, false) { return Ok(()); }
-        if start(colony, &global, &message)? {
-            crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
-        }
+        let Some(definition) = global.research(&message.branch, &message.research) else { return Ok(()) };
+        let costs = definition.costs.clone();
+        let creative = player.is_creative(host) == Some(true);
+        let inventory = if !creative && !costs.is_empty() {
+            Some(player.entity().capability(host, &mod_api::ENTITY_ITEMS, ())
+                .ok_or("player inventory unavailable")?)
+        } else { None };
+        let payments = match &inventory {
+            Some(inventory) => match crate::research_payment::plan(host, &**inventory, &costs)? {
+                Some(plan) => plan,
+                None => return Ok(()),
+            },
+            None => Vec::new(),
+        };
+        if !start(colony, &global, &message, true, creative)? { return Ok(()); }
+        host.transaction(|host, tx| -> Result<(), String> {
+            if let Some(inventory) = &inventory {
+                for (slot, resource, count) in &payments {
+                    if inventory.extract(host, tx, *slot, resource, *count) != *count {
+                        return Err("research inventory changed while paying".into());
+                    }
+                }
+            }
+            crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))
+        })?;
         Ok(())
     });
 }
@@ -100,7 +127,7 @@ mod tests {
         assert!(!decoded.reset);
     }
     #[test]
-    fn only_free_research_can_start_and_its_java_nbt_is_saved() {
+    fn payment_is_required_and_research_is_saved() {
         let mut files = minecolonies_research::global::ResearchJson::new();
         files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
         files.insert("minecolonies:civil/a".into(), serde_json::json!({"branch":"minecolonies:civil","researchLevel":1}));
@@ -114,12 +141,34 @@ mod tests {
             ].into())])),
         ].into()))].into();
         let mut message = TryResearch { dimension:"minecraft:overworld".into(), colony_id:1, building:0, research:"minecolonies:civil/b".into(), branch:"minecolonies:civil".into(), reset:false };
-        assert_eq!(start(&mut colony, &global, &message), Ok(false));
+        assert_eq!(start(&mut colony, &global, &message, false, false), Ok(false));
         assert!(!colony.contains_key(&"research".into()));
+        let mut paid_colony = colony.clone();
+        assert_eq!(start(&mut paid_colony, &global, &message, true, false), Ok(true));
         message.research = "minecolonies:civil/a".into();
-        assert_eq!(start(&mut colony, &global, &message), Ok(true));
-        assert_eq!(start(&mut colony, &global, &message), Ok(false));
+        assert_eq!(start(&mut colony, &global, &message, false, false), Ok(true));
+        assert_eq!(start(&mut colony, &global, &message, false, false), Ok(false));
         let Some(Tag::Compound(saved)) = colony.get(&"research".into()) else { panic!() };
         assert!(crate::research_nbt::load_tree(&global, saved).unwrap().get("minecolonies:civil", "minecolonies:civil/a").is_some());
+    }
+    #[test]
+    fn paid_research_still_requires_colony_buildings() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        files.insert("minecolonies:civil/a".into(), serde_json::json!({
+            "branch":"minecolonies:civil", "researchLevel":1,
+            "requirements":[{"type":"minecolonies:building","building":"minecolonies:library","level":2}]
+        }));
+        let global = GlobalResearchTree::from_json(&files);
+        let mut colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:university".into())),
+                ("location".into(), Tag::Compound([("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0))].into())),
+                ("schematicLevel".into(), Tag::Int(1)),
+            ].into())])),
+        ].into()))].into();
+        let message = TryResearch { dimension:"minecraft:overworld".into(), colony_id:1, building:0, research:"minecolonies:civil/a".into(), branch:"minecolonies:civil".into(), reset:false };
+        assert_eq!(start(&mut colony, &global, &message, true, false), Ok(false));
+        assert!(!colony.contains_key(&"research".into()));
     }
 }
