@@ -32,11 +32,37 @@ fn new_rack() -> Compound {
 
 struct CompostBarrel;
 struct Rack;
+struct SimpleDefaults;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for CompostBarrel {}
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Rack {}
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for SimpleDefaults {}
+
+fn simple_defaults(block: &str) -> Option<Compound> {
+    match block {
+        "minecolonies:colony_banner" | "minecolonies:colony_wall_banner" => Some([
+            ("Patterns".into(), Tag::List(vec![])),
+            ("colony".into(), Tag::Int(-1)),
+        ].into()),
+        "minecolonies:blockminecoloniesnamedgrave" => Some([
+            ("content".into(), Tag::List(vec![Tag::String("Unknown Citizen".into())])),
+        ].into()),
+        "minecolonies:blockhutfield" => Some([
+            ("radius".into(), Tag::IntArray(vec![5; 4])),
+        ].into()),
+        _ => None,
+    }
+}
+
+#[mod_api::horizon_part]
+impl mod_api::BlockEntityPart for SimpleDefaults {
+    fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
+        simple_defaults(event.block)
+    }
+}
 
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for Rack {
@@ -89,14 +115,19 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     r.block_entity_part(&rack, Rack).expect("rack part registration");
     for (id, blocks) in [
         ("colony_flag", &["colony_banner", "colony_wall_banner"][..]),
+        ("namedgrave", &["blockminecoloniesnamedgrave"][..]),
+        ("scarecrow", &["blockhutfield"][..]),
+    ] {
+        let kind = r.block_entity_type(id).blocks(blocks).build();
+        r.block_entity_part(&kind, SimpleDefaults).expect("default part registration");
+    }
+    for (id, blocks) in [
         ("colonysign", &["colonysign"][..]),
         ("composteddirt", &["composted_dirt"][..]),
         ("decorationcontroller", &["decorationcontroller"][..]),
         ("enchanter", &["blockhutenchanter"][..]),
         ("grave", &["blockminecoloniesgrave"][..]),
-        ("namedgrave", &["blockminecoloniesnamedgrave"][..]),
         ("plantationfield", &["blockhutplantationfield"][..]),
-        ("scarecrow", &["blockhutfield"][..]),
         ("stash", &["blockstash"][..]),
         ("warehouse", &["blockhutwarehouse"][..]),
     ] {
@@ -140,5 +171,18 @@ mod tests {
         assert_eq!(nbt.get(&"pos".into()), Some(&Tag::Compound([
             ("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0))
         ].into())));
+    }
+
+    #[test]
+    fn simple_defaults_match_java_constructors() {
+        let flag = simple_defaults("minecolonies:colony_banner").unwrap();
+        assert_eq!(flag.get(&"colony".into()), Some(&Tag::Int(-1)));
+        assert_eq!(flag.get(&"Patterns".into()), Some(&Tag::List(vec![])));
+        assert_eq!(simple_defaults("minecolonies:colony_wall_banner"), Some(flag));
+        let grave = simple_defaults("minecolonies:blockminecoloniesnamedgrave").unwrap();
+        assert_eq!(grave.get(&"content".into()), Some(&Tag::List(vec![Tag::String("Unknown Citizen".into())])));
+        let field = simple_defaults("minecolonies:blockhutfield").unwrap();
+        assert_eq!(field.get(&"radius".into()), Some(&Tag::IntArray(vec![5; 4])));
+        assert!(simple_defaults("minecolonies:other").is_none());
     }
 }
