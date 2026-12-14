@@ -68,7 +68,7 @@ fn assigned_positions(colony: &Compound, id: i32, registry: &BuildingRegistry) -
     Some(positions)
 }
 
-pub(crate) fn apply_message(colony: &mut Compound, pos: [i32; 3], module_id: i32, id: i32, hire: bool) -> Option<bool> {
+pub(crate) fn apply_message(colony: &mut Compound, pos: [i32; 3], module_id: i32, id: i32, hire: bool, random: &mut mod_api::LegacyRandom) -> Option<bool> {
     let registry = BuildingRegistry::minecolonies();
     let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return None };
     let Some(Tag::List(entries)) = manager.get(&"buildings".into()) else { return None };
@@ -85,7 +85,7 @@ pub(crate) fn apply_message(colony: &mut Compound, pos: [i32; 3], module_id: i32
         for old in assigned_positions(&next, id, &registry)? {
             crate::request_nbt::cancel_citizen_requests(&mut next, old, id).ok()?;
         }
-        assign(&mut next, pos, key, id)?
+        assign(&mut next, pos, key, id, random)?
     } else if hire { false }
         else { remove(&mut next, id)? };
     let mut citizens = crate::colony_manager::ColonyManager::citizens(&next).ok()?;
@@ -99,7 +99,7 @@ pub(crate) fn apply_message(colony: &mut Compound, pos: [i32; 3], module_id: i32
 
 /// Assign one citizen, changing the worker modules and the job in a private
 /// copy first. Unknown citizen, job, building and module tags are preserved.
-pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -> Option<bool> {
+pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32, random: &mut mod_api::LegacyRandom) -> Option<bool> {
     let registry = BuildingRegistry::minecolonies();
     let mut next = colony.clone();
     let mut citizens = crate::colony_manager::ColonyManager::citizens(&next).ok()?;
@@ -184,7 +184,7 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -
     if !reused {
         cleanup_job(&mut next, &citizens[citizen])?;
         if let Some(store_kind) = job_entry.store_kind() {
-            let token = crate::request_nbt::allocate_job_store(&mut next, store_kind)?;
+            let token = crate::request_nbt::allocate_job_store(&mut next, store_kind, random)?;
             job.insert("DataStoreToken".into(), token);
         }
     } else if let Some(store_kind) = job_entry.store_kind() {
@@ -242,6 +242,14 @@ pub(crate) fn remove(colony: &mut Compound, id: i32) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32) -> Option<bool> {
+        super::assign(colony, pos, key, id, &mut mod_api::LegacyRandom::new(1))
+    }
+
+    fn apply_message(colony: &mut Compound, pos: [i32; 3], module_id: i32, id: i32, hire: bool) -> Option<bool> {
+        super::apply_message(colony, pos, module_id, id, hire, &mut mod_api::LegacyRandom::new(1))
+    }
 
     fn fixture() -> Compound {
         [
@@ -332,7 +340,6 @@ mod tests {
         assert_eq!(job.get(&"newPonds".into()), Some(&Tag::List(vec![])));
     }
 
-    #[cfg(unix)]
     #[test]
     fn hires_and_fires_crafter_and_deliveryman_with_colony_stores() {
         for (building_type, worker_key, job_type) in [

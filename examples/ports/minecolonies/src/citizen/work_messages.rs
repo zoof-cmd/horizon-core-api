@@ -35,7 +35,11 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let perms = crate::permissions::read(colony).map_err(|_| "invalid permissions")?;
         if !crate::permissions::allowed(&perms, player.uuid(),
             minecolonies_colony::permissions::Action::ManageHuts, false) { return Ok(()); }
-        if super::work::apply_message(colony, at, msg.module_id, msg.citizen_id, msg.hire) == Some(true) {
+        let Some(level) = player.entity().level(host) else { return Ok(()) };
+        let changed = level.with_random(host, |random| {
+            super::work::apply_message(colony, at, msg.module_id, msg.citizen_id, msg.hire, random)
+        }).flatten();
+        if changed == Some(true) {
             crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
         }
         Ok(())

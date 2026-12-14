@@ -90,17 +90,32 @@ fn serialized_token(id: u128) -> Tag {
 }
 
 /// Allocate the Java job store in the colony's request manager atomically.
-pub(crate) fn allocate_job_store(colony: &mut Compound, kind: JobStoreKind) -> Option<Tag> {
+pub(crate) fn allocate_job_store(colony: &mut Compound, kind: JobStoreKind, random: &mut mod_api::LegacyRandom) -> Option<Tag> {
     let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { return None };
     let mut manager = RequestNbt::read(saved)?;
     for _ in 0..8 {
-        let id = new_token().ok()?;
-        if manager.store(id).ok()?.is_some() { continue; }
+        let id = new_token(random);
+        if contains_token(colony, id) || manager.store(id).ok()?.is_some() { continue; }
         if !manager.ensure_job_store(id, kind).ok()? { continue; }
         colony.insert("requestManager".into(), Tag::Compound(manager.write()));
         return Some(serialized_token(id));
     }
     None
+}
+
+fn contains_token(data: &Compound, id: u128) -> bool {
+    let mut pending: Vec<&Tag> = data.values().collect();
+    while let Some(tag) = pending.pop() {
+        match tag {
+            Tag::Compound(value) => {
+                if token_value(value) == Some(id) { return true; }
+                pending.extend(value.values());
+            }
+            Tag::List(values) => pending.extend(values),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Remove only a job store known to have no queued or assigned requests.
@@ -128,25 +143,16 @@ pub(crate) fn valid_job_store(colony: &Compound, token: &Compound, kind: JobStor
     Some(())
 }
 
-/// `StandardToken()` uses Java `UUID.randomUUID()`: 16 securely random
-/// bytes with the UUID version and RFC variant bits applied.
-pub(crate) fn new_token() -> std::io::Result<u128> {
+/// Build a UUID v4 from the engine's server-level random stream. Unlike
+/// Java's UUID.randomUUID, this stream is not cryptographically secure.
+pub(crate) fn new_token(random: &mut mod_api::LegacyRandom) -> u128 {
+    use mod_api::RandomSource;
     let mut bytes = [0_u8; 16];
-    fill_secure_random(&mut bytes)?;
+    bytes[..8].copy_from_slice(&random.next_long().to_be_bytes());
+    bytes[8..].copy_from_slice(&random.next_long().to_be_bytes());
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    Ok(u128::from_be_bytes(bytes))
-}
-
-#[cfg(unix)]
-fn fill_secure_random(bytes: &mut [u8]) -> std::io::Result<()> {
-    use std::io::Read;
-    std::fs::File::open("/dev/urandom")?.read_exact(bytes)
-}
-
-#[cfg(not(unix))]
-fn fill_secure_random(_: &mut [u8]) -> std::io::Result<()> {
-    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "secure token generation unavailable"))
+    u128::from_be_bytes(bytes)
 }
 
 fn compound_field<'a>(data: &'a Compound, key: &str) -> Result<&'a Compound, &'static str> {
@@ -770,16 +776,31 @@ mod tests {
         Tag::Compound([("NType".into(), Tag::Short(id)), ("Data".into(), Tag::Compound(data))].into())
     }
 
-    #[cfg(unix)]
     #[test]
     fn generated_tokens_are_uuid_v4_and_roundtrip_without_truncation() {
-        let a = new_token().unwrap();
-        let b = new_token().unwrap();
+        let mut random = mod_api::LegacyRandom::new(1);
+        let a = new_token(&mut random);
+        let b = new_token(&mut random);
         assert_ne!(a, b);
         assert_eq!((a >> 76) & 0xf, 4);
         assert_eq!((a >> 62) & 0x3, 2);
         let Tag::Compound(encoded) = serialized_token(a) else { panic!() };
         assert_eq!(read_token(&encoded), Some(a));
+    }
+
+    #[test]
+    fn allocation_skips_token_used_elsewhere_in_colony() {
+        let mut random = mod_api::LegacyRandom::new(42);
+        let first = new_token(&mut mod_api::LegacyRandom::new(42));
+        let mut colony: Compound = [
+            ("other".into(), token(first)),
+            ("requestManager".into(), Tag::Compound([
+                ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![]))].into())),
+            ].into())),
+        ].into();
+        let Tag::Compound(allocated) = allocate_job_store(&mut colony, JobStoreKind::Crafter, &mut random).unwrap() else { panic!() };
+        assert_ne!(read_token(&allocated), Some(first));
+        assert_eq!(colony.get(&"other".into()), Some(&token(first)));
     }
 
     #[test]
