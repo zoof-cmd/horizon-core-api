@@ -89,6 +89,45 @@ fn serialized_token(id: u128) -> Tag {
     ].into())
 }
 
+/// Allocate the Java job store in the colony's request manager atomically.
+pub(crate) fn allocate_job_store(colony: &mut Compound, kind: JobStoreKind) -> Option<Tag> {
+    let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { return None };
+    let mut manager = RequestNbt::read(saved)?;
+    for _ in 0..8 {
+        let id = new_token().ok()?;
+        if manager.store(id).ok()?.is_some() { continue; }
+        if !manager.ensure_job_store(id, kind).ok()? { continue; }
+        colony.insert("requestManager".into(), Tag::Compound(manager.write()));
+        return Some(serialized_token(id));
+    }
+    None
+}
+
+/// Remove only a job store known to have no queued or assigned requests.
+pub(crate) fn cleanup_job_store(colony: &mut Compound, token: &Compound, kind: JobStoreKind) -> Option<()> {
+    let id = token_value(token)?;
+    let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { return None };
+    let mut manager = RequestNbt::read(saved)?;
+    if !manager.remove_idle_job_store(id, kind).ok()? { return None; }
+    colony.insert("requestManager".into(), Tag::Compound(manager.write()));
+    Some(())
+}
+
+pub(crate) fn valid_job_store(colony: &Compound, token: &Compound, kind: JobStoreKind) -> Option<()> {
+    let id = token_value(token)?;
+    let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { return None };
+    let manager = RequestNbt::read(saved)?;
+    let store = manager.store(id).ok()??;
+    let (type_id, suffix, secondary) = kind.metadata();
+    let data = factory_data(store, type_id, suffix)?;
+    if token_value(compound_field(data, "Token").ok()?) != Some(id)
+        || !matches!(data.get(&"List".into()), Some(Tag::List(_)))
+        || !matches!(data.get(&secondary.into()), Some(Tag::List(_))) {
+        return None;
+    }
+    Some(())
+}
+
 /// `StandardToken()` uses Java `UUID.randomUUID()`: 16 securely random
 /// bytes with the UUID version and RFC variant bits applied.
 pub(crate) fn new_token() -> std::io::Result<u128> {

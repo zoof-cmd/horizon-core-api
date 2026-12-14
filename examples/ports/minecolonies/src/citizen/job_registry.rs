@@ -31,15 +31,43 @@ impl JobEntry {
     /// Fresh constructor state only; existing jobs are kept opaque.
     pub fn init_new_nbt(&self, job: &mut mod_api::Compound) -> bool {
         if self.has_base_nbt() { return true; }
+        if self.view == ViewKind::Crafter {
+            use mod_api::Tag;
+            job.insert("progress".into(), Tag::Int(0));
+            job.insert("maxCounter".into(), Tag::Int(0));
+            job.insert("craftCounter".into(), Tag::Int(0));
+            job.insert("secondaryOutputs".into(), Tag::List(vec![]));
+            match self.java_class {
+                "JobLumberjack" => { job.insert("Tree".into(), Tag::Compound(Default::default())); }
+                "JobEnchanter" => { job.insert("waitingticks".into(), Tag::Int(0)); }
+                "JobNetherWorker" => {
+                    job.insert("craftedResults".into(), Tag::List(vec![]));
+                    job.insert("processedResults".into(), Tag::List(vec![]));
+                    job.insert("inNether".into(), Tag::Byte(0));
+                }
+                _ => {}
+            }
+            return true;
+        }
         match self.java_class {
             "JobResearch" => { job.insert("currentMana".into(), mod_api::Tag::Int(0)); }
             "JobFisherman" => { job.insert("newPonds".into(), mod_api::Tag::List(vec![])); }
             // Java writes the mount UUID only when the constructor's null
             // mount has subsequently been set.
             "JobCavalry" => {}
+            "JobDeliveryman" => {}
             _ => return false,
         }
         true
+    }
+
+    pub fn store_kind(&self) -> Option<crate::request_nbt::JobStoreKind> {
+        use crate::request_nbt::JobStoreKind;
+        match self.view {
+            ViewKind::Crafter => Some(JobStoreKind::Crafter),
+            ViewKind::Delivery => Some(JobStoreKind::Delivery),
+            ViewKind::Default => None,
+        }
     }
 }
 
@@ -136,6 +164,8 @@ mod tests {
         assert!(get("minecolonies:cavalry").unwrap().init_new_nbt(&mut cavalry));
         assert!(!cavalry.contains_key(&"mount".into()));
         let mut crafter = Compound::default();
-        assert!(!get("minecolonies:baker").unwrap().init_new_nbt(&mut crafter));
+        assert!(get("minecolonies:baker").unwrap().init_new_nbt(&mut crafter));
+        assert_eq!(crafter.get(&"secondaryOutputs".into()), Some(&Tag::List(vec![])));
+        assert_eq!(get("minecolonies:baker").unwrap().store_kind(), Some(crate::request_nbt::JobStoreKind::Crafter));
     }
 }
