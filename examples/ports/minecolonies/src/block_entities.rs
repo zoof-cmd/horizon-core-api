@@ -290,6 +290,79 @@ mod tests {
     use super::*;
 
     #[test]
+    fn block_entity_nbt_survives_engine_disk_codec() {
+        use horizon_core::nbt::{self, Limits, NamedTag};
+
+        let cases = [
+            ("barrel", new_compost_barrel()),
+            ("rack", new_rack()),
+            ("colonybuilding", new_building("minecolonies:blockhuttownhall")),
+            ("enchanter", new_building("minecolonies:blockhutenchanter")),
+            ("stash", new_building("minecolonies:blockstash")),
+            ("warehouse", new_building("minecolonies:blockhutwarehouse")),
+            ("colony_flag", simple_defaults("minecolonies:colony_banner").unwrap()),
+            ("namedgrave", simple_defaults("minecolonies:blockminecoloniesnamedgrave").unwrap()),
+            ("scarecrow", simple_defaults("minecolonies:blockhutfield").unwrap()),
+            ("colonysign", simple_defaults("minecolonies:colonysign").unwrap()),
+            ("decorationcontroller", simple_defaults("minecolonies:decorationcontroller").unwrap()),
+            ("plantationfield", simple_defaults("minecolonies:blockhutplantationfield").unwrap()),
+            ("grave", simple_defaults("minecolonies:blockminecoloniesgrave").unwrap()),
+            ("composteddirt", Compound::new()),
+        ];
+        for (name, default) in cases {
+            let mut populated = default.clone();
+            match name {
+                "barrel" => {
+                    populated.insert("items".into(), Tag::Int(4));
+                    populated.insert("timer".into(), Tag::Int(20));
+                    populated.insert("done".into(), Tag::Byte(1));
+                }
+                "rack" | "colonybuilding" | "enchanter" | "stash" | "warehouse" | "grave" => {
+                    populated.insert("tagSIze".into(), Tag::Int(2));
+                    populated.insert("inWarehouse".into(), Tag::Byte(1));
+                }
+                "colony_flag" | "colonysign" => {
+                    populated.insert("colony".into(), Tag::Int(42));
+                }
+                "namedgrave" => {
+                    populated.insert("content".into(), Tag::List(vec![Tag::String("Citizen".into())]));
+                }
+                "scarecrow" => {
+                    populated.insert("radius".into(), Tag::IntArray(vec![2, 3, 4, 5]));
+                }
+                "decorationcontroller" | "plantationfield" => {
+                    populated.insert("mirror".into(), Tag::Byte(1));
+                }
+                _ => {}
+            }
+            populated.insert("id".into(), Tag::String(format!("minecolonies:{name}").as_str().into()));
+            populated.insert("x".into(), Tag::Int(12));
+            populated.insert("y".into(), Tag::Int(64));
+            populated.insert("z".into(), Tag::Int(-7));
+            if matches!(name, "rack" | "colonybuilding" | "enchanter" | "stash" | "warehouse" | "grave") {
+                let item = Tag::Compound([
+                    ("Slot".into(), Tag::Byte(0)),
+                    ("id".into(), Tag::String("minecraft:stone".into())),
+                    ("count".into(), Tag::Int(3)),
+                    ("components".into(), Tag::Compound([
+                        ("minecraft:custom_data".into(), Tag::Compound([
+                            ("source".into(), Tag::String("minecolonies-test".into())),
+                        ].into())),
+                    ].into())),
+                ].into());
+                populated.insert("Items".into(), Tag::List(vec![item]));
+            }
+            for data in [default, populated] {
+                let original = NamedTag { name: "".into(), tag: Tag::Compound(data) };
+                let bytes = nbt::write_named(&original, Limits::default()).unwrap();
+                let (decoded, consumed) = nbt::read_named(&bytes, Limits::default()).unwrap();
+                assert_eq!(consumed, bytes.len(), "{name}");
+                assert_eq!(decoded, original, "{name}");
+            }
+        }
+    }
+
+    #[test]
     fn new_compost_barrel_uses_java_nbt_names_types_and_defaults() {
         let nbt = new_compost_barrel();
         assert_eq!(nbt.get(&"items".into()), Some(&Tag::Int(0)));
