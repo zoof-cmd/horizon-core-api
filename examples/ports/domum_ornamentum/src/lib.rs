@@ -2,7 +2,7 @@
 //! `docs/port-trial-minecolonies.md`.
 
 pub use domum_ornamentum;
-pub use structurize_blueprint;
+pub use structurize_blueprint_domum;
 
 #[derive(Default)]
 struct DomumOrnamentum;

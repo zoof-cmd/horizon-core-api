@@ -5,7 +5,7 @@
 pub mod blocks;
 pub mod cutter;
 /// `TagParser` (shared with the other crates).
-pub use structurize_blueprint::snbt;
+pub use structurize_blueprint_domum::snbt;
 pub mod tags;
 pub mod texture;
 

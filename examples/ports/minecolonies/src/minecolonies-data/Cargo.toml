@@ -7,3 +7,6 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 serde_json = "=1.0.151"
+
+[dev-dependencies]
+minecolonies-research = { path = "./../minecolonies-research" }

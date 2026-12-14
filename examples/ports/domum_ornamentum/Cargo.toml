@@ -8,4 +8,4 @@ publish = false
 [dependencies]
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 domum-ornamentum = { path = "src/domum-ornamentum" }
-structurize-blueprint = { path = "src/structurize-blueprint" }
+structurize-blueprint-domum = { path = "src/structurize-blueprint" }
