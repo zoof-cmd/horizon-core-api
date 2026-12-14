@@ -30,9 +30,36 @@ fn new_rack() -> Compound {
     ].into()
 }
 
+fn zero_pos() -> Tag {
+    Tag::Compound([("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0))].into())
+}
+
+/// Rack -> AbstractTileEntityColonyBuilding -> TileEntityColonyBuilding.
+fn new_building(warehouse: bool) -> Compound {
+    let mut data = new_rack();
+    data.insert("inWarehouse".into(), Tag::Byte(i8::from(warehouse)));
+    // The subclass writes an int under the same key as Rack's byte.
+    data.insert("version".into(), Tag::Int(0));
+    let blueprint: Compound = [
+        ("schematicName".into(), Tag::String("".into())),
+        ("corner1".into(), zero_pos()),
+        ("corner2".into(), zero_pos()),
+        ("posTagMap".into(), Tag::List(vec![])),
+        ("pack".into(), Tag::String("".into())),
+        ("path".into(), Tag::String("".into())),
+    ].into();
+    data.insert("blueprintDataProvider".into(), Tag::Compound(blueprint));
+    data.insert("colony".into(), Tag::Int(0));
+    data.insert("mirror".into(), Tag::Byte(0));
+    data.insert("pack".into(), Tag::String("".into()));
+    data.insert("path".into(), Tag::String("".into()));
+    data
+}
+
 struct CompostBarrel;
 struct Rack;
 struct SimpleDefaults;
+struct Building;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for CompostBarrel {}
@@ -40,6 +67,15 @@ impl mod_api::BlockPart for CompostBarrel {}
 impl mod_api::BlockPart for Rack {}
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for SimpleDefaults {}
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for Building {}
+
+#[mod_api::horizon_part]
+impl mod_api::BlockEntityPart for Building {
+    fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(new_building(event.block == "minecolonies:blockhutwarehouse"))
+    }
+}
 
 fn simple_defaults(block: &str) -> Option<Compound> {
     match block {
@@ -109,10 +145,19 @@ pub(crate) struct AdditionalValidity {
 
 pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     let colonybuilding = r.block_entity_type("colonybuilding").blocks(HUTS).build();
+    r.block_entity_part(&colonybuilding, Building).expect("building part registration");
     let barrel = r.block_entity_type("barrel").blocks(&["barrel_block"]).build();
     r.block_entity_part(&barrel, CompostBarrel).expect("barrel part registration");
     let rack = r.block_entity_type("rack").blocks(&["blockminecoloniesrack"]).build();
     r.block_entity_part(&rack, Rack).expect("rack part registration");
+    for (id, block) in [
+        ("enchanter", "blockhutenchanter"),
+        ("stash", "blockstash"),
+        ("warehouse", "blockhutwarehouse"),
+    ] {
+        let kind = r.block_entity_type(id).blocks(&[block]).build();
+        r.block_entity_part(&kind, Building).expect("building part registration");
+    }
     for (id, blocks) in [
         ("colony_flag", &["colony_banner", "colony_wall_banner"][..]),
         ("namedgrave", &["blockminecoloniesnamedgrave"][..]),
@@ -125,11 +170,8 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
         ("colonysign", &["colonysign"][..]),
         ("composteddirt", &["composted_dirt"][..]),
         ("decorationcontroller", &["decorationcontroller"][..]),
-        ("enchanter", &["blockhutenchanter"][..]),
         ("grave", &["blockminecoloniesgrave"][..]),
         ("plantationfield", &["blockhutplantationfield"][..]),
-        ("stash", &["blockstash"][..]),
-        ("warehouse", &["blockhutwarehouse"][..]),
     ] {
         r.block_entity_type(id).blocks(blocks).build();
     }
@@ -184,5 +226,17 @@ mod tests {
         let field = simple_defaults("minecolonies:blockhutfield").unwrap();
         assert_eq!(field.get(&"radius".into()), Some(&Tag::IntArray(vec![5; 4])));
         assert!(simple_defaults("minecolonies:other").is_none());
+    }
+
+    #[test]
+    fn building_inherits_rack_and_overwrites_version_type() {
+        for warehouse in [false, true] {
+            let data = new_building(warehouse);
+            assert_eq!(data.get(&"version".into()), Some(&Tag::Int(0)));
+            assert_eq!(data.get(&"inWarehouse".into()), Some(&Tag::Byte(i8::from(warehouse))));
+            assert_eq!(data.get(&"colony".into()), Some(&Tag::Int(0)));
+            assert!(matches!(data.get(&"inventory".into()), Some(Tag::List(slots)) if slots.len() == 27));
+            assert!(matches!(data.get(&"blueprintDataProvider".into()), Some(Tag::Compound(_))));
+        }
     }
 }

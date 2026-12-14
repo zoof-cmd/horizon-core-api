@@ -21,7 +21,9 @@
 compound: `decode_mod_block_entity` в `crates/horizon-client/src/save.rs`
 сохраняет поля, кроме служебных `id/x/y/z` (особая обработка `Items`).
 Новые `barrel`, `rack`, `colony_flag`, `namedgrave`, `scarecrow` получают
-Java-поля по умолчанию; остальные пока создаются с пустым compound. Это не
+Java-поля по умолчанию; также `colonybuilding`, `enchanter`, `stash` и
+`warehouse` инициализируются с унаследованными полями. Остальные пока создаются
+с пустым compound. Это не
 реализация обработки инвентаря или полной миграции сохранений. Совместимость
 существующих Java NBT и round-trip необходимо проверить интеграционным тестом.
 
@@ -35,18 +37,18 @@ Java-поля по умолчанию; остальные пока создаю�
 | --- | --- | --- |
 | `barrel` | `barrel_block` | `items`, `timer`, `done`; TODO(Port): `TileEntityBarrel::tick`. |
 | `colony_flag` | `colony_banner`, `colony_wall_banner` | Начальные `Patterns` и `colony = -1`; TODO(Port): `TileEntityColonyFlag::load`, `AbstractColonyFlagBanner::setPlacedBy`. |
-| `colonybuilding` | `ModBlocks.getHuts()` | Данные стойки, `blueprintDataProvider`, `version`, `colony`, `mirror`, `pack`, `path`, `type`; при чтении также `style`. TODO(Port): `TileEntityColonyBuilding::tick`, меню и инвентарь. |
+| `colonybuilding` | `ModBlocks.getHuts()` | Начальные данные стойки и `blueprintDataProvider`, `version` как int (перезаписывает byte родителя), `colony`, `mirror`, `pack`, `path`. TODO(Port): `TileEntityColonyBuilding::load`, `tick`, меню и инвентарь. |
 | `colonysign` | `colonysign` | `colony`, `name`, `pos`, `rotation`, `targetcolony`, `targetname`, `distance`, `targetdistance`, `cachedabove`, `prevpos`, `nextpos`; TODO(Port): `TileEntityColonySign::tick`. |
 | `composteddirt` | `composted_dirt` | Собственных полей save/load нет; TODO(Port): `TileEntityCompostedDirt::tick`. |
 | `decorationcontroller` | `decorationcontroller` | `blueprintDataProvider`, `mirror`; устаревшие `path`, `pack`, `name` читаются Java. TODO(Port): `TileEntityDecorationController::load`, обновление blueprint. |
-| `enchanter` | `blockhutenchanter` | Наследует данные `colonybuilding` и стойки; TODO(Port): `TileEntityEnchanter::tick`. |
+| `enchanter` | `blockhutenchanter` | Начальные данные `colonybuilding` и стойки; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityEnchanter::tick`, инвентарь. |
 | `grave` | `blockminecoloniesgrave` | Данные стойки, `decaytimer`, `decayed`, `gravedata`; TODO(Port): `TileEntityGrave::load`, логика могилы. |
 | `namedgrave` | `blockminecoloniesnamedgrave` | Начальный `content = ["Unknown Citizen"]`; TODO(Port): `AbstractTileEntityNamedGrave::load`, отображение текста. |
 | `plantationfield` | `blockhutplantationfield` | `blueprintDataProvider`, `rotation`, `mirror`, `name`, `path`, `pack`; TODO(Port): `TileEntityPlantationField::load`, логика blueprint. |
 | `rack` | `blockminecoloniesrack` | Данные стойки; TODO(Port): `TileEntityRack::load`, инвентарь и меню. |
 | `scarecrow` | `blockhutfield` | Начальный `radius` — int array из четырёх 5; TODO(Port): `TileEntityScarecrow::load`, обработка поля. |
-| `stash` | `blockstash` | Наследует данные `colonybuilding` и стойки; TODO(Port): `TileEntityColonyBuilding::tick`, инвентарь. |
-| `warehouse` | `blockhutwarehouse` | Наследует данные `colonybuilding` и стойки; TODO(Port): `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, инвентарь. |
+| `stash` | `blockstash` | Начальные данные `colonybuilding` и стойки; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, инвентарь. |
+| `warehouse` | `blockhutwarehouse` | Начальные данные `colonybuilding` и стойки, `inWarehouse = 1`; TODO(Port): `TileEntityColonyBuilding::load`, `TileEntityWareHouse::hasMatchingItemStackInWarehouse`, инвентарь. |
 
 В Java `colonybuilding` допускает также `blockhutenchanter`,
 `blockhutwarehouse`, `blockstash`, но эти три блока создают специальные типы.
