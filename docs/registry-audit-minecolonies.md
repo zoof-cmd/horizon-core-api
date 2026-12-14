@@ -25,9 +25,14 @@ Java-поля по умолчанию; также `colonybuilding`, `enchanter`,
 `warehouse` инициализируются с унаследованными полями; `colonysign`,
 `decorationcontroller`, `plantationfield`, `grave` — с собственными Java
 дефолтами и наследованием. `composteddirt` не имеет сохраняемых Java-полей.
-Это не
-реализация обработки инвентаря или полной миграции сохранений. Совместимость
-существующих Java NBT и round-trip необходимо проверить интеграционным тестом.
+При `block_entity_on_load` отсутствующие поля дополняются Java-дефолтами;
+неизвестные поля и поля неверного типа сохраняются, ошибка типа сообщается.
+NBT движка — единственный источник состояния, изменения записываются сразу,
+поэтому обычное сохранение чанка получает актуальные данные. TODO(Library):
+`crates/horizon-mod-vocab/src/hooks/block_entity_on_load.rs::block_entity_on_load`
+не предоставляет отдельного хука непосредственно перед сохранением BE.
+Это не полная миграция Java-инвентарей; совместимость существующих Java NBT
+и реальный round-trip необходимо проверить интеграционным тестом.
 
 `blueprintDataProvider` содержит `schematicName`, `corner1`, `corner2`,
 `posTagMap` (вложенные `tagPos`, `tagNameList`, `tagName`), `pack`, `path`.

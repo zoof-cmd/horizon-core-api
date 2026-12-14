@@ -71,6 +71,39 @@ struct Rack;
 struct SimpleDefaults;
 struct Building;
 
+/// Insert missing Java defaults without replacing existing or unknown data.
+fn missing_defaults(saved: &Compound, defaults: Compound) -> Compound {
+    defaults.into_iter().filter(|(key, _)| !saved.contains_key(key)).collect()
+}
+
+fn load_defaults(
+    host: mod_api::HostSide<'_>,
+    event: &mut mod_api::BlockEntityOnLoadEvent,
+    defaults: impl FnOnce(&str) -> Option<Compound>,
+) {
+    let mod_api::HostSide::Server(host) = host else { return };
+    let Some(level) = event.entity.level(host) else { return };
+    let Some(pos) = event.entity.position(host) else { return };
+    let Some(state) = level.block_state(host, pos) else { return };
+    let Some(block) = host.block_state_string(state) else { return };
+    let Some(defaults) = defaults(block.split('[').next().unwrap_or(&block)) else { return };
+    let Some(saved) = event.entity.data(host) else { return };
+    // Preserve malformed fields rather than silently replacing potentially recoverable data.
+    for (key, expected) in &defaults {
+        if let Some(actual) = saved.get(key) {
+            if std::mem::discriminant(actual) != std::mem::discriminant(expected) {
+                eprintln!("minecolonies: invalid block entity field {key:?} at {pos:?}");
+            }
+        }
+    }
+    let missing = missing_defaults(&saved, defaults);
+    if !missing.is_empty() {
+        if let Err(error) = event.entity.merge_data(host, missing) {
+            eprintln!("minecolonies: failed to migrate block entity at {pos:?}: {error:?}");
+        }
+    }
+}
+
 /// Each warehouse upgrade adds a row; the warehouse permits three upgrades.
 fn active_slots(nbt: &Compound) -> u32 {
     let upgrades = match nbt.get(&"tagSIze".into()) {
@@ -91,6 +124,9 @@ impl mod_api::BlockPart for Building {}
 
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for Building {
+    fn block_entity_on_load(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::BlockEntityOnLoadEvent) {
+        load_defaults(host, event, |block| Some(new_building(block)));
+    }
     fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
         Some(new_building(event.block))
     }
@@ -106,6 +142,7 @@ impl mod_api::BlockEntityPart for Building {
 
 fn simple_defaults(block: &str) -> Option<Compound> {
     match block {
+        "minecolonies:composted_dirt" => Some(Compound::new()),
         "minecolonies:colony_banner" | "minecolonies:colony_wall_banner" => Some([
             ("Patterns".into(), Tag::List(vec![])),
             ("colony".into(), Tag::Int(-1)),
@@ -155,6 +192,9 @@ fn simple_defaults(block: &str) -> Option<Compound> {
 
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for SimpleDefaults {
+    fn block_entity_on_load(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::BlockEntityOnLoadEvent) {
+        load_defaults(host, event, simple_defaults);
+    }
     fn block_entity(&self, _: mod_api::LevelSide<'_>, event: &mut mod_api::BlockEntityEvent<'_>) -> Option<Compound> {
         simple_defaults(event.block)
     }
@@ -166,6 +206,9 @@ impl mod_api::BlockEntityPart for SimpleDefaults {
 
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for Rack {
+    fn block_entity_on_load(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::BlockEntityOnLoadEvent) {
+        load_defaults(host, event, |_| Some(new_rack()));
+    }
     fn block_entity(
         &self,
         _: mod_api::LevelSide<'_>,
@@ -185,6 +228,9 @@ impl mod_api::BlockEntityPart for Rack {
 
 #[mod_api::horizon_part]
 impl mod_api::BlockEntityPart for CompostBarrel {
+    fn block_entity_on_load(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::BlockEntityOnLoadEvent) {
+        load_defaults(host, event, |_| Some(new_compost_barrel()));
+    }
     fn block_entity(
         &self,
         _: mod_api::LevelSide<'_>,
@@ -251,14 +297,10 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
         ("decorationcontroller", &["decorationcontroller"][..]),
         ("plantationfield", &["blockhutplantationfield"][..]),
         ("grave", &["blockminecoloniesgrave"][..]),
+        ("composteddirt", &["composted_dirt"][..]),
     ] {
         let kind = r.block_entity_type(id).blocks(blocks).build();
         r.block_entity_part(&kind, SimpleDefaults).expect("default part registration");
-    }
-    for (id, blocks) in [
-        ("composteddirt", &["composted_dirt"][..]),
-    ] {
-        r.block_entity_type(id).blocks(blocks).build();
     }
     // Java getHuts includes the three specialized blocks. Native factories must
     // be disjoint; add their colonybuilding validity separately without changing
@@ -288,6 +330,18 @@ fn rack_container(menu: Option<&str>) -> mod_api::ModContainer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn load_migration_preserves_existing_fields_and_only_adds_missing_defaults() {
+        let saved: Compound = [
+            ("items".into(), Tag::Int(7)),
+            ("timer".into(), Tag::String("invalid-but-preserved".into())),
+            ("other_mod".into(), Tag::Int(9)),
+        ].into();
+        let patch = missing_defaults(&saved, new_compost_barrel());
+        assert_eq!(patch, [("done".into(), Tag::Byte(0))].into());
+        assert!(missing_defaults(&new_compost_barrel(), new_compost_barrel()).is_empty());
+    }
 
     // A test-only subset of named, uncompressed Java NBT. Fixtures use ASCII
     // strings and homogeneous lists; this is not the engine's save/load path.
