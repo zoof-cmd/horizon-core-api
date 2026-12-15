@@ -21,6 +21,45 @@ use crate::storage::ItemKey;
 
 pub type Token = u64;
 
+/// Lossless per-load mapping between Java UUIDs and model-local tokens.
+#[derive(Debug, Default)]
+pub struct ImportedTokens {
+    by_uuid: BTreeMap<u128, Token>,
+    by_token: BTreeMap<Token, u128>,
+}
+
+impl ImportedTokens {
+    pub fn intern(&mut self, uuid: u128) -> Option<Token> {
+        if let Some(&token) = self.by_uuid.get(&uuid) {
+            return Some(token);
+        }
+        let token = self.by_token.last_key_value().map_or(Some(1), |(&last, _)| last.checked_add(1))?;
+        self.by_uuid.insert(uuid, token);
+        self.by_token.insert(token, uuid);
+        Some(token)
+    }
+
+    pub fn uuid(&self, token: Token) -> Option<u128> {
+        self.by_token.get(&token).copied()
+    }
+
+    /// Associate a freshly generated model token with a newly generated Java UUID.
+    pub fn associate(&mut self, token: Token, uuid: u128) -> bool {
+        if self.by_token.contains_key(&token) || self.by_uuid.contains_key(&uuid) {
+            return false;
+        }
+        self.by_token.insert(token, uuid);
+        self.by_uuid.insert(uuid, token);
+        true
+    }
+
+    pub fn reserve_in(&self, manager: &mut RequestManager) {
+        if let Some((&last, _)) = self.by_token.last_key_value() {
+            manager.reserve_imported_tokens_through(last);
+        }
+    }
+}
+
 /// `RSConstants`.
 pub const BUILDING_RESOLVER_PRIORITY: i32 = 200;
 pub const WAREHOUSE_RESOLVER_PRIORITY: i32 = 150;
@@ -2785,6 +2824,27 @@ mod tests {
         manager.reserve_imported_tokens_through(100);
         manager.reserve_imported_tokens_through(2);
         assert_eq!(manager.add_resolver(ResolverKind::Retrying, [0, 0, 0]), 101);
+    }
+
+    #[test]
+    fn imported_uuid_tokens_preserve_high_bits_and_reserve_generated_ids() {
+        let mut imported = ImportedTokens::default();
+        let a = 0x1234_5678_9abc_def0_0000_0000_0000_0001;
+        let b = 0xfedc_ba98_7654_3210_0000_0000_0000_0001;
+        let first = imported.intern(a).unwrap();
+        let second = imported.intern(b).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(imported.intern(a), Some(first));
+        assert_eq!(imported.uuid(first), Some(a));
+        assert_eq!(imported.uuid(second), Some(b));
+        let mut manager = RequestManager::default();
+        imported.reserve_in(&mut manager);
+        let generated = manager.add_resolver(ResolverKind::Retrying, [0, 0, 0]);
+        assert!(generated > second);
+        assert!(imported.associate(generated, 3));
+        assert!(!imported.associate(generated, 4));
+        assert!(!imported.associate(generated + 1, a));
+        assert_eq!(imported.uuid(generated), Some(3));
     }
 
     #[test]
