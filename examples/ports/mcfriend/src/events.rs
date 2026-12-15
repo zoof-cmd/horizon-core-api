@@ -14,7 +14,7 @@ use std::sync::{
 static TICK: AtomicU64 = AtomicU64::new(0);
 static PLACING: AtomicU64 = AtomicU64::new(0);
 static LOADED: Mutex<Option<HashSet<u128>>> = Mutex::new(None);
-static SENT_BEDS: Mutex<Option<HashMap<u128, Vec<i64>>>> = Mutex::new(None);
+static SENT_BEDS: Mutex<Option<HashMap<u128, (String, Vec<i64>)>>> = Mutex::new(None);
 static BROKEN_FURNACES: Mutex<Option<HashMap<[i32; 3], (u128, i64)>>> = Mutex::new(None);
 static PLACEMENTS: Mutex<Vec<(String, [i32; 3], mod_api::BlockState)>> = Mutex::new(Vec::new());
 
@@ -267,8 +267,72 @@ pub fn take_furnace_break(pos: [i32; 3], now: i64) -> Option<u128> {
 
 mod future {
     use super::*;
-    pub fn bed_sync(_: &mut dyn ServerHost) {
-        // TODO(group home/client): BoryaBedSync.тик needs bed state and the S2C endpoint.
+    pub fn bed_sync(host: &mut dyn ServerHost) {
+        let dimension = host.dimension().to_owned();
+        let Some(level) = host.level(&dimension) else {
+            return;
+        };
+        let players: Vec<_> = host
+            .players()
+            .server_players()
+            .into_iter()
+            .filter(|player| player.entity().level(host) == Some(level))
+            .collect();
+        let mut heads = Vec::new();
+        // TODO(Fork): enumerate all loaded Boryas, including ones whose owners
+        // are offline or farther than nearby_owned's 128-block search.
+        for player in &players {
+            let Some(entity) = crate::borya::nearby_owned(host, *player) else {
+                continue;
+            };
+            let Some(pos) = crate::borya::bed_memory(host, entity).and_then(|bed| bed.head) else {
+                continue;
+            };
+            if !level.is_loaded(host, pos) {
+                continue;
+            }
+            let Some(state) = level.block_state(host, pos) else {
+                continue;
+            };
+            let Some(value) = host.block_state_string(state) else {
+                continue;
+            };
+            let Some((name, properties)) = value.split_once('[') else {
+                continue;
+            };
+            let Some(key) = host.block_key(name) else {
+                continue;
+            };
+            if host.block_in_tag(key, "minecraft:beds") == Some(true)
+                && properties
+                    .trim_end_matches(']')
+                    .split(',')
+                    .any(|p| p == "part=head")
+            {
+                heads.push(crate::state::pack(pos));
+            }
+        }
+        heads.sort_unstable();
+        heads.dedup();
+        if heads.len() > 511 {
+            eprintln!("mcfriend: too many beds for BoryaBeds frame");
+            return;
+        }
+        for player in players {
+            let unchanged = SENT_BEDS
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .and_then(|sent| sent.get(&player.uuid()))
+                .is_some_and(|(dim, sent)| dim == &dimension && sent == &heads);
+            if !unchanged && crate::packets::send_beds(host, player, &heads).is_ok() {
+                SENT_BEDS
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get_or_insert_with(HashMap::new)
+                    .insert(player.uuid(), (dimension.clone(), heads.clone()));
+            }
+        }
     }
     pub fn hostile_tick(_: &mut dyn ServerHost) {}
     pub fn watch_tools(_: &mut dyn ServerHost) { /* TODO(group items): Wand.watchTools */

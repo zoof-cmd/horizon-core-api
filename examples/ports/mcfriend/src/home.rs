@@ -3,6 +3,49 @@
 //! bed/sleep behavior to marked cats.
 use mod_api::{Compound, Tag};
 
+/// BoryaBed.save/load fields for the remembered bed. Other fields, including
+/// a bed being carried, remain untouched in the entity's compound.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BedMemory {
+    pub head: Option<[i32; 3]>,
+    pub assigned: bool,
+}
+
+impl BedMemory {
+    pub fn load(nbt: &Compound) -> Self {
+        let Some(Tag::Compound(bed)) = nbt.get(&"Кровать".into()) else {
+            return Self::default();
+        };
+        let head = match bed.get(&"где".into()) {
+            Some(Tag::Long(pos)) => Some(crate::state::unpack(*pos)),
+            _ => None,
+        };
+        Self {
+            head,
+            assigned: matches!(bed.get(&"назначена".into()), Some(Tag::Byte(v)) if *v != 0),
+        }
+    }
+
+    pub fn save(&self, nbt: &mut Compound) {
+        let mut bed = match nbt.get(&"Кровать".into()) {
+            Some(Tag::Compound(bed)) => bed.clone(),
+            _ => Compound::new(),
+        };
+        if let Some(head) = self.head {
+            bed.insert("где".into(), Tag::Long(crate::state::pack(head)));
+            bed.insert("назначена".into(), Tag::Byte(i8::from(self.assigned)));
+        } else {
+            bed.remove(&"где".into());
+            bed.remove(&"назначена".into());
+        }
+        if bed.is_empty() {
+            nbt.remove(&"Кровать".into());
+        } else {
+            nbt.insert("Кровать".into(), Tag::Compound(bed));
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Home {
     pub x: f64,
@@ -217,6 +260,25 @@ impl HomeMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bed_memory_round_trips_and_keeps_carried_bed() {
+        let mut nbt = Compound::new();
+        let mut bed = Compound::new();
+        bed.insert("несу".into(), Tag::String("minecraft:red_bed".into()));
+        nbt.insert("Кровать".into(), Tag::Compound(bed));
+        let memory = BedMemory {
+            head: Some([-17, 75, 24]),
+            assigned: true,
+        };
+        memory.save(&mut nbt);
+        assert_eq!(BedMemory::load(&nbt), memory);
+        BedMemory::default().save(&mut nbt);
+        let Some(Tag::Compound(bed)) = nbt.get(&"Кровать".into()) else {
+            panic!("carried bed lost")
+        };
+        assert!(bed.contains_key(&"несу".into()));
+        assert_eq!(BedMemory::load(&nbt), BedMemory::default());
+    }
     fn home(x: f64, stage: &str) -> Home {
         Home {
             x,

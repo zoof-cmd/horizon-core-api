@@ -39,6 +39,54 @@ fn decode(buf: &mut FriendlyByteBuf) -> Result<Vec<u8>, ByteBufError> {
 const RAW: StreamCodec<Vec<u8>> = StreamCodec::new(encode, decode);
 static WHEEL_PICK: std::sync::OnceLock<mod_api::ToServer<Vec<u8>>> = std::sync::OnceLock::new();
 static WHEEL_ASK: std::sync::OnceLock<mod_api::ToServer<Vec<u8>>> = std::sync::OnceLock::new();
+static BORYA_BEDS: std::sync::OnceLock<mod_api::ToClient<Vec<u8>>> = std::sync::OnceLock::new();
+static CLIENT_BEDS: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
+
+pub(crate) fn client_beds() -> Vec<i64> {
+    CLIENT_BEDS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+fn encode_beds(heads: &[i64]) -> Result<Vec<u8>, String> {
+    if heads.len() > 511 {
+        return Err("too many Borya beds for one frame".into());
+    }
+    let mut buf = FriendlyByteBuf::bounded(4096);
+    buf.write_var_int(heads.len() as i32);
+    for head in heads {
+        buf.write_bytes(&head.to_be_bytes());
+    }
+    buf.finish().map_err(|e| format!("{e:?}"))
+}
+
+fn decode_beds(data: Vec<u8>) -> Result<Vec<i64>, String> {
+    let mut buf = FriendlyByteBuf::from_bytes(data);
+    let count = buf.read_var_int().map_err(|e| format!("{e:?}"))?;
+    if !(0..=511).contains(&count) || buf.remaining() != count as usize * 8 {
+        return Err("invalid BoryaBeds frame".into());
+    }
+    let mut heads = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        let bytes = buf.read_bytes(8).map_err(|e| format!("{e:?}"))?;
+        heads.push(i64::from_be_bytes(
+            bytes.try_into().map_err(|_| "invalid bed")?,
+        ));
+    }
+    Ok(heads)
+}
+
+pub(crate) fn send_beds(
+    host: &mut dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    heads: &[i64],
+) -> Result<(), String> {
+    let token = BORYA_BEDS.get().ok_or("borya_beds not installed")?;
+    let bytes = encode_beds(heads)?;
+    ServerPlayNetworking::send(host, player, token, &bytes).map_err(|e| format!("{e:?}"))?;
+    Ok(())
+}
 
 pub fn ask_wheel(host: &mut dyn mod_api::ClientHost) -> Result<(), String> {
     let token = WHEEL_ASK.get().ok_or("wheel_ask not installed")?;
@@ -54,10 +102,17 @@ pub fn send_wheel_pick(host: &mut dyn mod_api::ClientHost, data: Vec<u8>) -> Res
 }
 
 pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
+    horizon_core_api::fabric::ClientPlayConnectionEvents::DISCONNECT.register(|_, _| {
+        CLIENT_BEDS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+    });
     let mut registry = PayloadTypeRegistry::default();
     let mut marks = None;
     let mut zones = None;
     let mut wheel_show = None;
+    let mut borya_beds = None;
     for id in S2C {
         let ty = PayloadType::new(id);
         let endpoint = registry.play_s2c().register(ty, RAW)?;
@@ -67,11 +122,15 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
             zones = Some(std::sync::Arc::new(endpoint));
         } else if id == "mcfriend:wheel_show" {
             wheel_show = Some(std::sync::Arc::new(endpoint));
+        } else if id == "mcfriend:borya_beds" {
+            borya_beds = Some(endpoint);
         }
         ClientPlayNetworking::register_global_receiver(&mut registry, ty, move |data, cx| {
             if id == "mcfriend:wheel_show" {
                 let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
                 crate::client_wheel::on_wheel_show(host, &data)?;
+            } else if id == "mcfriend:borya_beds" {
+                *CLIENT_BEDS.lock().unwrap_or_else(|e| e.into_inner()) = decode_beds(data)?;
             }
             Ok(())
         })?;
@@ -175,12 +234,16 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     registry.install(registrar, "mcfriend-registration-1")?;
     let token = wheel_pick.ok_or("missing wheel_pick")?.token()?.clone();
     let ask_token = wheel_ask.ok_or("missing wheel_ask")?.token()?.clone();
+    let bed_token = borya_beds.ok_or("missing borya_beds")?.token()?.clone();
     WHEEL_PICK
         .set(token)
         .map_err(|_| "wheel_pick already installed".to_string())?;
     WHEEL_ASK
         .set(ask_token)
         .map_err(|_| "wheel_ask already installed".to_string())?;
+    BORYA_BEDS
+        .set(bed_token)
+        .map_err(|_| "borya_beds already installed".to_string())?;
     Ok(())
 }
 
@@ -243,6 +306,16 @@ fn read_wheel_pick(data: Vec<u8>) -> Result<(String, i64), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn borya_beds_frame_checks_length_and_round_trips() {
+        let heads = [i64::MIN, 0, i64::MAX];
+        let frame = encode_beds(&heads).unwrap();
+        assert_eq!(decode_beds(frame.clone()).unwrap(), heads);
+        let mut truncated = frame;
+        truncated.pop();
+        assert!(decode_beds(truncated).is_err());
+        assert!(encode_beds(&vec![0; 512]).is_err());
+    }
 
     #[test]
     fn channels_are_unique_and_directional() {

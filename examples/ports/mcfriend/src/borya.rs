@@ -50,6 +50,14 @@ fn data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
         .flatten()
 }
 
+pub(crate) fn bed_memory(host: &dyn Host, entity: EntityRef) -> Option<crate::home::BedMemory> {
+    let data = data(host, entity)?;
+    let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
+        return None;
+    };
+    Some(crate::home::BedMemory::load(nbt))
+}
+
 fn follow_enabled(data: &Compound) -> bool {
     !matches!(data.get(&"follow".into()), Some(Tag::Byte(0)))
 }
