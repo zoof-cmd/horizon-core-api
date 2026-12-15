@@ -590,8 +590,8 @@
 | Сущности | `friend`, `walker`, `borya`, атрибуты через `FabricDefaultAttributeRegistry` | `mod/src/entity_types.rs`, `mod/src/fabric/mod.rs`: partial, SDK builder только Misc и без Java factory / полноценной регистрации живого моба. |
 | Предметы | `wand`, `marker`, `gauge`, `chisel`, `frame`, `stamp`, `call`, `exit`, `recorder` | `mod/src/items.rs`, `mod/src/client.rs`: partial, декларации и append в вкладку, поведение предметов отдельно. |
 | Звуки | `calm1`…`calm6`, `mad1`…`mad5`; категории joy/fear/ask/angry имеют 0 записей | `mod/src/sound.rs`: partial; sound descriptor — не регистрация Java registry; нужны resources. |
-| S2C payload | `PathReport`, `RouteReport`, `HoldKeys`, `ChiselMode`, `TraceMode`, `BoxReport`, `ВерстакПоказ`, `PlacedMarks`, `HomeZones`, `WheelShow`, `BoryaBeds`, `ОкноШахты` | `mod/src/fabric/networking.rs`, `mod/src/pure/stream_codec.rs`: partial, typed direction, handler и лимит. |
-| C2S payload | `PlacedAsk`, `WheelAsk`, `WheelPick`, `МирЗагружен` | Там же, partial; входящие получатели регистрируются до install. |
+| S2C payload | `PathReport`, `RouteReport`, `HoldKeys`, `ChiselMode`, `TraceMode`, `BoxReport`, `ВерстакПоказ`, `PlacedMarks`, `HomeZones`, `WheelShow`, `BoryaBeds`, `ОкноШахты`, `ОкноБориСостояние`, `ОкноБориФигура`, `ОкноБориМир`, `ОкноБориСущества` | `mod/src/fabric/networking.rs`, `mod/src/pure/stream_codec.rs`: partial, typed direction, handler и лимит. |
+| C2S payload | `PlacedAsk`, `WheelAsk`, `WheelPick`, `МирЗагружен`, `ОкноБориОткрыть` | Там же, partial; входящие получатели регистрируются до install. |
 | Меню и экраны | `BoryaBag`, `Peepers`, `WeatherPanel`, `SkillsPanel`, `ОкноБориСервер` | `mod/src/menu.rs`, `mod/src/menu_screens.rs`, `mod/src/screens.rs`: partial; не Java-фабрики. |
 | События / данные | тики сервера/мира, подключение, use/attack/break, `OwnLoading`, `Появление`, `Placed`, `Presence` | `mod/src/fabric/lifecycle.rs`, `mod/src/fabric/networking.rs`, `mod/src/interaction.rs`, `mod/src/saved.rs`: partial; break AFTER — stub. |
 | Команды | `BoryaCommand`, `TalkCommand`, `SkillsCommand` | `mod/src/commands.rs`: partial; плоский разбор вместо полного Brigadier. |
@@ -641,11 +641,24 @@
 
 ## Прямые соответствия
 
-Заготовка: по мере реализации фиксировать фактические сопоставления и тесты. Уже найденные частичные аналоги перечислены в таблице API; это не доказательство игровой совместимости.
+### Группа 1 — регистрация
+
+* `ModItems` 1.0.0 → девять `Item` в `examples/ports/mcfriend/src/items.rs`, максимальный стек 1; callback добавляет их в существующую `minecraft:tools_and_utilities` в порядке оригинала. Собственного creative tab в `ModItems` нет. Поведение и модели ещё не перенесены.
+* `ModEntities` → объявления ID `friend`, `walker`, `borya`, размеры 0,6 × 1,8 через `EntityType::builder`, а также отдельные строки атрибутов через `FabricDefaultAttributeRegistry` и `EntityAttributeModificationEvent`. Явные значения: здоровье 20; скорость friend 0,25, walker/borya 0,27738461538461534; шаг walker/borya 0,6; mining efficiency и block break speed добавлены со значениями по умолчанию.
+* `PayloadTypeRegistry` → 5 C2S и 16 S2C ID из 1.0.0, включая пять каналов, зарегистрированных отдельно в `ОкноБориСервер` и пропущенных первоначальной инвентаризацией; библиотека требует обработчик для каждого направления до `install`. Серверные и клиентские обработчики пока ничего не делают. Кадры ограничены 4096 байтами; подключение использует отдельную версию `mcfriend-registration-1`.
+* `Sounds.register()` → 11 дескрипторов `calm1`–`calm6`, `mad1`–`mad5`. Остальные категории в 1.0.0 объявлены с количеством 0.
+
+Это проверка деклараций, а не свидетельство игровой совместимости.
 
 ## Обходы
 
-Заготовка: фиксировать только проверенные в игре замены с потерями семантики. SavedData использует снимки вместо живого объекта; регистратор payload требует typed directions и обработчики до install.
+### Группа 1 — ограничения и расхождения
+
+* Исходник 1.0.0 `item/ModItems.java` регистрирует ровно девять ID, включая `wand`: классы `item/КиркаХозяйки.java` и `item/Чары.java` — вспомогательные, а не зарегистрированные предметы. Кириллических item ID у оригинала нет; не следует выдумывать два новых ID. SDK `crates/horizon-core/src/identifier.rs` допускает только ASCII в идентификаторе, поэтому кириллические ID невалидны. Предыдущий TSV ошибочно включил эти классы в реестр.
+* SDK на пине через `GeneralEntityCategory` допускает только `Misc`: объявления сущностей — **неживые placeholders**, не `CREATURE` и не наследники `Mob`. Их не использовать для игрового сохранения. `EntityTypeBuilder` фиксирует tracking 5 вместо 10 у `borya`. TODO(Fork): `crates/horizon-mod-api/src/parts/entity_types.rs::declare_general_entity`, расширить регистрацию живых типов и корректных tracking/category. Код SDK `hooks/general_entity_tick.rs` описывает только general entities. Строки атрибутов начинаются с `minecraft:zombie`, поэтому остальные унаследованные defaults могут расходиться с `MobEntity.createMobAttributes()`; они не превращают placeholder в моба.
+* `SoundEvent` в библиотеке — только именованный дескриптор, а не реестровая запись; `assets/mcfriend/sounds.json` и аудиофайлы отложены до этапа данных. Пин SDK `hooks/sound_events.rs` описывает воспроизведение, не регистрацию звуков; подтверждённый доступный путь — ресурсы по имени.
+* Payload codec сейчас передаёт непрозрачные ограниченные байты: это **не** Fabric wire format и не реализация исходных `PacketCodec`. SDK `Vec<u8>` имеет собственную оболочку. До следующей группы нельзя отправлять исходные игровые данные; потребуются типизированные поля, строгая валидация и новая версия протокола. Возвращённые endpoint пока не сохраняются, поэтому отправка не реализована.
+* Шаблон `minecraft:stick` — временная основа для всех девяти предметов; дальнейшие группы обязаны заменить неподходящие компоненты и добавить поведение/ресурсы. До переноса данных проверка вида и функциональности невозможна.
 
 ## Ручная проверка
 
