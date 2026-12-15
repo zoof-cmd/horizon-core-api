@@ -343,6 +343,9 @@ fn is_door(s: &BlockState) -> bool {
 impl Handler {
     /// `PlacementHandlers.getHandler`.
     pub fn for_state(structure: &Structure, s: &BlockState) -> Self {
+        // TODO(Library) handlers.rs::Handler::for_state: state properties and
+        // vanilla names cannot faithfully identify all modded Java block classes
+        // (DoorBlock, BedBlock, DoublePlantBlock, FlowerPotBlock and BannerBlock).
         let r = structure.rules;
         let n = s.name.as_str();
         if n == "minecraft:air" {

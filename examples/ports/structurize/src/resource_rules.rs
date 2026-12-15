@@ -62,6 +62,10 @@ impl ResourceRules {
 }
 
 impl BlockRules for ResourceRules {
+    // TODO(Library) resource_rules.rs::ResourceRules::{can_float_in_air,is_weak_solid,
+    // is_good_floor}: Java checks survival with a null world, collision, random
+    // ticking and Shapes.block() identity. The SDK does not expose equivalent
+    // null-world survival or Java shape identity; its empty-getter outline differs.
     fn can_float_in_air(&self, s: &BlockState) -> bool { HeuristicRules.can_float_in_air(s) }
     fn is_weak_solid(&self, s: &BlockState) -> bool { HeuristicRules.is_weak_solid(s) }
     fn is_good_floor(&self, s: &BlockState) -> bool { HeuristicRules.is_good_floor(s) }
@@ -78,6 +82,9 @@ impl BlockRules for ResourceRules {
         }
     }
     fn is_deco(&self, s: &BlockState) -> bool { HeuristicRules.is_deco(s) }
+    // TODO(Library) resource_rules.rs::ResourceRules::{is_falling,is_container,
+    // is_materially_textured}: host metadata cannot distinguish Java FallingBlock/
+    // Fallable, BaseEntityBlock, or IMateriallyTexturedBlock from unrelated blocks.
     fn is_falling(&self, s: &BlockState) -> bool { HeuristicRules.is_falling(s) }
     fn is_container(&self, s: &BlockState) -> bool { HeuristicRules.is_container(s) }
     fn is_materially_textured(&self, s: &BlockState) -> bool { HeuristicRules.is_materially_textured(s) }

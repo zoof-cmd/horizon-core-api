@@ -47,6 +47,13 @@
   clone-item, но не вызов `CropBlock.getCloneItemStack` для произвольного
   состояния; неизвестные культуры используют зарегистрированный block item.
   Сканер окна использует таблицу для известных ванильных культур.
+- `TODO(Library) handlers.rs::Handler::for_state` и
+  `resource_rules.rs::ResourceRules::{is_falling,is_container,is_materially_textured}`:
+  SDK не раскрывает принадлежность к Java-классам и интерфейсам обработчиков;
+  свойства и теги не определяют все сторонние реализации.
+- `TODO(Library) resource_rules.rs::ResourceRules::{can_float_in_air,is_weak_solid,is_good_floor}`:
+  Java проверяет `canSurvive` с null-world, случайные тики и идентичность
+  `Shapes.block()`; API outline с пустым getter не эквивалентно этим вызовам.
 - Распознавание классов блоков пока использует `HeuristicRules`; предметы
   обычных блоков и теги `structurize:blueprint_blacklist`, `minecraft:dirt` разрешаются через
   реестр и загруженные теги. Для модовых блоков всё ещё
