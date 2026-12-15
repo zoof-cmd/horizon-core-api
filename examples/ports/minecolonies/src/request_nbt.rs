@@ -131,6 +131,8 @@ impl TypedRequestRecord {
             (Some(Tag::Short(id)), _) => Some(*id),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ToolRequest") => Some(10),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("BurnableRequest") => Some(13),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ItemTagRequest") => Some(7),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("PickupRequest") => Some(9),
             _ => None,
         };
         let integer = |key: &str| match requested.get(&key.into()) {
@@ -147,6 +149,17 @@ impl TypedRequestRecord {
             })(),
             Some(13) => integer("Count").and_then(|count| u32::try_from(count).ok())
                 .map(|count| Requestable::Burnable { count }),
+            Some(7) => (|| {
+                let Tag::String(tag) = requested.get(&"Tag".into())? else { return None };
+                let count = integer("Count").or_else(|| integer("size"))?;
+                let minimum = if integer("Count").is_some() { integer("MinCount")? } else { count };
+                Some(Requestable::Tag { tag: tag.to_string_lossy(), count: u32::try_from(count).ok()?, min_count: u32::try_from(minimum).ok()? })
+            })(),
+            Some(9) => (|| {
+                let priority = factory_data(compound_field(requested, "Priority").ok()?, 30, ".Integer")?;
+                let Tag::Int(priority) = priority.get(&"Value".into())? else { return None };
+                Some(Requestable::Pickup { priority: *priority })
+            })(),
             _ => None,
         };
         Some(Self { record, requested: typed })
@@ -167,6 +180,20 @@ impl TypedRequestRecord {
                 }
                 Requestable::Burnable { count } => {
                     requested.insert("Count".into(), Tag::Int(i32::try_from(*count).ok()?));
+                }
+                Requestable::Tag { tag, count, min_count } => {
+                    requested.insert("Tag".into(), Tag::String(tag.as_str().into()));
+                    if requested.contains_key(&"Count".into()) || count != min_count {
+                        requested.insert("Count".into(), Tag::Int(i32::try_from(*count).ok()?));
+                        requested.insert("MinCount".into(), Tag::Int(i32::try_from(*min_count).ok()?));
+                    } else {
+                        requested.insert("size".into(), Tag::Int(i32::try_from(*count).ok()?));
+                    }
+                }
+                Requestable::Pickup { priority } => {
+                    let Tag::Compound(wrapper) = requested.get_mut(&"Priority".into())? else { return None };
+                    let value = factory_data_mut(wrapper, 30, ".Integer")?;
+                    value.insert("Value".into(), Tag::Int(*priority));
                 }
                 _ => return None,
             }
@@ -1080,6 +1107,37 @@ mod tests {
         let saved = record.write().unwrap();
         assert_eq!(TypedRequestRecord::read(&saved).unwrap().requested, record.requested);
         assert_eq!(compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap().get(&"future".into()), Some(&Tag::Byte(1)));
+    }
+
+    #[test]
+    fn tag_request_roundtrip_supports_legacy_size() {
+        let input = typed_request_fixture(7, [
+            ("Tag".into(), Tag::String("minecraft:logs".into())),
+            ("size".into(), Tag::Int(8)), ("future".into(), Tag::Byte(1)),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.requested, Some(Requestable::Tag { tag: "minecraft:logs".into(), count: 8, min_count: 8 }));
+        assert_eq!(record.write(), Some(input));
+        record.requested = Some(Requestable::Tag { tag: "minecraft:planks".into(), count: 9, min_count: 2 });
+        let saved = record.write().unwrap();
+        assert_eq!(TypedRequestRecord::read(&saved).unwrap().requested, record.requested);
+    }
+
+    #[test]
+    fn pickup_request_roundtrip_preserves_day_and_quantity() {
+        let input = typed_request_fixture(9, [
+            ("Priority".into(), factory(30, [("Value".into(), Tag::Int(4))].into())),
+            ("day".into(), factory(30, [("Value".into(), Tag::Int(12))].into())),
+            ("qty".into(), factory(30, [("Value".into(), Tag::Int(21))].into())),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.write(), Some(input));
+        record.requested = Some(Requestable::Pickup { priority: 9 });
+        let saved = record.write().unwrap();
+        assert_eq!(TypedRequestRecord::read(&saved).unwrap().requested, record.requested);
+        let payload = compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap();
+        assert!(payload.contains_key(&"day".into()));
+        assert!(payload.contains_key(&"qty".into()));
     }
 
     #[test]
