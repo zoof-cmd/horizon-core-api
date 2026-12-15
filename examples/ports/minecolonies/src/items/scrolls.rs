@@ -23,6 +23,52 @@ fn data(stack: &mod_api::ItemStack) -> Option<Compound> {
     Some(data.clone())
 }
 
+fn binding(data: &Compound) -> Option<(i32, String)> {
+    match (data.get(&"colony".into()), data.get(&"colony_dim".into())) {
+        (Some(Tag::Int(id)), Some(Tag::String(dimension))) => Some((*id, dimension.to_string_lossy())),
+        _ => None,
+    }
+}
+
+/// Shared Java finish checks for the two teleport scrolls.
+pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+    let mod_api::HostSide::Server(host) = host else { return };
+    if event.entity.is_some() { return; }
+    let tp = ["minecolonies:scroll_tp", "minecolonies:scroll_area_tp"].iter()
+        .filter_map(|name| mod_api::Identifier::parse(name).ok())
+        .filter_map(|id| host.item_key(&id))
+        .any(|key| key == event.stack.item());
+    if !tp { return; }
+    let Some(player) = host.players().acting_player() else { return };
+    let missing = || Text::translate("minecolonies.scroll.needcolony", vec![]);
+    let Some((id, dimension)) = data(event.stack).as_ref().and_then(binding) else {
+        let _ = player.action_bar(host, missing());
+        return;
+    };
+    // TODO(Library) horizon-mod-vocab/src/host/mod_state.rs::attachment_query:
+    // level attachments of a different dimension cannot be read from this host.
+    if dimension != host.dimension() {
+        let _ = player.action_bar(host, missing());
+        return;
+    }
+    let Ok(manager) = crate::colony_manager::read_level(host) else { return };
+    let Some(colony) = manager.colonies.iter().find(|colony|
+        matches!(colony.get(&"id".into()), Some(Tag::Int(found)) if *found == id)) else {
+        let _ = player.action_bar(host, missing());
+        return;
+    };
+    let permitted = crate::permissions::read(colony).ok().is_some_and(|permissions| {
+        let bypass = player.permission_level(host).is_some_and(|n| n >= 2)
+            && player.game_mode(host) == Some(mod_api::GameMode::Creative);
+        crate::permissions::allowed(&permissions, player.uuid(),
+            minecolonies_colony::permissions::Action::RightclickBlock, bypass)
+    });
+    if !permitted {
+        let _ = player.tell(host, Text::translate("minecolonies.scroll.nopermission", vec![]));
+    }
+    // Teleport, failure chance and consumption are not implemented yet.
+}
+
 fn colony_name(stack: &mod_api::ItemStack, cached: bool) -> Option<String> {
     let data = data(stack)?;
     if let (Some(Tag::Int(id)), Some(Tag::String(dimension))) =
@@ -105,6 +151,13 @@ pub(super) fn register(registrar: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn binding_requires_both_java_tags() {
+        let mut tags: Compound = [("colony".into(), Tag::Int(17))].into();
+        assert_eq!(binding(&tags), None);
+        tags.insert("colony_dim".into(), Tag::String("minecraft:overworld".into()));
+        assert_eq!(binding(&tags), Some((17, "minecraft:overworld".into())));
+    }
     #[test]
     fn java_scroll_hint_styles_and_colony_flags() {
         assert_eq!(SCROLLS.len(), 5);

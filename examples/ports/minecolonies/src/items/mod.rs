@@ -5,7 +5,7 @@ mod gates;
 mod goggles;
 mod crop;
 mod armor;
-mod scrolls;
+pub(crate) mod scrolls;
 pub(crate) mod adventure_token;
 pub(crate) mod bread;
 

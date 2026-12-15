@@ -122,8 +122,9 @@ impl mod_api::Hooks for MineColonies {
             if let Ok(mut ai) = self.citizen_ai.lock() { ai.remove(&(event.dimension.to_owned(), event.entity)); }
         }
     }
-    fn living_entity_use_item_finish(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
-        items::bread::finish(host, event);
+    fn living_entity_use_item_finish(&self, mut host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        items::bread::finish(host.reborrow(), event);
+        items::scrolls::finish(host, event);
     }
     fn item_tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
         items::adventure_token::item_tooltip(host, event);
