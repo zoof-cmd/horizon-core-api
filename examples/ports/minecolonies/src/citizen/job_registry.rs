@@ -148,7 +148,8 @@ impl CrafterJobNbt {
         let entry = get(&kind.to_string().ok()?)?;
         if !matches!(entry.java_class,
             "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery" |
-            "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer") {
+            "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer" |
+            "JobGlassblower" | "JobDyer" | "JobFletcher" | "JobMechanic") {
             return None;
         }
         // Java allocates a new store on legacy input without a token; the adapter
@@ -277,4 +278,8 @@ mod tests {
     #[test] fn crusher_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:crusher"); }
     #[test] fn sifter_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:sifter"); }
     #[test] fn concrete_mixer_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:concretemixer"); }
+    #[test] fn glassblower_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:glassblower"); }
+    #[test] fn dyer_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:dyer"); }
+    #[test] fn fletcher_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:fletcher"); }
+    #[test] fn mechanic_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:mechanic"); }
 }
