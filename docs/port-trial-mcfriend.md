@@ -722,3 +722,8 @@
 ### Группа 5a: тики планировщика
 
 SDK Goal помеченной кошки теперь активен и вызывает планировщик каждый тик, включая периоды без движения; обычные кошки отфильтрованы по attachment. Пока единственная задача — адаптер FollowOwnerGoal, поэтому это не полный реестр задач и не исходный Router. Goal удерживает MOVE/LOOK для Бори; вытеснение и прочие vanilla цели требуют игровой проверки.
+<!-- Integration checkpoint: server modules are registered, but registration is
+not equivalent to gameplay parity. Talk text/buttons, most item actions, meter
+attachment/ticks, and task-specific skill calls are still unimplemented. The
+conversation tick has exactly one END_SERVER_TICK listener in talk::register.
+CI must verify the combined SDK build; isolated rustc checks use API shims. -->

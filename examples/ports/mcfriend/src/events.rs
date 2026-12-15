@@ -41,7 +41,6 @@ pub fn register() {
         if tick % 20 == 0 {
             future::bed_sync(host);
         }
-        future::talk_tick(host);
         future::watch_tools(host);
     });
     ServerPlayConnectionEvents::DISCONNECT.register(|_, uuid, _| {
@@ -258,8 +257,6 @@ mod future {
         // TODO(group home/client): BoryaBedSync.тик needs bed state and the S2C endpoint.
     }
     pub fn hostile_tick(_: &mut dyn ServerHost) {}
-    pub fn talk_tick(_: &mut dyn ServerHost) { /* TODO(group talk): Talk.tick */
-    }
     pub fn watch_tools(_: &mut dyn ServerHost) { /* TODO(group items): Wand.watchTools */
     }
     pub fn bed_use(

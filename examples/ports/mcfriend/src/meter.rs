@@ -169,7 +169,8 @@ impl Meters {
         match self.get_mut(name) {
             Some(m) => {
                 m.set(to);
-                self.was_level.insert(name.to_string(), m.level());
+                let level = m.level();
+                self.was_level.insert(name.to_string(), level);
                 true
             }
             None => false,
@@ -203,7 +204,10 @@ impl Meters {
         let mut mine = Compound::new();
         for meter in &self.all {
             // TODO(Library): проверить вариант тега для f64 в mod_api::Compound (Tag::Double).
-            mine.insert(meter.name.clone(), Tag::Float(meter.value() as f32));
+            mine.insert(
+                meter.name.as_str().into(),
+                Tag::Double(meter.value().to_bits()),
+            );
         }
         tag.insert("Показатели".into(), Tag::Compound(mine));
     }
@@ -213,8 +217,15 @@ impl Meters {
             return;
         };
         for meter in &mut self.all {
-            if let Some(Tag::Float(v)) = mine.get(&meter.name) {
-                meter.set(*v as f64);
+            if let Some(value) = mine.get(&meter.name.as_str().into()) {
+                let value = match value {
+                    Tag::Double(v) => Some(f64::from_bits(*v)),
+                    Tag::Float(v) => Some(f32::from_bits(*v) as f64),
+                    _ => None,
+                };
+                if let Some(value) = value.filter(|v| v.is_finite()) {
+                    meter.set(value);
+                }
             }
             self.was_level.insert(meter.name.clone(), meter.level());
         }
@@ -321,7 +332,7 @@ impl Tiredness {
             return;
         }
 
-        let mut work = 1.0;
+        let mut work: f64 = 1.0;
         if digging || fighting {
             work = work.max(2.0);
         }
@@ -373,7 +384,7 @@ impl Tiredness {
         Self::exhausted(energy) || (self.resting && energy.value() < Self::RESTED)
     }
     pub fn walk(&self, energy: &Meter) -> bool {
-        Self::tired(energy) || Self::resting(energy, energy)
+        Self::tired(energy) || self.resting(energy)
     }
 
     pub fn refused_follow(&self) -> bool {
@@ -384,7 +395,10 @@ impl Tiredness {
     }
 
     pub fn save(&self, tag: &mut Compound) {
-        tag.insert("отнялГолод".into(), Tag::Double(self.taken_from_hunger));
+        tag.insert(
+            "отнялГолод".into(),
+            Tag::Double(self.taken_from_hunger.to_bits()),
+        );
         tag.insert("отдыхает".into(), Tag::Byte(self.resting as i8));
         tag.insert("отказалЗаМной".into(), Tag::Byte(self.refused_follow as i8));
     }
@@ -394,7 +408,7 @@ impl Tiredness {
             .get(&"отнялГолод".into())
             .and_then(|t| {
                 if let Tag::Double(v) = t {
-                    Some(*v)
+                    Some(f64::from_bits(*v))
                 } else {
                     None
                 }
@@ -444,7 +458,9 @@ mod tests {
         let mut ms = Meters::for_borya(0.0, 0.0, 0.0);
         assert_eq!(ms.tick().len(), 0);
         ms.get_mut("энергия").unwrap().set(2.0);
-        assert_eq!(ms.tick().len(), 0);
+        let changes = ms.tick();
+        assert_eq!(changes.len(), 1);
+        assert_eq!((changes[0].from, changes[0].to), (3, 1));
     }
 
     #[test]

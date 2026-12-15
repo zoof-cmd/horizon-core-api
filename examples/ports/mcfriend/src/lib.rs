@@ -1,14 +1,19 @@
 //! Registration-only first stage of the mcfriend port.
 mod borya;
+mod commands;
 mod entities;
 mod events;
 mod home;
+mod item_behavior;
 mod items;
+mod meter;
 mod movement;
 mod nodes;
 mod packets;
+mod skills;
 mod sounds;
 mod state;
+mod talk;
 mod tasks;
 mod wood;
 
@@ -24,6 +29,10 @@ impl Hooks for McFriend {
         borya::register(registrar);
         events::register();
         items::register_tab(registrar);
+        item_behavior::register(registrar);
+        commands::register();
+        talk::register(registrar);
+        skills::register(registrar);
         packets::register(registrar).expect("mcfriend payload registration");
         sounds::prepare();
         println!("mcfriend: loaded");

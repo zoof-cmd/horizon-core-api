@@ -14,10 +14,10 @@
 //! | Recorder | item_behavior::Recorder | partial |
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 
-use mod_api::items::register as register_behaviour;
-use mod_api::{HostSide, InteractionResult, Item, ItemKey, Registrar, UseItemEvent, UseOnEvent};
+use horizon_core_api::items::{Item, register as register_behaviour};
+use mod_api::{HostSide, InteractionResult, ItemKey, Registrar, UseItemEvent, UseOnEvent};
 
 // ---------------------------------------------------------------------------
 // Игровое состояние на игрока (ключ — строка UUID игрока).
@@ -28,13 +28,20 @@ use mod_api::{HostSide, InteractionResult, Item, ItemKey, Registrar, UseItemEven
 // `// wired by orchestrator` заглушки ниже.
 // ---------------------------------------------------------------------------
 
-static MARKER_POINTS: Mutex<HashMap<String, Vec<[i32; 3]>>> = Mutex::new(HashMap::new());
-static GAUGE_STARTS: Mutex<HashMap<String, [i32; 3]>> = Mutex::new(HashMap::new());
-static GAUGE_FINISHES: Mutex<HashMap<String, [i32; 3]>> = Mutex::new(HashMap::new());
-static FRAME_BOXES: Mutex<HashMap<String, [[i32; 3]; 2]>> = Mutex::new(HashMap::new());
-static STAMP_PICKED: Mutex<HashMap<String, usize>> = Mutex::new(HashMap::new());
-static WAND_STARTS: Mutex<HashMap<String, [i32; 3]>> = Mutex::new(HashMap::new());
-static WAND_PLANS: Mutex<HashMap<String, ([i32; 3], [i32; 3])>> = Mutex::new(HashMap::new());
+static MARKER_POINTS: LazyLock<Mutex<HashMap<String, Vec<[i32; 3]>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static GAUGE_STARTS: LazyLock<Mutex<HashMap<String, [i32; 3]>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static GAUGE_FINISHES: LazyLock<Mutex<HashMap<String, [i32; 3]>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static FRAME_BOXES: LazyLock<Mutex<HashMap<String, [[i32; 3]; 2]>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static STAMP_PICKED: LazyLock<Mutex<HashMap<String, usize>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static WAND_STARTS: LazyLock<Mutex<HashMap<String, [i32; 3]>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static WAND_PLANS: LazyLock<Mutex<HashMap<String, ([i32; 3], [i32; 3])>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 static RECORDER_WRITING: Mutex<bool> = Mutex::new(false);
 
 /// Поиск ключа игрока в событии (uuid или имя). API доступа к игроку из ивента
@@ -198,7 +205,7 @@ impl Item for Chisel {
     ) -> Option<InteractionResult> {
         // wired by orchestrator: crate::debug::chisel_test_toggle(host, player)
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn use_on(
         &self,
@@ -209,7 +216,7 @@ impl Item for Chisel {
         // ChiselTest.toggle(player). Всегда SUCCESS.
         // wired by orchestrator: crate::debug::slice_dump / crate::debug::chisel_test_toggle
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn inventory_tick(
         &self,
@@ -239,7 +246,7 @@ impl Item for Frame {
         // "записано: ... блоков из ... клеток" + лог. Иначе отказы.
         // wired by orchestrator: crate::items::wand_last_pair / crate::move::cut::write
         let _ = (_host, _event);
-        Some(InteractionResult::Consume)
+        None
     }
     fn use_on(
         &self,
@@ -251,7 +258,7 @@ impl Item for Frame {
         // Всегда CONSUME.
         // wired by orchestrator: crate::debug::box_report
         let _ = (_host, _event);
-        Some(InteractionResult::Consume)
+        None
     }
     fn inventory_tick(
         &self,
@@ -280,7 +287,7 @@ impl Item for Stamp {
         // цветами, инструкцию "тычок по блоку — поставить, шифт-тычок — следующий".
         // wired by orchestrator: crate::port::stamp_worlds (filesystem)
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn use_on(
         &self,
@@ -293,7 +300,7 @@ impl Item for Stamp {
         // сообщение "Поставлен «...»: блоков N".
         // wired by orchestrator: crate::port::stamp_put (filesystem + setBlockState)
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn inventory_tick(
         &self,
@@ -324,7 +331,7 @@ impl Item for Call {
         // requestTeleport к игроку, puff, "Ходок здесь..., приказ снят").
         // wired by orchestrator: crate::entities::walkers_near / teleport / request_teleport
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn use_on(
         &self,
@@ -364,7 +371,7 @@ impl Item for Exit {
         // go или "Выхода наверх не нашёл...". Кулдаун set(this, 100).
         // wired by orchestrator: crate::move::surface::{outside, near, far_later}
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn use_on(
         &self,
@@ -399,7 +406,7 @@ impl Item for Recorder {
         // !client -> toggle (на сервере). Всегда Success.
         // wired by orchestrator: crate::debug::trace_mode_payload
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn use_on(
         &self,
@@ -408,7 +415,7 @@ impl Item for Recorder {
     ) -> Option<InteractionResult> {
         // !client && player != null -> toggle. Всегда SUCCESS.
         let _ = (_host, _event);
-        Some(InteractionResult::Success)
+        None
     }
     fn inventory_tick(
         &self,

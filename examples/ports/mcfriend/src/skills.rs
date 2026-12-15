@@ -26,13 +26,15 @@ use mod_api::{Compound, Registrar, ServerHost, Tag};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 thread_local! {
     static CURRENT: RefCell<Option<WorldSkills>> = RefCell::new(None);
-    static STACK: RefCell<Vec<WorldSkills>> = RefCell::new(Vec::new());
+    static STACK: RefCell<Vec<Option<WorldSkills>>> = RefCell::new(Vec::new());
 }
 
 static ROOT: Mutex<Option<WorldSkills>> = Mutex::new(None);
+static SAVE_TICK: AtomicU64 = AtomicU64::new(0);
 
 const SAVED_NAME: &str = "mcfriend:skills";
 
@@ -110,24 +112,20 @@ impl WorldSkills {
 
     /// Выбрать профиль хозяина на этом потоке (парная к back).
     pub fn select(owner: Option<u128>) {
-        match owner {
-            None => CURRENT.with(|c| *c.borrow_mut() = None),
-            Some(u) => {
-                let prev = Self::get();
-                STACK.with(|s| s.borrow_mut().push(prev));
-                let current = Self::root().profile(u);
-                CURRENT.with(|c| *c.borrow_mut() = Some(current));
-            }
-        }
+        let prev = CURRENT.with(|c| c.borrow().clone());
+        STACK.with(|s| s.borrow_mut().push(prev));
+        let root = Self::root();
+        let current = match owner {
+            Some(u) => root.profile(u),
+            None => root,
+        };
+        CURRENT.with(|c| *c.borrow_mut() = Some(current));
     }
 
     /// Вернуться к профилю, который был до последнего select.
     pub fn back() {
-        let prev = STACK.with(|s| std::mem::take(&mut *s.borrow_mut()).into_iter().next_back());
-        match prev {
-            None => CURRENT.with(|c| *c.borrow_mut() = None),
-            Some(p) => CURRENT.with(|c| *c.borrow_mut() = Some(p)),
-        }
+        let prev = STACK.with(|s| s.borrow_mut().pop()).flatten();
+        CURRENT.with(|c| *c.borrow_mut() = prev);
     }
 
     /// Выполнить действие в профиле хозяина.
@@ -194,7 +192,7 @@ impl WorldSkills {
             for (uuid, profile) in &root.profiles {
                 let mut sub = Compound::new();
                 profile.write_into(&mut sub);
-                all.insert(uuid.to_string(), Tag::Compound(sub));
+                all.insert(uuid.to_string().as_str().into(), Tag::Compound(sub));
             }
             tag.insert("профили".into(), Tag::Compound(all));
         }
@@ -215,8 +213,9 @@ impl WorldSkills {
             .get_data_storage()
             .get_or_create(Factory(WorldSkills::default, load_skills), SAVED_NAME)?;
         *ROOT.lock().unwrap() = Some(entry.value.clone());
+        Self::for_owner(None, |root| root.starting_skills());
+        entry.value = Self::root();
         entry.set_dirty()?;
-        Self::get().starting_skills();
         Ok(())
     }
 
@@ -233,7 +232,7 @@ impl WorldSkills {
         p.fight_walls_shown = contains(tag, "стенкиПоказаны").then(|| ints(tag, "стенкиПоказаны"));
         p.fight_nodes_shown = contains(tag, "узлыПоказаны").then(|| strings(tag, "узлыПоказаны"));
         p.fight_tier_shown =
-            contains(tag, "ступеньБояПоказана").map(|_| i32_tag(tag, "ступеньБояПоказана"));
+            contains(tag, "ступеньБояПоказана").then(|| i32_tag(tag, "ступеньБояПоказана"));
         p.fight_lock_broken = bool_tag(tag, "замокБояСломан");
         p.lived = contains(tag, "прожито")
             .then(|| i64_tag(tag, "прожито"))
@@ -244,7 +243,7 @@ impl WorldSkills {
         p.borya_points_taken = i32_tag(tag, "очкиБориВзято");
         p.borya_points_shown = i32_tag(tag, "очкиБориПоказано");
         p.borya_tier_shown =
-            contains(tag, "ступеньБориПоказана").map(|_| i32_tag(tag, "ступеньБориПоказана"));
+            contains(tag, "ступеньБориПоказана").then(|| i32_tag(tag, "ступеньБориПоказана"));
         p.mine_points = i32_tag(tag, "очкиШахты");
         p.mine_level = i32_tag(tag, "уровеньШахты");
         p.mine_xp = i32_tag(tag, "опытШахты");
@@ -253,7 +252,7 @@ impl WorldSkills {
         p.mine_nodes_shown =
             contains(tag, "узлыШахтыПоказаны").then(|| strings(tag, "узлыШахтыПоказаны"));
         p.mine_tier_shown =
-            contains(tag, "ступеньШахтыПоказана").map(|_| i32_tag(tag, "ступеньШахтыПоказана"));
+            contains(tag, "ступеньШахтыПоказана").then(|| i32_tag(tag, "ступеньШахтыПоказана"));
         p.mine_pick_shown = bool_tag(tag, "киркаШахтыПоказана");
         p.together_in_mine = i64_tag(tag, "вместеВШахте");
         p.ore_study = if_contains(tag, "рудыУчёбы", strings(tag, "рудыУчёбы"));
@@ -270,9 +269,9 @@ impl WorldSkills {
         p.garden_points = max0(i32_tag(tag, "очкиСада"));
         p.herd_points = max0(i32_tag(tag, "очкиСтада"));
         p.friend_points = max0(i32_tag(tag, "очкиДружбы"));
-        if let Some(Tag::Compound(all)) = tag.get("профили") {
+        if let Some(Tag::Compound(all)) = tag.get(&"профили".into()) {
             for (uuid, value) in all {
-                if let Ok(u) = uuid.parse::<u128>() {
+                if let Some(u) = uuid.to_string().ok().and_then(|s| s.parse::<u128>().ok()) {
                     if let Tag::Compound(sub) = value {
                         let mut profile = WorldSkills::read(&sub);
                         profile.owner = Some(u);
@@ -291,7 +290,7 @@ impl WorldSkills {
         let mut opened_list = Tag::List(Vec::new());
         if let Tag::List(list) = &mut opened_list {
             for s in &self.opened {
-                list.push(Tag::String(s.clone()));
+                list.push(Tag::String(s.as_str().into()));
             }
         }
         tag.insert("открытые".into(), opened_list);
@@ -311,7 +310,7 @@ impl WorldSkills {
             let mut list = Tag::List(Vec::new());
             if let Tag::List(inner) = &mut list {
                 for s in nodes {
-                    inner.push(Tag::String(s.clone()));
+                    inner.push(Tag::String(s.as_str().into()));
                 }
             }
             tag.insert("узлыПоказаны".into(), list);
@@ -346,7 +345,7 @@ impl WorldSkills {
             let mut list = Tag::List(Vec::new());
             if let Tag::List(inner) = &mut list {
                 for s in nodes {
-                    inner.push(Tag::String(s.clone()));
+                    inner.push(Tag::String(s.as_str().into()));
                 }
             }
             tag.insert("узлыШахтыПоказаны".into(), list);
@@ -362,7 +361,7 @@ impl WorldSkills {
         let mut ores = Tag::List(Vec::new());
         if let Tag::List(inner) = &mut ores {
             for s in &self.ore_study {
-                inner.push(Tag::String(s.clone()));
+                inner.push(Tag::String(s.as_str().into()));
             }
         }
         tag.insert("рудыУчёбы".into(), ores);
@@ -372,7 +371,7 @@ impl WorldSkills {
         let mut firsts = Tag::List(Vec::new());
         if let Tag::List(inner) = &mut firsts {
             for s in &self.first_ores {
-                inner.push(Tag::String(s.clone()));
+                inner.push(Tag::String(s.as_str().into()));
             }
         }
         tag.insert("первыеРуды".into(), firsts);
@@ -459,6 +458,15 @@ impl WorldSkills {
 impl SavedData for WorldSkills {
     fn save(&self, output: &mut Compound) -> Result<(), AttachmentError> {
         self.write_into(output);
+        if !self.profiles.is_empty() {
+            let mut profiles = Compound::new();
+            for (uuid, profile) in &self.profiles {
+                let mut tag = Compound::new();
+                profile.write_into(&mut tag);
+                profiles.insert(uuid.to_string().as_str().into(), Tag::Compound(tag));
+            }
+            output.insert("профили".into(), Tag::Compound(profiles));
+        }
         Ok(())
     }
 }
@@ -544,8 +552,7 @@ impl BoryaProgress {
         if lived < Self::needed(1) {
             return 0;
         }
-        let mut points = ((1.0 + (lived as f64) / 750.0).sqrt() - 1.0) / 2.0;
-        points = points.floor() as i32;
+        let mut points = (((1.0 + (lived as f64) / 750.0).sqrt() - 1.0) / 2.0).floor() as i32;
         while Self::needed(points + 1) <= lived {
             points += 1;
         }
@@ -1307,7 +1314,7 @@ impl SkillTiers {
 /// Серверные цепочки узлов: чей предыдущий.
 pub struct ЦепочкиУзлов;
 
-const PRED: [(&str, &str); 33] = [
+const PRED: [(&str, &str); 36] = [
     ("fight:м2", "fight:м1"),
     ("fight:м3", "fight:м2"),
     ("fight:м4", "fight:м3"),
@@ -1346,7 +1353,7 @@ const PRED: [(&str, &str); 33] = [
     ("build:diamond_block", "build:chest"),
 ];
 
-const KNOWN: [&str; 46] = [
+const KNOWN: [&str; 49] = [
     "fight:м1",
     "fight:м2",
     "fight:м3",
@@ -1429,37 +1436,77 @@ impl ЦепочкиУзлов {
 /// Регистрация серверной части навыков (сохранение, тик, заряд Бори).
 pub fn register(registrar: &mut dyn Registrar) {
     let _ = registrar;
-    ServerWorldEvents::WORLD_LOAD.register(|host, dimension| {
+    ServerWorldEvents::LOAD.register(|host, dimension| {
         if dimension == "minecraft:overworld" {
             let _ = WorldSkills::open_world(host);
         }
     });
-    ServerLifecycleEvents::SERVER_STOPPED.register(|_host| {
+    ServerLifecycleEvents::SERVER_STOPPED.register(|host| {
+        save_world(host);
         *ROOT.lock().unwrap() = None;
+        SAVE_TICK.store(0, Ordering::Relaxed);
         CURRENT.with(|c| *c.borrow_mut() = None);
         STACK.with(|s| *s.borrow_mut() = Vec::new());
     });
     ServerTickEvents::END_SERVER_TICK.register(|host| {
         BoryaProgress::tick(host);
+        if SAVE_TICK.fetch_add(1, Ordering::Relaxed) % 20 == 19 {
+            save_world(host);
+        }
     });
+}
+
+fn save_world(host: &mut dyn ServerHost) {
+    let Some(root) = ROOT.lock().unwrap().clone() else {
+        return;
+    };
+    let result = host
+        .get_data_storage()
+        .get_or_create(Factory(WorldSkills::default, load_skills), SAVED_NAME)
+        .and_then(|mut entry| {
+            entry.value = root;
+            entry.set_dirty()
+        });
+    if let Err(error) = result {
+        eprintln!("mcfriend: skills save: {error:?}");
+    }
+}
+
+#[cfg(test)]
+mod integration_tests {
+    use super::*;
+
+    #[test]
+    fn root_and_owner_mutations_survive_serialization() {
+        *ROOT.lock().unwrap() = Some(WorldSkills::default());
+        WorldSkills::for_owner(None, |root| root.fight_points = 2);
+        WorldSkills::for_owner(Some(7), |profile| profile.mine_points = 3);
+        let root = WorldSkills::root();
+        let mut tag = Compound::new();
+        SavedData::save(&root, &mut tag).unwrap();
+        let loaded = WorldSkills::read(&tag);
+        assert_eq!(loaded.fight_points, 2);
+        assert_eq!(loaded.profiles.get(&7).unwrap().mine_points, 3);
+        *ROOT.lock().unwrap() = None;
+    }
 }
 
 // helpers
 
 fn i32_tag(tag: &Compound, key: &str) -> i32 {
-    tag.get(key)
+    tag.get(&key.into())
         .and_then(|t| if let Tag::Int(v) = t { Some(*v) } else { None })
         .unwrap_or(0)
 }
 
 fn i64_tag(tag: &Compound, key: &str) -> i64 {
-    tag.get(key)
+    tag.get(&key.into())
         .and_then(|t| if let Tag::Long(v) = t { Some(*v) } else { None })
         .unwrap_or(0)
 }
 
 fn bool_tag(tag: &Compound, key: &str) -> bool {
-    tag.get(key)
+    tag.get(&key.into())
         .and_then(|t| {
             if let Tag::Byte(v) = t {
                 Some(*v != 0)
@@ -1472,10 +1519,12 @@ fn bool_tag(tag: &Compound, key: &str) -> bool {
 
 fn strings(tag: &Compound, key: &str) -> Vec<String> {
     let mut result = Vec::new();
-    if let Some(Tag::List(list)) = tag.get(key) {
+    if let Some(Tag::List(list)) = tag.get(&key.into()) {
         for t in list {
             if let Tag::String(s) = t {
-                result.push(s.clone());
+                if let Ok(s) = s.to_string() {
+                    result.push(s);
+                }
             }
         }
     }
@@ -1484,7 +1533,7 @@ fn strings(tag: &Compound, key: &str) -> Vec<String> {
 
 fn ints(tag: &Compound, key: &str) -> Vec<i32> {
     let mut result = Vec::new();
-    if let Some(Tag::List(list)) = tag.get(key) {
+    if let Some(Tag::List(list)) = tag.get(&key.into()) {
         for t in list {
             if let Tag::Int(v) = t {
                 result.push(*v);
@@ -1495,11 +1544,11 @@ fn ints(tag: &Compound, key: &str) -> Vec<i32> {
 }
 
 fn contains(tag: &Compound, key: &str) -> bool {
-    tag.get(key).is_some()
+    tag.get(&key.into()).is_some()
 }
 
 fn if_contains(tag: &Compound, key: &str, value: Vec<String>) -> Vec<String> {
-    if tag.get(key).is_some() {
+    if tag.get(&key.into()).is_some() {
         value
     } else {
         Vec::new()
