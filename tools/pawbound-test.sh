@@ -67,12 +67,7 @@ hca_wait_message pawbound_cat_present 5 ||
     fail "кошка-компаньон не найдена; name=$name_out; recall=$recall_out"
 "$ctl" command 'tag @e[type=minecraft:cat,sort=nearest,limit=1] add pawbound_borya' >/dev/null
 cat_name="$("$ctl" command 'data get entity @e[tag=pawbound_borya,limit=1] CustomName' 2>&1 || true)"
-cat_owner="$("$ctl" command 'data get entity @e[tag=pawbound_borya,limit=1] Owner' 2>&1 || true)"
 grep -Fq 'Боря' <<<"$cat_name" || fail "/buddy name не установила имя Боря: $cat_name; $name_out"
-[[ -n "$cat_owner" ]] || fail "у тела Бори не прочитан Owner: $cat_owner"
-"$ctl" command 'execute if data entity @e[tag=pawbound_borya,limit=1] Owner run say pawbound_owner_present' >/dev/null || true
-hca_wait_message pawbound_owner_present 5 || fail 'Owner у тела Бори отсутствует'
-echo 'PASS: /buddy name and /buddy recall; cat has CustomName and Owner'
 
 # Place the player and only the marked body in range, then identify its client id.
 "$ctl" command 'fill 158 149 160 178 149 168 minecraft:stone' >/dev/null
@@ -85,6 +80,11 @@ hca_wait_client 5 inventory 'minecraft:red_dye' || fail "клиент не ви�
 hca_wait_client 5 entities 8 cat '"id"' || fail "клиент не видит кошку: $("$ctl" entities 8 cat)"
 id="$("$ctl" entities 8 cat | jq -r '[.entities[] | select(.health > 0)][0].id // empty')"
 [[ "$id" =~ ^[0-9]+$ ]] || fail "нет id кошки: $("$ctl" entities 8 cat)"
+# tame() stores its owner in a library attachment, not vanilla Owner NBT.
+# recall logs this id only if both the companion and tame owners equal @p.
+grep -Eq "borya_colors: recall_owned entity=${id}([^0-9]|$)" "$t/ctl.log" ||
+    fail "владелец кошки #$id не подтверждён обоими attachment для игрока; recall=$recall_out"
+echo 'PASS: /buddy name and /buddy recall; cat has CustomName and matching owner attachments'
 "$ctl" look-at-entity "$id" >/dev/null
 "$ctl" interact-entity "$id" >/dev/null || fail "не удалось применить краситель к #$id"
 "$ctl" wait 65 >/dev/null

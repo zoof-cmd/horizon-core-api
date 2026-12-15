@@ -57,6 +57,17 @@ pub fn run(host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flo
         }
         "recall" => {
             if let Some(who) = manager::ensure(host, player) {
+                // The library's tame owner is an attachment, not vanilla's Owner NBT.
+                use crate::companions::companion::CompanionExt;
+                use horizon_core_api::mob_ai::TamableAnimal;
+                if who.buddy_owner(host) == Some(player.uuid())
+                    && host.living(who).is_some_and(|living| {
+                        TamableAnimal(living).get_owner_uuid(host).ok().flatten()
+                            == Some(player.uuid())
+                    })
+                {
+                    eprintln!("borya_colors: recall_owned entity={}", who.id());
+                }
                 social_engine::cancel(host, who, manager::tick_count());
                 manager::place_near(host, who, player);
                 dialogue::say(host, who.id(), "recall", None, Action::Wave, None);
