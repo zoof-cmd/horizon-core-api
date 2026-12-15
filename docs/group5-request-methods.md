@@ -50,7 +50,7 @@
 | `StandardRequestManager` | `updateIfRequired` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `StandardRequestManager` | `updateRequestState` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `assignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `assignRequestDefault` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `assignRequestDefault` | Частично: чистая модель выбирает по типу, приоритету и suitability, устанавливает ASSIGNED до callback и связывает дочерние запросы; Java NBT/runtime не подключены |
 | `RequestHandler` | `cleanRequestData` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `createRequest` | Частично: чистая модель создаёт и регистрирует запрос в CREATED; Java NBT и runtime-токены не подключены |
 | `RequestHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |

@@ -1562,6 +1562,8 @@ impl RequestManager {
         }
         let res = chosen?;
         self.assignments.entry(res.id).or_default().push(t);
+        // ResolverHandler.addRequestToResolver sets ASSIGNED before onRequestAssigned.
+        self.set_state(t, RequestState::Assigned);
         self.on_assigned(w, &res, t);
         for c in &result {
             if let Some(cr) = self.requests.get_mut(c) {
@@ -2404,6 +2406,26 @@ mod tests {
         // The building takes the items: the request leaves the system.
         m.update_state(&w, t, RequestState::Received);
         assert!(m.requests.is_empty() && m.assignments.is_empty());
+    }
+
+    #[test]
+    fn assignment_selects_matching_highest_priority_and_links_followups() {
+        let (mut manager, world) = colony();
+        let request = manager.create(Requester::Building(SMITH), stone(12));
+        let chosen = manager.assign(&world, request, &[]).unwrap();
+        let resolver = manager.resolver(chosen).unwrap();
+        assert_eq!(resolver.kind, ResolverKind::WarehouseConcrete);
+        assert_eq!(resolver.location, WH);
+        let parent = manager.get(request).unwrap();
+        assert_eq!(parent.state, RequestState::FollowupInProgress);
+        assert_eq!(parent.children.len(), 2);
+        for child in &parent.children {
+            let child_request = manager.get(*child).unwrap();
+            assert_eq!(child_request.parent, Some(request));
+            assert_eq!(child_request.state, RequestState::InProgress);
+            let child_resolver = manager.resolver(manager.resolver_for(*child).unwrap()).unwrap();
+            assert_eq!(child_resolver.kind, ResolverKind::Delivery);
+        }
     }
 
     #[test]
