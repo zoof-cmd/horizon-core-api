@@ -31,4 +31,5 @@ pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {
     named_grave::register(registrar);
     barrel::register(registrar);
     grave::register(registrar);
+    half_hut::register(registrar);
 }
