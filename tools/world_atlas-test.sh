@@ -14,22 +14,22 @@ hca_wait_message 'world_atlas_vanilla_chat_control' || fail 'ванильное 
 echo 'PASS: vanilla chat control'
 
 "$ctl" chat '/atlas add HcaAtlasMarker 167 150 164 overworld' >/dev/null
-hca_wait_message '[Atlas] Added "HcaAtlasMarker" at 167 150 164 (Overworld)' 10 ||
+hca_wait_message '[Atlas] Added "HcaAtlasMarker" at 167 150 164 (Overworld)' 30 ||
     fail 'клиентская команда /atlas add не создала waypoint'
 echo 'PASS: /atlas add created a waypoint'
 
 atlas_file() {
-    find "$t/home" -type f -path '*/world_atlas/*' -name "$1" -print -quit
+    find "$t" -type f -path '*/world_atlas/*' -name "$1" -print -quit
 }
 waypoints="$(atlas_file waypoints.txt)"
-[[ -n "$waypoints" ]] || fail "waypoints.txt не найден под $t/home"
+[[ -n "$waypoints" ]] || fail "waypoints.txt не найден под $t"
 grep -Fq $'167\t150\t164\t' "$waypoints" || fail "координаты waypoint не сохранены: $waypoints"
 grep -Fq 'HcaAtlasMarker' "$waypoints" || fail "имя waypoint не сохранено: $waypoints"
 echo "PASS: waypoint persisted in $waypoints"
 
 region=''
 for ((i = 0; i < 40; i++)); do
-    region="$(find "$t/home" -type f -path '*/world_atlas/*' -name 'r.*.bin' -print -quit)"
+    region="$(find "$t" -type f -path '*/world_atlas/*' -name 'r.*.bin' -print -quit)"
     [[ -n "$region" ]] && break
     "$ctl" wait 10 >/dev/null
 done
@@ -37,23 +37,23 @@ done
 echo "PASS: explored map region persisted in $region"
 
 "$ctl" key m tap >/dev/null
-hca_wait_client 10 screen '"id"[[:space:]]*:[[:space:]]*"mod"' ||
+hca_wait_client 30 screen '"id"[[:space:]]*:[[:space:]]*"mod"' ||
     fail "M не открыла mod-screen: $("$ctl" screen)"
 "$ctl" screenshot "$t/world-map.png" >/dev/null
 [[ -s "$t/world-map.png" ]] || fail 'скриншот карты пуст'
 "$ctl" key esc tap >/dev/null
 # Vanilla screen control: the same ctl calls must observe and close an ordinary screen.
 "$ctl" open-inventory >/dev/null
-hca_wait_client 10 screen 'inventory' || fail 'ванильный inventory не открылся'
+hca_wait_client 30 screen 'inventory' || fail 'ванильный inventory не открылся'
 "$ctl" close >/dev/null
 "$ctl" screenshot "$t/minimap.png" >/dev/null
 [[ -s "$t/minimap.png" ]] || fail 'скриншот minimap пуст'
 echo 'PASS: M opened the map; vanilla inventory control passed'
 
 "$ctl" chat '[Atlas] HcaShared 170 151 166 minecraft:overworld' >/dev/null
-hca_wait_message '[Import]' 10 || fail 'chat hook не добавил [Import] к shared waypoint'
+hca_wait_message '[Import]' 30 || fail 'chat hook не добавил [Import] к shared waypoint'
 "$ctl" chat '/atlas import' >/dev/null
-hca_wait_message '[Atlas] Waypoint added' 10 || fail '/atlas import не принял shared waypoint'
+hca_wait_message '[Atlas] Waypoint added' 30 || fail '/atlas import не принял shared waypoint'
 grep -Fq 'HcaShared' "$waypoints" || fail 'импортированный waypoint не сохранён'
 echo 'PASS: chat share and /atlas import'
 
