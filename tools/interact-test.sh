@@ -43,7 +43,11 @@ echo "DIAG: pig interaction: $result"
 "$ctl" wait 10 >/dev/null
 diag_interact 'after pig interaction'
 if "$ctl" messages 200 | grep -Fq 'hca_entity_click:'; then fail 'pig triggered sheep listener'; fi
-"$ctl" command 'kill @e[tag=hca_vanilla_control]' >/dev/null
+"$ctl" command 'tp @e[tag=hca_vanilla_control] 1000 150 1000' >/dev/null
+"$ctl" wait 10 >/dev/null
+pigs="$("$ctl" entities 8 pig)"
+echo "DIAG: pigs after moving control away: $pigs"
+jq -e --argjson id "$pig" 'all(.entities[]; .id != $id)' <<< "$pigs" >/dev/null || fail "control pig $pig remains nearby: $pigs"
 "$ctl" command 'summon minecraft:sheep 169.5 150 164.5 {NoAI:1b,Tags:["hca_click_target"]}' >/dev/null
 "$ctl" wait 10 >/dev/null
 diag_interact 'after target sheep spawn'
