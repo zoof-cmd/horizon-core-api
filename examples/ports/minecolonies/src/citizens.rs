@@ -137,7 +137,7 @@ pub(crate) fn tick_ai(
                     Some(minecolonies_colony::state_machine::CitizenAIState::Idle)
                 }
                 crate::citizen::ai_runtime::Task::Sleep => {
-                    crate::citizen::sleep::walk_home(host, entity, colony, citizen_id);
+                    crate::citizen::sleep::walk_home(host, entity, colony, colony_id, citizen_id);
                     Some(minecolonies_colony::state_machine::CitizenAIState::Sleep)
                 }
             }
