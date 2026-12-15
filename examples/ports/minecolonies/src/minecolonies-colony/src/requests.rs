@@ -1673,6 +1673,7 @@ impl RequestManager {
 
     fn on_completed(&mut self, w: &dyn RequestWorld, t: Token) {
         let r = self.requests[&t].clone();
+        // TODO(Port) group 5: dispatch the live Java requester callback, not just an event.
         self.events.push(RequestEvent::Completed {
             requester: r.requester,
             token: t,
@@ -1757,6 +1758,7 @@ impl RequestManager {
         if let Some(res) = rid.and_then(|rid| self.resolver(rid).cloned()) {
             self.on_assigned_cancelled(&res, t);
         }
+        // TODO(Port) group 5: dispatch the live Java requester cancellation callback.
         self.events.push(RequestEvent::Cancelled {
             requester,
             token: t,
@@ -2426,6 +2428,51 @@ mod tests {
             let child_resolver = manager.resolver(manager.resolver_for(*child).unwrap()).unwrap();
             assert_eq!(child_resolver.kind, ResolverKind::Delivery);
         }
+    }
+
+    #[test]
+    fn completed_child_is_removed_and_parent_resumes_when_last_child_finishes() {
+        let world = World::default();
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let player = manager.player_resolver().unwrap();
+        let parent = manager.create(Requester::Building([1, 0, 0]), stone(1));
+        let child = manager.create(Requester::Resolver(player), stone(1));
+        manager.requests.get_mut(&parent).unwrap().children.push(child);
+        manager.requests.get_mut(&parent).unwrap().state = RequestState::InProgress;
+        manager.requests.get_mut(&child).unwrap().parent = Some(parent);
+        manager.assignments.insert(player, vec![parent, child]);
+        manager.update_state(&world, child, RequestState::Resolved);
+        assert!(manager.get(child).is_none());
+        let root = manager.get(parent).unwrap();
+        assert!(root.children.is_empty());
+        assert_eq!(root.state, RequestState::InProgress);
+        assert!(manager.player_requests.contains(&parent));
+        assert!(manager.events.contains(&RequestEvent::Completed {
+            requester: Requester::Resolver(player), token: child,
+        }));
+    }
+
+    #[test]
+    fn cancelling_root_removes_descendants_and_notifies_both_requesters() {
+        let world = World::default();
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let player = manager.player_resolver().unwrap();
+        let requester = Requester::Building([1, 0, 0]);
+        let parent = manager.create(requester, stone(1));
+        let child = manager.create(Requester::Resolver(player), stone(1));
+        manager.requests.get_mut(&parent).unwrap().children.push(child);
+        manager.requests.get_mut(&child).unwrap().parent = Some(parent);
+        manager.assignments.insert(player, vec![parent, child]);
+        manager.player_requests.extend([parent, child]);
+        manager.update_state(&world, parent, RequestState::Cancelled);
+        assert!(manager.get(parent).is_none());
+        assert!(manager.get(child).is_none());
+        assert!(manager.get_resolver_requests(player).is_empty());
+        assert!(manager.player_requests.is_empty());
+        assert!(manager.events.contains(&RequestEvent::Cancelled { requester, token: parent }));
+        assert!(manager.events.contains(&RequestEvent::Cancelled {
+            requester: Requester::Resolver(player), token: child,
+        }));
     }
 
     #[test]

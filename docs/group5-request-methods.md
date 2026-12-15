@@ -61,9 +61,9 @@
 | `RequestHandler` | `onChildRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `onRequestCancelled` | Частично: атомарная отмена корневых запросов без детей для player и резолверов с пустыми Java-callbacks; прочие случаи отклоняются |
 | `RequestHandler` | `onRequestCancelledDirectly` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `onRequestCompleted` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestCompleted` | Частично: чистая модель уведомляет событием и возобновляет родителя после последнего ребёнка; live callbacks не подключены |
 | `RequestHandler` | `onRequestOverruled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `onRequestResolved` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestResolved` | Частично: чистая модель назначает follow-up и завершает запрос после их выполнения; Java NBT/runtime не подключены |
 | `RequestHandler` | `processDirectCancellationAndNotifyRequesterOf` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `processDirectCancellationOf` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `reassignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
