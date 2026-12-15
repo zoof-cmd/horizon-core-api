@@ -4,6 +4,12 @@ All notable changes to this project are documented here. This file follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Pin the test build to Horizon fork `1a20499` and align the prebuilt dependency graph.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
