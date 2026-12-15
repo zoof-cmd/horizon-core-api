@@ -2,7 +2,9 @@
 use horizon_core_api::attachments::{
     self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
 };
-use horizon_core_api::fabric::{ServerLifecycleEvents, ServerTickEvents, UseEntityCallback};
+use horizon_core_api::fabric::{
+    ServerEntityEvents, ServerLifecycleEvents, ServerTickEvents, UseEntityCallback,
+};
 use mod_api::{
     AttachmentHolder, Compound, EntityInteractEvent, EntityReach, EntityRef, Hand, Host, HostSide,
     InteractionResult, ItemStack, PlayerRef, Registrar, ServerHost, Tag,
@@ -128,6 +130,24 @@ fn actor(
 pub fn register(_: &mut dyn Registrar) {
     UseEntityCallback::EVENT.register(interact);
     ServerTickEvents::END_SERVER_TICK.register(tick);
+    ServerEntityEvents::ENTITY_LOAD.register(|host, _, id, _| {
+        let Some(entity) = host.entity(id) else {
+            return;
+        };
+        let Some(mut tag) = data(host, entity) else {
+            return;
+        };
+        let started = matches!(tag.get(&START.into()), Some(Tag::Long(start)) if *start >= 0);
+        if let Some(Tag::Int(pending)) = tag.remove(&PENDING.into()) {
+            if (0..16).contains(&pending) {
+                tag.insert(COLOR.into(), Tag::Int(pending));
+            }
+        }
+        if started {
+            tag.insert(START.into(), Tag::Long(-1));
+            let _ = BORYA.set(host, Holder::Entity(id), tag);
+        }
+    });
     ServerLifecycleEvents::SERVER_STOPPED.register(|_| {
         PAINTING.lock().unwrap_or_else(|e| e.into_inner()).clear();
     });
@@ -153,12 +173,37 @@ fn interact(side: &mut HostSide, event: &mut EntityInteractEvent<'_>) -> Option<
             let _ = horizon_core_api::server_ui::send_action_bar(host, player, message);
             return Some(InteractionResult::Fail);
         }
-        // TODO(port): pending naming and named-name-tag handling belong to CompanionManager.
+        if crate::companions::manager::pending(host, player.uuid()) {
+            return Some(InteractionResult::Fail);
+        }
+        if let Some(stack) = event.stack {
+            if stack.item().id(host) == "minecraft:name_tag" {
+                if let Some(name) = stack
+                    .display_name(host)
+                    .and_then(|text| host.text_string(&text).ok())
+                {
+                    let creative = player.is_creative(host)?;
+                    if crate::companions::manager::rename(host, player, &name) && !creative {
+                        if let Some(living) = host.living(player.entity()) {
+                            if living
+                                .set_hand_item(host, event.hand, stack.clone().shrink(1))
+                                .ok()
+                                != Some(true)
+                            {
+                                eprintln!("borya_colors: failed to consume name tag");
+                            }
+                        }
+                    }
+                    return Some(InteractionResult::Success);
+                }
+            }
+        }
     }
 
     let stack = event.stack?;
     let color = dye(&stack.item().id(host))?;
-    if player.entity().is_shift_key_down(host) != Some(false)
+    let creative = player.is_creative(host)?;
+    if player.is_spectator(host) != Some(false)
         || host.living(target).and_then(|living| living.alive(host)) != Some(true)
     {
         return Some(InteractionResult::Fail);
@@ -170,17 +215,20 @@ fn interact(side: &mut HostSide, event: &mut EntityInteractEvent<'_>) -> Option<
     if painting.contains_key(&target.id()) || color == self::color(&tag) {
         return Some(InteractionResult::Consume);
     }
+    let old_tag = tag.clone();
     tag.insert(START.into(), Tag::Long(now));
     tag.insert(PENDING.into(), Tag::Int(color));
     if BORYA.set(host, Holder::Entity(target.id()), tag).is_err() {
         return None;
     }
-    if player.is_creative(host) == Some(false) {
+    if !creative {
         let living = host.living(player.entity())?;
         let remaining = stack.clone().shrink(1);
         if living.set_hand_item(host, event.hand, remaining).ok() != Some(true) {
+            let _ = BORYA.set(host, Holder::Entity(target.id()), old_tag);
             // TODO(Library): atomic attachment + hand-stack transaction.
             eprintln!("borya_colors: failed to consume dye after starting animation");
+            return None;
         }
     }
     painting.insert(
@@ -221,8 +269,7 @@ fn tick(host: &mut dyn ServerHost) {
             }
         }
         if elapsed >= REMARK_TICK && !state.remarked {
-            // TODO(port): DyeRemarks::speak after the dialogue subsystem is reconnected.
-            state.remarked = true;
+            state.remarked = crate::companions::dialogue::dye_remark(host, id, state.color);
         }
         if elapsed >= DURATION {
             if let Some(mut tag) = data(host, entity) {

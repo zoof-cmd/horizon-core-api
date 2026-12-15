@@ -23,7 +23,9 @@ fn encode_name(buf: &mut FriendlyByteBuf, packet: &NamePacket) -> Result<(), Byt
     buf.write_utf(&packet.value, 96)
 }
 fn decode_name(buf: &mut FriendlyByteBuf) -> Result<NamePacket, ByteBufError> {
-    Ok(NamePacket { value: buf.read_utf(96)? })
+    Ok(NamePacket {
+        value: buf.read_utf(96)?,
+    })
 }
 fn encode_naming(buf: &mut FriendlyByteBuf, packet: &NamingPacket) -> Result<(), ByteBufError> {
     buf.write_bytes(&[u8::from(packet.required)]);
@@ -48,8 +50,14 @@ pub fn take_naming() -> Option<NamingPacket> {
     LAST_NAMING.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
-pub fn send_naming(host: &mut dyn ServerHost, player: PlayerRef, packet: NamingPacket) -> Result<(), String> {
-    let endpoint = NAMING_ENDPOINT.get().ok_or("naming endpoint not installed")?;
+pub fn send_naming(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    packet: NamingPacket,
+) -> Result<(), String> {
+    let endpoint = NAMING_ENDPOINT
+        .get()
+        .ok_or("naming endpoint not installed")?;
     ServerPlayNetworking::send_frame(host, player, endpoint, &packet)?;
     Ok(())
 }
@@ -71,14 +79,17 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
         Ok(())
     })?;
     ClientPlayNetworking::register_global_receiver(&mut registry, NAMING, |packet, _cx| {
-        // TODO(Library): connect this state to the client naming screen once
-        // the screen lifecycle is exposed to this port.
+        // TODO(port): consume this state in the client naming screen.
         *LAST_NAMING.lock().unwrap_or_else(|e| e.into_inner()) = Some(packet);
         Ok(())
     })?;
     registry.install(registrar, "1")?;
-    NAMING_ENDPOINT.set(naming).map_err(|_| "naming endpoint already installed")?;
-    NAME_ENDPOINT.set(name).map_err(|_| "name endpoint already installed")?;
+    NAMING_ENDPOINT
+        .set(naming)
+        .map_err(|_| "naming endpoint already installed")?;
+    NAME_ENDPOINT
+        .set(name)
+        .map_err(|_| "name endpoint already installed")?;
     Ok(())
 }
 
@@ -88,11 +99,28 @@ mod tests {
 
     #[test]
     fn packet_roundtrip_and_bounds() {
-        let name = NamePacket { value: "Боря".into() };
-        assert_eq!(NAME_CODEC.decode_frame(NAME_CODEC.encode_frame(&name).unwrap()).unwrap(), name);
-        let naming = NamingPacket { required: true, message: "choose".into() };
-        assert_eq!(NAMING_CODEC.decode_frame(NAMING_CODEC.encode_frame(&naming).unwrap()).unwrap(), naming);
-        let long = NamePacket { value: "x".repeat(97) };
+        let name = NamePacket {
+            value: "Боря".into(),
+        };
+        assert_eq!(
+            NAME_CODEC
+                .decode_frame(NAME_CODEC.encode_frame(&name).unwrap())
+                .unwrap(),
+            name
+        );
+        let naming = NamingPacket {
+            required: true,
+            message: "choose".into(),
+        };
+        assert_eq!(
+            NAMING_CODEC
+                .decode_frame(NAMING_CODEC.encode_frame(&naming).unwrap())
+                .unwrap(),
+            naming
+        );
+        let long = NamePacket {
+            value: "x".repeat(97),
+        };
         assert!(NAME_CODEC.encode_frame(&long).is_err());
     }
 }

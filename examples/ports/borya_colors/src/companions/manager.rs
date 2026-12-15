@@ -10,7 +10,9 @@ use horizon_core_api::fabric::{
     ServerEntityEvents, ServerLifecycleEvents, ServerPlayConnectionEvents, ServerTickEvents,
 };
 use horizon_core_api::mob_ai::TamableAnimal;
-use mod_api::{Compound, EntityRef, Host, PlayerRef, ServerHost, SpawnReason, Tag, Text};
+use mod_api::{
+    Compound, EntityRef, Hand, Host, PlayerRef, RandomSource, ServerHost, SpawnReason, Tag, Text,
+};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
@@ -20,6 +22,7 @@ static GRACE: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(
 static LAST_PROMPT: LazyLock<Mutex<HashMap<u128, i64>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static TICK: AtomicI64 = AtomicI64::new(0);
+static AMBIENT: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn tick_count() -> i64 {
     TICK.load(Ordering::Relaxed)
@@ -34,6 +37,7 @@ pub fn register() {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
         TICK.store(0, Ordering::Relaxed);
+        AMBIENT.lock().unwrap_or_else(|e| e.into_inner()).clear();
         super::social_engine::clear();
     });
     ServerLifecycleEvents::SERVER_STOPPING.register(|host| {
@@ -64,8 +68,9 @@ pub fn register() {
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(owner, id);
         } else {
-            save(host, entity);
-            entity.discard(host);
+            if save(host, entity) {
+                entity.discard(host);
+            }
         }
     });
     ServerEntityEvents::ENTITY_UNLOAD.register(|host, _, id, _| {
@@ -105,8 +110,9 @@ pub fn register() {
     ServerPlayConnectionEvents::DISCONNECT.register(|host, uuid, _| {
         if let Some(entity) = current(host, uuid) {
             super::social_engine::cancel(host, entity, TICK.load(Ordering::Relaxed));
-            save(host, entity);
-            entity.discard(host);
+            if save(host, entity) {
+                entity.discard(host);
+            }
         }
         LIVE.lock().unwrap_or_else(|e| e.into_inner()).remove(&uuid);
         GRACE
@@ -224,7 +230,7 @@ fn new_data(owner: u128) -> Compound {
 }
 
 pub fn ensure(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef> {
-    if player.is_creative(host) != Some(false) {
+    if player.is_spectator(host) != Some(false) {
         return None;
     }
     let owner = player.uuid();
@@ -233,7 +239,9 @@ pub fn ensure(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef>
         if existing.level(host) == Some(level) {
             return Some(existing);
         }
-        save(host, existing);
+        if !save(host, existing) {
+            return None;
+        }
         existing.discard(host);
         LIVE.lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -331,31 +339,108 @@ pub fn place_near(host: &mut dyn ServerHost, entity: EntityRef, player: PlayerRe
     let Some(position) = player.entity().position(host) else {
         return;
     };
-    // TODO(Library): collision-safe landing search used by the original placeNear.
-    let _ = entity.teleport_to(host, position, None);
+    let origin = position.map(|value| value.floor() as i32);
+    let mut chosen = None;
+    'search: for radius in 2..=4 {
+        for (dx, dz) in [(radius, 0), (-radius, 0), (0, radius), (0, -radius)] {
+            for dy in [0, 1, -1, 2, -2] {
+                let pos = [origin[0] + dx, origin[1] + dy, origin[2] + dz];
+                if safe_spot(host, entity, pos) {
+                    chosen = Some(pos);
+                    break 'search;
+                }
+            }
+        }
+    }
+    let pos = chosen.unwrap_or(origin);
+    let destination = [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5];
+    let yaw = ((position[2] - destination[2])
+        .atan2(position[0] - destination[0])
+        .to_degrees()
+        - 90.0) as f32;
+    if let Some(mob) = host.mob(entity) {
+        let _ = mob.stop(host);
+    }
+    let _ = entity.teleport_to(host, destination, Some([yaw, 0.0]));
 }
 
-pub fn save(host: &mut dyn ServerHost, entity: EntityRef) {
+pub fn safe_spot(host: &dyn Host, entity: EntityRef, pos: [i32; 3]) -> bool {
+    let (Some(level), Some(current), Some(bounds)) = (
+        entity.level(host),
+        entity.position(host),
+        entity.bounding_box(host),
+    ) else {
+        return false;
+    };
+    if !level.is_loaded(host, pos)
+        || level.in_world_bounds(host, pos) != Some(true)
+        || !level
+            .fluid_state(host, pos)
+            .is_some_and(|fluid| fluid.is_empty())
+    {
+        return false;
+    }
+    let below = [pos[0], pos[1] - 1, pos[2]];
+    let Some(floor) = level.block_state(host, below) else {
+        return false;
+    };
+    if matches!(
+        floor.block().id(host).as_str(),
+        "minecraft:magma_block"
+            | "minecraft:campfire"
+            | "minecraft:soul_campfire"
+            | "minecraft:cactus"
+    ) {
+        return false;
+    }
+    let at = [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5];
+    let delta = std::array::from_fn::<_, 3, _>(|i| at[i] - current[i]);
+    let aabb = [
+        bounds[0][0] + delta[0],
+        bounds[0][1] + delta[1],
+        bounds[0][2] + delta[2],
+        bounds[1][0] + delta[0],
+        bounds[1][1] + delta[1],
+        bounds[1][2] + delta[2],
+    ];
+    let floor_box = [
+        at[0] - 0.1,
+        at[1] - 0.1,
+        at[2] - 0.1,
+        at[0] + 0.1,
+        at[1],
+        at[2] + 0.1,
+    ];
+    // TODO(Library): exact vanilla full-top-face check; a collision below the
+    // landing point is conservative but not equivalent for partial blocks.
+    level.has_collisions(host, aabb) == Some(false)
+        && level.has_collisions(host, floor_box) == Some(true)
+}
+
+pub fn save(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
     let Some(owner) = entity.buddy_owner(host) else {
-        return;
+        return false;
     };
     let Some(uuid) = entity.known_uuid(host) else {
-        return;
+        return false;
     };
     let Some(data) = companion_data(host, entity) else {
-        return;
+        return false;
     };
     let Some(mut snapshot) = entity.nbt(host) else {
-        return;
+        return false;
     };
     snapshot.insert("borya_colors:attachment".into(), Tag::Compound(data));
-    let mut store = CompanionStore::of_mut(host);
+    let Ok(mut store) = CompanionStore::try_of(host) else {
+        return false;
+    };
     let entry = store.entry(owner);
     if entry.entity.is_none() || entry.entity == Some(uuid) {
         entry.entity = Some(uuid);
         entry.snapshot = snapshot;
-        store.mark_dirty(host);
+        return store.mark_dirty(host);
     }
+    false
 }
 
 pub fn rename(host: &mut dyn ServerHost, player: PlayerRef, value: &str) -> bool {
@@ -399,8 +484,15 @@ pub fn confirm_name(host: &mut dyn ServerHost, player: PlayerRef, value: &str) -
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(player.uuid(), TICK.load(Ordering::Relaxed) + 100);
+    let _ = player.entity().reset_fall_distance(host);
+    let _ = player.set_velocity(host, [0.0; 3]);
     let _ = super::buddy_packets::send_naming(
-        host, player, super::buddy_packets::NamingPacket { required: false, message: String::new() },
+        host,
+        player,
+        super::buddy_packets::NamingPacket {
+            required: false,
+            message: String::new(),
+        },
     );
     let _ = dialogue::say(host, entity.id(), "named", None, Action::Joy, None);
     true
@@ -415,7 +507,12 @@ fn prompt(host: &mut dyn ServerHost, player: PlayerRef, message: &str) {
         .unwrap_or_else(|e| e.into_inner())
         .insert(player.uuid(), TICK.load(Ordering::Relaxed));
     let _ = super::buddy_packets::send_naming(
-        host, player, super::buddy_packets::NamingPacket { required: true, message: message.to_owned() },
+        host,
+        player,
+        super::buddy_packets::NamingPacket {
+            required: true,
+            message: message.to_owned(),
+        },
     );
     if !message.is_empty() {
         let _ = horizon_core_api::server_ui::send_action_bar(
@@ -433,7 +530,7 @@ fn tick(host: &mut dyn ServerHost) {
         .unwrap_or_else(|e| e.into_inner())
         .retain(|_, until| *until > now);
     for player in host.players().server_players() {
-        if player.is_creative(host) != Some(false) {
+        if player.is_spectator(host) != Some(false) {
             continue;
         }
         if now % 20 == 0
@@ -444,6 +541,7 @@ fn tick(host: &mut dyn ServerHost) {
         }
         if pending(host, player.uuid()) {
             // TODO(Fork): freeze player movement and prevent damage while naming.
+            let _ = player.entity().reset_fall_distance(host);
             let last = LAST_PROMPT
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -467,8 +565,118 @@ fn tick(host: &mut dyn ServerHost) {
     if now % 100 == 0 {
         for entity in live(host) {
             save(host, entity);
+            ambient(host, entity, now);
         }
-        // TODO(port): ambient dialogue and visitor recognition depend on SocialEngine idle state.
     }
     super::social_engine::tick(host, now);
+}
+
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|index| (a[index] - b[index]).powi(2)).sum()
+}
+
+fn ambient(host: &mut dyn ServerHost, entity: EntityRef, now: i64) {
+    let Some(owner_id) = entity.buddy_owner(host) else {
+        return;
+    };
+    if pending(host, owner_id)
+        || super::social_engine::active(host, entity)
+        || !super::social_engine::idle(host, entity)
+        || super::social_engine::speaking(host, entity)
+    {
+        return;
+    }
+    let Some(owner) = host.player(owner_id) else {
+        return;
+    };
+    let Some(pos) = entity.position(host) else {
+        return;
+    };
+    if owner
+        .entity()
+        .position(host)
+        .is_none_or(|p| distance(p, pos) > 324.0)
+    {
+        return;
+    }
+    for visitor in host.players().server_players() {
+        if visitor.uuid() == owner_id
+            || visitor.is_spectator(host) != Some(false)
+            || visitor.entity().level(host) != entity.level(host)
+            || visitor
+                .entity()
+                .position(host)
+                .is_none_or(|p| distance(p, pos) > 49.0)
+            || host
+                .living(entity)
+                .and_then(|e| e.has_line_of_sight(host, visitor.entity()))
+                != Some(true)
+            || entity.buddy_players(host).contains(&visitor.uuid())
+        {
+            continue;
+        }
+        if entity.add_buddy_player(host, visitor.uuid()) {
+            let _ = dialogue::say(
+                host,
+                entity.id(),
+                "other_player",
+                None,
+                Action::Curious,
+                Some(visitor.uuid()),
+            );
+            save(host, entity);
+            return;
+        }
+    }
+    let deadline = AMBIENT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&owner_id)
+        .copied();
+    let Some(level) = entity.level(host) else {
+        return;
+    };
+    if deadline.is_some_and(|deadline| now >= deadline) {
+        let held = host
+            .living(owner.entity())
+            .and_then(|e| e.hand_item(host, Hand::Main))
+            .map(|stack| stack.item().id(host))
+            .unwrap_or_default();
+        let fish = matches!(
+            held.as_str(),
+            "minecraft:cod"
+                | "minecraft:salmon"
+                | "minecraft:tropical_fish"
+                | "minecraft:pufferfish"
+        );
+        let health = host.living(owner.entity()).and_then(|e| e.health(host));
+        let event = if fish {
+            "fish"
+        } else if health.is_some_and(|health| health < 10.0) {
+            "worry"
+        } else if level.is_raining(host) == Some(true) {
+            "rain"
+        } else if level
+            .day_time(host)
+            .is_some_and(|time| (13000..23000).contains(&time.rem_euclid(24000)))
+        {
+            "night"
+        } else {
+            "idle"
+        };
+        let _ = dialogue::say(host, entity.id(), event, None, Action::Curious, None);
+        if let Some(Ok(delay)) = level.with_random(host, |r| r.next_int_bound(600)) {
+            AMBIENT
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(owner_id, now + 600 + i64::from(delay));
+        }
+    } else if deadline.is_none() {
+        if let Some(Ok(delay)) = level.with_random(host, |r| r.next_int_bound(400)) {
+            AMBIENT
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(owner_id, now + 300 + i64::from(delay));
+        }
+    }
 }

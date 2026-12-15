@@ -15,6 +15,7 @@ static LINES: LazyLock<Mutex<dialogue_assets::Languages>> =
 static LAST: LazyLock<Mutex<HashMap<u128, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static SPEAKING: LazyLock<Mutex<HashMap<u128, Speaking>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+static DYE_LAST: LazyLock<Mutex<HashMap<u128, i32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 struct Speaking {
     entity: u32,
@@ -27,6 +28,7 @@ pub fn register() {
     ServerLifecycleEvents::SERVER_STOPPED.register(|_| {
         LAST.lock().unwrap_or_else(|e| e.into_inner()).clear();
         SPEAKING.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        DYE_LAST.lock().unwrap_or_else(|e| e.into_inner()).clear();
     });
     ServerTickEvents::END_SERVER_TICK.register(tick);
 }
@@ -134,6 +136,18 @@ pub fn say(
     action: Action,
     visitor: Option<u128>,
 ) -> bool {
+    say_impl(host, entity_id, event, friend, action, visitor, None)
+}
+
+fn say_impl(
+    host: &mut dyn ServerHost,
+    entity_id: u32,
+    event: &str,
+    friend: Option<u32>,
+    action: Action,
+    visitor: Option<u128>,
+    forced: Option<String>,
+) -> bool {
     let Some(entity) = host.entity(entity_id) else {
         return false;
     };
@@ -151,8 +165,12 @@ pub fn say(
     };
     let owner = entity.buddy_owner(host).and_then(|uuid| host.player(uuid));
     let language = locale(host, owner);
-    let choices = entries(language, event);
-    if choices.is_empty() {
+    let choices = if forced.is_some() {
+        Vec::new()
+    } else {
+        entries(language, event)
+    };
+    if forced.is_none() && choices.is_empty() {
         return false;
     }
     if event != "named"
@@ -162,17 +180,22 @@ pub fn say(
     {
         return false;
     }
-    let Some(Ok(index)) =
-        level.with_random(host, |random| random.next_int_bound(choices.len() as i32))
-    else {
-        return false;
-    };
-    let mut index = index as usize;
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-    if choices.len() > 1 && last.get(&uuid) == choices.get(index) {
-        index = (index + 1) % choices.len();
-    }
-    let template = &choices[index];
+    let forced_phrase = forced.is_some();
+    let template = if let Some(text) = forced {
+        text
+    } else {
+        let Some(Ok(index)) =
+            level.with_random(host, |random| random.next_int_bound(choices.len() as i32))
+        else {
+            return false;
+        };
+        let mut index = index as usize;
+        if choices.len() > 1 && last.get(&uuid) == choices.get(index) {
+            index = (index + 1) % choices.len();
+        }
+        choices[index].clone()
+    };
     let fallback = friend_word(language);
     let friend = friend.and_then(|id| host.entity(id));
     let visitor = visitor.and_then(|id| host.player(id));
@@ -205,7 +228,9 @@ pub fn say(
     if !set_companion_data(host, entity, data) {
         return false;
     }
-    last.insert(uuid, template.clone());
+    if !forced_phrase {
+        last.insert(uuid, template);
+    }
     drop(last);
     let duration = (10 + (text.encode_utf16().count() as f32 * 3.2).round() as i64).clamp(24, 240);
     SPEAKING.lock().unwrap_or_else(|e| e.into_inner()).insert(
@@ -216,7 +241,9 @@ pub fn say(
             number,
         },
     );
-    let _ = entity.buddy_animate(host, action);
+    if !forced_phrase {
+        let _ = entity.buddy_animate(host, action);
+    }
     let look = visitor
         .map(|p| p.entity())
         .or(friend)
@@ -225,6 +252,73 @@ pub fn say(
         let _ = mob.look_at(host, pos);
     }
     // TODO(port mcfriend): Bubble's queue, face/eyes and client HUD are not yet public.
+    true
+}
+
+/// Select one of eight general or two colour-specific dye remarks.
+pub fn dye_remark(host: &mut dyn ServerHost, entity_id: u32, color: i32) -> bool {
+    let Some(entity) = host.entity(entity_id) else {
+        return false;
+    };
+    let Some(uuid) = entity.known_uuid(host) else {
+        return false;
+    };
+    let Some(level) = entity.level(host) else {
+        return false;
+    };
+    let owner = entity
+        .buddy_owner(host)
+        .and_then(|owner| host.player(owner));
+    let language = locale(host, owner);
+    let previous = DYE_LAST
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&uuid)
+        .copied()
+        .unwrap_or(-1);
+    let Some(Some(index)) = level.with_random(host, |random| {
+        loop {
+            let index = random.next_int_bound(10).ok()?;
+            if previous < 0 || (index != previous && !(index >= 8 && previous >= 8)) {
+                break Some(index);
+            }
+        }
+    }) else {
+        return false;
+    };
+    let choices = entries(
+        language,
+        if index < 8 {
+            "dye_general"
+        } else {
+            "dye_color"
+        },
+    );
+    let Some(text) = choices
+        .get(if index < 8 {
+            index as usize
+        } else {
+            color as usize
+        })
+        .cloned()
+    else {
+        return false;
+    };
+    if !say_impl(
+        host,
+        entity_id,
+        "borya_colors/dye",
+        None,
+        Action::None,
+        None,
+        Some(text),
+    ) {
+        return false;
+    }
+    DYE_LAST
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(uuid, index);
     true
 }
 

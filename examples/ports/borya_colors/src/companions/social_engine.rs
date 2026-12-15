@@ -90,7 +90,7 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum()
 }
 
-fn speaking(host: &dyn Host, entity: EntityRef) -> bool {
+pub(crate) fn speaking(host: &dyn Host, entity: EntityRef) -> bool {
     companion_data(host, entity)
         .and_then(|data| {
             let Tag::Compound(tracked) = data.get(&"tracked".into())? else {
@@ -152,7 +152,7 @@ pub fn begin(host: &mut dyn ServerHost, a: EntityRef, b: EntityRef, requested: G
         },
         start,
         center,
-        hide: [center[0] + 4.0, center[1], center[2] + 2.0],
+        hide: find_spot(host, b, center, 4.0, 2.0),
         first_spoke: false,
         reply_spoke: false,
         started: false,
@@ -210,7 +210,9 @@ fn move_to(host: &mut dyn ServerHost, entity: EntityRef, destination: [f64; 3]) 
     let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else {
         return;
     };
-    if distance(pos, destination) > 100.0 {
+    if distance(pos, destination) > 100.0
+        || !manager::safe_spot(host, entity, destination.map(|x| x.floor() as i32))
+    {
         return;
     }
     let from = [pos[0], pos[1] + 0.6, pos[2]];
@@ -218,11 +220,25 @@ fn move_to(host: &mut dyn ServerHost, entity: EntityRef, destination: [f64; 3]) 
     if level.line_of_sight(host, from, to) != Some(true) {
         return;
     }
-    // TODO(Library): expose the original safe landing predicate; pathfinding is
-    // used as the temporary movement mechanism rather than unchecked teleport.
+    // TODO(port mcfriend): use Borya's sendTo once exposed by the base port.
     if let Some(mob) = host.mob(entity) {
         let _ = mob.move_to(host, destination, 1.0);
     }
+}
+
+fn find_spot(host: &dyn Host, entity: EntityRef, center: [f64; 3], x: f64, z: f64) -> [f64; 3] {
+    let origin = [
+        (center[0] + x).floor() as i32,
+        center[1].floor() as i32,
+        (center[2] + z).floor() as i32,
+    ];
+    for dy in [0, 1, -1] {
+        let pos = [origin[0], origin[1] + dy, origin[2]];
+        if manager::safe_spot(host, entity, pos) {
+            return [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5];
+        }
+    }
+    entity.position(host).unwrap_or(center)
 }
 
 fn step_session(
@@ -328,15 +344,14 @@ fn step_session(
             };
             if play % 25 == 0 {
                 let angle = play as f64 / 25.0 * 0.9;
-                move_to(
+                let destination = find_spot(
                     host,
                     runner,
-                    [
-                        session.center[0] + angle.cos() * 4.0,
-                        session.center[1],
-                        session.center[2] + angle.sin() * 4.0,
-                    ],
+                    session.center,
+                    angle.cos() * 4.0,
+                    angle.sin() * 4.0,
                 );
+                move_to(host, runner, destination);
                 if let Some(pos) = runner.position(host) {
                     move_to(host, seeker, pos);
                 }
@@ -407,15 +422,22 @@ pub fn tick(host: &mut dyn ServerHost, tick: i64) {
         else {
             continue;
         };
-        let (Some(a), Some(b)) = (
+        let (a, b) = match (
             manager::current(host, session.a),
             manager::current(host, session.b),
-        ) else {
-            PLAYING
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .remove(&key);
-            continue;
+        ) {
+            (Some(a), Some(b)) => (a, b),
+            (Some(entity), None) | (None, Some(entity)) => {
+                cancel(host, entity, tick);
+                continue;
+            }
+            (None, None) => {
+                PLAYING
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&key);
+                continue;
+            }
         };
         let (Some(pa), Some(pb)) = (host.player(session.a), host.player(session.b)) else {
             cancel(host, a, tick);

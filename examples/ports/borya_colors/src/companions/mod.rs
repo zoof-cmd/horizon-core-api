@@ -10,5 +10,5 @@ pub mod buddy_commands;
 pub mod buddy_packets;
 pub mod names;
 mod normalization;
+pub mod owner_context;
 pub mod store;
-// TODO(port): reconnect manager, social logic and networking.

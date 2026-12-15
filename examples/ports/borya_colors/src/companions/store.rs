@@ -23,23 +23,35 @@ fn uuid_tag(uuid: u128) -> Tag {
 }
 
 fn uuid_from_tag(tag: Option<&Tag>) -> Option<u128> {
-    let Tag::IntArray(parts) = tag? else { return None };
-    let [a, b, c, d] = parts.as_slice() else { return None };
-    Some([a, b, c, d].into_iter().fold(0u128, |n, part| (n << 32) | u128::from(*part as u32)))
+    let Tag::IntArray(parts) = tag? else {
+        return None;
+    };
+    let [a, b, c, d] = parts.as_slice() else {
+        return None;
+    };
+    Some(
+        [a, b, c, d]
+            .into_iter()
+            .fold(0u128, |n, part| (n << 32) | u128::from(*part as u32)),
+    )
 }
 
 impl SavedData for CompanionStore {
     fn save(&self, output: &mut Compound) -> Result<(), AttachmentError> {
-        let rows = self.entries.iter().map(|(&owner, entry)| {
-            let mut row = Compound::new();
-            row.insert("Owner".into(), uuid_tag(owner));
-            if let Some(entity) = entry.entity {
-                row.insert("Entity".into(), uuid_tag(entity));
-            }
-            row.insert("Name".into(), Tag::String(entry.name.as_str().into()));
-            row.insert("Companion".into(), Tag::Compound(entry.snapshot.clone()));
-            Tag::Compound(row)
-        }).collect();
+        let rows = self
+            .entries
+            .iter()
+            .map(|(&owner, entry)| {
+                let mut row = Compound::new();
+                row.insert("Owner".into(), uuid_tag(owner));
+                if let Some(entity) = entry.entity {
+                    row.insert("Entity".into(), uuid_tag(entity));
+                }
+                row.insert("Name".into(), Tag::String(entry.name.as_str().into()));
+                row.insert("Companion".into(), Tag::Compound(entry.snapshot.clone()));
+                Tag::Compound(row)
+            })
+            .collect();
         output.insert("Players".into(), Tag::List(rows));
         Ok(())
     }
@@ -50,7 +62,9 @@ fn load(compound: &Compound) -> Result<CompanionStore, AttachmentError> {
     if let Some(Tag::List(rows)) = compound.get(&"Players".into()) {
         for row in rows {
             let Tag::Compound(row) = row else { continue };
-            let Some(owner) = uuid_from_tag(row.get(&"Owner".into())) else { continue };
+            let Some(owner) = uuid_from_tag(row.get(&"Owner".into())) else {
+                continue;
+            };
             let name = match row.get(&"Name".into()) {
                 Some(Tag::String(name)) => name.to_string().unwrap_or_default(),
                 _ => String::new(),
@@ -64,22 +78,32 @@ fn load(compound: &Compound) -> Result<CompanionStore, AttachmentError> {
                 Some(Tag::Compound(data)) => data.clone(),
                 _ => Compound::new(),
             };
-            store.entries.insert(owner, Entry {
-                entity: uuid_from_tag(row.get(&"Entity".into())),
-                name,
-                snapshot,
-            });
+            store.entries.insert(
+                owner,
+                Entry {
+                    entity: uuid_from_tag(row.get(&"Entity".into())),
+                    name,
+                    snapshot,
+                },
+            );
         }
     }
     Ok(store)
 }
 
 impl CompanionStore {
+    pub fn try_of(host: &mut dyn ServerHost) -> Result<Self, AttachmentError> {
+        Ok(host
+            .get_data_storage()
+            .get_or_create(Factory(Self::default, load), KEY)?
+            .value)
+    }
+
     pub fn of(host: &mut dyn ServerHost) -> Self {
         // TODO(Library): SavedData is scoped to the host's current level; the
         // original always reads the overworld, even from another dimension.
-        match host.get_data_storage().get_or_create(Factory(Self::default, load), KEY) {
-            Ok(entry) => entry.value,
+        match Self::try_of(host) {
+            Ok(store) => store,
             Err(error) => {
                 eprintln!("borya_colors: companion store read failed: {error:?}");
                 Self::default()
@@ -95,14 +119,19 @@ impl CompanionStore {
         self.entries.entry(owner).or_default()
     }
 
-    pub fn mark_dirty(&self, host: &mut dyn ServerHost) {
-        let result = host.get_data_storage().get_or_create(Factory(Self::default, load), KEY)
+    pub fn mark_dirty(&self, host: &mut dyn ServerHost) -> bool {
+        let result = host
+            .get_data_storage()
+            .get_or_create(Factory(Self::default, load), KEY)
             .and_then(|mut entry| {
                 entry.value = self.clone();
                 entry.set_dirty()
             });
         if let Err(error) = result {
             eprintln!("borya_colors: companion store write failed: {error:?}");
+            false
+        } else {
+            true
         }
     }
 
