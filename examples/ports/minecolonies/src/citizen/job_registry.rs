@@ -129,7 +129,20 @@ pub(crate) fn get(id: &str) -> Option<&'static JobEntry> {
     JOBS.iter().find(|job| job.id == id)
 }
 
-/// Persisted `AbstractJobCrafter` fields for jobs without extra Java NBT.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum CrafterSpecial {
+    None,
+    /// Tree data is preserved as NBT; tree behavior belongs to the unported AI.
+    Lumberjack { tree: Option<mod_api::Compound> },
+    Enchanter { building_to_drain: Option<[i32; 3]>, waiting_ticks: i32 },
+    NetherWorker {
+        crafted_results: Vec<mod_api::Compound>,
+        processed_results: Vec<mod_api::Compound>,
+        in_nether: bool,
+    },
+}
+
+/// Persisted `AbstractJobCrafter` fields and job-specific Java NBT.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CrafterJobNbt {
     original: mod_api::Compound,
@@ -139,6 +152,7 @@ pub(crate) struct CrafterJobNbt {
     pub craft_counter: i32,
     /// Item compounds are retained intact, including components and extension tags.
     pub secondary_outputs: Vec<mod_api::Compound>,
+    pub special: CrafterSpecial,
 }
 
 impl CrafterJobNbt {
@@ -170,10 +184,54 @@ impl CrafterJobNbt {
             }).collect::<Option<Vec<_>>>()?,
             _ => return None,
         };
+        let special = match entry.java_class {
+            "JobLumberjack" => {
+                let tree = match job.get(&"Tree".into()) {
+                    None => None,
+                    Some(Tag::Compound(tree)) if tree.is_empty() => None,
+                    Some(Tag::Compound(tree)) if tree.contains_key(&"treesapling".into()) => Some(tree.clone()),
+                    _ => return None,
+                };
+                CrafterSpecial::Lumberjack { tree }
+            }
+            "JobEnchanter" => {
+                let building_to_drain = match job.get(&"buildingtodrain".into()) {
+                    None => None,
+                    Some(Tag::Compound(pos)) => {
+                        let mut xyz = [0; 3];
+                        for (index, key) in ["x", "y", "z"].iter().enumerate() {
+                            xyz[index] = match pos.get(&(*key).into()) {
+                                None => 0, Some(Tag::Int(value)) => *value, _ => return None,
+                            };
+                        }
+                        Some(xyz)
+                    }
+                    _ => return None,
+                };
+                CrafterSpecial::Enchanter { building_to_drain, waiting_ticks: integer("waitingticks")? }
+            }
+            "JobNetherWorker" => {
+                let list = |key: &str| match job.get(&key.into()) {
+                    None => Some(Vec::new()),
+                    Some(Tag::List(values)) => values.iter().map(|value| match value {
+                        Tag::Compound(value) => Some(value.clone()), _ => None,
+                    }).collect(),
+                    _ => None,
+                };
+                let in_nether = match job.get(&"inNether".into()) {
+                    None => false, Some(Tag::Byte(value)) => *value != 0, _ => return None,
+                };
+                CrafterSpecial::NetherWorker {
+                    crafted_results: list("craftedResults")?,
+                    processed_results: list("processedResults")?, in_nether,
+                }
+            }
+            _ => CrafterSpecial::None,
+        };
         Some(Self {
             original: job.clone(), store_token: store_token.clone(),
             progress: integer("progress")?, max_counter: integer("maxCounter")?,
-            craft_counter: integer("craftCounter")?, secondary_outputs,
+            craft_counter: integer("craftCounter")?, secondary_outputs, special,
         })
     }
 
@@ -187,6 +245,35 @@ impl CrafterJobNbt {
         job.insert("craftCounter".into(), Tag::Int(self.craft_counter));
         job.insert("secondaryOutputs".into(), Tag::List(
             self.secondary_outputs.iter().cloned().map(Tag::Compound).collect()));
+        let original = Self::read(&self.original)?;
+        if std::mem::discriminant(&original.special) != std::mem::discriminant(&self.special) { return None; }
+        match &self.special {
+            CrafterSpecial::None => {}
+            CrafterSpecial::Lumberjack { tree } => {
+                if tree.as_ref().is_some_and(|value| !value.contains_key(&"treesapling".into())) { return None; }
+                job.insert("Tree".into(), Tag::Compound(tree.clone().unwrap_or_default()));
+            }
+            CrafterSpecial::Enchanter { building_to_drain, waiting_ticks } => {
+                match building_to_drain {
+                    Some(xyz) => {
+                        let mut pos = match job.remove(&"buildingtodrain".into()) {
+                            Some(Tag::Compound(pos)) => pos, None => mod_api::Compound::new(), _ => return None,
+                        };
+                        for (key, value) in ["x", "y", "z"].iter().zip(xyz) {
+                            pos.insert((*key).into(), Tag::Int(*value));
+                        }
+                        job.insert("buildingtodrain".into(), Tag::Compound(pos));
+                    }
+                    None => { job.remove(&"buildingtodrain".into()); }
+                }
+                job.insert("waitingticks".into(), Tag::Int(*waiting_ticks));
+            }
+            CrafterSpecial::NetherWorker { crafted_results, processed_results, in_nether } => {
+                job.insert("craftedResults".into(), Tag::List(crafted_results.iter().cloned().map(Tag::Compound).collect()));
+                job.insert("processedResults".into(), Tag::List(processed_results.iter().cloned().map(Tag::Compound).collect()));
+                job.insert("inNether".into(), Tag::Byte(i8::from(*in_nether)));
+            }
+        }
         Some(job)
     }
 }
@@ -337,6 +424,69 @@ mod tests {
     #[test] fn lumberjack_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:lumberjack"); }
     #[test] fn enchanter_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:enchanter"); }
     #[test] fn netherworker_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:netherworker"); }
+
+    fn specialised_fixture(id: &str) -> mod_api::Compound {
+        use mod_api::Tag;
+        [
+            ("type".into(), Tag::String(id.into())),
+            ("DataStoreToken".into(), Tag::Compound([
+                ("NType".into(), Tag::Short(0)),
+                ("Data".into(), Tag::Compound([
+                    ("Id_MSB".into(), Tag::Long(1)), ("Id_LSB".into(), Tag::Long(2)),
+                ].into())),
+            ].into())),
+        ].into()
+    }
+
+    #[test]
+    fn lumberjack_special_tree_roundtrip() {
+        use mod_api::Tag;
+        let mut input = specialised_fixture("minecolonies:lumberjack");
+        input.insert("Tree".into(), Tag::Compound([
+            ("treesapling".into(), Tag::Compound([("id".into(), Tag::String("minecraft:oak_sapling".into()))].into())),
+            ("future".into(), Tag::Long(7)),
+        ].into()));
+        let mut loaded = CrafterJobNbt::read(&input).unwrap();
+        let CrafterSpecial::Lumberjack { tree: Some(tree) } = &mut loaded.special else { panic!() };
+        tree.insert("future".into(), Tag::Long(8));
+        let saved = loaded.write().unwrap();
+        assert_eq!(CrafterJobNbt::read(&saved).unwrap().special, loaded.special);
+        let Tag::Compound(tree) = saved.get(&"Tree".into()).unwrap() else { panic!() };
+        assert_eq!(tree.get(&"future".into()), Some(&Tag::Long(8)));
+    }
+
+    #[test]
+    fn enchanter_special_position_and_ticks_roundtrip() {
+        use mod_api::Tag;
+        let mut input = specialised_fixture("minecolonies:enchanter");
+        input.insert("buildingtodrain".into(), Tag::Compound([
+            ("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(2)), ("z".into(), Tag::Int(3)),
+            ("future".into(), Tag::Long(9)),
+        ].into()));
+        input.insert("waitingticks".into(), Tag::Int(4));
+        let mut loaded = CrafterJobNbt::read(&input).unwrap();
+        let CrafterSpecial::Enchanter { building_to_drain, waiting_ticks } = &mut loaded.special else { panic!() };
+        *building_to_drain = Some([-4, 5, 6]);
+        *waiting_ticks = 10;
+        let saved = loaded.write().unwrap();
+        assert_eq!(CrafterJobNbt::read(&saved).unwrap().special, loaded.special);
+        let Tag::Compound(pos) = saved.get(&"buildingtodrain".into()).unwrap() else { panic!() };
+        assert_eq!(pos.get(&"future".into()), Some(&Tag::Long(9)));
+    }
+
+    #[test]
+    fn netherworker_special_queues_and_flag_roundtrip() {
+        use mod_api::Tag;
+        let input = specialised_fixture("minecolonies:netherworker");
+        let mut loaded = CrafterJobNbt::read(&input).unwrap();
+        let CrafterSpecial::NetherWorker { crafted_results, processed_results, in_nether } = &mut loaded.special else { panic!() };
+        crafted_results.push([("id".into(), Tag::String("minecraft:stone".into()))].into());
+        processed_results.push([("future".into(), Tag::IntArray(vec![1, 2]))].into());
+        *in_nether = true;
+        let saved = loaded.write().unwrap();
+        assert_eq!(CrafterJobNbt::read(&saved).unwrap().special, loaded.special);
+        assert_eq!(saved.get(&"inNether".into()), Some(&Tag::Byte(1)));
+    }
 
     #[test]
     fn deliveryman_job_nbt_roundtrip_and_legacy_counter() {
