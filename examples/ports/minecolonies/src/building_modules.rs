@@ -2,6 +2,8 @@
 use minecolonies_colony::buildings::{BuildingRegistry, ModuleDef};
 use mod_api::{Compound, Tag};
 
+mod warehouse;
+
 /// Identifies a module instance without borrowing its owning building.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ModuleBinding {
@@ -16,6 +18,21 @@ pub(crate) trait PersistentBuildingModule {
     fn binding(&self) -> &ModuleBinding;
     fn read(&mut self, source: &Compound) -> Result<(), String>;
     fn write(&self, target: &mut Compound) -> Result<(), String>;
+}
+
+/// Construct supported modules from registered producers. Unsupported
+/// producers remain owned by their respective ports and are left untouched.
+pub(crate) fn produce_module(
+    producer: &ModuleDef,
+    building: [i32; 3],
+) -> Option<Box<dyn PersistentBuildingModule>> {
+    match producer.kind.as_str() {
+        "WarehouseModule" => Some(Box::new(warehouse::WarehouseModule::new(
+            building,
+            &producer.key,
+        ))),
+        _ => None,
+    }
 }
 
 /// Java BuildingEntry creates server modules in the registered order. A `null`

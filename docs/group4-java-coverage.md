@@ -91,8 +91,11 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   ещё не сведены с Java; полная NBT-совместимость остаётся открытой.
 - `building_modules.rs`: начальная инфраструктура выбирает серверные producer
   по реестру, читает вложенный тег или legacy-корень и сохраняет чужие теги.
-  Она ещё не подключена к жизненному циклу зданий и конкретным модулям;
+  Она ещё не подключена к жизненному циклу зданий и большинству модулей;
   lifecycle, сеть и dirty здания также остаются TODO(Port).
+- `WarehouseModule`: добавлены factory по зарегистрированному producer,
+  значение `tagStorage` и increment; серверный lifecycle и передача view ещё
+  не подключены. Некорректный тип `tagStorage` отклоняется вместо Java default.
 - `AbstractSchematicProvider::getRotation` — частично: модель начинает с
   `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
   создание заказа вычисляет поворот по blueprint и состоянию хижины; окно
