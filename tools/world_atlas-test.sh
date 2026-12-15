@@ -37,7 +37,7 @@ done
 echo "PASS: explored map region persisted in $region"
 
 "$ctl" key m tap >/dev/null
-hca_wait_client 30 screen '"id"[[:space:]]*:[[:space:]]*"mod"' ||
+hca_wait_client 30 screen '"screen"[[:space:]]*:[[:space:]]*"mod"' ||
     fail "M не открыла mod-screen: $("$ctl" screen)"
 "$ctl" screenshot "$t/world-map.png" >/dev/null
 [[ -s "$t/world-map.png" ]] || fail 'скриншот карты пуст'
