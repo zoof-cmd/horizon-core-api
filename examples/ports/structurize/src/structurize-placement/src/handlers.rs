@@ -199,6 +199,141 @@ mod required_item_tests {
             Some(&Value::Int(7))
         );
     }
+
+    #[test]
+    fn java_required_items_cover_all_handler_variants() {
+        use crate::{CreativeBuilder, HeuristicRules, World};
+        let blueprint = Blueprint::new(1, 1, 1);
+        let rules = HeuristicRules;
+        let structure = Structure::new(&blueprint, Pos::new(0, 0, 0), &rules);
+        let mut world = MemoryWorld::default();
+        let pos = Pos::new(0, 0, 0);
+        world.set_block(Pos::new(0, -1, 0), BlockState::new("minecraft:stone"));
+        let builder = WorkerBuilder::default();
+        let scanning = CreativeBuilder::default();
+        let cases = [
+            (Handler::Air, BlockState::air(), None),
+            (
+                Handler::SolidSubstitution,
+                BlockState::new(SOLID_SUBSTITUTION),
+                Some("minecraft:dirt"),
+            ),
+            (Handler::Substitution, BlockState::new(SUBSTITUTION), None),
+            (
+                Handler::TagSubstitution,
+                BlockState::new(TAG_SUBSTITUTION),
+                None,
+            ),
+            (
+                Handler::BlackListed,
+                BlockState::new("test:blacklisted"),
+                None,
+            ),
+            (
+                Handler::FluidSubstitution,
+                BlockState::new(FLUID_SUBSTITUTION),
+                None,
+            ),
+            (
+                Handler::Fire,
+                BlockState::new("minecraft:fire"),
+                Some("minecraft:flint_and_steel"),
+            ),
+            (
+                Handler::GrassPath,
+                BlockState::new("minecraft:dirt_path"),
+                Some("minecraft:dirt"),
+            ),
+            (
+                Handler::Grass,
+                BlockState::new("minecraft:grass_block"),
+                Some("minecraft:dirt"),
+            ),
+            (
+                Handler::Door,
+                BlockState::new("minecraft:oak_door").with("half", "lower"),
+                Some("minecraft:oak_door"),
+            ),
+            (
+                Handler::Bed,
+                BlockState::new("minecraft:red_bed").with("part", "foot"),
+                Some("minecraft:red_bed"),
+            ),
+            (
+                Handler::DoublePlant,
+                BlockState::new("minecraft:sunflower").with("half", "upper"),
+                Some("minecraft:sunflower"),
+            ),
+            (Handler::Special, BlockState::new("minecraft:spawner"), None),
+            (
+                Handler::Hopper,
+                BlockState::new("minecraft:hopper"),
+                Some("minecraft:hopper"),
+            ),
+            (
+                Handler::DripStone,
+                BlockState::new("minecraft:pointed_dripstone"),
+                Some("minecraft:pointed_dripstone"),
+            ),
+            (
+                Handler::Falling,
+                BlockState::new("minecraft:sand"),
+                Some("minecraft:sand"),
+            ),
+            (
+                Handler::Banner,
+                BlockState::new("minecraft:red_banner"),
+                None,
+            ),
+            (
+                Handler::DoBlock,
+                BlockState::new("domum_ornamentum:block"),
+                None,
+            ),
+            (
+                Handler::DoDoor,
+                BlockState::new("domum_ornamentum:door").with("half", "upper"),
+                None,
+            ),
+            (
+                Handler::Container,
+                BlockState::new("minecraft:chest"),
+                Some("minecraft:chest"),
+            ),
+            (
+                Handler::General,
+                BlockState::new("minecraft:stone"),
+                Some("minecraft:stone"),
+            ),
+        ];
+        for (handler, state, expected) in cases {
+            let actual = handler.required_items(&world, &structure, &builder, pos, &state, None);
+            assert_eq!(
+                actual,
+                expected.map(ItemStack::of).into_iter().collect::<Vec<_>>(),
+                "{handler:?}"
+            );
+        }
+        let pot = BlockState::new("minecraft:potted_fern");
+        assert_eq!(
+            Handler::FlowerPot.required_items(&world, &structure, &builder, pos, &pot, None),
+            vec![
+                ItemStack::of("minecraft:flower_pot"),
+                ItemStack::of("minecraft:fern")
+            ]
+        );
+        assert_eq!(
+            Handler::Substitution.required_items(
+                &world,
+                &structure,
+                &scanning,
+                pos,
+                &BlockState::new(SUBSTITUTION),
+                None
+            ),
+            vec![ItemStack::of(SUBSTITUTION)]
+        );
+    }
 }
 
 fn is_door(s: &BlockState) -> bool {
