@@ -169,10 +169,10 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **284 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **1 перенесено, кроме TODO(Library)**, **283 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 50 записей `TODO(Port)` и 7 записей `TODO(Library)`;
-все 7 входят также в число `TODO(Port)`. Остальные частичные записи содержат
+Явные пометки есть у 49 записей `TODO(Port)` и 8 записей `TODO(Library)`;
+7 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
 | ID | Статус | Причина |
@@ -470,7 +470,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:colonysign` (block item) | частично | BlockItem stack 64. TODO(Port): `ItemColonySign::canPlace` и `useOn`. |
 | `minecolonies:gate_iron` (block item) | перенесено | `ItemGate` использует обычные Item.Properties; `items/gates.rs::GateHint::tooltip`: подсказка размеров 6×8 и площади 48. |
 | `minecolonies:gate_wood` (block item) | перенесено | `ItemGate` использует обычные Item.Properties; `items/gates.rs::GateHint::tooltip`: подсказка размеров 6×5 и площади 30. |
-| `minecolonies:adventure_token` | частично | Item.Properties по умолчанию; `items/tooltips.rs::Hint::tooltip`: подсказка `ItemAdventureToken::appendHoverText`. TODO(Port): название `ItemAdventureToken::getName`. |
+| `minecolonies:adventure_token` | перенесено, кроме TODO(Library) | Item.Properties по умолчанию; `items/tooltips.rs::Hint::tooltip`: подсказка `ItemAdventureToken::appendHoverText`; `items/adventure_token.rs::TokenName::highlight_tip`: имя выбранного предмета. TODO(Library): `hooks/highlight_tip.rs::highlight_tip` изменяет только имя над панелью, а не `ItemStack.getHoverName` в инвентаре и других контекстах. |
 | `minecolonies:ancienttome` | частично | stack 64; TODO(Port): событие `ItemAncientTome::inventoryTick` и `isFoil`. |
 | `minecolonies:assistanthammer_diamond` | частично | durability 1000, stack 1; TODO(Port): событие использования молотка и радиус 3 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:assistanthammer_gold` | частично | durability 200, stack 1; TODO(Port): событие использования молотка и радиус 1 (`ItemAssistantHammer::useOn`, `use`). |
