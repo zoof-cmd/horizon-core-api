@@ -1,0 +1,302 @@
+//! A marked vanilla cat is a temporary body until Fork supports living mod entities.
+use horizon_core_api::attachments::{
+    self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
+};
+use horizon_core_api::entity_events::ALLOW_DEATH;
+use horizon_core_api::fabric::ServerPlayConnectionEvents;
+use horizon_core_api::mob_ai::{
+    FollowOwnerGoal, Goal, GoalContext, GoalFlags, GoalRegistrar, TamableAnimal,
+};
+use mod_api::{
+    AttachmentHolder, Compound, EntityPart, EntityRef, Host, Registrar, ServerHost, SpawnReason,
+    Tag, Text,
+};
+
+fn empty() -> Compound {
+    Compound::new()
+}
+fn encode(value: &Compound) -> Result<Compound, AttachmentError> {
+    Ok(value.clone())
+}
+fn decode(value: &Compound) -> Result<Compound, AttachmentError> {
+    Ok(value.clone())
+}
+
+// One saved, tracking-synchronised compound is both the identity marker and the
+// class-local data container. Unknown original NBT fields survive a round trip.
+static BORYA: AttachmentType<Compound> = attachments::saved(
+    "mcfriend",
+    "borya",
+    empty,
+    AttachmentCodec { encode, decode },
+    false,
+    Audience::TrackingClients,
+);
+static APPEARED: AttachmentType<Compound> = attachments::saved(
+    "mcfriend",
+    "appeared",
+    empty,
+    AttachmentCodec { encode, decode },
+    false,
+    Audience::ServerOnly,
+);
+
+fn marked(host: &dyn Host, entity: EntityRef) -> bool {
+    // Query, never get(): this must not create a Borya marker on ordinary cats.
+    host.attachment_query(BORYA.namespace, BORYA.name)
+        .query(&BORYA)
+        .ok()
+        .and_then(|query| query.get(AttachmentHolder::Entity(entity)).ok().flatten())
+        .is_some()
+}
+
+fn initial_data(owner: u128) -> Compound {
+    let mut tracked = Compound::new();
+    // FACE and SAYS are NBT compounds in the Java DataTracker.
+    // TODO: initialize the full Eyes.начало Face.CALM in the face group.
+    tracked.insert("FACE".into(), Tag::Compound(Compound::new()));
+    let mut says = Compound::new();
+    says.insert("т".into(), Tag::String("".into()));
+    says.insert("как".into(), Tag::String("спокойно".into()));
+    says.insert("н".into(), Tag::Int(0));
+    tracked.insert("SAYS".into(), Tag::Compound(says));
+    tracked.insert("VEIN".into(), Tag::Int(0));
+    tracked.insert("VEIN_HOLD".into(), Tag::Float(0f32.to_bits()));
+    tracked.insert("LIE".into(), Tag::Int(-1));
+    for key in ["SHOWS", "LOOKS", "TIGHT"] {
+        tracked.insert(key.into(), Tag::Byte(0));
+    }
+    tracked.insert("HUNT".into(), Tag::Float(0f32.to_bits()));
+
+    let mut nbt = Compound::new();
+    // The rest of the original nested state is preserved here as it is ported
+    // by the home, inventory, task, diary, face and talk groups.
+    for key in [
+        "Обморок",
+        "Погиб",
+        "ПроводыОтказ",
+        "ПроводыБросили",
+        "РазбудилиДоУтра",
+        "РазбудилиБезСил",
+        "ОбидаЗаСтену",
+        "НораСтоя",
+        "УДома",
+        "ДомойПоКнопке",
+        "ДомойРазошлись",
+        "Поздороваться",
+        "БылРядом",
+        "ЗаМнойДалеко",
+        "ПешкомПослеСмерти",
+    ] {
+        nbt.insert(key.into(), Tag::Byte(0));
+    }
+    nbt.insert("Проводы".into(), Tag::Int(0));
+    nbt.insert("ТвоихСмертей".into(), Tag::Int(-1));
+    nbt.insert("УдаровВоСне".into(), Tag::Int(0));
+    nbt.insert("ЗаМнойС".into(), Tag::Long(0));
+    for key in ["РазбудилиВ", "ОбиделсяДо", "УдарыВоСнеС"] {
+        nbt.insert(key.into(), Tag::Long(-1));
+    }
+    nbt.insert("НораОткрыть".into(), Tag::LongArray(Vec::new()));
+    nbt.insert("НораВход".into(), Tag::LongArray(Vec::new()));
+    nbt.insert("ДроваОтказ".into(), Tag::String("".into()));
+    nbt.insert("Инвентарь".into(), Tag::Compound(Compound::new()));
+    nbt.insert("Выключатели".into(), Tag::Compound(Compound::new()));
+    let mut data = Compound::new();
+    data.insert(
+        "owner".into(),
+        Tag::LongArray(vec![(owner >> 64) as i64, owner as i64]),
+    );
+    data.insert("name".into(), Tag::String("Боря".into()));
+    data.insert("nbt".into(), Tag::Compound(nbt));
+    data.insert("tracked".into(), Tag::Compound(tracked));
+    data
+}
+
+struct CatGoals;
+#[mod_api::horizon_part]
+impl EntityPart for CatGoals {
+    fn register_goals(&self, goals: &mut GoalRegistrar<'_>) {
+        // Construction has no per-instance attachment access; guard every use.
+        // TODO(Fork): goal selector removal for this marked entity only.
+        if let Some(goal) = FollowOwnerGoal::new(1.0, 4.0, 2.0) {
+            goals.add_goal(0, BoryaFollow(goal));
+        }
+    }
+}
+
+struct BoryaFollow(FollowOwnerGoal);
+impl Goal for BoryaFollow {
+    fn flags(&self) -> GoalFlags {
+        self.0.flags()
+    }
+    fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
+        marked(cx.host(), cx.mob().entity()) && self.0.can_use(cx)
+    }
+    fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
+        marked(cx.host(), cx.mob().entity()) && self.0.can_continue(cx)
+    }
+    fn start(&mut self, cx: &mut GoalContext<'_>) {
+        self.0.start(cx);
+    }
+    fn tick(&mut self, cx: &mut GoalContext<'_>) {
+        self.0.tick(cx);
+    }
+    fn stop(&mut self, cx: &mut GoalContext<'_>) {
+        self.0.stop(cx);
+    }
+}
+
+pub fn register(registrar: &mut dyn Registrar) {
+    registrar.entity_part("minecraft:cat", CatGoals);
+    ServerPlayConnectionEvents::JOIN.register(on_join);
+    ALLOW_DEATH.register(on_death);
+}
+
+fn on_join(host: &mut dyn ServerHost, uuid: u128, _: &str) {
+    // SavedData in 1.0.0 lives in the overworld, not once per player.
+    if host.dimension() != "minecraft:overworld" {
+        return;
+    }
+    let Ok(previous) = APPEARED.get_existing(host, Holder::Level) else {
+        return;
+    };
+    if previous.is_some() {
+        return;
+    }
+    let Some(level) = host.level("minecraft:overworld") else {
+        return;
+    };
+    let Some(time) = level.game_time(host) else {
+        return;
+    };
+    let Some(player) = host.player(uuid) else {
+        return;
+    };
+    let in_overworld = player.entity().level(host) == Some(level);
+    let pos = player.entity().position(host);
+    // 1.0.0 persists the decision even if spawning is not eligible or fails.
+    let mut decided = Compound::new();
+    decided.insert("решено".into(), Tag::Byte(1));
+    if APPEARED.set(host, Holder::Level, decided).is_err() {
+        return;
+    }
+    if time >= 1200 || !in_overworld {
+        return;
+    }
+    let Some(pos) = pos else { return };
+    // TODO: Spots.near safe placement, initial inventory, greeting and the permanent
+    // departure flag belong to their respective feature groups.
+    let Some(entity) = level.spawn_mob(host, "minecraft:cat", pos, SpawnReason::Event) else {
+        return;
+    };
+    let Some(living) = host.living(entity) else {
+        entity.discard(host);
+        return;
+    };
+    let Some(mob) = host.mob(entity) else {
+        entity.discard(host);
+        return;
+    };
+    if !mob.set_persistence_required(host)
+        || TamableAnimal(living).tame(host, player).is_err()
+        || BORYA
+            .set(host, Holder::Entity(entity.id()), initial_data(uuid))
+            .is_err()
+    {
+        entity.discard(host);
+        return;
+    }
+    // Cat defaults are not WalkerEntity's defaults; set the supported live bases.
+    if !living.set_attribute_base(host, "minecraft:max_health", 20.0)
+        || !living.set_health(host, 20.0)
+    {
+        entity.discard(host);
+        return;
+    }
+    if !living.set_attribute_base(host, "minecraft:movement_speed", 0.27738461538461534)
+        || !living.set_attribute_base(host, "minecraft:step_height", 0.6)
+    {
+        eprintln!("mcfriend: cat refused a Borya movement attribute");
+    }
+    let _ = entity.set_custom_name(host, Some(Text::literal("Боря")));
+}
+
+fn on_death(host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> bool {
+    if event.kind != "minecraft:cat" {
+        return true;
+    }
+    let Some(entity) = host.entity(event.entity) else {
+        return true;
+    };
+    if !marked(host, entity) {
+        return true;
+    }
+    // TODO(Library): damage-type tag query for BYPASSES_INVULNERABILITY; these
+    // are the known vanilla bypasses, not a substitute for datapack tag lookup.
+    if matches!(
+        event.source.damage_type,
+        "minecraft:generic_kill" | "minecraft:out_of_world"
+    ) {
+        return true;
+    }
+    let Some(living) = host.living(entity) else {
+        return true;
+    };
+    let Ok(Some(mut data)) = BORYA.get_existing(host, Holder::Entity(entity.id())) else {
+        return true;
+    };
+    if let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) {
+        nbt.insert("Погиб".into(), Tag::Byte(1));
+    }
+    if BORYA.set(host, Holder::Entity(entity.id()), data).is_err() {
+        return true;
+    }
+    // Cancellation alone leaves health at zero: restore 1 first.
+    !living.set_health(host, 1.0)
+}
+
+pub fn incoming_damage(
+    level: &mut dyn mod_api::LevelRandomHost,
+    event: &mut mod_api::LivingIncomingDamageEvent<'_>,
+) {
+    if event.kind != "minecraft:cat" || event.entity <= 0 {
+        return;
+    }
+    if event.source.damage_type != "minecraft:magic"
+        || event.source.causing != 0
+        || event.container.new_damage() <= 1.0
+    {
+        return;
+    }
+    if !matches!(
+        BORYA.get_existing(level.attachments(), Holder::Entity(event.entity as u32)),
+        Ok(Some(_))
+    ) {
+        return;
+    }
+    // 1.0.0 divides attackerless magic > 1 by 2.5, before armor.
+    // TODO: indirect magic is reduced only for potions/clouds; this hook has no
+    // entity host to resolve the direct source's kind, so it is not approximated.
+    let _ = event.container.scale_original(0.4);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initial_state_retains_owner_and_tracker_defaults() {
+        let data = initial_data(0x1234);
+        assert_eq!(
+            data.get(&"owner".into()),
+            Some(&Tag::LongArray(vec![0, 0x1234]))
+        );
+        let Some(Tag::Compound(tracked)) = data.get(&"tracked".into()) else {
+            panic!("tracked")
+        };
+        assert_eq!(tracked.get(&"LIE".into()), Some(&Tag::Int(-1)));
+        assert_eq!(tracked.get(&"SHOWS".into()), Some(&Tag::Byte(0)));
+        assert_eq!(decode(&encode(&data).unwrap()).unwrap(), data);
+    }
+}
