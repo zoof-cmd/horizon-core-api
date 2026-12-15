@@ -94,6 +94,9 @@ impl BlockRules for ResourceRules {
     fn can_float_in_air(&self, s: &BlockState) -> bool { HeuristicRules.can_float_in_air(s) }
     fn is_weak_solid(&self, s: &BlockState) -> bool { HeuristicRules.is_weak_solid(s) }
     fn is_good_floor(&self, s: &BlockState) -> bool { HeuristicRules.is_good_floor(s) }
+    // TODO(Library) resource_rules.rs::ResourceRules::is_liquid_only: the
+    // SDK exposes a state's fluid but not BlockState.liquid() or whether the
+    // block is a LiquidBlock/BubbleColumnBlock; waterlogging alone is insufficient.
     fn is_liquid_only(&self, s: &BlockState) -> bool { HeuristicRules.is_liquid_only(s) }
     fn has_fluid(&self, s: &BlockState) -> bool { self.fluid(s).0 }
     fn is_fluid_source(&self, s: &BlockState) -> bool { self.fluid(s).1 }
@@ -122,6 +125,8 @@ impl BlockRules for ResourceRules {
     fn is_falling(&self, s: &BlockState) -> bool { HeuristicRules.is_falling(s) }
     fn is_container(&self, s: &BlockState) -> bool { HeuristicRules.is_container(s) }
     fn is_materially_textured(&self, s: &BlockState) -> bool { HeuristicRules.is_materially_textured(s) }
+    // TODO(Library) resource_rules.rs::ResourceRules::is_builder_undestroyable:
+    // registry metadata does not expose the IBuilderUndestroyable interface.
     fn is_builder_undestroyable(&self, s: &BlockState) -> bool { HeuristicRules.is_builder_undestroyable(s) }
     fn is_dirt(&self, s: &BlockState) -> bool {
         match self.dirt.get(&s.name) {

@@ -57,6 +57,9 @@
 - `TODO(Library) resource_rules.rs::ResourceRules::{can_float_in_air,is_weak_solid,is_good_floor}`:
   Java проверяет `canSurvive` с null-world, случайные тики и идентичность
   `Shapes.block()`; API outline с пустым getter не эквивалентно этим вызовам.
+- `TODO(Library) resource_rules.rs::ResourceRules::{is_liquid_only,is_builder_undestroyable}`:
+  состояние жидкости не отличает waterlogged-блок от `LiquidBlock`; SDK также
+  не раскрывает интерфейс `IBuilderUndestroyable`.
 - Распознавание классов блоков пока использует `HeuristicRules`; предметы
   обычных блоков и теги `structurize:blueprint_blacklist`, `minecraft:dirt`,
   `minecolonies:decoblocks` разрешаются через
