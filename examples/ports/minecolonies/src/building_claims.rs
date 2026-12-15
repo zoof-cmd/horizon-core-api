@@ -231,6 +231,39 @@ fn completion_target(
     }
 }
 
+fn mark_completed_building(
+    colony: &mut mod_api::Compound,
+    target: [i32; 3],
+    level: i32,
+) -> Result<Option<([i32; 3], [i32; 3])>, String> {
+    use mod_api::Tag;
+    let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let mut found = None;
+    for (index, entry) in buildings.iter().enumerate() {
+        let Tag::Compound(building) = entry else { return Err("invalid building".into()) };
+        let location = building.get(&"location".into())
+            .and_then(crate::hut_removal::position).ok_or("invalid building location")?;
+        if location == target && found.replace(index).is_some() {
+            return Err("duplicate building".into());
+        }
+    }
+    let index = found.ok_or("building missing")?;
+    let Tag::Compound(building) = &mut buildings[index] else { unreachable!() };
+    if !matches!(building.get(&"schematicLevel".into()), Some(Tag::Int(value)) if *value == level) {
+        return Err("building level does not match completed order".into());
+    }
+    let corners = building.get(&"corner1".into()).and_then(crate::hut_removal::position)
+        .zip(building.get(&"corner2".into()).and_then(crate::hut_removal::position))
+        .filter(|(a, b)| crate::construction_tape::known_corners(*a, *b));
+    building.insert("isBuilt".into(), Tag::Byte(1));
+    Ok(corners)
+}
+
 /// Integration point called after the builder persists the completed building level.
 pub(crate) fn on_builder_completed(
     host: &mut dyn mod_api::ServerHost,
@@ -241,15 +274,31 @@ pub(crate) fn on_builder_completed(
     let Some((target, new_level)) = completion_target(work_order) else {
         return Ok(());
     };
-    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
     let colony = manager
         .colonies
-        .iter()
+        .iter_mut()
         .find(|c| matches!(c.get(&"id".into()), Some(mod_api::Tag::Int(id)) if *id == colony_id))
         .ok_or("colony missing")?;
-    if let Some(pending) = prepare_root_upgrade(host, level, colony_id, colony, target, new_level)?
-    {
+    let pending = prepare_root_upgrade(host, level, colony_id, colony, target, new_level)?;
+    let corners = match mark_completed_building(colony, target, new_level) {
+        Ok(corners) => corners,
+        Err(error) => {
+            if let Some(pending) = pending { pending.cancel(host); }
+            return Err(error);
+        }
+    };
+    if let Err(error) = crate::colony_manager::write_level(host, manager) {
+        if let Some(pending) = pending { pending.cancel(host); }
+        return Err(format!("{error:?}"));
+    }
+    if let Some(pending) = pending {
         pending.enqueue(host)?;
+    }
+    if let Some((a, b)) = corners {
+        if let Err(error) = crate::construction_tape::remove(host, level, a, b) {
+            crate::construction_tape::warn(host, &error);
+        }
     }
     Ok(())
 }
@@ -487,6 +536,37 @@ pub(crate) fn unload(host: &mut dyn mod_api::ServerHost, dimension: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completion_marks_only_matching_building_built_without_losing_nbt() {
+        use mod_api::{Compound, Tag};
+        let location = |x| Tag::Compound([
+            ("x".into(), Tag::Int(x)), ("y".into(), Tag::Int(64)), ("z".into(), Tag::Int(0)),
+        ].into());
+        let mut colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound([
+                    ("location".into(), location(1)), ("schematicLevel".into(), Tag::Int(2)),
+                    ("isBuilt".into(), Tag::Byte(0)), ("foreign".into(), Tag::Int(123)),
+                ].into()),
+                Tag::Compound([
+                    ("location".into(), location(2)), ("schematicLevel".into(), Tag::Int(1)),
+                    ("isBuilt".into(), Tag::Byte(0)),
+                ].into()),
+            ])),
+        ].into()))].into();
+        let original = colony.clone();
+        assert!(mark_completed_building(&mut colony, [1, 64, 0], 3).is_err());
+        assert_eq!(colony, original);
+        mark_completed_building(&mut colony, [1, 64, 0], 2).unwrap();
+        let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { panic!() };
+        let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else { panic!() };
+        let Tag::Compound(first) = &buildings[0] else { panic!() };
+        let Tag::Compound(second) = &buildings[1] else { panic!() };
+        assert_eq!(first.get(&"isBuilt".into()), Some(&Tag::Byte(1)));
+        assert_eq!(first.get(&"foreign".into()), Some(&Tag::Int(123)));
+        assert_eq!(second.get(&"isBuilt".into()), Some(&Tag::Byte(0)));
+    }
 
     #[test]
     fn builder_completion_only_claims_completed_building_orders() {

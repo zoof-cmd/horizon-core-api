@@ -70,6 +70,11 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   к серверному жизненному циклу и синхронизации клиентов.
 - `requestUpgrade`, `requestRepair`, `requestRemoval`, `onUpgradeComplete`,
   чтение и запись NBT — TODO(Port): сверить и подключить все Java-побочные эффекты.
+- `onUpgradeComplete`: точка `building_claims::on_builder_completed` помечает
+  сохранённое здание `isBuilt`, ставит в очередь claims корневого здания и
+  удаляет ленту по известным углам. Она ещё не вызывается строительным AI;
+  пересчёт углов, callbacks модулей, запросы, исследования и prestige остаются
+  TODO(Port), поэтому метод целиком не считается закрытым.
 - Сверка ограничений: `BuildRequestMessage` делегирует в методы здания;
   `WindowBuildBuilding.canBeUpgraded` проверяет максимум и уровень родителя.
   `AbstractBuilding.requestUpgrade` дополнительно проверяет силу research
