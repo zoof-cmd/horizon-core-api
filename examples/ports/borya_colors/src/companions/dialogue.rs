@@ -1,253 +1,271 @@
-//! Dialogue — loading dialogue lines from assets and speaking via bubble packets.
-use mod_api::{Host, Player, ServerHost, Text};
+//! Dialogue selection and publication to mcfriend's tracked bubble.
+use super::{
+    action::Action,
+    companion::{CompanionExt, companion_data, set_companion_data},
+    dialogue_assets,
+};
+use horizon_core_api::fabric::{FabricLoader, ServerLifecycleEvents, ServerTickEvents};
+use mod_api::{Compound, Host, PlayerRef, RandomSource, ServerHost, Tag};
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex};
 
-type Uuid = u128;
-#[derive(Debug, Clone)]
-pub struct Piece {
-    pub text: String,
-    pub face: i32,
-    pub mood: String,
+const FALLBACK: &str = "en_us";
+static LINES: LazyLock<Mutex<dialogue_assets::Languages>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static LAST: LazyLock<Mutex<HashMap<u128, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static SPEAKING: LazyLock<Mutex<HashMap<u128, Speaking>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+struct Speaking {
+    entity: u32,
+    until: i64,
+    number: i32,
 }
 
-#[derive(Debug, Clone)]
-pub struct Phrase {
-    pub pieces: Vec<Piece>,
-    pub face: i32,
-    pub mood: String,
+pub fn register() {
+    ServerLifecycleEvents::SERVER_STARTED.register(|host| load(host));
+    ServerLifecycleEvents::SERVER_STOPPED.register(|_| {
+        LAST.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        SPEAKING.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    });
+    ServerTickEvents::END_SERVER_TICK.register(tick);
 }
 
-impl Piece {
-    pub fn new(text: String, face: i32, mood: String) -> Self {
-        Self { text, face, mood }
-    }
-}
-
-impl Phrase {
-    pub fn new(pieces: Vec<Piece>, face: i32, mood: String) -> Self {
-        Self { pieces, face, mood }
-    }
-}
-
-// In-memory cache of loaded dialogue: locale -> event -> list of lines
-static DIALOGUE_CACHE: OnceLock<Mutex<HashMap<String, HashMap<String, Vec<String>>>>> =
-    OnceLock::new();
-
-const FALLBACK_LOCALE: &str = "en_us";
-/// Load all dialogue JSON files from assets.
 pub fn load(host: &dyn Host) {
-    let dir = horizon_core_api::loader::FabricLoader::get_instance().get_config_dir(host);
-    let loaded = match super::dialogue_assets::load(&dir) {
-        Ok(loaded) => loaded,
-        Err(error) => {
-            eprintln!("borya_colors: cannot load dialogue: {error}");
-            return;
+    let path = FabricLoader::get_instance().get_config_dir(host);
+    match dialogue_assets::load(&path) {
+        Ok(lines) => {
+            *LINES.lock().unwrap_or_else(|e| e.into_inner()) = lines;
+            LAST.lock().unwrap_or_else(|e| e.into_inner()).clear();
         }
-    };
-    let cache = DIALOGUE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    *cache.lock().unwrap() = loaded;
-
-    let total_phrases: usize = cache
-        .lock()
-        .unwrap()
-        .get(FALLBACK_LOCALE)
-        .map(|m| m.values().map(|v| v.len()).sum())
-        .unwrap_or(0);
-
-    eprintln!(
-        "borya_colors: Loaded {} dialogue phrases in {} locales",
-        total_phrases,
-        cache.lock().unwrap().len()
-    );
+        Err(error) => eprintln!("borya_colors: cannot load dialogue: {error}"),
+    }
 }
 
-/// Get the player's locale (lowercase, e.g., "en_us").
-pub fn locale(player: Option<&Player>) -> String {
-    player
-        .and_then(|p| p.locale())
-        .unwrap_or_else(|| FALLBACK_LOCALE.to_string())
-        .to_lowercase()
-}
-
-/// Get dialogue entries for an event in a locale, falling back to English.
 pub fn entries(locale: &str, event: &str) -> Vec<String> {
-    let cache = DIALOGUE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let map = cache.lock().unwrap();
-    map.get(locale)
-        .and_then(|m| m.get(event).cloned())
-        .or_else(|| map.get(FALLBACK_LOCALE).and_then(|m| m.get(event).cloned()))
+    let lines = LINES.lock().unwrap_or_else(|e| e.into_inner());
+    lines
+        .get(locale)
+        .and_then(|m| m.get(event))
+        .or_else(|| lines.get(FALLBACK).and_then(|m| m.get(event)))
+        .cloned()
         .unwrap_or_default()
 }
 
-/// Count total English phrases.
 pub fn count() -> usize {
-    let cache = DIALOGUE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    cache
+    LINES
         .lock()
-        .unwrap()
-        .get(FALLBACK_LOCALE)
-        .map(|m| m.values().map(|v| v.len()).sum())
+        .unwrap_or_else(|e| e.into_inner())
+        .get(FALLBACK)
+        .map(|map| map.values().map(Vec::len).sum())
         .unwrap_or(0)
 }
 
-/// Get the owner player of a companion entity.
-pub fn owner(host: &dyn Host, entity_id: u32) -> Option<Player> {
-    // This would need the mcfriend:borya attachment to get the owner UUID
-    // For now, return None — to be implemented when entity access is available
-    None
+fn locale(_host: &dyn Host, _player: Option<PlayerRef>) -> &'static str {
+    // TODO(Fork): expose the server player's client language in PlayerRef.
+    FALLBACK
 }
 
-/// Speak a dialogue line for a companion.
-/// Returns true if a line was spoken.
+fn friend_word(locale: &str) -> &'static str {
+    if locale == "ru_ru" || locale == "uk_ua" {
+        "друг"
+    } else {
+        "friend"
+    }
+}
+
+fn color_name(data: &Compound) -> &'static str {
+    const COLORS: [&str; 16] = [
+        "white",
+        "orange",
+        "magenta",
+        "light blue",
+        "yellow",
+        "lime",
+        "pink",
+        "gray",
+        "light gray",
+        "cyan",
+        "purple",
+        "blue",
+        "brown",
+        "green",
+        "red",
+        "black",
+    ];
+    match data.get(&"borya_colors:color".into()) {
+        Some(Tag::Int(value)) if *value >= 0 => {
+            COLORS.get(*value as usize).copied().unwrap_or("black")
+        }
+        _ => "black",
+    }
+}
+
+fn bubble(data: &Compound) -> Option<&Compound> {
+    let Tag::Compound(tracked) = data.get(&"tracked".into())? else {
+        return None;
+    };
+    let Tag::Compound(says) = tracked.get(&"SAYS".into())? else {
+        return None;
+    };
+    Some(says)
+}
+
+fn put_bubble(data: &mut Compound, text: &str, number: i32) {
+    let tracked = data
+        .entry("tracked".into())
+        .or_insert_with(|| Tag::Compound(Compound::new()));
+    let Tag::Compound(tracked) = tracked else {
+        return;
+    };
+    let mut says = Compound::new();
+    says.insert("т".into(), Tag::String(text.into()));
+    says.insert("как".into(), Tag::String("спокойно".into()));
+    says.insert("н".into(), Tag::Int(number));
+    tracked.insert("SAYS".into(), Tag::Compound(says));
+}
+
+/// Speak one selected phrase; false means the request could not be published.
 pub fn say(
     host: &mut dyn ServerHost,
     entity_id: u32,
     event: &str,
     friend: Option<u32>,
-    action: crate::companions::action::Action,
-    visitor: Option<Uuid>,
+    action: Action,
+    visitor: Option<u128>,
 ) -> bool {
-    // Check if entity exists and is server-side
-    if host.level_by_entity(entity_id).is_none() {
+    let Some(entity) = host.entity(entity_id) else {
         return false;
-    }
-
-    // Get owner
-    let owner_uuid = get_owner_uuid(host, entity_id)?;
-    let owner_player = host.player(owner_uuid)?;
-    let loc = locale(Some(&owner_player));
-    let choices = entries(&loc, event);
-
+    };
+    let Some(uuid) = entity.known_uuid(host) else {
+        return false;
+    };
+    let Some(level) = entity.level(host) else {
+        return false;
+    };
+    let Some(now) = level.game_time(host) else {
+        return false;
+    };
+    let Some(mut data) = companion_data(host, entity) else {
+        return false;
+    };
+    let owner = entity.buddy_owner(host).and_then(|uuid| host.player(uuid));
+    let language = locale(host, owner);
+    let choices = entries(language, event);
     if choices.is_empty() {
         return false;
     }
-
-    // TODO: Check if already speaking (bubble).говорящий()
-    // For now, just pick a random line
-    use rand::Rng;
-    let mut rng = rand::rng();
-    let mut index = rng.random_range(0..choices.len());
-
-    // Avoid repeating the same line
-    // TODO: Track last spoken per entity
-
+    if event != "named"
+        && bubble(&data)
+            .and_then(|b| b.get(&"т".into()))
+            .is_some_and(|tag| matches!(tag, Tag::String(text) if !text.0.is_empty()))
+    {
+        return false;
+    }
+    let Some(Ok(index)) =
+        level.with_random(host, |random| random.next_int_bound(choices.len() as i32))
+    else {
+        return false;
+    };
+    let mut index = index as usize;
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if choices.len() > 1 && last.get(&uuid) == choices.get(index) {
+        index = (index + 1) % choices.len();
+    }
     let template = &choices[index];
-    let entity_name = host
-        .entity(entity_id)
-        .ok()
-        .flatten()
-        .and_then(|e| e.custom_name(host))
-        .unwrap_or_default();
-    let friend_name = friend
-        .and_then(|f| host.entity(f).ok().flatten())
-        .and_then(|e| e.custom_name(host))
-        .unwrap_or_else(|| friend_word(&loc));
-    let player_name = owner_player
-        .custom_name(host)
-        .unwrap_or_else(|| friend_word(&loc));
-    let visitor_name = visitor
-        .and_then(|v| host.player(v))
-        .and_then(|p| p.custom_name(host))
-        .unwrap_or_else(|| friend_word(&loc));
-    let color_name = get_color_name(host, entity_id);
-
+    let fallback = friend_word(language);
+    let friend = friend.and_then(|id| host.entity(id));
+    let visitor = visitor.and_then(|id| host.player(id));
     let text = template
-        .replace("{name}", &entity_name)
-        .replace("{friend}", &friend_name)
-        .replace("{player}", &player_name)
-        .replace("{visitor}", &visitor_name)
-        .replace("{color}", &color_name);
-
-    // Create phrase and send to client via bubble packet
-    let phrase = Phrase::new(
-        vec![Piece::new(text, action.face(), "спокойно".to_string())],
-        action.face(),
-        "спокойно".to_string(),
+        .replace("{name}", &entity.name(host).unwrap_or_default())
+        .replace(
+            "{friend}",
+            &friend
+                .and_then(|e| e.name(host))
+                .unwrap_or_else(|| fallback.into()),
+        )
+        .replace(
+            "{player}",
+            &owner
+                .and_then(|p| p.name(host))
+                .unwrap_or_else(|| fallback.into()),
+        )
+        .replace(
+            "{visitor}",
+            &visitor
+                .and_then(|p| p.name(host))
+                .unwrap_or_else(|| fallback.into()),
+        )
+        .replace("{color}", color_name(&data));
+    let number = match bubble(&data).and_then(|b| b.get(&"н".into())) {
+        Some(Tag::Int(value)) => value.wrapping_add(1),
+        _ => 1,
+    };
+    put_bubble(&mut data, &text, number);
+    if !set_companion_data(host, entity, data) {
+        return false;
+    }
+    last.insert(uuid, template.clone());
+    drop(last);
+    let duration = (10 + (text.encode_utf16().count() as f32 * 3.2).round() as i64).clamp(24, 240);
+    SPEAKING.lock().unwrap_or_else(|e| e.into_inner()).insert(
+        uuid,
+        Speaking {
+            entity: entity_id,
+            until: now + duration,
+            number,
+        },
     );
-
-    // TODO: Send bubble packet when BubbleHud is ported
-    eprintln!("Borya says [{}]: {}", event, phrase.pieces[0].text);
-
+    let _ = entity.buddy_animate(host, action);
+    let look = visitor
+        .map(|p| p.entity())
+        .or(friend)
+        .or(owner.map(|p| p.entity()));
+    if let (Some(mob), Some(pos)) = (host.mob(entity), look.and_then(|e| e.position(host))) {
+        let _ = mob.look_at(host, pos);
+    }
+    // TODO(port mcfriend): Bubble's queue, face/eyes and client HUD are not yet public.
     true
 }
 
-fn get_owner_uuid(host: &dyn Host, entity_id: u32) -> Option<Uuid> {
-    // Query the mcfriend:borya attachment for owner
-    static BORYA_ATTACHMENT: OnceLock<
-        horizon_core_api::attachments::AttachmentType<mod_api::Compound>,
-    > = OnceLock::new();
-    let attachment = BORYA_ATTACHMENT.get_or_init(|| {
-        horizon_core_api::attachments::AttachmentRegistry::saved(
-            "mcfriend",
-            "borya",
-            || mod_api::Compound::new(),
-            horizon_core_api::attachments::AttachmentCodec {
-                encode: |v| Ok(v.clone()),
-                decode: |v| Ok(v.clone()),
-            },
-            false,
-            horizon_core_api::attachments::Audience::TrackingClients,
-        )
-    });
-
-    if let Ok(Some(compound)) = attachment.get_existing(
-        host.attachments(),
-        horizon_core_api::attachments::Holder::Entity(entity_id),
-    ) {
-        compound
-            .get("owner")
-            .and_then(mod_api::Tag::as_long_array)
-            .and_then(|arr| {
-                if arr.len() == 2 {
-                    Some(((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF))
-                } else {
-                    None
+fn tick(host: &mut dyn ServerHost) {
+    SPEAKING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|uuid, state| {
+            let Some(entity) = host.entity(state.entity) else {
+                return false;
+            };
+            if entity.known_uuid(host) != Some(*uuid) {
+                return false;
+            }
+            let Some(now) = entity.level(host).and_then(|level| level.game_time(host)) else {
+                return true;
+            };
+            if now < state.until {
+                return true;
+            }
+            if let Some(mut data) = companion_data(host, entity) {
+                if bubble(&data).and_then(|b| b.get(&"н".into())) == Some(&Tag::Int(state.number))
+                {
+                    put_bubble(&mut data, "", state.number);
+                    let _ = set_companion_data(host, entity, data);
                 }
-            })
-    } else {
-        None
-    }
+            }
+            false
+        });
 }
 
-fn get_color_name(host: &dyn Host, entity_id: u32) -> String {
-    let color =
-        crate::borya_colors::color_state::get_color(host, mod_api::EntityRef::new(entity_id));
-    if color >= 0 {
-        // Map dye color index to name
-        const DYE_NAMES: &[&str] = &[
-            "white",
-            "orange",
-            "magenta",
-            "light_blue",
-            "yellow",
-            "lime",
-            "pink",
-            "gray",
-            "light_gray",
-            "cyan",
-            "purple",
-            "blue",
-            "brown",
-            "green",
-            "red",
-            "black",
-        ];
-        DYE_NAMES
-            .get(color as usize)
-            .map(|s| s.replace('_', " "))
-            .unwrap_or("black".to_string())
-    } else {
-        "black".to_string()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_bubble_and_reads_dye() {
+        let mut data = Compound::new();
+        data.insert("borya_colors:color".into(), Tag::Int(3));
+        put_bubble(&mut data, "Привет", 42);
+        assert_eq!(bubble(&data).unwrap().get(&"н".into()), Some(&Tag::Int(42)));
+        assert_eq!(color_name(&data), "light blue");
     }
 }
-
-fn friend_word(locale: &str) -> String {
-    if locale == "ru_ru" || locale == "uk_ua" {
-        "друг".to_string()
-    } else {
-        "friend".to_string()
-    }
-}
-
-use horizon_core_api::attachments::AttachmentType;
