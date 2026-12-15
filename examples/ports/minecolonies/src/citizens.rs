@@ -103,6 +103,29 @@ pub(crate) fn entity_join(host: &mut dyn ServerHost, event: &mod_api::EntityJoin
     }
 }
 
+pub(crate) fn tick_ai(
+    host: &mut dyn ServerHost,
+    event: &mod_api::EntityTickPostEvent<'_>,
+    runtimes: &Mutex<HashMap<(String, u32), crate::citizen::ai_runtime::CitizenAi>>,
+) {
+    if event.kind != "minecolonies:citizen" || event.dimension != host.dimension() { return; }
+    let key = (event.dimension.to_owned(), event.entity);
+    let Ok(mut runtimes) = runtimes.lock() else { return };
+    if !runtimes.contains_key(&key) {
+        let Some(entity) = host.entity(event.entity) else { return };
+        let Some(uuid) = entity.known_uuid(host) else { return };
+        let Ok(Some(link)) = CITIZEN.get_existing(host, Holder::Entity(entity.id())) else { return };
+        let Ok(manager) = crate::colony_manager::read_level(host) else { return };
+        if find_saved_link(&manager, event.dimension, uuid).as_ref() != Some(&link) { return; }
+        runtimes.insert(key.clone(), crate::citizen::ai_runtime::CitizenAi::new());
+    }
+    if let Some(ai) = runtimes.get_mut(&key) {
+        // TODO(Port) group 5: CitizenAI decisions and wander/eat/sleep handlers
+        // must supply these actions; do not invent transitions or change NBT.
+        ai.tick(|_, _| None);
+    }
+}
+
 pub(crate) fn quest_identity(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> Option<(i32, i32)> {
     let link = CITIZEN.get_existing(host, Holder::Entity(entity.id())).ok()??;
     (link.colony > 0 && link.citizen > 0).then_some((link.colony, link.citizen))

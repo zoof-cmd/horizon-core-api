@@ -52,6 +52,7 @@ struct MineColonies {
     block_entity_validity: std::sync::Mutex<Option<block_entities::AdditionalValidity>>,
     claims: std::sync::Arc<std::sync::Mutex<Vec<colony_creation::ClaimRequest>>>,
     citizen_timers: std::sync::Mutex<std::collections::HashMap<(mod_api::LevelRef, i32), citizens::CitizenTimers>>,
+    citizen_ai: std::sync::Mutex<std::collections::HashMap<(String, u32), citizen::ai_runtime::CitizenAi>>,
     racks: rack::RackQueue,
 }
 
@@ -63,6 +64,7 @@ impl mod_api::Hooks for MineColonies {
     fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         research_data::clear();
         quest_dialogue::clear_sessions();
+        if let Ok(mut ai) = self.citizen_ai.lock() { ai.clear(); }
     }
     fn player_logged_out(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::PlayerLoggedOutEvent<'_>) {
         quest_dialogue::player_left(event.player);
@@ -107,6 +109,17 @@ impl mod_api::Hooks for MineColonies {
     fn entity_join_level(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
         citizens::entity_join(host, event);
         mod_api::Flow::Continue
+    }
+    fn entity_tick_listened(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityTickListenedEvent) {
+        event.listened = true;
+    }
+    fn entity_tick_post(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityTickPostEvent<'_>) {
+        citizens::tick_ai(host, event, &self.citizen_ai);
+    }
+    fn entity_leave_level(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
+        if event.kind == "minecolonies:citizen" {
+            if let Ok(mut ai) = self.citizen_ai.lock() { ai.remove(&(event.dimension.to_owned(), event.entity)); }
+        }
     }
     fn living_entity_use_item_finish(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
         items::bread::finish(host, event);
