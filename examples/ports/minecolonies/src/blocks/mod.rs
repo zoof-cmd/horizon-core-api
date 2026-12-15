@@ -11,6 +11,10 @@ pub(crate) fn reject_hut_offhand(host: &dyn mod_api::ClientHost, event: &mod_api
     hut::reject_offhand(host, event)
 }
 
+pub(crate) fn hut_break_speed(host: mod_api::HostSide<'_>, event: &mut mod_api::PlayerBreakSpeedEvent) -> mod_api::Flow {
+    hut::break_speed(host, event)
+}
+
 pub(crate) fn configure_hut(block: &mut mod_api::Block, graveyard: bool) {
     hut::configure(block, graveyard);
 }

@@ -94,6 +94,9 @@ impl mod_api::Hooks for MineColonies {
     fn break_block(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow {
         permissions::break_block(host, event)
     }
+    fn player_break_speed(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::PlayerBreakSpeedEvent) -> mod_api::Flow {
+        blocks::hut_break_speed(host, event)
+    }
     fn player_destroyed_block(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::PlayerDestroyedBlockEvent) {
         hut_removal::destroyed(host, event);
         quest_runtime::block_destroyed(host, event);
