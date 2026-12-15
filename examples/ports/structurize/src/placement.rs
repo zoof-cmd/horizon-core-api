@@ -129,6 +129,17 @@ impl World for ServerWorld<'_> {
         })
     }
 
+    fn dimension_fluid(&self) -> BlockState {
+        // TODO(Library) placement.rs::ServerWorld::dimension_fluid: Java first
+        // reads NoiseBasedChunkGenerator's default fluid, which the SDK does not
+        // expose. Until then use Java's ultrawarm fallback via water_evaporates.
+        let Some(dimension) = self.level.dimension_type(self.host) else {
+            self.fail("dimension type is unavailable".into());
+            return BlockState::new("minecraft:water").with("level", "0");
+        };
+        fallback_dimension_fluid(dimension.water_evaporates)
+    }
+
     // TODO(Library) placement.rs::ServerWorld::has_entity_at: entity snapshots and
     // full NBT spawning are not connected; caller must reject entity-bearing blueprints.
     fn has_entity_at(&self, _: &str, _: [f64; 3]) -> bool {
@@ -137,6 +148,11 @@ impl World for ServerWorld<'_> {
     fn add_entity(&mut self, _: structurize_blueprint::Compound) {
         self.fail("blueprint entities are not supported".into());
     }
+}
+
+fn fallback_dimension_fluid(water_evaporates: bool) -> BlockState {
+    BlockState::new(if water_evaporates { "minecraft:lava" } else { "minecraft:water" })
+        .with("level", "0")
 }
 
 fn items_survived(
@@ -402,6 +418,11 @@ pub(crate) fn from_compound(value: Compound) -> Option<structurize_blueprint::Co
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fluid_fallback_tracks_ultrawarm_dimensions() {
+        assert_eq!(fallback_dimension_fluid(false).name, "minecraft:water");
+        assert_eq!(fallback_dimension_fluid(true).name, "minecraft:lava");
+    }
     #[test]
     fn resource_scan_sums_blueprint_items_and_skips_existing_blocks() {
         use structurize_placement::World;
