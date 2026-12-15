@@ -310,6 +310,28 @@ mod tests {
     }
 
     #[test]
+    fn java_modifier_ids_roundtrip_through_handler() {
+        use minecolonies_colony::citizen::happiness::VALID_MODIFIERS;
+        let java_ids = [
+            "homelessness", "unemployment", "health", "idleatjob", "school",
+            "mysticalsite", "security", "social", "slepttonight", "food",
+            "greatfood", "damage", "death", "raidwithoutdeath", "quest",
+        ];
+        assert_eq!(VALID_MODIFIERS, java_ids);
+        for id in java_ids {
+            let mut entry = fixture("minecolonies:static");
+            entry.insert("id".into(), Tag::String(id.into()));
+            let citizen: Compound = [("newhappinesshandler".into(),
+                Tag::List(vec![Tag::Compound(entry)]))].into();
+            let mut loaded = HappinessNbt::read(&citizen, true).unwrap();
+            let modifier = loaded.handler.modifiers.iter_mut().find(|m| m.id == id).unwrap();
+            modifier.weight = 3.25;
+            let restored = HappinessNbt::read(&loaded.write().unwrap(), true).unwrap();
+            assert_eq!(restored.handler.get(id).unwrap().weight, 3.25, "{id}");
+        }
+    }
+
+    #[test]
     fn handler_roundtrip_updates_days_adds_modifier_and_keeps_unknown_nbt() {
         let mut time = fixture("minecolonies:time");
         time.insert("id".into(), Tag::String("homelessness".into()));
