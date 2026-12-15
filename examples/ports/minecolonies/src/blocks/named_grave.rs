@@ -1,5 +1,5 @@
 //! Placement and shape of `BlockMinecoloniesNamedGrave`.
-use mod_api::{BlockPart, BlockState, HostBlockStates, ItemPart, ServerHost};
+use mod_api::{BlockPart, HostBlockStates, ItemPart, ServerHost};
 
 fn valid_ground(id: &str, is_named_grave: bool) -> bool {
     !is_named_grave && !matches!(id, "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
