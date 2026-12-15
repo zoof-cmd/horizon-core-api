@@ -381,7 +381,12 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
         {
             let mut rows: Vec<blockui::ListRow> = reply.resource_ids.iter().zip(&reply.resource_counts).map(|(id, count)| {
                 let mut row = blockui::ListRow::default();
-                row.text.insert("resourceName".into(), mod_api::Text::literal(id.clone()));
+                let name = mod_api::Identifier::parse(id).ok()
+                    .and_then(|key| host.item_key(&key))
+                    .map(|item| host.hover_name(&mod_api::ItemStack::of(item)))
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| id.clone());
+                row.text.insert("resourceName".into(), mod_api::Text::literal(name));
                 row.text.insert("resourceQuantity".into(), mod_api::Text::literal(count.to_string()));
                 row.items.insert("resourceIcon".into(), id.clone());
                 row
