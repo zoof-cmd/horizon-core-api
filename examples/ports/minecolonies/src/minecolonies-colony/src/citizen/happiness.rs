@@ -364,8 +364,6 @@ impl HappinessHandler {
 
     /// `getHappiness`: cached until a modifier changes or a day ends.
     ///
-    /// Difference from Java: when every modifier is neutral Java divides 0 by 0 and gets NaN;
-    /// here that is the neutral happiness, 10.
     pub fn happiness(&mut self, ctx: &dyn HappinessContext) -> f64 {
         if let Some(c) = self.cached {
             return c;
@@ -380,12 +378,10 @@ impl HappinessHandler {
             total += f * m.weight;
             weight += m.weight;
         }
-        let result = if weight == 0.0 {
-            1.0
-        } else {
-            total / weight * (1.0 + ctx.happiness_effect())
-        };
-        let h = (10.0 * result).min(10.0);
+        let result = total / weight * (1.0 + ctx.happiness_effect());
+        // Java Math.min propagates NaN, unlike f64::min.
+        let value = 10.0 * result;
+        let h = if value.is_nan() { value } else { value.min(10.0) };
         self.cached = Some(h);
         h
     }
@@ -550,7 +546,7 @@ mod tests {
     fn weighted_mean() {
         let mut h = HappinessHandler::default();
         let mut ctx = neutral();
-        assert_eq!(h.happiness(&ctx), 10.0);
+        assert!(h.happiness(&ctx).is_nan());
         h.invalidate();
         // Homeless (0 * 3) and great security (2 * 4): (0 + 8) / 7 * 10.
         ctx.0.insert(functions::HOUSING, 0.0);
@@ -635,7 +631,11 @@ mod tests {
         let mut loaded = HappinessHandler::default();
         loaded.read_json(&saved);
         assert_eq!(loaded.modifiers, h.modifiers);
-        assert_eq!(loaded.happiness(&ctx), h.happiness(&ctx));
+        assert!(loaded.happiness(&ctx).is_nan());
+        assert!(h.happiness(&ctx).is_nan());
+        loaded.invalidate();
+        h.invalidate();
+        assert_eq!(loaded.happiness(&c), h.happiness(&c));
     }
 
     #[test]
