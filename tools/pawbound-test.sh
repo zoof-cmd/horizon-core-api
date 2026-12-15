@@ -1,12 +1,44 @@
 #!/usr/bin/env bash
-# Server-side Pawbound smoke test. The harness packages one consumer mod only.
+# Server-side Pawbound smoke test with both the base mod and its addon.
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/harness.sh"
 HCA_TEST_NAME="pawbound" HCA_DEFAULT_TEST_DIR="/tmp/hca-pawbound" HCA_MOD_DIR="examples/ports/borya_colors"
 hca_setup "${1:-}"
 
-echo 'DIAG: hca_build packages horizon_core_api and one HCA_MOD_DIR; mcfriend is not included in this harness run'
-hca_build
+# Local three-mod variant of hca_build; the shared harness is intentionally unchanged.
+pawbound_build() {
+    local dir id expected b
+    for dir in mod examples/ports/mcfriend "$HCA_MOD_DIR"; do
+        case "$dir" in
+            mod) expected=horizon_core_api ;;
+            examples/ports/mcfriend) expected=mcfriend ;;
+            *) expected=borya_colors ;;
+        esac
+        id="$(sed -nE 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"([a-z0-9_]+)"[[:space:]]*(#.*)?$/\1/p' "$root/$dir/horizon-mod.toml")"
+        [[ "$id" == "$expected" ]] || fail "неверный mod id в $dir/horizon-mod.toml: $id"
+        cp -r "$root/$dir" "$t/pkg/$id"
+        if [[ "$dir" == "$HCA_MOD_DIR" ]] && declare -F hca_prepare_mod >/dev/null; then
+            hca_prepare_mod "$t/pkg/$id"
+        fi
+        sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
+        (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
+    done
+    printf 'mod.horizon_core_api:true\nmod.mcfriend:true\nmod.borya_colors:true\n' > "$t/home/horizon-mods.txt"
+    curl -fsSL --retry 3 -o "$t/mixins.tar.gz" https://horizon-mirror.nikitagrimm.de/Horizon-Mixins-Linux-x64.tar.gz
+    echo "4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81  $t/mixins.tar.gz" | sha256sum -c -
+    nix shell nixpkgs#gnutar nixpkgs#gzip -c tar -xzf "$t/mixins.tar.gz" -C "$t/work"
+    b="$launcher/builds/$version"
+    nix-shell -p gcc pkg-config alsa-lib udev --run "'$b/horizon-native-build' --build '$b' \
+        --resources '$launcher/resources/$version' --sdk '$launcher/sdk/$version' \
+        --source '$launcher/source/$version.tar.gz' --home '$t/home' --work '$t/work'" > "$t/build.jsonl" || { cat "$t/build.jsonl"; return 1; }
+    built="$(tail -1 "$t/build.jsonl" | sed -n 's/.*"built" *: *"\([^"]*\)".*/\1/p')"
+    [[ -n "$built" ]] || { tail -3 "$t/build.jsonl"; return 1; }
+    export HORIZON_HOME="$t/home" HORIZON_CONTROL="$t/ctl.sock"
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+    ctl="$built/horizon-ctl"
+}
+
+pawbound_build
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" wait 30 >/dev/null
 grep -Fq 'borya_colors: loaded' "$t/ctl.log" ||
@@ -31,11 +63,8 @@ recall_out="$("$ctl" command 'execute as @p at @s run buddy recall' 2>&1)" ||
     fail "/buddy recall: $recall_out"
 "$ctl" wait 20 >/dev/null
 "$ctl" command 'execute at @p if entity @e[type=minecraft:cat,distance=..16] run say pawbound_cat_present' >/dev/null || true
-if ! hca_wait_message pawbound_cat_present 5; then
-    echo "DIAG: кошка-компаньон не найдена без mcfriend; name=$name_out; recall=$recall_out"
-    echo 'DIAG: покраска и ванильный контроль не проверены'
-    exit 0
-fi
+hca_wait_message pawbound_cat_present 5 ||
+    fail "кошка-компаньон не найдена; name=$name_out; recall=$recall_out"
 "$ctl" command 'tag @e[type=minecraft:cat,sort=nearest,limit=1] add pawbound_borya' >/dev/null
 cat_name="$("$ctl" command 'data get entity @e[tag=pawbound_borya,limit=1] CustomName' 2>&1 || true)"
 cat_owner="$("$ctl" command 'data get entity @e[tag=pawbound_borya,limit=1] Owner' 2>&1 || true)"
