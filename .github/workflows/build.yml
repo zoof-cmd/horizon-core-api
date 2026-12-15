@@ -62,7 +62,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: zoof-cmd/horizon
-          ref: 83fb8bb8165b996689d031a7b962da7b6cabf180
+          ref: 1a20499cd4d42f7e6c1906dadb09d1d6c58a9416
           path: horizon
           sparse-checkout: |
             tools/zoof/
@@ -82,7 +82,7 @@ jobs:
               --jq '.[] | select(.tag_name | startswith("nightly-")) | select(any(.assets[]; .name == "horizon-sdk-linux-x86_64.tar.gz")) | .tag_name' \
               | sed -n '1p')
           fi
-          if [ -z "$tag" ]; then tag="nightly-2026-12-13-83fb8bb"; fi
+          if [ -z "$tag" ]; then tag="test-test-full-7ec3f5b-1a20499"; fi
           test -n "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Horizon release: $tag"
@@ -134,8 +134,8 @@ jobs:
           commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' \
             "$RUNNER_TEMP/rel/prebuilt/horizon-prebuilt.json")
           echo "$commit" | grep -Eq '^[0-9a-f]{40}$'
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            test "$commit" = "83fb8bb8165b996689d031a7b962da7b6cabf180"
+          if [[ "$GITHUB_REF" == refs/tags/v* || "${{ steps.release.outputs.tag }}" == "test-test-full-7ec3f5b-1a20499" ]]; then
+            test "$commit" = "1a20499cd4d42f7e6c1906dadb09d1d6c58a9416"
           fi
           # package DIR ID OUTPUT: zips DIR (a .hmod is the project, source included; the launcher
           # compiles it) and writes its path to the step output OUTPUT.
