@@ -52,7 +52,7 @@
 | `RequestHandler` | `assignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `assignRequestDefault` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `cleanRequestData` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `createRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `createRequest` | Частично: чистая модель создаёт и регистрирует запрос в CREATED; Java NBT и runtime-токены не подключены |
 | `RequestHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `getRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `getRequestOrNull` | TODO(Port): семантика и runtime-интеграция не подтверждены |

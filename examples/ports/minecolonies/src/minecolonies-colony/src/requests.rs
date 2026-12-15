@@ -2066,6 +2066,24 @@ mod tests {
     }
 
     #[test]
+    fn create_registers_request_in_created_state_with_fresh_token() {
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let requester = Requester::Building([1, 2, 3]);
+        let first = manager.create(requester, planks(4));
+        let second = manager.create(requester, planks(4));
+        assert_ne!(first, second);
+        let request = manager.get(first).unwrap();
+        assert_eq!(request.id, first);
+        assert_eq!(request.requester, requester);
+        assert_eq!(request.request, planks(4));
+        assert_eq!(request.state, RequestState::Created);
+        assert!(request.parent.is_none());
+        assert!(request.children.is_empty());
+        assert!(request.deliveries.is_empty());
+        assert!(!manager.is_assigned(first));
+    }
+
+    #[test]
     fn resolver_removal_refuses_active_assignments_and_keeps_other_resolvers() {
         let mut manager = RequestManager::new([0, 0, 0]);
         let first = manager.add_resolver(ResolverKind::Building, [1, 0, 0]);
