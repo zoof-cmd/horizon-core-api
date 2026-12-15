@@ -330,6 +330,20 @@ pub(crate) fn requirements(
     }
     let mut states = blueprint.palette.clone();
     states.push(BlockState::new("minecraft:dirt"));
+    let origin = Pos::new(anchor.x - offset.x, anchor.y - offset.y, anchor.z - offset.z);
+    for (x, y, z, state) in blueprint.iter_blocks() {
+        if !matches!(state.name.as_str(),
+            "minecraft:grass_block" | "minecraft:dirt" | "structurize:blocktagsubstitution")
+        {
+            continue;
+        }
+        let pos = [origin.x + i32::from(x), origin.y + i32::from(y), origin.z + i32::from(z)];
+        let world_state = level.block_state(host, pos)
+            .and_then(|id| host.block_state_string(id))
+            .and_then(|text| parse_state(&text))
+            .ok_or_else(|| format!("block at {pos:?} is unavailable"))?;
+        states.push(world_state);
+    }
     for tile in &blueprint.tile_entities {
         if let Some(Value::Compound(replacement)) = tile.get("replacement")
             && let Some(Value::Compound(block)) = replacement.get("b")
