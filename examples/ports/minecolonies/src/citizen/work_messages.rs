@@ -35,6 +35,27 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let perms = crate::permissions::read(colony).map_err(|_| "invalid permissions")?;
         if !crate::permissions::allowed(&perms, player.uuid(),
             minecolonies_colony::permissions::Action::ManageHuts, false) { return Ok(()); }
+        let job_store = if msg.hire { None } else {
+            crate::colony_manager::ColonyManager::citizens(colony).ok()
+                .and_then(|citizens| citizens.into_iter().find(|citizen|
+                    citizen.get(&"id".into()) == Some(&Tag::Int(msg.citizen_id))))
+                .and_then(|citizen| {
+                    let Some(Tag::Compound(job)) = citizen.get(&"job".into()) else { return None };
+                    let Some(Tag::String(name)) = job.get(&"type".into()) else { return None };
+                    let kind = super::job_registry::get(&name.to_string_lossy())?.store_kind()?;
+                    let Some(Tag::Compound(token)) = job.get(&"DataStoreToken".into()) else { return None };
+                    Some((crate::request_nbt::read_token(token)?, kind))
+                })
+        };
+        if let Some((store, kind)) = job_store {
+            match crate::request_nbt::job_has_requests(colony, store, kind) {
+                Ok(true) => if manager.fail_job_requests(msg.colony_id, store, kind).is_err() { return Ok(()); },
+                Ok(false) => {},
+                Err(_) => return Ok(()),
+            }
+        }
+        let Some(colony) = manager.colonies.iter_mut()
+            .find(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == msg.colony_id)) else { return Ok(()) };
         let Some(level) = player.entity().level(host) else { return Ok(()) };
         let changed = level.with_random(host, |random| {
             super::work::apply_message(colony, at, msg.module_id, msg.citizen_id, msg.hire, random)

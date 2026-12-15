@@ -33,8 +33,8 @@ fn requests_clear(colony: &Compound, building: &Compound, citizen: i32) -> Optio
 }
 
 fn cleanup_job(colony: &mut Compound, citizen: &Compound) -> Option<()> {
-    // TODO(Port) group 5: route job removal through ColonyManager::fail_job_requests
-    // and clear the job-store queues in the same colony transaction.
+    // TODO(Port) group 5: route non-message removal paths through the cached
+    // job-request transaction before cleaning up this store.
     let job = match citizen.get(&"job".into()) {
         None => return Some(()),
         Some(Tag::Compound(job)) => job,

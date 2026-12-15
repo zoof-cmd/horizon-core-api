@@ -21,7 +21,8 @@ impl ColonyManager {
     pub(crate) fn fail_job_requests(
         &mut self, colony_id: i32, store_id: u128, kind: crate::request_nbt::JobStoreKind,
     ) -> Result<(), &'static str> {
-        let colony = self.colonies.iter().find(|colony|
+        let mut staged = self.clone();
+        let colony = staged.colonies.iter().find(|colony|
             matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id))
             .cloned().ok_or("colony missing")?;
         let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else {
@@ -29,8 +30,14 @@ impl ColonyManager {
         };
         let source = crate::request_nbt::RequestNbt::read(saved).ok_or("invalid request manager")?;
         let world = crate::request_nbt::ColonyRequestWorld::new(&colony);
-        self.update_requests(colony_id, |manager|
-            crate::request_nbt::fail_job_requests(&source, manager, &world, store_id, kind))
+        staged.update_requests(colony_id, |manager|
+            crate::request_nbt::fail_job_requests(&source, manager, &world, store_id, kind))?;
+        let colony = staged.colonies.iter_mut().find(|colony|
+            matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id))
+            .ok_or("colony missing")?;
+        crate::request_nbt::clear_finished_job_requests(colony, store_id, kind)?;
+        *self = staged;
+        Ok(())
     }
 
     /// Mutate requests transactionally, writing the result through to the colony NBT.

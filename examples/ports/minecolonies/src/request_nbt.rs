@@ -503,6 +503,48 @@ pub(crate) fn fail_job_requests(
     Ok(())
 }
 
+/// Clear a job's queues only after all referenced requests have been removed.
+pub(crate) fn clear_finished_job_requests(
+    colony: &mut Compound, store_id: u128, kind: JobStoreKind,
+) -> Result<(), &'static str> {
+    let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { return Err("request manager missing") };
+    let mut source = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    let store = source.store(store_id)?.ok_or("job store missing")?;
+    let (factory, suffix, secondary) = kind.metadata();
+    let data = factory_data(store, factory, suffix).ok_or("invalid job store")?;
+    if token_value(compound_field(data, "Token")?) != Some(store_id) { return Err("job store token mismatch"); }
+    for key in ["List", secondary] {
+        let Some(Tag::List(values)) = data.get(&key.into()) else { return Err("invalid job request list") };
+        for value in values {
+            let Tag::Compound(value) = value else { return Err("invalid job request token") };
+            let id = token_value(value).ok_or("invalid job request token")?;
+            if source.request(id)?.is_some() { return Err("job request still active"); }
+        }
+    }
+    let store = source.store_mut(store_id)?;
+    let data = factory_data_mut(store, factory, suffix).ok_or("invalid job store")?;
+    for key in ["List", secondary] { data.insert(key.into(), Tag::List(vec![])); }
+    colony.insert("requestManager".into(), Tag::Compound(source.write()));
+    Ok(())
+}
+
+pub(crate) fn job_has_requests(
+    colony: &Compound, store_id: u128, kind: JobStoreKind,
+) -> Result<bool, &'static str> {
+    let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else { return Err("request manager missing") };
+    let source = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    let store = source.store(store_id)?.ok_or("job store missing")?;
+    let (factory, suffix, secondary) = kind.metadata();
+    let data = factory_data(store, factory, suffix).ok_or("invalid job store")?;
+    if token_value(compound_field(data, "Token")?) != Some(store_id) { return Err("job store token mismatch"); }
+    let mut active = false;
+    for key in ["List", secondary] {
+        let Some(Tag::List(values)) = data.get(&key.into()) else { return Err("invalid job request list") };
+        active |= !values.is_empty();
+    }
+    Ok(active)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RequestRecord {
     pub id: u128,
@@ -1734,6 +1776,25 @@ mod tests {
         let indexes = RequestNbt::read(&cancelled_nbt).unwrap();
         assert_eq!(indexes.building_requests(4, -1).unwrap(), (vec![], vec![]));
         assert_eq!(indexes.assigned_resolver(request_id).unwrap(), None);
+        let mut job_source = RequestNbt::read(&original).unwrap();
+        job_source.ensure_job_store(7, JobStoreKind::Crafter).unwrap();
+        let job = job_source.store_mut(7).unwrap();
+        let job = factory_data_mut(job, 39, ".StandardRequestSystemCrafterJobDataStore").unwrap();
+        job.insert("AssignedList".into(), Tag::List(vec![token(request_id)]));
+        let job_colony: Compound = [
+            ("id".into(), Tag::Int(7)),
+            ("requestManager".into(), Tag::Compound(job_source.write())),
+        ].into();
+        let mut colonies = crate::colony_manager::ColonyManager {
+            colonies: vec![job_colony], ..Default::default()
+        };
+        colonies.fail_job_requests(7, 7, JobStoreKind::Crafter).unwrap();
+        let Some(Tag::Compound(saved)) = colonies.colonies[0].get(&"requestManager".into()) else { panic!() };
+        let cleaned = RequestNbt::read(saved).unwrap();
+        assert!(cleaned.request(request_id).unwrap().is_none());
+        let job = cleaned.store(7).unwrap().unwrap();
+        let job = factory_data(job, 39, ".StandardRequestSystemCrafterJobDataStore").unwrap();
+        assert_eq!(job.get(&"AssignedList".into()), Some(&Tag::List(vec![])));
         let mut removed_provider = manager.clone();
         let resolver = removed_provider.resolvers[0].id;
         removed_provider.assignments.clear();
