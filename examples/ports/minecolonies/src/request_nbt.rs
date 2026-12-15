@@ -157,11 +157,69 @@ pub(crate) fn load_request_manager(nbt: &Compound, _world: &dyn RequestWorld) ->
     Ok(result)
 }
 
+/// Apply removals only when the building index can be updated atomically.
+fn save_cancelled_requests(
+    source: &mut RequestNbt, baseline: &RequestManager, manager: &RequestManager,
+) -> Result<(), &'static str> {
+    let remaining = manager.requests.keys().map(|&id|
+        manager.imported_tokens.uuid(id).ok_or("missing request UUID")
+    ).collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+    let original = baseline.requests.keys().map(|&id|
+        baseline.imported_tokens.uuid(id).ok_or("missing request UUID")
+    ).collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+    if !remaining.is_subset(&original) { return Err("request creation requires Java indexes"); }
+    let removed: std::collections::BTreeSet<_> = original.difference(&remaining).copied().collect();
+    if removed.is_empty() { return Ok(()); }
+    let stores = compound_field(&source.original, "DataStores")?;
+    let stores = factory_data(stores, 40, ".StandardDataStoreManager").ok_or("invalid store manager")?;
+    let mut building_stores = Vec::new();
+    for entry in entries(stores)? {
+        let Tag::Compound(entry) = entry else { return Err("invalid store entry") };
+        let value = compound_field(entry, "Value")?;
+        if factory_data(value, 37, ".StandardRequestSystemBuildingDataStore").is_some() {
+            building_stores.push(token_value(compound_field(entry, "Token")?).ok_or("invalid store token")?);
+        }
+    }
+    let mut groups = Vec::new();
+    let mut found = std::collections::BTreeSet::new();
+    for store in building_stores {
+        for citizen in source.building_citizens(store)? {
+            let (mut open, completed) = source.building_requests(store, citizen)?;
+            open.extend(completed);
+            if !open.iter().any(|id| removed.contains(id)) { continue; }
+            // Citizen jobs may have async references outside the request manager.
+            if citizen >= 0 { return Err("citizen cancellation requires colony job cleanup"); }
+            if open.iter().any(|id| !removed.contains(id) || !found.insert(*id)) {
+                return Err("partial or duplicate building request cancellation");
+            }
+            let mut requester = None;
+            for id in open {
+                let wrapper = source.request(id)?.ok_or("request missing")?;
+                let data = compound_field(wrapper, "Data")?;
+                let owner = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester")
+                    .ok_or("unsupported requester")?;
+                let id = token_value(compound_field(owner, "Id")?).ok_or("invalid requester token")?;
+                if requester.is_some_and(|previous| previous != id) { return Err("request requester mismatch"); }
+                requester = Some(id);
+            }
+            groups.push((store, citizen, requester.ok_or("requester missing")?));
+        }
+    }
+    if found != removed { return Err("cancelled request missing from building index"); }
+    for (store, citizen, requester) in groups {
+        source.cancel_supported(store, citizen, requester)?;
+    }
+    Ok(())
+}
+
 /// Merge modeled fields into the original Java manager without discarding extensions.
 pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound, &'static str> {
     let Tag::Compound(original) = restore_nbt(manager.java_nbt.as_ref().ok_or("missing Java envelope")?) else { return Err("invalid Java envelope") };
     let empty_colony = Compound::new();
-    let baseline = load_request_manager(&original, &ColonyRequestWorld::new(&empty_colony))?;
+    let original_baseline = load_request_manager(&original, &ColonyRequestWorld::new(&empty_colony))?;
+    let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
+    save_cancelled_requests(&mut source, &original_baseline, manager)?;
+    let baseline = load_request_manager(&source.write(), &ColonyRequestWorld::new(&empty_colony))?;
     if manager.resolvers != baseline.resolvers
         || manager.type_assignments != baseline.type_assignments
         || manager.queues != baseline.queues || manager.player_requests != baseline.player_requests
@@ -174,7 +232,6 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
             return Err("player and retrying resolver assignments need resolver payload updates");
         }
     }
-    let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
     for request in manager.requests.values() {
         let uuid = manager.imported_tokens.uuid(request.id).ok_or("missing request UUID")?;
         source.assigned_resolver(uuid)?;
@@ -1532,12 +1589,33 @@ mod tests {
                 entry(3, factory(35, [("List".into(), Tag::List(vec![Tag::Compound([
                     ("Token".into(), token(resolver_id)), ("List".into(), Tag::List(vec![token(request_id)])),
                 ].into())]))].into())),
+                entry(4, factory(37, [
+                    ("OpenRequestByCitizen".into(), Tag::List(vec![Tag::Compound([
+                        ("Token".into(), factory(30, [("Value".into(), Tag::Int(-1))].into())),
+                        ("List".into(), Tag::List(vec![token(request_id)])),
+                    ].into())])),
+                    ("CompletedRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CitizenByOpenRequest".into(), Tag::List(vec![Tag::Compound([
+                        ("Token".into(), token(request_id)),
+                        ("Value".into(), factory(30, [("Value".into(), Tag::Int(-1))].into())),
+                    ].into())])),
+                    ("OpenRequestByRequestableType".into(), Tag::List(vec![])),
+                ].into())),
             ]))].into())),
         ].into();
         let colony = Compound::new();
         let world = ColonyRequestWorld::new(&colony);
         let mut manager = load_request_manager(&original, &world).unwrap();
         assert_eq!(save_request_manager(&manager).unwrap(), original);
+        let mut cancelled = manager.clone();
+        let cancelled_id = *cancelled.requests.keys().next().unwrap();
+        cancelled.update_state(&world, cancelled_id, RequestState::Cancelled);
+        let cancelled_nbt = save_request_manager(&cancelled).unwrap();
+        let restored = load_request_manager(&cancelled_nbt, &world).unwrap();
+        assert!(restored.requests.is_empty());
+        let indexes = RequestNbt::read(&cancelled_nbt).unwrap();
+        assert_eq!(indexes.building_requests(4, -1).unwrap(), (vec![], vec![]));
+        assert_eq!(indexes.assigned_resolver(request_id).unwrap(), None);
         let request = manager.requests.values_mut().next().unwrap();
         request.state = RequestState::InProgress;
         request.request = Requestable::Burnable { count: 7 };
