@@ -619,6 +619,9 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 | "minecolonies:blockpostbox"
                 | "minecolonies:blockstash"
         ) {
+            if !matches!(id, "minecolonies:blockpostbox" | "minecolonies:blockstash") {
+                crate::blocks::configure_hut(&mut block, id == "minecolonies:blockhutgraveyard");
+            }
             block.properties.hardness = Some(10.0);
             block.properties.sounds = Some("minecraft:oak_planks".into());
             block.properties.occludes = Some(false);

@@ -1,6 +1,6 @@
 mod tooltips;
 mod food;
-mod hut;
+pub(crate) mod hut;
 mod gates;
 mod goggles;
 mod crop;

@@ -5,6 +5,11 @@ mod named_grave;
 mod barrel;
 pub(crate) mod barrel_be;
 mod grave;
+mod hut;
+
+pub(crate) fn configure_hut(block: &mut mod_api::Block, graveyard: bool) {
+    hut::configure(block, graveyard);
+}
 
 pub(crate) fn configure_grave(block: &mut mod_api::Block) {
     grave::configure(block);
@@ -34,4 +39,5 @@ pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {
     barrel_be::register_recipes(registrar);
     grave::register(registrar);
     half_hut::register(registrar);
+    hut::register(registrar);
 }

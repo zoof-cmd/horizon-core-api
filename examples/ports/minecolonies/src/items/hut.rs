@@ -1,7 +1,7 @@
 //! ItemBlockHut's level and colony hover text.
 use mod_api::{ClientHost, Compound, ItemPart, Registrar, Tag, Text, TooltipEvent};
 
-const HUTS: &[&str] = &[
+pub(crate) const HUTS: &[&str] = &[
     "blockhutalchemist", "blockhutarchery", "blockhutbaker", "blockhutbarracks",
     "blockhutbarrackstower", "blockhutbeekeeper", "blockhutblacksmith", "blockhutbuilder",
     "blockhutchickenherder", "blockhutcitizen", "blockhutcombatacademy", "blockhutcomposter",

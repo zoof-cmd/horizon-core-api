@@ -356,6 +356,8 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:soybean` (block item) | перенесено, кроме TODO(Library) | Питание, подсказки и запрет размещения: `items/crop.rs`; TODO(Library) `state_for_placement.rs::state_for_placement`: отсутствуют игрок и клиентская сторона, поэтому creative тоже запрещён и предупреждение не выводится. |
 | `minecolonies:tomato` (block item) | перенесено, кроме TODO(Library) | Питание, подсказки и запрет размещения: `items/crop.rs`; TODO(Library) `state_for_placement.rs::state_for_placement`: отсутствуют игрок и клиентская сторона, поэтому creative тоже запрещён и предупреждение не выводится. |
 
+Для 52 блоков хижин ниже `blocks/hut.rs` задаёт форму и поворот при установке; кладбище использует повышенную форму. Для установщика без игрока направление пока приблизительно: TODO(Library) `state_for_placement.rs::state_for_placement` не передаёт игрока. Остальные методы и события ещё требуют сверки.
+
 | `minecolonies:blockhutalchemist` (block) | частично | `AbstractColonyBlock`: hardness 10, WOOD, noOcclusion, facing; бесконечную resistance отклоняет `horizon-mod-package/src/content.rs::check_block`; шаблон barrel добавляет лишнее состояние open. |
 | `minecolonies:blockhutarchery` (block) | частично | `AbstractColonyBlock`: hardness 10, WOOD, noOcclusion, facing; бесконечную resistance отклоняет `horizon-mod-package/src/content.rs::check_block`; шаблон barrel добавляет лишнее состояние open. |
 | `minecolonies:blockhutbaker` (block) | частично | `AbstractColonyBlock`: hardness 10, WOOD, noOcclusion, facing; бесконечную resistance отклоняет `horizon-mod-package/src/content.rs::check_block`; шаблон barrel добавляет лишнее состояние open. |
