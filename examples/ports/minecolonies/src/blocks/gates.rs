@@ -13,7 +13,7 @@ fn clockwise(facing: &str) -> Option<Pos> {
     }
 }
 
-fn facing_from_yaw(yaw: f32) -> Option<&'static str> {
+pub(super) fn facing_from_yaw(yaw: f32) -> Option<&'static str> {
     if !yaw.is_finite() { return None; }
     Some(match ((yaw / 90.0 + 0.5).floor() as i32).rem_euclid(4) {
         0 => "south", 1 => "west", 2 => "north", _ => "east",

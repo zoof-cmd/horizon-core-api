@@ -544,6 +544,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 block.properties.sounds = Some("minecraft:stone".into());
             }
             "minecolonies:blockminecoloniesnamedgrave" => {
+                crate::blocks::configure_named_grave(&mut block);
                 block.properties.hardness = Some(5.0);
                 block.properties.explosion_resistance = Some(1.0);
                 block.properties.sounds = Some("minecraft:stone".into());
