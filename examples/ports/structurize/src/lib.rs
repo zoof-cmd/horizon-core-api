@@ -6,6 +6,7 @@ pub use structurize_packs;
 pub use structurize_placement;
 
 pub mod build_tool;
+pub mod block_item_registry;
 mod build_tool_client;
 mod commands;
 mod migration;
