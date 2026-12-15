@@ -62,19 +62,28 @@
 * Каталогов `atlas/data`, `atlas-explore/data` и `atlas-explore/assets` в исходнике нет. `waypoints.txt`, `legend.txt`, `r.*.bin`, `explore.txt`, `seed.txt`, PNG и diagnostic logs создаются во время работы под `horizon-mod-data/world_atlas/`; это не исходный `data/`.
 * **Java: 0 файлов.** JEI, REI и ModMenu отсутствуют: соответствующих файлов, зависимостей, entrypoints и интеграционного кода нет. `java_random.rs` — только Rust-реализация PRNG, а не Java-интеграция. `fabric.mod.json`, Java mixins и native `[[inject]]` также отсутствуют.
 
+## Прямые соответствия и адаптации пакета
+
+* Все 20 файлов `atlas/src` и 7 файлов `atlas-explore/src` перенесены. Игровые hooks, настройки, команды, форматы MMR/waypoints, радар и Explore остаются на прямом `mod_api`; Java-shaped адаптеры Core API не нужны. Зависимость `horizon_core_api = "^0.1"` объявлена в manifest, но библиотека в исходниках порта не изменялась.
+* `[wasm]` заменён на `[native]` с game `26.3` и пином `83fb8bb8165b996689d031a7b962da7b6cabf180`. Версия и id оригинала сохранены.
+* Native-пакет разрешает только корневой `Cargo.toml` и исходники под `src/`: `atlas-explore` подключён как `src/atlas_explore`, а не как отдельный path-crate. Пути внутри модуля изменены на `super`/`crate::atlas_explore`; его integration-test перенесён под `src` за `#[cfg(test)]`. Это упаковочная адаптация, а не пробел Library или Fork.
+* `radar.json` и `en_us.json` скопированы без изменений: они уже относятся к 26.3. Каталогов `data/`, loot tables и recipes нет, поэтому преобразования 26.3 не требуются.
+
 ## Проверка native-пакета
 
 | Проверка | Статус |
 |---|---|
-| Обновление зависимостей/манифеста и сборка native-пакета на Horizon `83fb8bb8165b996689d031a7b962da7b6cabf180` | **Ожидает выполнения** |
-| Unit/pure tests `atlas` и `atlas-explore`, проверка упаковки и ресурсов | **Ожидает выполнения** |
-| Игровые проверки minimap/map/radar/waypoints/Explore/PNG, integrated и remote server | **Ожидают выполнения** |
+| Обновление зависимостей/манифеста и сборка native-пакета на Horizon `83fb8bb8165b996689d031a7b962da7b6cabf180` | **PASS:** CI run 49423695054, все шесть модов собраны и включены |
+| Seed-math tests `atlas-explore`, включая записанные игровые oracle-позиции seed 42 | **PASS:** отдельный CI step; полный native build также успешен |
+| Игровой сценарий `tools/world_atlas-test.sh` | **PASS:** два прогона по 7 проверок на `10d9a8e8`, nightly-2026-12-13-83fb8bb |
+| Визуальная проверка world map и minimap | **PASS:** снимки `/root/hca/runs/run.i7gqplbE/{world-map,minimap,minimap-off,minimap-on}.png` просмотрены; карта, radar, waypoints и переключение N видимы |
 
-Никакие результаты сборки или игровых проверок для этого native-переноса не заявляются. Успешная компиляция в дальнейшем сама по себе не будет доказывать игровую совместимость.
+Успешная компиляция и seed-math tests не доказывают игровую совместимость всех 24 hooks. Сценарий дополнительно проверяет ванильные chat и inventory controls, `/atlas add`, запись waypoint и map region, открытие и закрытие карты клавишами M/Escape, chat share + `/atlas import`, death waypoint и снимки minimap. Explore, PNG, remote server, cave/Nether layers и визуальная точность всех radar faces требуют отдельной ручной проверки.
 
-Ревизия: `4ae6942c424c89d5134f4dc145a5107fb2b433d9`
-Hooks: 24 (registration, tick, GUI, input, close/death/uncload)
-Assets: already 26.3
-Data: absent (runtime-generated only)
-Java/JEI/REI/ModMenu: нет
-Сборка и игровые тесты: ожидаются
+## Ручная проверка в игре
+
+Установить `horizon_core_api` и `world_atlas`, открыть мир и проверить N, `[`, `]`, удержание Z и четыре угла minimap. Через M сравнить surface/cave/Nether, drag/zoom, radar и маркеры; через J и Shift+J создать обычную и temporary waypoints, проверить beam, редактирование, portal link и share/import. Проверить Spawn/Bed/Death после перезапуска, PNG export и Explore с известным seed. На внешнем сервере отдельно проверить ручной seed и отсутствие server-only Spawn/structure confirmations.
+
+## Учёт файлов
+
+Java-классов в оригинале нет (**0 полностью, 0 частично, 0 не перенесено**). По Rust-файлам перенесены **27 из 27** (20 основных и 7 Explore); изменения ограничены native-манифестом, упаковкой модуля и путями тестов. Полнота переноса исходников не означает проверку каждого игрового сценария.
