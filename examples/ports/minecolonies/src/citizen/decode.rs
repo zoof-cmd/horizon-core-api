@@ -15,6 +15,7 @@ pub(crate) struct LoadedCitizen {
     pub original: Compound,
     baseline: Value,
     baseline_inventory: Inventory,
+    baseline_happiness: minecolonies_colony::citizen::HappinessHandler,
 }
 
 fn new_field(key: &str, value: &Value) -> Option<Tag> {
@@ -124,6 +125,7 @@ impl LoadedCitizen {
         }
         let mut result = self.original.clone();
         for (key, value) in after {
+            if key == "newhappinesshandler" { continue; }
             let old = before.get(key);
             if old == Some(value) { continue; }
             let tag = match (result.get(&key.as_str().into()), old) {
@@ -135,6 +137,12 @@ impl LoadedCitizen {
         }
         for key in before.keys() {
             if !after.contains_key(key) { result.remove(&key.as_str().into()); }
+        }
+        if !super::happiness_nbt::handler_equal(&self.baseline_happiness, &self.model.happiness) {
+            let mut happiness = super::happiness_nbt::HappinessNbt::read(&self.original, true)?;
+            happiness.handler = self.model.happiness.clone();
+            let saved = happiness.write()?;
+            result.insert("newhappinesshandler".into(), saved.get(&"newhappinesshandler".into())?.clone());
         }
         if self.inventory != self.baseline_inventory { self.inventory.write(&mut result); }
         Some(result)
@@ -211,7 +219,7 @@ pub(crate) fn read(
     // prevent loading otherwise valid citizen fields.
     const MODEL_FIELDS: &[&str] = &[
         "id", "name", "suffix", "soundProfile", "female", "paused", "child", "texture",
-        "newSkills", "pos", "nextrespawnpos", "saturation", "job", "newhappinesshandler",
+        "newSkills", "pos", "nextrespawnpos", "saturation", "job",
         "mourning", "deceased", "lastfoods", "disease", "beds", "asleep", "justAte",
         "jobStatus", "idle", "parentA", "parentB", "siblings", "children", "partner", "active", "activeNodeNode",
         "leisureSites", "avquests", "partquests", "finavquests", "finpartquests", "height",
@@ -225,9 +233,11 @@ pub(crate) fn read(
     if let Some(raw) = original.get(&"textureUUID".into()) {
         data.insert("textureUUID".into(), Value::String(uuid(raw)?));
     }
-    let model = CitizenData::from_json(&Value::Object(data), diseases, rand, make_name);
+    let mut model = CitizenData::from_json(&Value::Object(data), diseases, rand, make_name);
+    model.happiness = super::happiness_nbt::HappinessNbt::read(original, true)?.handler;
     Some(LoadedCitizen {
-        baseline: model.to_json(), baseline_inventory: inventory.clone(), model, inventory,
+        baseline: model.to_json(), baseline_inventory: inventory.clone(),
+        baseline_happiness: model.happiness.clone(), model, inventory,
         original: original.clone(),
     })
 }
@@ -359,6 +369,33 @@ mod tests {
         let before = colony.clone();
         assert!(crate::colony_manager::ColonyManager::save_citizen(&mut colony, &loaded).is_err());
         assert_eq!(colony, before);
+    }
+
+    #[test]
+    fn happiness_changes_survive_colony_save_and_keep_unknown_modifier() {
+        use minecolonies_colony::citizen::Modifier;
+        let unknown: Compound = [
+            ("id".into(), Tag::String("other:future".into())),
+            ("payload".into(), Tag::Double(f64::NAN.to_bits())),
+        ].into();
+        let input: Compound = [
+            ("id".into(), Tag::Int(7)), ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())), ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())),
+            ("newhappinesshandler".into(), Tag::List(vec![Tag::Compound(unknown.clone())])),
+        ].into();
+        let mut rng = JavaRandom::new(2);
+        let mut citizen = read(&input, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert_eq!(citizen.write(), Some(input.clone()));
+        citizen.model.happiness.add(Modifier::expiring("quest", 1.5, 0.8, 4));
+        let mut colony = Compound::new();
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, vec![input]);
+        crate::colony_manager::ColonyManager::save_citizen(&mut colony, &citizen).unwrap();
+        let saved = crate::colony_manager::ColonyManager::citizens(&colony).unwrap().remove(0);
+        let Some(Tag::List(entries)) = saved.get(&"newhappinesshandler".into()) else { panic!() };
+        assert!(entries.contains(&Tag::Compound(unknown)));
+        let restored = read(&saved, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert_eq!(restored.model.happiness.get("quest"), citizen.model.happiness.get("quest"));
     }
 
     #[test]

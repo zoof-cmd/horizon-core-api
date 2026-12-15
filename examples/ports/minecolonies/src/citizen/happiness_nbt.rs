@@ -144,6 +144,11 @@ fn modifier_equal(a: &Modifier, b: &Modifier) -> bool {
     a.id == b.id && a.weight.to_bits() == b.weight.to_bits() && supplier && kind
 }
 
+pub(super) fn handler_equal(a: &HappinessHandler, b: &HappinessHandler) -> bool {
+    a.modifiers.len() == b.modifiers.len()
+        && a.modifiers.iter().zip(&b.modifiers).all(|(a, b)| modifier_equal(a, b))
+}
+
 /// `CitizenHappinessHandler.read/write` over the citizen compound.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HappinessNbt {
