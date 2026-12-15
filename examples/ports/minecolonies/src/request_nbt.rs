@@ -112,6 +112,37 @@ impl RequestRecord {
             || !matches!(data.get(&"Deliveries".into()), Some(Tag::List(_))) { return None; }
         Some(Self { id, state, parent, children, original: wrapper.clone() })
     }
+
+    /// Update common fields while retaining original token wrappers and unknown data.
+    pub fn write(&self) -> Option<Compound> {
+        if !(0..=12).contains(&self.state) { return None; }
+        let mut wrapper = self.original.clone();
+        let Tag::Compound(data) = wrapper.get_mut(&"Data".into())? else { return None };
+        let existing_token = |field: Option<&Tag>, id: u128| match field {
+            Some(Tag::Compound(value)) if token_value(value) == Some(id) => Tag::Compound(value.clone()),
+            _ => serialized_token(id),
+        };
+        let token = existing_token(data.get(&"Token".into()), self.id);
+        data.insert("Token".into(), token);
+        data.insert("State".into(), Tag::Int(self.state));
+        match self.parent {
+            Some(parent) => {
+                let token = existing_token(data.get(&"Parent".into()), parent);
+                data.insert("Parent".into(), token);
+            }
+            None => { data.remove(&"Parent".into()); }
+        }
+        let Tag::List(old_children) = data.get(&"Children".into())? else { return None };
+        let children = self.children.iter().map(|id| {
+            let original = old_children.iter().find(|tag| match tag {
+                Tag::Compound(value) => token_value(value) == Some(*id),
+                _ => false,
+            });
+            existing_token(original, *id)
+        }).collect();
+        data.insert("Children".into(), Tag::List(children));
+        Some(wrapper)
+    }
 }
 
 /// A typed request payload together with the original Java envelope.
@@ -198,7 +229,7 @@ impl TypedRequestRecord {
     }
 
     pub fn write(&self) -> Option<Compound> {
-        let mut wrapper = self.record.original.clone();
+        let mut wrapper = self.record.write()?;
         if let Some(request) = &self.requested {
             let original_type = Self::read(&wrapper)?.requested?;
             if std::mem::discriminant(&original_type) != std::mem::discriminant(request) { return None; }
@@ -1232,6 +1263,22 @@ mod tests {
         let record = TypedRequestRecord::read(&input).unwrap();
         assert_eq!(record.requested, None);
         assert_eq!(record.write(), Some(input));
+    }
+
+    #[test]
+    fn opaque_request_common_fields_can_change_without_losing_payload() {
+        let input = typed_request_fixture(300, [("future".into(), Tag::LongArray(vec![1, -2]))].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        record.record.state = 4;
+        record.record.parent = Some(u128::MAX - 1);
+        record.record.children = vec![u128::MAX - 2];
+        let saved = record.write().unwrap();
+        let loaded = TypedRequestRecord::read(&saved).unwrap();
+        assert_eq!(loaded.record.state, 4);
+        assert_eq!(loaded.record.parent, record.record.parent);
+        assert_eq!(loaded.record.children, record.record.children);
+        assert_eq!(compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap(),
+                   compound_field(compound_field(&input, "Data").unwrap(), "Requested").unwrap());
     }
 
     #[test]
