@@ -119,6 +119,7 @@ fn listen() {
     // NeoForge layer.
     // The library runs the Fabric listeners first, so by now both counts include this tick.
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
+        template_cat_demo::report_goal(&mut *e.host);
         living_render_demo::report(&mut *e.host);
         boss_demo::tick(&mut *e.host);
         attachment_demo::report(&mut *e.host);
