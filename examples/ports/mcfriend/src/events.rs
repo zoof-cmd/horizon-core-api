@@ -141,6 +141,7 @@ pub fn entity_tick(host: &mut dyn ServerHost, event: &mod_api::EntityTickPostEve
     if !crate::borya::marked(host, entity) {
         return;
     }
+    crate::skills::BoryaProgress::borya_exists(host);
     let Some(pos) = entity.position(host) else {
         return;
     };

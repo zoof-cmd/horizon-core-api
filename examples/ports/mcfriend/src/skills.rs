@@ -86,6 +86,13 @@ pub struct WorldSkills {
 }
 
 impl WorldSkills {
+    fn fresh() -> Self {
+        Self {
+            lived: -1,
+            hours_was: -1,
+            ..Self::default()
+        }
+    }
     /// Текущий профиль этого потока, или общий, если не выбран.
     pub fn get() -> WorldSkills {
         CURRENT
@@ -107,7 +114,7 @@ impl WorldSkills {
     }
 
     fn root() -> WorldSkills {
-        ROOT.lock().unwrap().clone().unwrap_or_default()
+        ROOT.lock().unwrap().clone().unwrap_or_else(Self::fresh)
     }
 
     /// Выбрать профиль хозяина на этом потоке (парная к back).
@@ -211,7 +218,7 @@ impl WorldSkills {
     pub fn open_world(host: &mut dyn ServerHost) -> Result<(), AttachmentError> {
         let mut entry = host
             .get_data_storage()
-            .get_or_create(Factory(WorldSkills::default, load_skills), SAVED_NAME)?;
+            .get_or_create(Factory(WorldSkills::fresh, load_skills), SAVED_NAME)?;
         *ROOT.lock().unwrap() = Some(entry.value.clone());
         Self::for_owner(None, |root| root.starting_skills());
         entry.value = Self::root();
@@ -224,7 +231,7 @@ impl WorldSkills {
     }
 
     fn read(tag: &Compound) -> WorldSkills {
-        let mut p = WorldSkills::default();
+        let mut p = WorldSkills::fresh();
         p.opened = strings(tag, "открытые");
         p.fight_points = i32_tag(tag, "очкиБоя");
         p.fight_level = i32_tag(tag, "уровеньБоя");
@@ -393,7 +400,7 @@ impl WorldSkills {
         if let Some(p) = self.profiles.get(&owner).cloned() {
             return p;
         }
-        let mut p = WorldSkills::default();
+        let mut p = WorldSkills::fresh();
         p.owner = Some(owner);
         if self.legacy {
             p.copy_from(&self);
@@ -406,7 +413,7 @@ impl WorldSkills {
     }
 
     fn become_empty(&mut self) {
-        let mut fresh = WorldSkills::default();
+        let mut fresh = WorldSkills::fresh();
         fresh.starting_skills();
         fresh.copy_from(self);
         self.legacy = false;
@@ -501,7 +508,8 @@ impl BoryaProgress {
     }
 
     pub fn borya_exists(host: &mut dyn ServerHost) {
-        if WorldSkills::get().lived >= 0 {
+        let loaded = ROOT.lock().unwrap().is_some();
+        if !loaded || WorldSkills::get().lived >= 0 {
             return;
         }
         WorldSkills::for_owner(None, |p| {
@@ -522,17 +530,7 @@ impl BoryaProgress {
         let owners: Vec<Option<u128>> = WorldSkills::all().iter().map(|p| p.owner).collect();
         for owner in owners {
             WorldSkills::for_owner(owner, |p| {
-                if p.lived < 0 {
-                    return;
-                }
-                let passed = time - p.hours_was;
-                if passed > 1000 {
-                    return;
-                }
-                if passed > 0 {
-                    p.lived += passed;
-                    p.hours_was = time;
-                }
+                advance_clock(p, time);
             });
         }
     }
@@ -631,6 +629,17 @@ impl BoryaProgress {
             p.borya_points_shown = earned;
         });
         earned
+    }
+}
+
+fn advance_clock(p: &mut WorldSkills, time: i64) {
+    if p.lived < 0 {
+        return;
+    }
+    let passed = time.saturating_sub(p.hours_was);
+    p.hours_was = time;
+    if (1..=1000).contains(&passed) {
+        p.lived = p.lived.saturating_add(passed);
     }
 }
 
@@ -1462,7 +1471,7 @@ fn save_world(host: &mut dyn ServerHost) {
     };
     let result = host
         .get_data_storage()
-        .get_or_create(Factory(WorldSkills::default, load_skills), SAVED_NAME)
+        .get_or_create(Factory(WorldSkills::fresh, load_skills), SAVED_NAME)
         .and_then(|mut entry| {
             entry.value = root;
             entry.set_dirty()
@@ -1475,6 +1484,19 @@ fn save_world(host: &mut dyn ServerHost) {
 #[cfg(test)]
 mod integration_tests {
     use super::*;
+
+    #[test]
+    fn lifetime_starts_with_borya_and_recovers_after_clock_jumps() {
+        let mut profile = WorldSkills::fresh();
+        advance_clock(&mut profile, 500);
+        assert_eq!(profile.lived, -1);
+        profile.lived = 0;
+        profile.hours_was = 500;
+        advance_clock(&mut profile, 2000);
+        assert_eq!((profile.lived, profile.hours_was), (0, 2000));
+        advance_clock(&mut profile, 2001);
+        assert_eq!(profile.lived, 1);
+    }
 
     #[test]
     fn root_and_owner_mutations_survive_serialization() {
