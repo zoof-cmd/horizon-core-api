@@ -3,8 +3,177 @@
 //! Unknown data stores and factory payloads remain opaque. In particular, UUID
 //! tokens must never be truncated into the pure request model's `u64` ids.
 use mod_api::{Compound, Tag};
-use minecolonies_colony::requests::{ItemInfo, RequestWorld, Requestable};
+use minecolonies_colony::requests::{ItemInfo, OpaqueNbt, Request, RequestManager, RequestState, RequestWorld, Requestable, Requester, Resolver, ResolverKind};
 use minecolonies_colony::storage::ItemKey;
+
+fn retain_nbt(tag: &Tag) -> OpaqueNbt {
+    match tag {
+        Tag::End => OpaqueNbt::End,
+        Tag::Byte(v) => OpaqueNbt::Byte(*v),
+        Tag::Short(v) => OpaqueNbt::Short(*v),
+        Tag::Int(v) => OpaqueNbt::Int(*v),
+        Tag::Long(v) => OpaqueNbt::Long(*v),
+        Tag::Float(v) => OpaqueNbt::Float(*v),
+        Tag::Double(v) => OpaqueNbt::Double(*v),
+        Tag::ByteArray(v) => OpaqueNbt::ByteArray(v.clone()),
+        Tag::String(v) => OpaqueNbt::String(v.0.clone()),
+        Tag::List(v) => OpaqueNbt::List(v.iter().map(retain_nbt).collect()),
+        Tag::Compound(v) => OpaqueNbt::Compound(v.iter().map(|(k, v)| (k.0.clone(), retain_nbt(v))).collect()),
+        Tag::IntArray(v) => OpaqueNbt::IntArray(v.clone()),
+        Tag::LongArray(v) => OpaqueNbt::LongArray(v.clone()),
+    }
+}
+
+fn restore_nbt(tag: &OpaqueNbt) -> Tag {
+    match tag {
+        OpaqueNbt::End => Tag::End,
+        OpaqueNbt::Byte(v) => Tag::Byte(*v),
+        OpaqueNbt::Short(v) => Tag::Short(*v),
+        OpaqueNbt::Int(v) => Tag::Int(*v),
+        OpaqueNbt::Long(v) => Tag::Long(*v),
+        OpaqueNbt::Float(v) => Tag::Float(*v),
+        OpaqueNbt::Double(v) => Tag::Double(*v),
+        OpaqueNbt::ByteArray(v) => Tag::ByteArray(v.clone()),
+        OpaqueNbt::String(v) => {
+            let Tag::String(mut value) = Tag::String("".into()) else { unreachable!() };
+            value.0 = v.clone();
+            Tag::String(value)
+        }
+        OpaqueNbt::List(v) => Tag::List(v.iter().map(restore_nbt).collect()),
+        OpaqueNbt::Compound(v) => Tag::Compound(v.iter().map(|(key, value)| {
+            let Tag::String(mut name) = Tag::String("".into()) else { unreachable!() };
+            name.0 = key.clone();
+            (name, restore_nbt(value))
+        }).collect()),
+        OpaqueNbt::IntArray(v) => Tag::IntArray(v.clone()),
+        OpaqueNbt::LongArray(v) => Tag::LongArray(v.clone()),
+    }
+}
+
+fn location(wrapper: &Compound) -> Option<[i32; 3]> {
+    let data = compound_field(wrapper, "Data").ok()?;
+    let Tag::Long(packed) = data.get(&"Pos".into())? else { return None };
+    let packed = *packed as u64;
+    Some([((packed as i64) >> 38) as i32, ((packed << 52) as i64 >> 52) as i32,
+          ((packed << 26) as i64 >> 38) as i32])
+}
+
+fn request_state(value: i32) -> Option<RequestState> {
+    Some(match value {
+        0 => RequestState::Created, 1 => RequestState::Reported, 2 => RequestState::Assigning,
+        3 => RequestState::Assigned, 4 => RequestState::InProgress, 5 => RequestState::Resolved,
+        6 => RequestState::FollowupInProgress, 7 => RequestState::Completed,
+        8 => RequestState::Overruled, 9 => RequestState::Cancelled, 10 => RequestState::Received,
+        11 => RequestState::Finalizing, 12 => RequestState::Failed, _ => return None,
+    })
+}
+
+/// Import Java's identity and resolver stores without truncating UUIDs.
+pub(crate) fn load_request_manager(nbt: &Compound, _world: &dyn RequestWorld) -> Result<RequestManager, &'static str> {
+    let source = RequestNbt::read(nbt).ok_or("invalid request manager")?;
+    let mut result = RequestManager::default();
+    result.java_nbt = Some(retain_nbt(&Tag::Compound(nbt.clone())));
+    let resolver_store_id = source.token("RequestResolverIdentitiesStoreId").ok_or("invalid resolver identities token")?;
+    let resolver_store = source.store(resolver_store_id)?.ok_or("resolver store missing")?;
+    let resolver_store = factory_data(resolver_store, 33, ".StandardRequestResolversIdentitiesDataStore").ok_or("invalid resolver store")?;
+    for item in entries(resolver_store)? {
+        let Tag::Compound(item) = item else { return Err("invalid resolver entry") };
+        let uuid = token_value(compound_field(item, "Token")?).ok_or("invalid resolver token")?;
+        let wrapper = compound_field(item, "Resolver")?;
+        let kind = match resolver_factory_id(wrapper) {
+            Some(15) => ResolverKind::Delivery, Some(16) => ResolverKind::Pickup,
+            Some(17) => ResolverKind::Warehouse, Some(18) => ResolverKind::WarehouseConcrete,
+            Some(19) => ResolverKind::CraftingRequest { public: false },
+            Some(20) => ResolverKind::CraftingRequest { public: true },
+            Some(21) => ResolverKind::CraftingProduction { public: false },
+            Some(22) => ResolverKind::CraftingProduction { public: true },
+            Some(23) => ResolverKind::Building, Some(24) => ResolverKind::Player,
+            Some(25) => ResolverKind::Retrying, Some(58) => ResolverKind::Station,
+            _ => return Err("unsupported resolver"),
+        };
+        let data = compound_field(wrapper, "Data")?;
+        if token_value(compound_field(data, "Token")?) != Some(uuid) { return Err("resolver token mismatch"); }
+        let pos = location(compound_field(data, "Location")?).ok_or("invalid resolver location")?;
+        let id = result.import_uuid(uuid).ok_or("token overflow")?;
+        result.import_resolver(Resolver { id, kind, location: pos, job: None })?;
+    }
+    let identity = source.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
+    let store = source.store(identity)?.ok_or("identity store missing")?;
+    let store = factory_data(store, 32, ".StandardRequestIdentitiesDataStore").ok_or("invalid identity store")?;
+    for item in entries(store)? {
+        let Tag::Compound(item) = item else { return Err("invalid request entry") };
+        let uuid = token_value(compound_field(item, "Token")?).ok_or("invalid request token")?;
+        let typed = TypedRequestRecord::read(compound_field(item, "Request")?).ok_or("invalid request")?;
+        if typed.record.id != uuid { return Err("request token mismatch"); }
+        let data = compound_field(&typed.record.original, "Data")?;
+        if !matches!(data.get(&"Deliveries".into()), Some(Tag::List(values)) if values.is_empty()) {
+            return Err("request deliveries are unsupported");
+        }
+        let requester = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester").ok_or("unsupported requester")?;
+        let requester = Requester::Building(location(compound_field(requester, "Location")?).ok_or("invalid requester location")?);
+        let id = result.import_uuid(uuid).ok_or("token overflow")?;
+        let parent = typed.record.parent.map(|v| result.import_uuid(v).ok_or("token overflow")).transpose()?;
+        let children = typed.record.children.iter().map(|&v| result.import_uuid(v).ok_or("token overflow")).collect::<Result<Vec<_>, _>>()?;
+        let state = request_state(typed.record.state).ok_or("invalid state")?;
+        let request = Request { id, requester, request: typed.requested.unwrap_or(Requestable::Opaque), state, parent, children, deliveries: Vec::new() };
+        if result.requests.insert(id, request).is_some() { return Err("duplicate request"); }
+        if let Some(resolver) = source.assigned_resolver(uuid)? {
+            let rid = result.import_uuid(resolver).ok_or("token overflow")?;
+            if !result.resolvers.iter().any(|entry| entry.id == rid) { return Err("assigned resolver missing"); }
+            result.assignments.entry(rid).or_default().push(id);
+        }
+    }
+    Ok(result)
+}
+
+/// Merge modeled fields into the original Java manager without discarding extensions.
+pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound, &'static str> {
+    let Tag::Compound(original) = restore_nbt(manager.java_nbt.as_ref().ok_or("missing Java envelope")?) else { return Err("invalid Java envelope") };
+    let empty_colony = Compound::new();
+    let baseline = load_request_manager(&original, &ColonyRequestWorld::new(&empty_colony))?;
+    if manager.resolvers != baseline.resolvers || manager.assignments != baseline.assignments
+        || manager.type_assignments != baseline.type_assignments
+        || manager.queues != baseline.queues || manager.player_requests != baseline.player_requests
+        || manager.crafting_queues != baseline.crafting_queues || manager.retrying != baseline.retrying {
+        return Err("resolver changes require Java indexes");
+    }
+    let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
+    for request in manager.requests.values() {
+        let uuid = manager.imported_tokens.uuid(request.id).ok_or("missing request UUID")?;
+        let assigned = manager.resolver_for(request.id)
+            .map(|id| manager.imported_tokens.uuid(id).ok_or("missing resolver UUID")).transpose()?;
+        if source.assigned_resolver(uuid)? != assigned {
+            return Err("assignment changes require Java indexes");
+        }
+        if !request.deliveries.is_empty() { return Err("delivery changes are unsupported"); }
+        let wrapper = source.request(uuid)?.ok_or("request missing")?;
+        let data = compound_field(wrapper, "Data")?;
+        let requester = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester").ok_or("unsupported requester")?;
+        let pos = location(compound_field(requester, "Location")?).ok_or("invalid requester location")?;
+        if request.requester != Requester::Building(pos) { return Err("requester changes are unsupported"); }
+    }
+    let identity = source.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
+    let store = source.store_mut(identity)?;
+    let store = factory_data_mut(store, 32, ".StandardRequestIdentitiesDataStore").ok_or("invalid identities store")?;
+    let Some(Tag::List(items)) = store.get_mut(&"List".into()) else { return Err("invalid request list") };
+    if items.len() != manager.requests.len() { return Err("request creation or removal requires Java indexes"); }
+    for item in items {
+        let Tag::Compound(item) = item else { return Err("invalid request entry") };
+        let uuid = token_value(compound_field(item, "Token")?).ok_or("invalid request token")?;
+        let request = manager.requests.values().find(|r| manager.imported_tokens.uuid(r.id) == Some(uuid)).ok_or("request missing")?;
+        let mut typed = TypedRequestRecord::read(compound_field(item, "Request")?).ok_or("invalid request")?;
+        typed.record.state = request.state as i32;
+        typed.record.parent = request.parent.map(|id| manager.imported_tokens.uuid(id).ok_or("missing parent UUID")).transpose()?;
+        typed.record.children = request.children.iter().map(|&id| manager.imported_tokens.uuid(id).ok_or("missing child UUID")).collect::<Result<Vec<_>, _>>()?;
+        if matches!(request.request, Requestable::Opaque) {
+            if typed.requested.is_some() { return Err("request type changes are unsupported"); }
+        } else {
+            typed.requested = Some(request.request.clone());
+        }
+        item.insert("Request".into(), Tag::Compound(typed.write().ok_or("unsupported request update")?));
+    }
+    Ok(source.write())
+}
 
 /// Read-only view of persisted colony data available to the request model.
 pub(crate) struct ColonyRequestWorld<'a> {
@@ -1115,6 +1284,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn request_manager_clone_preserves_full_uuid_mapping() {
+        let mut manager = minecolonies_colony::requests::RequestManager::default();
+        let first = (1_u128 << 100) | 9;
+        let second = (2_u128 << 100) | 9;
+        let a = manager.import_uuid(first).unwrap();
+        let b = manager.import_uuid(second).unwrap();
+        let created = manager.add_resolver(
+            minecolonies_colony::requests::ResolverKind::Building, [0, 0, 0]);
+        assert_ne!(manager.import_uuid(first + 1).unwrap(), created);
+        let copy = manager.clone();
+        assert_ne!(a, b);
+        assert_eq!(copy.imported_tokens.uuid(a), Some(first));
+        assert_eq!(copy.imported_tokens.uuid(b), Some(second));
+        let decoded = minecolonies_colony::requests::RequestManager::from_json(&manager.to_json()).unwrap();
+        assert_eq!(decoded.imported_tokens.uuid(a), Some(first));
+        assert_eq!(decoded.imported_tokens.uuid(b), Some(second));
+    }
+
+    #[test]
+    fn request_manager_rejects_duplicate_imported_uuid_mapping() {
+        let manager = minecolonies_colony::requests::RequestManager::default();
+        let mut json = manager.to_json();
+        json["imported_tokens"] = serde_json::json!([[1, [1, 9]], [2, [1, 9]]]);
+        assert!(minecolonies_colony::requests::RequestManager::from_json(&json).is_none());
+    }
+
+    #[test]
+    fn request_nbt_retains_non_utf8_java_string_units() {
+        let Tag::String(mut string) = Tag::String("".into()) else { panic!() };
+        string.0 = vec![0xd800, b'a' as u16];
+        let original = Tag::Compound([(string.clone(), Tag::String(string))].into());
+        assert_eq!(restore_nbt(&retain_nbt(&original)), original);
+    }
+
+    #[test]
     fn colony_request_world_reads_building_identity_and_level() {
         let colony: Compound = [("buildingManager".into(), Tag::Compound([
             ("buildings".into(), Tag::List(vec![Tag::Compound([
@@ -1158,6 +1362,52 @@ mod tests {
             ("future".into(), Tag::Long(123)),
         ].into()) else { unreachable!() };
         result
+    }
+
+    #[test]
+    fn request_manager_roundtrip_retains_uuid_and_opaque_fields() {
+        let request_id = (1_u128 << 100) | 9;
+        let resolver_id = (2_u128 << 100) | 9;
+        let loc = factory(1, [("Pos".into(), Tag::Long(0))].into());
+        let mut request = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
+        let Tag::Compound(data) = request.get_mut(&"Data".into()).unwrap() else { panic!() };
+        data.insert("Token".into(), token(request_id));
+        data.insert("Requester".into(), factory(14, [("Id".into(), token(90)), ("Location".into(), loc.clone())].into()));
+        let entry = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
+        let original: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(1)),
+            ("RequestResolverIdentitiesStoreId".into(), token(2)),
+            ("RequestResolverAssignmentsStoreId".into(), token(3)),
+            ("future".into(), Tag::LongArray(vec![1, -7])),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                entry(1, factory(32, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(request_id)), ("Request".into(), Tag::Compound(request)),
+                ].into())]))].into())),
+                entry(2, factory(33, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(resolver_id)), ("Resolver".into(), factory(23, [
+                        ("Token".into(), token(resolver_id)), ("Location".into(), loc),
+                    ].into())),
+                ].into())]))].into())),
+                entry(3, factory(35, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(resolver_id)), ("List".into(), Tag::List(vec![token(request_id)])),
+                ].into())]))].into())),
+            ]))].into())),
+        ].into();
+        let colony = Compound::new();
+        let world = ColonyRequestWorld::new(&colony);
+        let mut manager = load_request_manager(&original, &world).unwrap();
+        assert_eq!(save_request_manager(&manager).unwrap(), original);
+        let request = manager.requests.values_mut().next().unwrap();
+        request.state = RequestState::InProgress;
+        request.request = Requestable::Burnable { count: 7 };
+        let saved = save_request_manager(&manager).unwrap();
+        let loaded = load_request_manager(&saved, &world).unwrap();
+        let restored = loaded.requests.values().next().unwrap();
+        assert_eq!(restored.state, RequestState::InProgress);
+        assert_eq!(restored.request, Requestable::Burnable { count: 7 });
+        assert_eq!(loaded.imported_tokens.uuid(restored.id), Some(request_id));
+        assert!(loaded.resolver_for(restored.id).is_some());
+        assert_eq!(saved.get(&"future".into()), original.get(&"future".into()));
     }
 
     #[test]

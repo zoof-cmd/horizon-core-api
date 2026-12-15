@@ -21,11 +21,51 @@ use crate::storage::ItemKey;
 
 pub type Token = u64;
 
+/// Lossless representation of Java NBT retained by persistence adapters.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum OpaqueNbt {
+    End,
+    Byte(i8),
+    Short(i16),
+    Int(i32),
+    Long(i64),
+    Float(u32),
+    Double(u64),
+    ByteArray(Vec<u8>),
+    String(Vec<u16>),
+    List(Vec<OpaqueNbt>),
+    Compound(Vec<(Vec<u16>, OpaqueNbt)>),
+    IntArray(Vec<i32>),
+    LongArray(Vec<i64>),
+}
+
 /// Lossless per-load mapping between Java UUIDs and model-local tokens.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportedTokens {
     by_uuid: BTreeMap<u128, Token>,
     by_token: BTreeMap<Token, u128>,
+}
+
+impl Serialize for ImportedTokens {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.by_token.iter().map(|(&token, &uuid)|
+            (token, [(uuid >> 64) as u64, uuid as u64])
+        ).collect::<Vec<_>>().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for ImportedTokens {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let entries = Vec::<(Token, [u64; 2])>::deserialize(deserializer)?;
+        let mut tokens = Self::default();
+        for (token, [high, low]) in entries {
+            let uuid = (u128::from(high) << 64) | u128::from(low);
+            if !tokens.associate(token, uuid) {
+                return Err(serde::de::Error::custom("duplicate imported token or UUID"));
+            }
+        }
+        Ok(tokens)
+    }
 }
 
 impl ImportedTokens {
@@ -569,6 +609,12 @@ pub enum RequestEvent {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RequestManager {
     next_token: Token,
+    /// Mapping of persisted Java UUIDs to local model tokens.
+    #[serde(default)]
+    pub imported_tokens: ImportedTokens,
+    /// Original Java manager envelope, including unsupported stores and payloads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub java_nbt: Option<OpaqueNbt>,
     pub requests: BTreeMap<Token, Request>,
     /// Resolvers in registration order.
     pub resolvers: Vec<Resolver>,
@@ -667,6 +713,19 @@ fn distance(a: BlockPos, b: BlockPos) -> f64 {
 }
 
 impl RequestManager {
+    /// Intern a persisted UUID and reserve its token before creating new objects.
+    pub fn import_uuid(&mut self, uuid: u128) -> Option<Token> {
+        if let Some(&token) = self.imported_tokens.by_uuid.get(&uuid) {
+            self.reserve_imported_tokens_through(token);
+            return Some(token);
+        }
+        let last = self.imported_tokens.by_token.last_key_value().map_or(0, |(&id, _)| id);
+        let token = self.next_token.max(last).checked_add(1)?;
+        if !self.imported_tokens.associate(token, uuid) { return None; }
+        self.reserve_imported_tokens_through(token);
+        Some(token)
+    }
+
     /// A manager with the colony's player resolver.
     pub fn new(colony_center: BlockPos) -> Self {
         let mut m = Self::default();
@@ -2144,6 +2203,9 @@ impl RequestManager {
 
     pub fn from_json(v: &Value) -> Option<Self> {
         let mut manager: Self = serde_json::from_value(v.clone()).ok()?;
+        if let Some((&last, _)) = manager.imported_tokens.by_token.last_key_value() {
+            manager.reserve_imported_tokens_through(last);
+        }
         // Saves produced before the index existed must remain assignable.
         if v.get("type_assignments").is_none() {
             for resolver in &manager.resolvers {
@@ -2881,6 +2943,15 @@ mod tests {
         assert!(!imported.associate(generated, 4));
         assert!(!imported.associate(generated + 1, a));
         assert_eq!(imported.uuid(generated), Some(3));
+    }
+
+    #[test]
+    fn request_manager_keeps_imported_uuid_mapping_when_cloned() {
+        let mut manager = RequestManager::default();
+        let uuid = (1_u128 << 100) | 9;
+        let token = manager.imported_tokens.intern(uuid).unwrap();
+        let copy = manager.clone();
+        assert_eq!(copy.imported_tokens.uuid(token), Some(uuid));
     }
 
     #[test]
