@@ -148,6 +148,14 @@ struct Consumer;
 
 #[mod_api::horizon_mod]
 impl Hooks for Consumer {
+    fn player_start_tracking(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerStartTrackingEvent<'_>) {
+        if event.kind == "hca_consumer:probe_cat" {
+            let _ = host.messages().broadcast(Text::literal(format!(
+                "hca_sleep_diag: tracking viewer={} name={} entity={} uuid={}",
+                event.player, event.name, event.entity, event.uuid
+            )));
+        }
+    }
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         event.commands.push(mod_api::Command::new("hca_boss"));
     }

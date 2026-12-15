@@ -6,6 +6,8 @@ static SLEEP_SEEN: AtomicBool = AtomicBool::new(false);
 static REPORTED: AtomicBool = AtomicBool::new(false);
 static GOAL_STAGES: AtomicU64 = AtomicU64::new(0);
 static GOAL_REPORTED: AtomicU64 = AtomicU64::new(0);
+static RENDER_STAGES: AtomicU64 = AtomicU64::new(0);
+static RENDER_REPORTED: AtomicU64 = AtomicU64::new(0);
 
 pub fn register(r: &mut dyn Registrar) {
     EntityTypeBuilder::template("hca_consumer:probe_cat", "minecraft:cat")
@@ -28,12 +30,26 @@ pub fn listen() {
     horizon_core_api::entity_events::ENTITY_LOAD.register(|host, _, id, kind| {
         if kind == "hca_consumer:probe_cat" {
             if let Some(entity) = host.entity(id) {
-                let _ = horizon_core_api::sleep_visual::set_sleeping_visual(host, entity, true);
+                let result = horizon_core_api::sleep_visual::set_sleeping_visual(host, entity, true);
+                let summary = match result {
+                    Ok(results) => format!("{:?}", results.into_iter().map(|(p, r)| (p.uuid(), r)).collect::<Vec<_>>()),
+                    Err(error) => format!("error={error:?}"),
+                };
+                let _ = host.messages().broadcast(mod_api::Text::literal(format!("hca_sleep_diag: load entity={id} watches={summary}")));
+            } else {
+                let _ = host.messages().broadcast(mod_api::Text::literal(format!("hca_sleep_diag: load entity={id} unresolved")));
             }
         }
     });
 }
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
+    let stages = RENDER_STAGES.load(Relaxed);
+    if stages != RENDER_REPORTED.swap(stages, Relaxed) {
+        let _ = host.chat_line(mod_api::Text::literal(format!(
+            "hca_sleep_diag: renderer seen={} standing={} sleeping={} other_or_missing={}",
+            stages & 1 != 0, stages & 2 != 0, stages & 4 != 0, stages & 8 != 0,
+        )));
+    }
     if SLEEP_SEEN.load(Relaxed) && !REPORTED.swap(true, Relaxed) {
         let _ = host.chat_line(mod_api::Text::literal("hca_sleep: client pose=sleeping"));
     }
@@ -65,6 +81,12 @@ impl Goal for WalkToProbe {
 pub struct CatRenderer;
 impl EntityRenderer for CatRenderer {
     fn submit(&self, entity: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
+        let pose = entity.living.as_ref().map(|living| living.pose);
+        RENDER_STAGES.fetch_or(1 | match pose {
+            Some(mod_api::Pose::Standing) => 2,
+            Some(mod_api::Pose::Sleeping) => 4,
+            _ => 8,
+        }, Relaxed);
         if entity.living.as_ref().is_some_and(|living| living.pose == mod_api::Pose::Sleeping) {
             SLEEP_SEEN.store(true, Relaxed);
         }

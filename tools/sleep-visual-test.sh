@@ -2,6 +2,7 @@
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/harness.sh"
 HCA_TEST_NAME=sleep-visual HCA_DEFAULT_TEST_DIR=/tmp/hca-sleep-visual
+export HCA_SLEEP_DIAG=1
 hca_setup "${1:-}"
 hca_build
 guest_home="$t/guest" guest_socket="$t/guest.sock"
@@ -27,6 +28,13 @@ HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait-ready 120
 "$ctl" command 'tp HcaGuest 167.5 150 165.5' >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" look-at 169.5 150.5 165.5 >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait 80 >/dev/null
-HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" messages 200 | grep -Fq 'hca_sleep: client pose=sleeping' || fail 'guest renderer did not see sleeping pose'
+echo "DIAG: server template cats: $("$ctl" entities 20 hca_consumer:probe_cat 2>&1 || true)"
+echo "DIAG: server vanilla cats: $("$ctl" entities 20 minecraft:cat 2>&1 || true)"
+echo "DIAG: server target data: $("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]' 2>&1 || true)"
+echo "DIAG: server messages: $("$ctl" messages 200 2>&1 || true)"
+echo "DIAG: guest template cats: $(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" entities 20 hca_consumer:probe_cat 2>&1 || true)"
+echo "DIAG: guest messages: $(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" messages 200 2>&1 || true)"
+echo "DIAG: server watch log: $(grep -F 'hca_sleep_diag:' "$t/ctl.log" 2>/dev/null || true)"
+HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" hca_wait_message 'hca_sleep: client pose=sleeping' 20 || fail 'guest renderer did not see sleeping pose'
 echo 'PASS: guest renderer saw sleeping pose; vanilla cat remains server-side control'
 echo 'Note: pinned horizon-ctl entities does not expose pose; visually verify the vanilla cat remains standing.'

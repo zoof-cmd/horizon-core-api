@@ -57,12 +57,28 @@ pub fn set_sleeping_visual(host: &mut dyn ServerHost, entity: EntityRef, sleepin
 }
 
 pub(crate) fn start_tracking(host: &mut dyn ServerHost, player: u128, id: u32, uuid: u128) {
-    let Some(entity) = host.entity(id) else { return };
-    let tracked = SLEEPERS.lock().unwrap_or_else(|e| e.into_inner()).get(&entity).copied() == Some(uuid);
-    if tracked {
-        if let Some(player) = host.player(player) {
-            let _ = player.watch_entity_data(host, entity, Some(view(Pose::Sleeping)));
+    let entity = host.entity(id);
+    let sleepers = SLEEPERS.lock().unwrap_or_else(|e| e.into_inner());
+    let tracked = entity.is_some_and(|entity| sleepers.get(&entity).copied() == Some(uuid));
+    let expected = !tracked && std::env::var_os("HCA_SLEEP_DIAG").is_some()
+        && sleepers.values().any(|value| *value == uuid);
+    drop(sleepers);
+    if !tracked {
+        if expected {
+            println!("hca_sleep_diag: tracking entity={id} viewer={player} handle={entity:?} mismatch");
         }
+        return;
+    }
+    let Some(entity) = entity else { return };
+    let Some(viewer) = host.player(player) else {
+        if std::env::var_os("HCA_SLEEP_DIAG").is_some() {
+            println!("hca_sleep_diag: tracking entity={id} viewer={player} unresolved");
+        }
+        return;
+    };
+    let result = viewer.watch_entity_data(host, entity, Some(view(Pose::Sleeping)));
+    if std::env::var_os("HCA_SLEEP_DIAG").is_some() {
+        println!("hca_sleep_diag: tracking entity={id} viewer={player} watch={result:?}");
     }
 }
 
