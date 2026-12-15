@@ -42,7 +42,7 @@ pub(crate) fn allowed(permissions: &Permissions, uuid: u128, action: Action, byp
     permissions.player_has_permission(&crate::colony_manager::uuid_string(uuid), action, bypass)
 }
 
-fn permit(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], action: Action) -> bool {
+pub(crate) fn permit(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], action: Action) -> bool {
     let chunk = [pos[0].div_euclid(16), pos[2].div_euclid(16)];
     let claim = match crate::colony_manager::read_claim(host, chunk) {
         Ok(None) => return true,
@@ -72,7 +72,7 @@ fn is_hut_id(id: &str) -> bool {
 }
 
 fn has_rack_access_rule(block: &str) -> bool {
-    matches!(block, "minecolonies:blockminecoloniesrack" | "minecolonies:blockstash")
+    matches!(block, "minecolonies:blockminecoloniesrack" | "minecolonies:blockstash" | "minecolonies:blockminecoloniesgrave")
 }
 
 fn needs_building_window(block: &str) -> bool {
@@ -172,9 +172,10 @@ pub(crate) fn interact_entity(host: &mut dyn ServerHost, id: i32) -> Flow {
 mod tests {
     use super::*;
     #[test]
-    fn rack_and_stash_use_access_huts_rule() {
+    fn rack_stash_and_grave_use_access_huts_rule() {
         assert!(has_rack_access_rule("minecolonies:blockminecoloniesrack"));
         assert!(has_rack_access_rule("minecolonies:blockstash"));
+        assert!(has_rack_access_rule("minecolonies:blockminecoloniesgrave"));
         assert!(!has_rack_access_rule("minecolonies:blockpostbox"));
     }
     #[test]

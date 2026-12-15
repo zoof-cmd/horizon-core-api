@@ -169,10 +169,10 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **5 перенесено, кроме TODO(Library)**, **279 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **5 перенесено, кроме TODO(Library)**, **1 перенесено, кроме окна и TODO(Library)**, **278 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 45 записей `TODO(Port)` и 12 записей `TODO(Library)`;
-9 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
+Явные пометки есть у 45 записей `TODO(Port)` и 13 записей `TODO(Library)`;
+8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
 | ID | Статус | Причина |
@@ -451,7 +451,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:blockconstructiontape` (block) | частично | WOOD, hardness/resistance 0, DESTROY, без коллизии; facing и соединения. TODO(Port): события `BlockConstructionTape::updateShape` и `onLand`; replaceable/forceSolidOff не перенесены. |
 | `minecolonies:blockhutfield` (block) | частично | strength 10/10, WOOD; состояния facing/half/lantern. TODO(Port): события `BlockScarecrow::use`, `getLightEmission`, `neighborChanged` и block entity. |
 | `minecolonies:blockhutplantationfield` (block) | частично | strength 5/1, WOOD; facing/mirror. TODO(Port): block entity и события `BlockPlantationField::use`, `setPlacedBy`. |
-| `minecolonies:blockminecoloniesgrave` (block) | частично | STONE, hardness 1.5, resistance 5; `blocks/grave.rs`: форма, отсутствие коллизии и направление при размещении; block entity зарегистрирован в `block_entities.rs::register`. TODO(Port): `BlockMinecoloniesGrave::use` и размещение без игрока; у шаблона лишнее open. |
+| `minecolonies:blockminecoloniesgrave` (block) | перенесено, кроме окна и TODO(Library) | `BlockMinecoloniesGrave::{newBlockEntity,getShape,getCollisionShape,getStateForPlacement,getPlacementState,setPlacedBy,rotate,mirror,use}`: регистрация, формы, состояние и проверка доступа; `blocks/grave.rs`. TODO(Port): `ContainerGrave`, `WindowGrave` — открытие и слоты. TODO(Library): `content/content_declarations.rs::Block::state_properties` не удаляет лишние состояния шаблона; `content/content_declarations.rs::BlockProperties` не задаёт `propagatesSkylightDown(false)`; `hooks/on_block_placed_by.rs::on_block_placed_by` не передаёт непользовательского LivingEntity. |
 | `minecolonies:blockminecoloniesnamedgrave` (block) | перенесено, кроме TODO(Library) | `BlockMinecoloniesNamedGrave::{newBlockEntity,getShape,getStateForPlacement,setPlacedBy,canSurvive,rotate,mirror}`: регистрация block entity, форма, состояние, направление игрока и опора; пустая loot table. TODO(Library): `content/content_declarations.rs::Block::state_properties` не удаляет лишние состояния шаблона barrel; `hooks/on_block_placed_by.rs::on_block_placed_by` не передаёт непользовательского LivingEntity. |
 | `minecolonies:blockminecoloniesrack` (block) | частично | WOOD, hardness 10, resistance бесконечна; facing/variant. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность. TODO(Port): block entity и `BlockMinecoloniesRack::use`. |
 | `minecolonies:blockpostbox` (block) | частично | WOOD, hardness 10, resistance бесконечна, noOcclusion, facing; `blocks/half_hut.rs::configure`: повёрнутые формы. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность. TODO(Port): события колонии. |
