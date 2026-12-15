@@ -1,5 +1,5 @@
 //! Server-side conversation commands.
-use horizon_core_api::commands::{self, Value, argument, integer, literal, word};
+use horizon_core_api::commands::{self, Value, argument, block_pos, integer, literal, word};
 
 // The isolated game-test package flips this constant in its temporary copy.
 const TEST_COMMANDS: bool = false;
@@ -12,12 +12,45 @@ pub fn register() {
         let mut root = literal("mcfriend").then(answer);
         if TEST_COMMANDS {
             root = root.then(literal("test_wood").executes(|_| 1));
+            root =
+                root.then(literal("test_bed").then(argument("bed", block_pos()).executes(|_| 1)));
         }
         if let Err(error) = dispatcher.register(root) {
             eprintln!("mcfriend: command registration: {error:?}");
         }
     });
     commands::server_executor("mcfriend", |host, literals, args| {
+        if TEST_COMMANDS && literals == ["mcfriend", "test_bed"] {
+            let Some(player) = host.players().acting_player() else {
+                return "Команда требует игрока".into();
+            };
+            let Some(pos) = args.iter().find_map(|(name, value)| match (*name, value) {
+                ("bed", Value::BlockPos(pos)) => Some(*pos),
+                _ => None,
+            }) else {
+                return "Нет позиции кровати".into();
+            };
+            let Some(borya) = crate::borya::nearby_owned(host, player) else {
+                return "Боря не найден".into();
+            };
+            let Some(level) = borya.level(host) else {
+                return "Нет мира".into();
+            };
+            if crate::home::bed_available(host, level, pos) != Some(true) {
+                return "Кровать недоступна".into();
+            }
+            return match crate::borya::set_bed_memory(
+                host,
+                borya,
+                crate::home::BedMemory {
+                    head: Some(pos),
+                    assigned: true,
+                },
+            ) {
+                Ok(()) => "mcfriend_test_bed_assigned".into(),
+                Err(error) => format!("mcfriend_test_bed_error: {error}"),
+            };
+        }
         if TEST_COMMANDS && literals == ["mcfriend", "test_wood"] {
             let Some(player) = host.players().acting_player() else {
                 return "Команда требует игрока".into();

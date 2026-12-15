@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Game test for the mcfriend port (mod id mcfriend, Fabric mod "Боря").
-# Scope: registration only — nine items, three general entity types and the
-# marked vanilla cat that is Borya's temporary body. Behaviour of the tools,
-# models, screens and payloads is not ported yet and is not asserted here.
+# Covers registration, following, requested tree chopping and the current
+# bed/sleep workaround. Bed assignment is injected only into the test package.
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/harness.sh"
 HCA_TEST_NAME="mcfriend" HCA_DEFAULT_TEST_DIR="/tmp/hca-mcfriend" HCA_MOD_DIR="examples/ports/mcfriend"
@@ -99,6 +98,38 @@ if [[ "${HCA_CHECK_WOOD:-1}" == 1 ]]; then
     echo 'PASS: Borya chopped the requested tree'
 else
     echo 'DIAG: wood test disabled with HCA_CHECK_WOOD=0'
+fi
+
+# Bed assignment uses a command enabled only in the temporary test package;
+# production bed selection is a separate, not-yet-implemented path.
+if [[ "${HCA_CHECK_SLEEP:-1}" == 1 ]]; then
+    "$ctl" command 'time set day' >/dev/null
+    "$ctl" command 'tp @e[tag=mcfriend_test_borya,limit=1] 166.5 150 165.5' >/dev/null
+    "$ctl" command 'tp @p 165.5 150 164.5' >/dev/null
+    "$ctl" command 'setblock 171 150 166 minecraft:white_bed[facing=east,part=foot,occupied=false]' >/dev/null
+    "$ctl" command 'setblock 172 150 166 minecraft:white_bed[facing=east,part=head,occupied=false]' >/dev/null
+    "$ctl" command 'summon minecraft:cat 159.5 150 164.5 {Tags:["mcfriend_sleep_control"],Sitting:0b}' >/dev/null
+    "$ctl" command 'data modify entity @e[tag=mcfriend_sleep_control,limit=1] Owner set from entity @p UUID' >/dev/null
+    assigned="$("$ctl" command 'execute as @p at @s run mcfriend test_bed 172 150 166' 2>&1)" ||
+        fail "не удалось назначить кровать: $assigned"
+    grep -Fq mcfriend_test_bed_assigned <<<"$assigned" || fail "кровать не назначена: $assigned"
+    "$ctl" command 'time set night' >/dev/null
+    for ((i=0; i<240; i++)); do
+        "$ctl" command 'execute if entity @e[type=minecraft:cat,name="Боря",tag=mcfriend_test_borya,nbt={Sitting:1b},x=172.5,y=150,z=166.5,distance=..2] run say mcfriend_test_sleeping' >/dev/null
+        "$ctl" messages 200 | grep -Fq mcfriend_test_sleeping && break
+        sleep 0.25
+    done
+    hca_wait_message mcfriend_test_sleeping 1 || fail 'Боря не сел на кровать за 60 секунд'
+    "$ctl" command 'execute if entity @e[type=minecraft:cat,tag=mcfriend_sleep_control,nbt={Sitting:0b}] run say mcfriend_test_control_awake' >/dev/null
+    hca_wait_message mcfriend_test_control_awake 5 || fail 'контрольная приручённая кошка села'
+    "$ctl" command 'time set day' >/dev/null
+    for ((i=0; i<40; i++)); do
+        "$ctl" command 'execute if entity @e[type=minecraft:cat,name="Боря",tag=mcfriend_test_borya,nbt={Sitting:0b}] run say mcfriend_test_awake' >/dev/null
+        "$ctl" messages 200 | grep -Fq mcfriend_test_awake && break
+        sleep 0.25
+    done
+    hca_wait_message mcfriend_test_awake 1 || fail 'Боря не встал утром'
+    echo 'PASS: Borya slept at his bed and woke up; the tamed control stayed awake'
 fi
 
 check_item() {

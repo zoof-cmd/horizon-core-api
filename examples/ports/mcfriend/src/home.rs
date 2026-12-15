@@ -1,7 +1,7 @@
 //! Game-independent confirmation and night tracking from home/HomeMemory.java.
 //! TODO(group home): compute candidates with HomeGuess and connect
 //! bed/sleep behavior to marked cats.
-use mod_api::{Compound, Tag};
+use mod_api::{Compound, Host, ServerHost, Tag};
 
 /// BoryaBed.save/load fields for the remembered bed. Other fields, including
 /// a bed being carried, remain untouched in the entity's compound.
@@ -76,6 +76,137 @@ impl BedMemory {
             nbt.insert("Кровать".into(), Tag::Compound(bed));
         }
     }
+}
+
+fn night(day_time: i64) -> bool {
+    (12542..23460).contains(&day_time.rem_euclid(24000))
+}
+
+/// None means that the block could not be read, not that the bed vanished.
+pub(crate) fn bed_available(
+    host: &dyn Host,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+) -> Option<bool> {
+    if !level.is_loaded(host, pos) {
+        return None;
+    }
+    let state = level.block_state(host, pos)?;
+    let value = host.block_state_string(state)?;
+    let (name, properties) = value.split_once('[').unwrap_or((&value, ""));
+    let key = host.block_key(name)?;
+    if !host.block_in_tag(key, "minecraft:beds")? {
+        return Some(false);
+    }
+    if properties.is_empty() {
+        return None;
+    }
+    Some(
+        properties
+            .trim_end_matches(']')
+            .split(',')
+            .any(|p| p == "part=head")
+            && !properties
+                .trim_end_matches(']')
+                .split(',')
+                .any(|p| p == "occupied=true"),
+    )
+}
+
+pub(crate) fn sleep_busy(host: &dyn Host, entity: mod_api::EntityRef) -> bool {
+    if crate::borya::sleep_state(host, entity).is_some_and(|state| state.sleeping()) {
+        return true;
+    }
+    let Some(bed) = crate::borya::bed_memory(host, entity).and_then(|bed| bed.head) else {
+        return false;
+    };
+    let Some(level) = entity.level(host) else {
+        return false;
+    };
+    level.day_time(host).is_some_and(night) && bed_available(host, level, bed) == Some(true)
+}
+
+fn set_sitting(host: &mut dyn ServerHost, entity: mod_api::EntityRef, sitting: bool) -> bool {
+    let current = entity
+        .nbt(host)
+        .and_then(|tag| tag.get(&"Sitting".into()).cloned());
+    if matches!(current, Some(Tag::Byte(value)) if (value != 0) == sitting) {
+        return true;
+    }
+    let mut change = Compound::new();
+    change.insert("Sitting".into(), Tag::Byte(i8::from(sitting)));
+    // merge_nbt returns false if the value was already set, so read it back.
+    let _ = entity.merge_nbt(host, change);
+    matches!(entity.nbt(host).and_then(|tag| tag.get(&"Sitting".into()).cloned()),
+        Some(Tag::Byte(value)) if (value != 0) == sitting)
+}
+
+/// Tick only a marked Borya. Do not infer a bed when the saved one is absent.
+pub(crate) fn sleep_tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> bool {
+    let Some(level) = entity.level(host) else {
+        return false;
+    };
+    let Some(day_time) = level.day_time(host) else {
+        return false;
+    };
+    let Some(state) = crate::borya::sleep_state(host, entity) else {
+        return false;
+    };
+    let bed = crate::borya::bed_memory(host, entity).and_then(|bed| bed.head);
+    let available = bed.and_then(|pos| bed_available(host, level, pos));
+    if state.sleeping()
+        && (!night(day_time) || bed != state.sleeping_pos || available == Some(false))
+    {
+        if set_sitting(host, entity, false) {
+            if let Err(error) = crate::borya::set_sleep_state(host, entity, SleepState::default()) {
+                eprintln!("mcfriend: wake save: {error}");
+            }
+        }
+        return true;
+    }
+    if state.sleeping() {
+        // Restore the vanilla posture after loading a saved sleeper.
+        let _ = set_sitting(host, entity, true);
+        return true;
+    }
+    if !night(day_time) || available != Some(true) {
+        return false;
+    }
+    let Some(bed) = bed else { return false };
+    let Some(pos) = entity.position(host) else {
+        return true;
+    };
+    let Some(mob) = host.mob(entity) else {
+        return true;
+    };
+    let target = [
+        bed[0] as f64 + 0.5,
+        bed[1] as f64 + 0.5625,
+        bed[2] as f64 + 0.5,
+    ];
+    let distance = (0..3).map(|i| (pos[i] - target[i]).powi(2)).sum::<f64>();
+    if distance > 2.25 {
+        let _ = mob.move_to(host, target, 1.0);
+        return true;
+    }
+    let _ = mob.stop(host);
+    if !entity.teleport_to(host, target, None) {
+        return true;
+    }
+    // TODO(Fork): living_start_sleeping refuses cat bodies; sitting is a visual substitute.
+    if set_sitting(host, entity, true) {
+        if let Err(error) = crate::borya::set_sleep_state(
+            host,
+            entity,
+            SleepState {
+                sleeping_pos: Some(bed),
+            },
+        ) {
+            let _ = set_sitting(host, entity, false);
+            eprintln!("mcfriend: sleep save: {error}");
+        }
+    }
+    true
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -292,6 +423,14 @@ impl HomeMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nighttime_wraps_across_days() {
+        assert!(!night(12541));
+        assert!(night(13000));
+        assert!(night(24000 + 13000));
+        assert!(!night(23460));
+        assert!(!night(1000));
+    }
     #[test]
     fn sleep_state_round_trips_and_waking_clears_position() {
         let mut nbt = Compound::new();

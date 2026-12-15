@@ -131,7 +131,9 @@ pub fn level_tick(host: &mut dyn ServerHost, level: mod_api::LevelRef) {
         }
         if let Some(entity) = crate::borya::nearby_owned(host, player) {
             if let Some(uuid) = entity.uuid(host) {
-                crate::wood::tick_borya(host, entity, uuid);
+                if !crate::home::sleep_tick(host, entity) {
+                    crate::wood::tick_borya(host, entity, uuid);
+                }
             }
         }
     }

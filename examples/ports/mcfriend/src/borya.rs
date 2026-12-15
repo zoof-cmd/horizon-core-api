@@ -58,6 +58,21 @@ pub(crate) fn bed_memory(host: &dyn Host, entity: EntityRef) -> Option<crate::ho
     Some(crate::home::BedMemory::load(nbt))
 }
 
+pub(crate) fn set_bed_memory(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    bed: crate::home::BedMemory,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) else {
+        return Err("Borya NBT unavailable".into());
+    };
+    bed.save(nbt);
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 pub(crate) fn sleep_state(host: &dyn Host, entity: EntityRef) -> Option<crate::home::SleepState> {
     let data = data(host, entity)?;
     let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
@@ -257,7 +272,8 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         10
     }
     fn claims(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(!wood_busy(cx.host(), cx.mob().entity())
+        Ok(!crate::home::sleep_busy(cx.host(), cx.mob().entity())
+            && !wood_busy(cx.host(), cx.mob().entity())
             && follows(cx.host(), cx.mob().entity())
             && self.0.can_use(cx))
     }
@@ -274,7 +290,8 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         Ok(())
     }
     fn done(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(wood_busy(cx.host(), cx.mob().entity())
+        Ok(crate::home::sleep_busy(cx.host(), cx.mob().entity())
+            || wood_busy(cx.host(), cx.mob().entity())
             || !follows(cx.host(), cx.mob().entity())
             || !self.0.can_continue(cx))
     }
