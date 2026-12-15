@@ -504,6 +504,72 @@ impl Request {
     pub fn save(&self) -> Compound {
         self.tag.clone()
     }
+    /// Request owner and origin use the same NBT representation as Java.
+    pub fn owner(&self) -> Option<u128> {
+        let Tag::IntArray(parts) = self.tag.get(&"who".into())? else {
+            return None;
+        };
+        if parts.len() != 4 {
+            return None;
+        }
+        Some(
+            parts
+                .iter()
+                .fold(0u128, |id, part| (id << 32) | *part as u32 as u128),
+        )
+    }
+    pub fn origin(&self) -> Option<[i32; 3]> {
+        let Tag::Long(pos) = self.tag.get(&"from".into())? else {
+            return None;
+        };
+        Some(crate::state::unpack(*pos))
+    }
+    pub fn step(&self) -> Option<String> {
+        let Tag::String(step) = self.tag.get(&"step".into())? else {
+            return None;
+        };
+        step.to_string().ok()
+    }
+    /// Remember the exact inspected tree, so a resumed request does not
+    /// accidentally select a different tree after some logs have been cut.
+    pub fn remember_tree(&mut self, tree: &Tree) -> Result<(), &'static str> {
+        let Some(first) = tree.logs.first() else {
+            return Err("empty tree");
+        };
+        self.tag
+            .insert("tree".into(), Tag::Long(crate::state::pack(*first)));
+        self.tag.insert(
+            "treeLogs".into(),
+            Tag::LongArray(tree.logs.iter().copied().map(crate::state::pack).collect()),
+        );
+        self.tag.insert(
+            "treeYours".into(),
+            Tag::Byte(i8::from(tree.grown_by_player)),
+        );
+        self.tag.insert("step".into(), Tag::String("ИДТИ".into()));
+        Ok(())
+    }
+    pub fn tree_logs(&self) -> Vec<[i32; 3]> {
+        match self.tag.get(&"treeLogs".into()) {
+            Some(Tag::LongArray(logs)) => logs.iter().copied().map(crate::state::unpack).collect(),
+            _ => Vec::new(),
+        }
+    }
+    pub fn chopped(&self) -> i32 {
+        match self.tag.get(&"have".into()) {
+            Some(Tag::Int(count)) => *count,
+            _ => 0,
+        }
+    }
+    /// Only call after a confirmed block destruction.
+    pub fn record_chop(&mut self) {
+        self.tag
+            .insert("have".into(), Tag::Int(self.chopped().saturating_add(1)));
+    }
+    pub fn finish(&mut self) {
+        self.tag
+            .insert("step".into(), Tag::String("ДОЛОЖИТЬ".into()));
+    }
     pub fn active(&self) -> bool {
         match self.tag.get(&"step".into()) {
             Some(Tag::String(s)) => !matches!(
@@ -518,6 +584,25 @@ impl Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn request_remembers_tree_and_progress_across_save() {
+        let mut request = Request::new(u128::MAX - 7, crate::state::pack([-12, 70, 25]));
+        let tree = Tree {
+            logs: vec![[-10, 70, 25], [-10, 71, 25]],
+            grown_by_player: false,
+        };
+        request.remember_tree(&tree).unwrap();
+        request.record_chop();
+        let mut request = Request::load(request.save());
+        assert_eq!(request.owner(), Some(u128::MAX - 7));
+        assert_eq!(request.origin(), Some([-12, 70, 25]));
+        assert_eq!(request.step().as_deref(), Some("ИДТИ"));
+        assert_eq!(request.tree_logs(), tree.logs);
+        assert_eq!(request.chopped(), 1);
+        assert!(request.active());
+        request.finish();
+        assert!(!Request::load(request.save()).active());
+    }
     #[test]
     fn chop_history_keeps_recent_species_and_streaks() {
         let mut history = ChopHistory::default();
