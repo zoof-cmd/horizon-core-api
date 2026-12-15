@@ -72,6 +72,37 @@ fn restore_link(host: &mut dyn ServerHost, level: LevelRef, entity: mod_api::Ent
     }
 }
 
+fn find_saved_link(manager: &crate::colony_manager::ColonyManager, dimension: &str, uuid: u128) -> Option<CitizenLink> {
+    let mut found = None;
+    for colony in &manager.colonies {
+        let Some(Tag::Int(colony_id)) = colony.get(&"id".into()) else { return None };
+        if *colony_id <= 0 { return None; }
+        for citizen in crate::colony_manager::ColonyManager::citizens(colony).ok()? {
+            let Some(Tag::Int(citizen_id)) = citizen.get(&"id".into()) else { return None };
+            if *citizen_id <= 0 { return None; }
+            if crate::citizen::uuid::citizen_uuid(*citizen_id, *colony_id, dimension) == uuid {
+                if found.is_some() { return None; }
+                found = Some(CitizenLink { colony: *colony_id, citizen: *citizen_id });
+            }
+        }
+    }
+    found
+}
+
+/// Reconnect an entity loaded from disk as soon as it joins its server level.
+pub(crate) fn entity_join(host: &mut dyn ServerHost, event: &mod_api::EntityJoinLevelEvent<'_>) {
+    if !event.loaded_from_disk || event.kind != "minecolonies:citizen"
+        || event.dimension != host.dimension() { return; }
+    let Some(entity) = host.entity(event.entity) else { return };
+    let Some(uuid) = entity.known_uuid(host) else { return };
+    let Some(level) = entity.level(host) else { return };
+    let Ok(manager) = crate::colony_manager::read_level(host) else { return };
+    let Some(link) = find_saved_link(&manager, event.dimension, uuid) else { return };
+    if !restore_link(host, level, entity, link.colony, link.citizen) {
+        eprintln!("minecolonies: conflicting citizen entity for colony {}, citizen {}", link.colony, link.citizen);
+    }
+}
+
 pub(crate) fn quest_identity(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> Option<(i32, i32)> {
     let link = CITIZEN.get_existing(host, Holder::Entity(entity.id())).ok()??;
     (link.colony > 0 && link.citizen > 0).then_some((link.colony, link.citizen))
@@ -314,6 +345,23 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn loaded_entity_uuid_must_match_one_unambiguous_saved_citizen() {
+        let citizen: Compound = [("id".into(), Tag::Int(3))].into();
+        let colony: Compound = [
+            ("id".into(), Tag::Int(2)),
+            ("citizens".into(), Tag::List(vec![Tag::Compound(citizen.clone())])),
+        ].into();
+        let mut manager = crate::colony_manager::ColonyManager {
+            colonies: vec![colony], ..Default::default()
+        };
+        let uuid = crate::citizen::uuid::citizen_uuid(3, 2, "minecraft:overworld");
+        let link = find_saved_link(&manager, "minecraft:overworld", uuid).unwrap();
+        assert_eq!((link.colony, link.citizen), (2, 3));
+        assert!(find_saved_link(&manager, "minecraft:the_nether", uuid).is_none());
+        crate::colony_manager::ColonyManager::set_citizens(&mut manager.colonies[0], vec![citizen.clone(), citizen]);
+        assert!(find_saved_link(&manager, "minecraft:overworld", uuid).is_none());
+    }
     #[test]
     fn restoring_a_link_never_replaces_a_different_citizen() {
         let expected = CitizenLink { colony: 2, citizen: 3 };

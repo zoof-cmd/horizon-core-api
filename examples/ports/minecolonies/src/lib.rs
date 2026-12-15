@@ -104,6 +104,10 @@ impl mod_api::Hooks for MineColonies {
     fn mob_died(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::MobDiedEvent<'_>) {
         quest_runtime::mob_died(host, event);
     }
+    fn entity_join_level(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
+        citizens::entity_join(host, event);
+        mod_api::Flow::Continue
+    }
     fn living_entity_use_item_finish(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
         items::bread::finish(host, event);
     }
