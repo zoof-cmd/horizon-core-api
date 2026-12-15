@@ -105,6 +105,9 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   `builder_settings` отключён: `BuilderModeSetting` зависит от живого реестра
   итераторов и конфигурации Structurize. UI, research gating, игровые callbacks
   и разрешение рецепта ещё не подключены; полная реализация остаётся частичной.
+- `AbstractCraftingBuildingModule`: NBT `recipes`/`disabledrecipes` и legacy
+  ключи классов для известных producer подключены к сохранению. Регистрируется
+  только `StandardToken`; `registerUse`, менеджер рецептов и gameplay не подключены.
 - `AbstractSchematicProvider::getRotation` — частично: модель начинает с
   `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
   создание заказа вычисляет поворот по blueprint и состоянию хижины; окно

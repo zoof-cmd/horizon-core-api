@@ -5,6 +5,7 @@ use mod_api::{Compound, Tag};
 mod warehouse;
 mod warehouse_queue;
 mod settings;
+mod crafting;
 
 /// Identifies a module instance without borrowing its owning building.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +40,9 @@ pub(crate) fn produce_module(
         ))),
         "SettingsModule" => settings::SettingsModule::new(building, &producer.key)
             .map(|module| Box::new(module) as Box<dyn PersistentBuildingModule>),
+        _ if producer.crafting_job.is_some() || producer.kind == "SimpleCraftingModule" =>
+            crafting::CraftingModule::new(producer, building)
+                .map(|module| Box::new(module) as Box<dyn PersistentBuildingModule>),
         _ => None,
     }
 }

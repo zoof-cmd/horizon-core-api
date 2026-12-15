@@ -181,6 +181,8 @@
 | `minecolonies.core.colony.buildings.modules.SettingsModule` | `serializeNBT(CompoundTag)` (стр. 82) | частично: `building_modules/settings.rs::write` для 20 producer; builder и view не подключены |
 | `minecolonies.core.colony.buildings.modules.settings.BoolSetting` | `trigger()` (стр. 110) | частично: `building_modules/settings.rs::trigger`, runtime/UI ещё не подключён |
 | `minecolonies.core.colony.buildings.modules.settings.StringSetting` | `trigger()` | частично: `building_modules/settings.rs::trigger`, ограничения активных вариантов и runtime/UI не подключены |
+| `minecolonies.core.colony.buildings.modules.AbstractCraftingBuildingModule` | `deserializeNBT(CompoundTag)` (стр. 234) | частично: `building_modules/crafting.rs::read`, UUID и legacy-вложение; registerUse и factory других токенов не подключены |
+| `minecolonies.core.colony.buildings.modules.AbstractCraftingBuildingModule` | `serializeNBT(CompoundTag)` (стр. 215) | частично: `building_modules/crafting.rs::write`, сохраняет рецепты и отключённые токены; gameplay и recipe manager не подключены |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `destroy()` (стр. 400) | частично: `examples/ports/minecolonies/src/hut_removal.rs::destroyed`; отсутствуют Java callbacks, запросы и жители |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `onDestroyed()` (стр. 417) | частично: `examples/ports/minecolonies/src/construction_tape.rs::remove`; нет вычисления углов, освобождения чанков и callbacks модулей |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `canDeconstruct()` (стр. 522) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager::request_work_order`; базовый true и исключение barracks tower учтены лишь в модели |
