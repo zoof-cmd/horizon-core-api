@@ -14,5 +14,6 @@ impl Hooks for BoryaColors {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         borya_colors::register(registrar);
         companions::dialogue::register();
+        companions::manager::register();
     }
 }

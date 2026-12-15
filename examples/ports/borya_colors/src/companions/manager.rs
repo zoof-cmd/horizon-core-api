@@ -1,551 +1,464 @@
-//! CompanionManager — lifecycle: spawn, ensure, placeNear, save, tick, prompts, ambient dialogue.
-use crate::companions::{
-    action::Action, companion::CompanionExt, CompanionStore, Dialogue, Names, SocialEngine,
+//! Companion lifecycle and persistent owner/name associations.
+use super::{
+    action::Action,
+    companion::{BORYA, CompanionExt, companion_data, set_companion_data},
+    dialogue, names,
+    store::CompanionStore,
 };
-use mod_api::{
-    EntityRef, Host, Item, Level, Player, Registrar, ServerHost, SpawnReason, Text, Vec3,
+use horizon_core_api::attachments::Holder;
+use horizon_core_api::fabric::{
+    ServerEntityEvents, ServerLifecycleEvents, ServerPlayConnectionEvents, ServerTickEvents,
 };
+use horizon_core_api::mob_ai::TamableAnimal;
+use mod_api::{Compound, EntityRef, Host, PlayerRef, ServerHost, SpawnReason, Tag, Text};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-type Uuid = u128;
-static LIVE: LazyLock<Mutex<HashMap<Uuid, u32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-static GRACE: LazyLock<Mutex<HashMap<Uuid, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-static LAST_PROMPT: LazyLock<Mutex<HashMap<Uuid, i64>>> =
+static LIVE: LazyLock<Mutex<HashMap<u128, u32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static GRACE: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static LAST_PROMPT: LazyLock<Mutex<HashMap<u128, i64>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static AMBIENT: LazyLock<Mutex<HashMap<Uuid, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static TICK: AtomicI64 = AtomicI64::new(0);
 
-/// Register all companion manager hooks.
-pub fn register(registrar: &mut dyn Registrar) {
-    // Server lifecycle
-    registrar.hook_server_starting(|server| {
-        LIVE.lock().unwrap().clear();
-        GRACE.lock().unwrap().clear();
-        LAST_PROMPT.lock().unwrap().clear();
-        AMBIENT.lock().unwrap().clear();
-        SocialEngine::clear();
-        Dialogue::load(server);
+pub fn register() {
+    ServerLifecycleEvents::SERVER_STARTING.register(|_| {
+        LIVE.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        GRACE.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        LAST_PROMPT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        TICK.store(0, Ordering::Relaxed);
     });
-
-    registrar.hook_server_stopping(|server| {
-        let live = LIVE.lock().unwrap().clone();
-        for (_, eid) in live {
-            if let Some(entity) = server.entity(eid) {
-                save(server, entity);
+    ServerLifecycleEvents::SERVER_STOPPING.register(|host| {
+        for entity in live(host) {
+            save(host, entity);
+        }
+    });
+    ServerEntityEvents::ENTITY_LOAD.register(|host, _, id, _| {
+        let Some(entity) = host.entity(id) else {
+            return;
+        };
+        let Some(owner) = entity.buddy_owner(host) else {
+            return;
+        };
+        let Some(uuid) = entity.known_uuid(host) else {
+            return;
+        };
+        let mut store = CompanionStore::of_mut(host);
+        let entry = store.entry(owner);
+        if entry.entity.is_some_and(|stored| stored != uuid) {
+            entity.discard(host);
+            return;
+        }
+        entry.entity = Some(uuid);
+        store.mark_dirty(host);
+        if host.player(owner).is_some() {
+            LIVE.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(owner, id);
+        } else {
+            save(host, entity);
+            entity.discard(host);
+        }
+    });
+    ServerEntityEvents::ENTITY_UNLOAD.register(|host, _, id, _| {
+        let Some(entity) = host.entity(id) else {
+            // TODO(Library): unload notifications can arrive after the entity is unavailable.
+            LIVE.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .retain(|_, live| *live != id);
+            return;
+        };
+        let Some(owner) = entity.buddy_owner(host) else {
+            return;
+        };
+        let was_live = LIVE.lock().unwrap_or_else(|e| e.into_inner()).get(&owner) == Some(&id);
+        if was_live {
+            save(host, entity);
+            LIVE.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&owner);
+        }
+    });
+    ServerPlayConnectionEvents::JOIN.register(|host, uuid, _| {
+        let Some(player) = host.player(uuid) else {
+            return;
+        };
+        let mut store = CompanionStore::of_mut(host);
+        store.entry(uuid);
+        store.mark_dirty(host);
+        if let Some(entity) = ensure(host, player) {
+            place_near(host, entity, player);
+            if !pending(host, uuid) {
+                let _ = dialogue::say(host, entity.id(), "rejoin", None, Action::Wave, None);
             }
         }
+        prompt(host, player, "");
     });
-
-    registrar.hook_server_stopped(|_server| {
-        LIVE.lock().unwrap().clear();
-        GRACE.lock().unwrap().clear();
-        SocialEngine::clear();
-    });
-
-    // Entity load/unload
-    registrar.hook_entity_load(|host, entity| {
-        if let Some(owner) = entity.buddy_owner(host) {
-            let store = CompanionStore::of(host);
-            let mut entry = store.entries.get(&owner).cloned().unwrap_or_default();
-            if let Some(stored_eid) = entry.entity {
-                if stored_eid != entity.id() {
-                    entity.discard(host);
-                } else {
-                    entry.entity = Some(entity.id());
-                    if host.player(owner).is_none() {
-                        entry.snapshot = entity.save_nbt(host).unwrap_or_default();
-                        store.mark_dirty(host);
-                        entity.discard(host);
-                    } else {
-                        LIVE.lock().unwrap().insert(owner, entity.id());
-                    }
-                }
-            } else {
-                entry.entity = Some(entity.id());
-                if host.player(owner).is_some() {
-                    LIVE.lock().unwrap().insert(owner, entity.id());
-                }
-            }
+    ServerPlayConnectionEvents::DISCONNECT.register(|host, uuid, _| {
+        if let Some(entity) = current(host, uuid) {
+            // TODO(port): cancel the social session before removing the companion.
+            save(host, entity);
+            entity.discard(host);
         }
+        LIVE.lock().unwrap_or_else(|e| e.into_inner()).remove(&uuid);
+        GRACE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&uuid);
+        LAST_PROMPT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&uuid);
     });
-
-    registrar.hook_entity_unload(|host, entity| {
-        if let Some(owner) = entity.buddy_owner(host) {
-            let mut live = LIVE.lock().unwrap();
-            if live.get(&owner) == Some(&entity.id()) {
-                save(host, entity);
-                live.remove(&owner);
-            }
-        }
-    });
-
-    // Player join/disconnect
-    registrar.hook_player_join(|server, player| {
-        let owner = player.uuid();
-        let mut store = CompanionStore::of_mut(server);
-        store.entry(owner); // ensure entry exists
-        if let Some(who) = ensure(server, player) {
-            place_near(server, who, player);
-            if !pending(server, owner) {
-                who.buddy_animate(server, Action::Wave);
-                Dialogue::say(server, who.id(), "rejoin", None, Action::Wave, None);
-            }
-        }
-        prompt(server, player, "");
-    });
-
-    registrar.hook_player_disconnect(|server, player| {
-        let owner = player.uuid();
-        if let Some(who) = current(server, owner) {
-            SocialEngine::cancel(who);
-            save(server, who);
-            who.discard(server);
-        }
-        LIVE.lock().unwrap().remove(&owner);
-        LAST_PROMPT.lock().unwrap().remove(&owner);
-        GRACE.lock().unwrap().remove(&owner);
-    });
-
-    // Player change dimension
-    registrar.hook_player_changed_dimension(|server, player| {
-        ensure(server, player);
-    });
-
-    // Naming packet receiver (C2S)
-    registrar.hook_packet_receiver(
-        crate::companions::buddy_packets::NamePacket::ID,
-        |server, packet, player| {
-            confirm_name(server, player, &packet.value);
-        },
-    );
-
-    // Server tick
-    registrar.hook_server_tick(server_tick);
-
-    eprintln!("borya_colors: CompanionManager registered");
+    ServerTickEvents::END_SERVER_TICK.register(tick);
 }
 
-/// Check if a player has a pending naming.
-pub fn pending(server: &dyn ServerHost, owner: Uuid) -> bool {
-    let store = CompanionStore::of(server);
-    store
+pub fn pending(host: &mut dyn ServerHost, owner: u128) -> bool {
+    CompanionStore::of(host)
         .entries
         .get(&owner)
-        .map(|e| e.name.is_empty())
-        .unwrap_or(false)
+        .is_some_and(|entry| entry.name.is_empty())
 }
 
-/// Check if a player is protected (pending naming or grace period).
-pub fn protected_player(player: &Player) -> bool {
-    let server = player.server();
-    let owner = player.uuid();
-    pending(server, owner)
+pub fn protected_player(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    pending(host, player.uuid())
         || GRACE
             .lock()
-            .unwrap()
-            .get(&owner)
-            .map(|&t| t > server.game_time())
-            .unwrap_or(false)
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&player.uuid())
+            .is_some_and(|&until| until > TICK.load(Ordering::Relaxed))
 }
 
-/// Get current companion for a player (by UUID).
-pub fn current(server: &dyn ServerHost, owner: Uuid) -> Option<EntityRef> {
-    let eid = LIVE.lock().unwrap().get(&owner).copied()?;
-    server
-        .entity(eid)
-        .filter(|e| e.is_alive(server) && !e.is_removed(server))
+pub fn current(host: &dyn Host, owner: u128) -> Option<EntityRef> {
+    let id = *LIVE.lock().unwrap_or_else(|e| e.into_inner()).get(&owner)?;
+    let entity = host.entity(id)?;
+    if entity.buddy_owner(host) != Some(owner) || host.living(entity)?.alive(host) != Some(true) {
+        return None;
+    }
+    Some(entity)
 }
 
-/// Get current companion for a player (by Player).
-pub fn current_for_player(server: &dyn ServerHost, player: &Player) -> Option<EntityRef> {
-    current(server, player.uuid())
-}
-
-/// Get all live companions.
-pub fn live(server: &dyn ServerHost) -> Vec<EntityRef> {
-    LIVE.lock()
-        .unwrap()
-        .values()
-        .filter_map(|&eid| server.entity(eid))
+pub fn live(host: &dyn Host) -> Vec<EntityRef> {
+    let owners: Vec<_> = LIVE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .keys()
+        .copied()
+        .collect();
+    owners
+        .into_iter()
+        .filter_map(|owner| current(host, owner))
         .collect()
 }
 
-/// Ensure a companion exists for the player (spawn or recall).
-pub fn ensure(server: &mut dyn ServerHost, player: &Player) -> Option<EntityRef> {
-    if player.is_creative(server) {
+fn new_data(owner: u128) -> Compound {
+    let mut tracked = Compound::new();
+    tracked.insert("FACE".into(), Tag::Compound(Compound::new()));
+    let mut says = Compound::new();
+    says.insert("т".into(), Tag::String("".into()));
+    says.insert("как".into(), Tag::String("спокойно".into()));
+    says.insert("н".into(), Tag::Int(0));
+    tracked.insert("SAYS".into(), Tag::Compound(says));
+    tracked.insert("VEIN".into(), Tag::Int(0));
+    tracked.insert("VEIN_HOLD".into(), Tag::Float(0f32.to_bits()));
+    tracked.insert("LIE".into(), Tag::Int(-1));
+    for key in ["SHOWS", "LOOKS", "TIGHT"] {
+        tracked.insert(key.into(), Tag::Byte(0));
+    }
+    tracked.insert("HUNT".into(), Tag::Float(0f32.to_bits()));
+    let mut nbt = Compound::new();
+    for key in [
+        "Обморок",
+        "Погиб",
+        "ПроводыОтказ",
+        "ПроводыБросили",
+        "РазбудилиДоУтра",
+        "РазбудилиБезСил",
+        "ОбидаЗаСтену",
+        "НораСтоя",
+        "УДома",
+        "ДомойПоКнопке",
+        "ДомойРазошлись",
+        "Поздороваться",
+        "БылРядом",
+        "ЗаМнойДалеко",
+        "ПешкомПослеСмерти",
+    ] {
+        nbt.insert(key.into(), Tag::Byte(0));
+    }
+    nbt.insert("Проводы".into(), Tag::Int(0));
+    nbt.insert("ТвоихСмертей".into(), Tag::Int(-1));
+    nbt.insert("УдаровВоСне".into(), Tag::Int(0));
+    nbt.insert("ЗаМнойС".into(), Tag::Long(0));
+    for key in ["РазбудилиВ", "ОбиделсяДо", "УдарыВоСнеС"] {
+        nbt.insert(key.into(), Tag::Long(-1));
+    }
+    for key in ["НораОткрыть", "НораВход"] {
+        nbt.insert(key.into(), Tag::LongArray(Vec::new()));
+    }
+    nbt.insert("ДроваОтказ".into(), Tag::String("".into()));
+    nbt.insert("ДомНочей".into(), Tag::Int(0));
+    nbt.insert("ДомДругойX".into(), Tag::Double(0f64.to_bits()));
+    nbt.insert("ДомДругойZ".into(), Tag::Double(0f64.to_bits()));
+    nbt.insert("ДомДень".into(), Tag::Long(-1));
+    nbt.insert("Инвентарь".into(), Tag::Compound(Compound::new()));
+    nbt.insert("Выключатели".into(), Tag::Compound(Compound::new()));
+    let mut data = Compound::new();
+    data.insert(
+        "owner".into(),
+        Tag::LongArray(vec![(owner >> 64) as i64, owner as i64]),
+    );
+    data.insert("name".into(), Tag::String("Боря".into()));
+    data.insert("nbt".into(), Tag::Compound(nbt));
+    data.insert("tracked".into(), Tag::Compound(tracked));
+    // TODO(Library): share mcfriend's Borya factory rather than duplicating its initial data.
+    data
+}
+
+pub fn ensure(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef> {
+    if player.is_creative(host) != Some(false) {
         return None;
     }
     let owner = player.uuid();
-    let world = player.level(server).ok()?;
-
-    if let Some(existing) = current(server, owner) {
-        if existing.level(server) == Some(world) {
+    let level = player.entity().level(host)?;
+    if let Some(existing) = current(host, owner) {
+        if existing.level(host) == Some(level) {
             return Some(existing);
-        } else {
-            SocialEngine::cancel(existing);
-            save(server, existing);
-            existing.discard(server);
         }
+        save(host, existing);
+        existing.discard(host);
+        LIVE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&owner);
     }
-
-    let mut store = CompanionStore::of_mut(server);
+    let mut store = CompanionStore::of_mut(host);
     let entry = store.entry(owner).clone();
-
-    // Try to find existing unattached Borya in world
-    let mut who = None;
-    if entry.snapshot.has_key("UUID") && entry.entity.is_none() {
-        // Search for existing entity with matching data
-        // Simplified: just spawn new for now
-    }
-
-    let fresh = who.is_none();
-    if fresh {
-        // Spawn new Borya (marked cat)
-        let entity_type = "minecraft:cat"; // mcfriend uses marked cat
-        who = world.spawn_mob(
-            server,
-            entity_type,
-            player.position(server),
-            SpawnReason::Event,
-        );
-        let who = who?;
-
-        if !who.set_persistence(server) {
-            who.discard(server);
-            return None;
+    let position = player.entity().position(host)?;
+    let adopt = if entry.entity.is_none() && entry.snapshot.is_empty() {
+        level
+            .entities_in(host, position.map(|v| v - 32.0), position.map(|v| v + 32.0))?
+            .into_iter()
+            .filter(|entity| {
+                companion_data(host, *entity).is_some() && entity.buddy_owner(host).is_none()
+            })
+            .filter_map(|entity| {
+                let pos = entity.position(host)?;
+                let distance = (0..3).map(|i| (pos[i] - position[i]).powi(2)).sum::<f64>();
+                (distance < 1024.0).then_some((distance, entity))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, entity)| entity)
+    } else {
+        None
+    };
+    let fresh = adopt.is_none();
+    let entity = match adopt {
+        Some(entity) => entity,
+        None => level.spawn_mob(host, "minecraft:cat", position, SpawnReason::Event)?,
+    };
+    let Some(living) = host.living(entity) else {
+        entity.discard(host);
+        return None;
+    };
+    let Some(mob) = host.mob(entity) else {
+        entity.discard(host);
+        return None;
+    };
+    if !mob.set_persistence_required(host) || TamableAnimal(living).tame(host, player).is_err() {
+        if fresh {
+            entity.discard(host);
         }
-
-        // Initialize Borya attachment with owner
-        who.set_buddy_owner(server, Some(owner));
-        who.set_custom_name(server, Some(Text::literal("Боря")));
-        who.set_health(server, 20.0);
-        who.set_max_health(server, 20.0);
-        who.set_movement_speed(server, 0.27738461538461534);
-        who.set_step_height(server, 0.6);
+        return None;
     }
-
-    who.as_ref()?.buddy_owner(server); // ensure attachment exists
-
-    let who = who?;
-    who.set_custom_name(
-        server,
-        Some(if entry.name.is_empty() {
-            Text::translate("borya_colors.companion.new")
-        } else {
-            Text::literal(&entry.name)
-        }),
-    );
-    who.set_custom_name_visible(server, true);
-
-    let mut entry = store.entry(owner);
-    entry.entity = Some(who.id());
-    place_near(server, who, player);
-    LIVE.lock().unwrap().insert(owner, who.id());
-
-    if fresh {
-        world.add_entity(server, who);
+    let mut snapshot = entry.snapshot.clone();
+    let attachment = match snapshot.remove(&"borya_colors:attachment".into()) {
+        Some(Tag::Compound(data)) => data,
+        _ => companion_data(host, entity).unwrap_or_else(|| new_data(owner)),
+    };
+    for key in ["UUID", "Passengers", "Leash"] {
+        snapshot.remove(&key.into());
     }
-
-    store.mark_dirty(server);
-
-    if entry.name.is_empty() {
-        Dialogue::say(server, who.id(), "first", None, Action::Intro, None);
+    if fresh && !snapshot.is_empty() && !entity.merge_nbt(host, snapshot) {
+        entity.discard(host);
+        return None;
     }
-
-    save(server, who);
-    Some(who)
-}
-
-/// Place companion near player.
-pub fn place_near(server: &mut dyn ServerHost, who: EntityRef, player: &Player) {
-    let world = player.level(server).ok().flatten().unwrap();
-    let origin = player.position(server);
-
-    let mut chosen = origin;
-    'outer: for radius in 2..=4 {
-        for (dx, dz) in [(radius, 0), (-radius, 0), (0, radius), (0, -radius)] {
-            for dy in [0, 1, -1, 2, -2] {
-                let p = origin + Vec3::new(dx as f64, dy as f64, dz as f64);
-                if safe_spot(server, world, who, p) {
-                    chosen = p;
-                    break 'outer;
-                }
-            }
-        }
-    }
-
-    who.stop(server);
-    who.set_no_ai(server, true); // temporary
-    let yaw = (player.position(server).z - chosen.z)
-        .atan2(player.position(server).x - chosen.x)
-        .to_degrees()
-        - 90.0;
-    who.teleport_to(server, chosen);
-    who.set_rotation(server, yaw, 0.0);
-    who.set_head_rotation(server, yaw);
-}
-
-/// Check if a spot is safe for spawning.
-fn safe_spot(server: &dyn ServerHost, world: &Level, who: EntityRef, pos: Vec3) -> bool {
-    let block_pos = pos.floor().as_block_pos();
-    if !world.is_block_empty(server, block_pos) {
-        return false;
-    }
-    let below = block_pos.down();
-    let floor = world.block_state(server, below);
-    if floor.is_air() || floor.is_liquid() || floor.is_fire() || floor.is_cactus() {
-        return false;
-    }
-    // Check collision
-    who.collision_box(server)
-        .map(|b| b.offset(pos).is_clear(server))
-        .unwrap_or(false)
-}
-
-/// Save companion to store.
-pub fn save(server: &mut dyn ServerHost, who: EntityRef) {
-    if who
-        .level(server)
-        .map(|l| l.is_client(server))
-        .unwrap_or(true)
+    if BORYA
+        .set(host, Holder::Entity(entity.id()), attachment)
+        .is_err()
+        || !entity.set_buddy_owner(host, Some(owner))
     {
-        return;
+        if fresh {
+            entity.discard(host);
+        }
+        return None;
     }
-    let Some(owner) = who.buddy_owner(server) else {
+    if fresh && entry.snapshot.is_empty() {
+        let _ = living.set_attribute_base(host, "minecraft:max_health", 20.0);
+        let _ = living.set_health(host, 20.0);
+        let _ = living.set_attribute_base(host, "minecraft:movement_speed", 0.27738461538461534);
+        let _ = living.set_attribute_base(host, "minecraft:step_height", 0.6);
+        // TODO(port mcfriend): initialize the original Borya starter inventory.
+    }
+    let title = if entry.name.is_empty() {
+        Text::translate("borya_colors.companion.new", vec![])
+    } else {
+        Text::literal(&entry.name)
+    };
+    let _ = entity.set_custom_name(host, Some(title));
+    let uuid = entity.known_uuid(host)?;
+    store.entry(owner).entity = Some(uuid);
+    store.mark_dirty(host);
+    LIVE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(owner, entity.id());
+    place_near(host, entity, player);
+    if entry.name.is_empty() {
+        let _ = dialogue::say(host, entity.id(), "first", None, Action::Intro, None);
+    }
+    save(host, entity);
+    Some(entity)
+}
+
+pub fn place_near(host: &mut dyn ServerHost, entity: EntityRef, player: PlayerRef) {
+    let Some(position) = player.entity().position(host) else {
         return;
     };
+    // TODO(Library): collision-safe landing search used by the original placeNear.
+    let _ = entity.teleport_to(host, position, None);
+}
 
-    let mut store = CompanionStore::of_mut(server);
+pub fn save(host: &mut dyn ServerHost, entity: EntityRef) {
+    let Some(owner) = entity.buddy_owner(host) else {
+        return;
+    };
+    let Some(uuid) = entity.known_uuid(host) else {
+        return;
+    };
+    let Some(data) = companion_data(host, entity) else {
+        return;
+    };
+    let Some(mut snapshot) = entity.nbt(host) else {
+        return;
+    };
+    snapshot.insert("borya_colors:attachment".into(), Tag::Compound(data));
+    let mut store = CompanionStore::of_mut(host);
     let entry = store.entry(owner);
-    if entry.entity.is_none() || entry.entity == Some(who.id()) {
-        entry.entity = Some(who.id());
-        entry.snapshot = who.save_nbt(server).unwrap_or_default();
-        store.mark_dirty(server);
+    if entry.entity.is_none() || entry.entity == Some(uuid) {
+        entry.entity = Some(uuid);
+        entry.snapshot = snapshot;
+        store.mark_dirty(host);
     }
 }
 
-/// Confirm a name from the naming screen.
-pub fn confirm_name(server: &mut dyn ServerHost, player: &Player, value: &str) -> bool {
-    if !pending(server, player.uuid()) {
+pub fn rename(host: &mut dyn ServerHost, player: PlayerRef, value: &str) -> bool {
+    if !names::valid(value) {
         return false;
     }
-    if !Names::valid(value) {
-        prompt(server, player, "borya_colors.naming.invalid");
-        return false;
-    }
-
-    let Some(who) = ensure(server, player) else {
-        prompt(server, player, "borya_colors.naming.approaching");
+    let Some(entity) = current(host, player.uuid()) else {
         return false;
     };
+    let name = names::normalize(value);
+    if entity
+        .set_custom_name(host, Some(Text::literal(&name)))
+        .ok()
+        != Some(true)
+    {
+        return false;
+    }
+    let mut store = CompanionStore::of_mut(host);
+    store.entry(player.uuid()).name = name;
+    store.mark_dirty(host);
+    save(host, entity);
+    true
+}
 
-    rename(server, player, value);
+pub fn confirm_name(host: &mut dyn ServerHost, player: PlayerRef, value: &str) -> bool {
+    if !pending(host, player.uuid()) {
+        return false;
+    }
+    if !names::valid(value) {
+        prompt(host, player, "borya_colors.naming.invalid");
+        return false;
+    }
+    let Some(entity) = ensure(host, player) else {
+        prompt(host, player, "borya_colors.naming.approaching");
+        return false;
+    };
+    if !rename(host, player, value) {
+        return false;
+    }
     GRACE
         .lock()
-        .unwrap()
-        .insert(player.uuid(), server.game_time() + 100);
-    player.reset_fall_distance(server);
-    player.set_velocity(server, Vec3::ZERO);
-
-    if ServerPlayNetworking::can_send(player, crate::companions::buddy_packets::NamingPacket::ID) {
-        ServerPlayNetworking::send(
-            player,
-            crate::companions::buddy_packets::NamingPacket {
-                required: false,
-                message: String::new(),
-            },
-        );
-    }
-
-    Dialogue::say(server, who.id(), "named", None, Action::Joy, None);
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(player.uuid(), TICK.load(Ordering::Relaxed) + 100);
+    // TODO(port): send Naming(false, "") when the packet subsystem is connected.
+    let _ = dialogue::say(host, entity.id(), "named", None, Action::Joy, None);
     true
 }
 
-/// Rename companion.
-pub fn rename(server: &mut dyn ServerHost, player: &Player, value: &str) -> bool {
-    if !Names::valid(value) {
-        return false;
-    }
-    let Some(who) = current(server, player.uuid()) else {
-        return false;
-    };
-    let name = Names::normalize(value);
-    let mut store = CompanionStore::of_mut(server);
-    store.entry(player.uuid()).name = name.clone();
-    who.set_custom_name(server, Some(Text::literal(&name)));
-    who.set_custom_name_visible(server, true);
-    save(server, who);
-    true
-}
-
-/// Send naming prompt to player.
-fn prompt(server: &mut dyn ServerHost, player: &Player, message: &str) {
-    if !pending(server, player.uuid()) {
+fn prompt(host: &mut dyn ServerHost, player: PlayerRef, message: &str) {
+    if !pending(host, player.uuid()) {
         return;
     }
     LAST_PROMPT
         .lock()
-        .unwrap()
-        .insert(player.uuid(), server.game_time());
-    if ServerPlayNetworking::can_send(player, crate::companions::buddy_packets::NamingPacket::ID) {
-        ServerPlayNetworking::send(
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(player.uuid(), TICK.load(Ordering::Relaxed));
+    // TODO(port): send Naming(true, message) when the packet subsystem is connected.
+    if !message.is_empty() {
+        let _ = horizon_core_api::server_ui::send_action_bar(
+            host,
             player,
-            crate::companions::buddy_packets::NamingPacket {
-                required: true,
-                message: message.to_string(),
-            },
+            Text::translate(message, vec![]),
         );
     }
 }
 
-/// Main server tick.
-fn server_tick(server: &mut dyn ServerHost) {
-    // Clean up grace periods
-    let now = server.game_time();
-    GRACE.lock().unwrap().retain(|_, &mut t| t > now);
-
-    // Per-player checks
-    for player in server.players() {
-        if player.is_creative(server) {
+fn tick(host: &mut dyn ServerHost) {
+    let now = TICK.fetch_add(1, Ordering::Relaxed) + 1;
+    GRACE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|_, until| *until > now);
+    for player in host.players().server_players() {
+        if player.is_creative(host) != Some(false) {
             continue;
         }
-        let owner = player.uuid();
-
-        // Periodic ensure (every 20 ticks)
-        if now % 20 == 0 {
-            if current(server, owner).is_none()
-                || current(server, owner)
-                    .map(|e| e.level(server) != player.level(server))
-                    .unwrap_or(true)
-            {
-                ensure(server, player);
-            }
+        if now % 20 == 0
+            && current(host, player.uuid())
+                .is_none_or(|e| e.level(host) != player.entity().level(host))
+        {
+            let _ = ensure(host, player);
         }
-
-        // Pending naming handling
-        if pending(server, owner) {
-            player.reset_fall_distance(server);
-            player.set_velocity(server, Vec3::ZERO);
-            player.set_no_ai(server, true);
-
-            let last_prompt = LAST_PROMPT
+        if pending(host, player.uuid()) {
+            // TODO(Fork): freeze player movement and prevent damage while naming.
+            let last = LAST_PROMPT
                 .lock()
-                .unwrap()
-                .get(&owner)
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&player.uuid())
                 .copied()
                 .unwrap_or(-1000);
-            if now - last_prompt >= 60 {
-                prompt(server, player, "");
+            if now - last >= 60 {
+                prompt(host, player, "");
             }
-
-            // Intro animation after delay
-            if let Some(who) = current(server, owner) {
-                let action_start = who.buddy_action_start(server);
-                if now - action_start >= Action::Intro.ticks() as i64 + 40 {
-                    who.buddy_animate(server, Action::Intro);
+            if let Some(entity) = current(host, player.uuid()) {
+                if let Some(time) = entity.level(host).and_then(|level| level.game_time(host)) {
+                    if time - entity.buddy_action_start(host)
+                        >= i64::from(Action::Intro.ticks() + 40)
+                    {
+                        let _ = entity.buddy_animate(host, Action::Intro);
+                    }
                 }
             }
         }
     }
-
-    // Social engine tick
-    SocialEngine::tick(server);
-
-    // Ambient dialogue (every 100 ticks)
     if now % 100 == 0 {
-        for who in live(server) {
-            if !who.is_alive(server) {
-                continue;
-            }
-            let Some(owner) = who.buddy_owner(server) else {
-                continue;
-            };
-            if pending(server, owner)
-                || SocialEngine::active(who)
-                || !SocialEngine::idle(server, who)
-            {
-                continue;
-            }
-            // TODO: Check bubble speaking state
-
-            if let Some(player) = server.player(owner) {
-                if player.distance_to(server, who) > 18.0 {
-                    continue;
-                }
-
-                // Check for visitors
-                let mut met_visitor = false;
-                for visitor in server.players() {
-                    if visitor.uuid() != owner
-                        && !visitor.is_creative(server)
-                        && visitor.level(server) == who.level(server)
-                        && visitor.distance_to(server, who) < 7.0
-                        && who.can_see(server, visitor)
-                        && who.add_buddy_player(server, visitor.uuid())
-                    {
-                        Dialogue::say(
-                            server,
-                            who.id(),
-                            "other_player",
-                            None,
-                            Action::Curious,
-                            Some(visitor.uuid()),
-                        );
-                        save(server, who);
-                        met_visitor = true;
-                        break;
-                    }
-                }
-
-                if !met_visitor {
-                    let ambient_next = AMBIENT
-                        .lock()
-                        .unwrap()
-                        .get(&owner)
-                        .copied()
-                        .unwrap_or(now + 200);
-                    if now >= ambient_next {
-                        let item = player.held_item(server);
-                        let is_fish = matches!(
-                            item.item_id(server).as_str(),
-                            "minecraft:cod"
-                                | "minecraft:salmon"
-                                | "minecraft:tropical_fish"
-                                | "minecraft:pufferfish"
-                        );
-                        let event = if is_fish {
-                            "fish"
-                        } else if player.health(server) < 10.0 {
-                            "worry"
-                        } else if player
-                            .level(server)
-                            .and_then(|l| l.is_raining(server))
-                            .unwrap_or(false)
-                        {
-                            "rain"
-                        } else if player
-                            .level(server)
-                            .and_then(|l| l.is_night(server))
-                            .unwrap_or(false)
-                        {
-                            "night"
-                        } else {
-                            "idle"
-                        };
-                        Dialogue::say(server, who.id(), event, None, Action::Curious, None);
-                        AMBIENT
-                            .lock()
-                            .unwrap()
-                            .insert(owner, now + 600 + (rand::random::<i64>() % 600));
-                    } else {
-                        AMBIENT
-                            .lock()
-                            .unwrap()
-                            .entry(owner)
-                            .or_insert(now + 300 + (rand::random::<i64>() % 400));
-                    }
-                }
-            }
+        for entity in live(host) {
+            save(host, entity);
         }
+        // TODO(port): ambient dialogue and visitor recognition depend on SocialEngine idle state.
     }
 }
