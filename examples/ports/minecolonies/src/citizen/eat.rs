@@ -42,24 +42,39 @@ fn safe_food(stack: &Compound) -> Option<(String, i32)> {
     Some((id, count))
 }
 
-/// Only start the supported single-item path when no residence or restaurant
-/// can affect Java's food choice. Other paths are left for the full AI.
-fn isolated_inventory(colony: &Compound, citizen: &Compound) -> Option<(String, i32)> {
+/// Restrict this path to one stack, no restaurant and known residence level.
+fn isolated_inventory(colony: &Compound, citizen: &Compound) -> Option<(String, i32, i32)> {
     if citizen.contains_key(&"job".into()) { return None; }
+    let Some(Tag::Int(citizen_id)) = citizen.get(&"id".into()) else { return None };
     let Some(Tag::Compound(buildings)) = colony.get(&"buildingManager".into()) else { return None };
     let Some(Tag::List(entries)) = buildings.get(&"buildings".into()) else { return None };
     let registry = minecolonies_colony::buildings::BuildingRegistry::minecolonies();
+    let mut home_level = None;
     for entry in entries {
         let Tag::Compound(building) = entry else { return None };
         let Some(Tag::String(kind)) = building.get(&"type".into()) else { return None };
         let kind = kind.to_string_lossy();
+        registry.get(&kind)?;
         if kind == "minecolonies:cook" { return None; }
         let model = minecolonies_colony::buildings::Building::new(&kind, [0, 0, 0], "", "");
-        if minecolonies_colony::population::living_module(&registry, &model).is_some() { return None; }
+        if let Some(key) = minecolonies_colony::population::living_module(&registry, &model) {
+            let living = super::housing::read(building, key)?;
+            if living.residents.contains(citizen_id) {
+                if home_level.is_some() || kind != "minecolonies:residence" { return None; }
+                home_level = Some(match building.get(&"level".into()).or_else(|| building.get(&"schematicLevel".into())) {
+                    None => 0, Some(Tag::Int(level)) => *level, _ => return None,
+                });
+            }
+        }
     }
     let inventory = super::inventory::Inventory::read(citizen)?;
     let [stack] = inventory.main.as_slice() else { return None };
-    safe_food(stack)
+    let (item, count) = safe_food(stack)?;
+    Some((item, count, home_level.unwrap_or(0)))
+}
+
+fn can_eat_at_home(nutrition: i32, home_level: i32) -> bool {
+    home_level < 3 || nutrition >= home_level.saturating_add(1)
 }
 
 fn nutrition(host: &dyn mod_api::Host, item: &str) -> Option<i32> {
@@ -74,8 +89,15 @@ pub(crate) fn start(
 ) -> Option<minecolonies_colony::state_machine::CitizenAIState> {
     use minecolonies_colony::state_machine::CitizenAIState;
     if state != CitizenAIState::Idle { return None; }
-    let (item, _) = isolated_inventory(colony, citizen)?;
-    nutrition(host, &item)?;
+    let (item, _, home_level) = isolated_inventory(colony, citizen)?;
+    if !can_eat_at_home(nutrition(host, &item)?, home_level) { return None; }
+    let Some(Tag::Int(citizen_id)) = citizen.get(&"id".into()) else { return None };
+    if super::view::home(colony, *citizen_id).is_some()
+        && entity.level(host)?.day_time(host)? % 24_000 > 10_600 {
+        // Java checks sleep before hunger; the full sleep predicate still has
+        // unported priorities, so do not start a meal in this interval.
+        return None;
+    }
     let saturation = match citizen.get(&"saturation".into()) {
         Some(Tag::Double(bits)) => f64::from_bits(*bits), _ => return None,
     };
@@ -96,10 +118,11 @@ pub(crate) fn tick(
     colony: &Compound, citizen: &Compound, colony_id: i32, citizen_id: i32, progress: &mut u8,
 ) -> Option<minecolonies_colony::state_machine::CitizenAIState> {
     use minecolonies_colony::state_machine::CitizenAIState;
-    let (item, _) = match isolated_inventory(colony, citizen) {
+    let (item, _, home_level) = match isolated_inventory(colony, citizen) {
         Some(food) => food, None => { *progress = 0; return Some(CitizenAIState::Idle); }
     };
     let nutrition = nutrition(host, &item)?;
+    if !can_eat_at_home(nutrition, home_level) { *progress = 0; return Some(CitizenAIState::Idle); }
     let bonus = crate::research_effects::strength(host, colony_id, "minecolonies:effects/saturationmultiplier").ok()??;
     *progress = progress.saturating_add(1);
     if *progress < 5 { return Some(CitizenAIState::Eating); }
@@ -173,6 +196,33 @@ mod tests {
         let mut bread = stack("minecraft:bread");
         bread.insert("components".into(), Tag::Compound([("unknown".into(), Tag::Int(1))].into()));
         assert!(safe_food(&bread).is_none());
+    }
+    #[test]
+    fn home_level_controls_eligibility_without_blocking_other_residents() {
+        let citizen: Compound = [
+            ("id".into(), Tag::Int(7)), ("invsize".into(), Tag::Int(27)),
+            ("armorinventory".into(), Tag::List(vec![])),
+            ("inventory".into(), Tag::List(vec![Tag::Compound([
+                ("id".into(), Tag::String("minecraft:bread".into())),
+                ("count".into(), Tag::Int(1)),
+            ].into())])),
+        ].into();
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:residence".into())),
+                ("level".into(), Tag::Int(5)),
+                ("building_modules".into(), Tag::Compound([
+                    ("living".into(), Tag::Compound([("residents".into(), Tag::IntArray(vec![7]))].into())),
+                ].into())),
+            ].into())])),
+        ].into()))].into();
+        assert_eq!(isolated_inventory(&colony, &citizen).unwrap().2, 5);
+        assert!(!can_eat_at_home(5, 5));
+        assert!(can_eat_at_home(6, 5));
+        assert!(can_eat_at_home(1, 2));
+        let mut neighbour = citizen.clone();
+        neighbour.insert("id".into(), Tag::Int(8));
+        assert_eq!(isolated_inventory(&colony, &neighbour).unwrap().2, 0);
     }
     #[test]
     fn early_conditions_keep_java_order() {
