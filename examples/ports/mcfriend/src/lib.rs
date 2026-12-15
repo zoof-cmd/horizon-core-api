@@ -2,6 +2,7 @@
 mod borya;
 mod entities;
 mod events;
+mod home;
 mod items;
 mod movement;
 mod packets;
