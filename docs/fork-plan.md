@@ -37,7 +37,7 @@ M — день-два, L — больше.
 
 | # | Хук | Разблокирует | Размер |
 |---|---|---|:---:|
-| 12 | `EntityType` с произвольной фабрикой, `MobCategory`, natural spawning; `add_fresh_entity` | мобы модов, яйца призыва, `addFreshEntity` | L |
+| 12 | `declare_mob_type(id, category, factory, attributes, save_policy)`, natural spawning, `add_fresh_entity` | мобы модов, яйца призыва, `addFreshEntity` | L |
 | 13 | Регистрация и поиск провайдеров capabilities (item/fluid/energy для BE/entity/item) | `RegisterCapabilitiesEvent`, `ItemStorage` | L |
 | 14 | Влить `feature/mod-inventory-slots` (доделать death-тест на ПК) | Curios/Trinkets | L (WIP на ПК) |
 | 15 | `command/types.rs::Command`: литералы после аргументов, границы парсера, предикаты и подсказки на встроенных узлах. Селекторы и подсказки собственных типов уже доступны через `CommandArgumentValue` и `CommandArgumentType::suggest` | `RegisterCommandsEvent` целиком | L |

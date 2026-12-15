@@ -30,6 +30,7 @@ mod saved_demo;
 mod config_demo;
 mod world_items_demo;
 mod living_render_demo;
+mod template_cat_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -163,6 +164,7 @@ impl Hooks for Consumer {
 
     fn register_entity_renderers(&self, _cx: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
         event.renderers.register("minecraft:pig".into(), std::sync::Arc::new(pig::PigRenderer));
+        event.renderers.register("hca_consumer:probe_cat".into(), std::sync::Arc::new(template_cat_demo::CatRenderer));
     }
 
     fn entity_interact(&self, host: mod_api::HostSide, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
@@ -170,6 +172,7 @@ impl Hooks for Consumer {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        template_cat_demo::register(r);
         horizon_core_api::fabric::HandledScreens::register(r, "hca_consumer:cow", entity_menu_demo::cow_screen);
         block_render_demo::register(r);
         network_demo::register(r);

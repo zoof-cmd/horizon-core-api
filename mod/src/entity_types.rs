@@ -1,5 +1,5 @@
 //! Registration of the SDK's general (non-living) entity type.
-pub use crate::pure::entity_type::EntityTypeBuilder;
+pub use crate::pure::entity_type::{EntityTypeBuilder, LivingEntityTypeBuilder};
 pub use mod_api::{GeneralEntityCategory, GeneralEntityRegistrationError, GeneralSavePolicy};
 
 pub struct EntityType;
@@ -53,5 +53,13 @@ impl EntityTypeBuilder {
             id, GeneralEntityCategory::Misc, self.width, self.height,
             GeneralSavePolicy::Save, self.summonable, 5, 3, 1, &[],
         )
+    }
+}
+
+impl LivingEntityTypeBuilder {
+    /// Declare overrides for the matching content-defined type. The content
+    /// file must already be packaged; this call does not create a type.
+    pub fn register_attributes(&self, registrar: &mut dyn mod_api::Registrar) -> Result<(), mod_api::EntityAttributeError> {
+        registrar.declare_entity_attributes(&self.id, &self.template, self.attributes.clone())
     }
 }
