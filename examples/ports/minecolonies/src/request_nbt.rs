@@ -230,8 +230,43 @@ fn save_cancelled_requests(
 pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound, &'static str> {
     let Tag::Compound(original) = restore_nbt(manager.java_nbt.as_ref().ok_or("missing Java envelope")?) else { return Err("invalid Java envelope") };
     let empty_colony = Compound::new();
-    let original_baseline = load_request_manager(&original, &ColonyRequestWorld::new(&empty_colony))?;
     let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
+    for (&id, pending) in &manager.pending_java_requests {
+        let uuid = manager.imported_tokens.uuid(id).ok_or("missing request UUID")?;
+        let request = manager.requests.get(&id).ok_or("pending request missing")?;
+        let Tag::Compound(wrapper) = restore_nbt(&pending.request) else { return Err("invalid pending request") };
+        let typed = TypedRequestRecord::read(&wrapper).ok_or("invalid pending request")?;
+        if typed.record.id != uuid || typed.requested.as_ref() != Some(&request.request) {
+            return Err("pending request mismatch");
+        }
+        let data = compound_field(&wrapper, "Data")?;
+        let requester = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester")
+            .ok_or("unsupported requester")?;
+        if request.requester != Requester::Building(location_of_requester(requester).ok_or("invalid requester location")?) {
+            return Err("pending requester mismatch");
+        }
+        let Tag::Compound(request_type) = restore_nbt(&pending.requestable_type) else {
+            return Err("invalid requestable type");
+        };
+        let expected_type = match &request.request {
+            Requestable::Stack { minimum: false, .. } => "com.minecolonies.api.colony.requestsystem.requestable.Stack",
+            Requestable::Burnable { .. } => "com.minecolonies.api.colony.requestsystem.requestable.Burnable",
+            _ => return Err("unsupported new requestable type"),
+        };
+        let data = factory_data(&request_type, 31, ".TypeToken").ok_or("invalid requestable type")?;
+        if !matches!(data.get(&"Value".into()), Some(Tag::String(value)) if value.to_string_lossy() == expected_type) {
+            return Err("requestable type mismatch");
+        }
+        source.register_request(wrapper)?;
+        source.index_building_request(pending.building_store, pending.citizen, uuid, &request_type)?;
+    }
+    let original_baseline = load_request_manager(&source.write(), &ColonyRequestWorld::new(&empty_colony))?;
+    for &id in manager.pending_java_requests.keys() {
+        let uuid = manager.imported_tokens.uuid(id).ok_or("missing request UUID")?;
+        if original_baseline.imported_tokens.uuid(id) != Some(uuid) {
+            return Err("pending request token mapping mismatch");
+        }
+    }
     save_cancelled_requests(&mut source, &original_baseline, manager)?;
     let baseline = load_request_manager(&source.write(), &ColonyRequestWorld::new(&empty_colony))?;
     if manager.queues != baseline.queues
@@ -1841,6 +1876,53 @@ mod tests {
         for key in ["CitizenByOpenRequest", "OpenRequestByRequestableType"] {
             assert!(matches!(data.get(&key.into()), Some(Tag::List(entries)) if entries.len() == 1));
         }
+    }
+
+    #[test]
+    fn new_request_create_save_load_preserves_request_and_building_indexes() {
+        let store = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
+        let original: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(1)),
+            ("RequestResolverIdentitiesStoreId".into(), token(2)),
+            ("RequestResolverAssignmentsStoreId".into(), token(3)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                store(1, factory(32, [("List".into(), Tag::List(vec![]))].into())),
+                store(2, factory(33, [("List".into(), Tag::List(vec![]))].into())),
+                store(3, factory(35, [("List".into(), Tag::List(vec![]))].into())),
+                store(4, factory(37, [
+                    ("OpenRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CompletedRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CitizenByOpenRequest".into(), Tag::List(vec![])),
+                    ("OpenRequestByRequestableType".into(), Tag::List(vec![])),
+                ].into())),
+            ]))].into())),
+        ].into();
+        let colony = Compound::new();
+        let world = ColonyRequestWorld::new(&colony);
+        let mut manager = load_request_manager(&original, &world).unwrap();
+        let requested = Requestable::Burnable { count: 4 };
+        let id = manager.create(Requester::Building([0, 0, 0]), requested.clone());
+        let uuid = (1_u128 << 110) | 37;
+        assert!(manager.imported_tokens.associate(id, uuid));
+        let mut wrapper = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
+        let Some(Tag::Compound(data)) = wrapper.get_mut(&"Data".into()) else { panic!() };
+        data.insert("Token".into(), token(uuid));
+        data.insert("State".into(), Tag::Int(0));
+        data.insert("Requester".into(), factory(14, [
+            ("Id".into(), token(55)), ("Location".into(), factory(1, [("Pos".into(), Tag::Long(0))].into())),
+        ].into()));
+        manager.pending_java_requests.insert(id, minecolonies_colony::requests::PendingJavaRequest {
+            building_store: 4, citizen: 7,
+            request: retain_nbt(&Tag::Compound(wrapper)),
+            requestable_type: retain_nbt(&factory(31, [
+                ("Value".into(), Tag::String("com.minecolonies.api.colony.requestsystem.requestable.Burnable".into())),
+            ].into())),
+        });
+        let saved = save_request_manager(&manager).unwrap();
+        let loaded = load_request_manager(&saved, &world).unwrap();
+        assert_eq!(loaded.requests[&id].request, requested);
+        assert_eq!(loaded.imported_tokens.uuid(id), Some(uuid));
+        assert_eq!(RequestNbt::read(&saved).unwrap().building_requests(4, 7).unwrap(), (vec![uuid], vec![]));
     }
 
     #[test]

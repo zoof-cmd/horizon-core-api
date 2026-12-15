@@ -606,6 +606,14 @@ pub enum RequestEvent {
 }
 
 /// `StandardRequestManager` with its data stores.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingJavaRequest {
+    pub building_store: u128,
+    pub citizen: i32,
+    pub requestable_type: OpaqueNbt,
+    pub request: OpaqueNbt,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RequestManager {
     next_token: Token,
@@ -615,6 +623,9 @@ pub struct RequestManager {
     /// Original Java manager envelope, including unsupported stores and payloads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub java_nbt: Option<OpaqueNbt>,
+    /// Transient serialization context for newly-created Java requests.
+    #[serde(skip)]
+    pub pending_java_requests: BTreeMap<Token, PendingJavaRequest>,
     pub requests: BTreeMap<Token, Request>,
     /// Resolvers in registration order.
     pub resolvers: Vec<Resolver>,
