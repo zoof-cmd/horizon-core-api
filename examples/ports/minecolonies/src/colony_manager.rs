@@ -299,9 +299,13 @@ pub(crate) fn remove_owner(host: &mut dyn mod_api::ServerHost, player: mod_api::
 }
 
 fn encode(manager: &ColonyManager) -> Result<Compound, AttachmentError> {
+    let mut colonies = manager.colonies.clone();
+    for colony in &mut colonies {
+        crate::building_modules::save_colony_modules(colony).map_err(|_| AttachmentError::Decode)?;
+    }
     Ok([(
         "colonies".into(),
-        Tag::List(manager.colonies.iter().cloned().map(Tag::Compound).collect()),
+        Tag::List(colonies.into_iter().map(Tag::Compound).collect()),
     )]
     .into())
 }
@@ -458,6 +462,32 @@ pub(crate) fn write_owner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn attachment_save_loads_legacy_warehouse_modules_without_losing_foreign_nbt() {
+        let building: Compound = [
+            ("type".into(), Tag::String("minecolonies:warehouse".into())),
+            ("location".into(), Tag::Compound([
+                ("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(64)), ("z".into(), Tag::Int(2)),
+            ].into())),
+            ("tagStorage".into(), Tag::Int(3)),
+            ("building_modules".into(), Tag::Compound([
+                ("worker".into(), Tag::Compound([("custom".into(), Tag::Int(7))].into())),
+            ].into())),
+        ].into();
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound(building)])),
+        ].into()))].into();
+        let manager = ColonyManager { colonies: vec![colony], ..Default::default() };
+        let saved = decode(&encode(&manager).unwrap()).unwrap();
+        let Tag::Compound(manager) = saved.colonies[0].get(&"buildingManager".into()).unwrap() else { panic!() };
+        let Tag::List(buildings) = manager.get(&"buildings".into()).unwrap() else { panic!() };
+        let Tag::Compound(building) = &buildings[0] else { panic!() };
+        let Tag::Compound(modules) = building.get(&"building_modules".into()).unwrap() else { panic!() };
+        let Tag::Compound(warehouse) = modules.get(&"warehouse_options".into()).unwrap() else { panic!() };
+        assert_eq!(warehouse.get(&"tagStorage".into()), Some(&Tag::Int(3)));
+        assert!(modules.contains_key(&"worker".into()));
+    }
 
     #[test]
     fn loading_allocates_missing_job_stores_once_and_preserves_nbt() {

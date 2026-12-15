@@ -91,8 +91,9 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   ещё не сведены с Java; полная NBT-совместимость остаётся открытой.
 - `building_modules.rs`: начальная инфраструктура выбирает серверные producer
   по реестру, читает вложенный тег или legacy-корень и сохраняет чужие теги.
-  Она ещё не подключена к жизненному циклу зданий и большинству модулей;
-  lifecycle, сеть и dirty здания также остаются TODO(Port).
+  Создание поддержанных модулей подключено к трём путям регистрации хижин,
+  load/save — к записи colony attachment. Большинство модулей, gameplay,
+  сеть и dirty здания остаются TODO(Port).
 - `WarehouseModule`: добавлены factory по зарегистрированному producer,
   значение `tagStorage` и increment; серверный lifecycle и передача view ещё
   не подключены. Некорректный тип `tagStorage` отклоняется вместо Java default.

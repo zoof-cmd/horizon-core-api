@@ -41,9 +41,9 @@ fn add(
         }
     }
     let building = Building::new(&kind.id, pos, pack, path);
-    buildings.push(Tag::Compound(crate::build_tool_orders::as_compound(
-        building.to_json(),
-    )?));
+    let mut record = crate::build_tool_orders::as_compound(building.to_json())?;
+    crate::building_modules::initialize(&kind.id, pos, &mut record)?;
+    buildings.push(Tag::Compound(record));
     Ok(true)
 }
 
@@ -184,5 +184,18 @@ mod tests {
             panic!()
         };
         assert_eq!(buildings.len(), 1);
+    }
+    #[test]
+    fn warehouse_placement_creates_registered_server_module_defaults() {
+        let mut colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![])),
+        ].into()))].into();
+        assert!(add(&mut colony, "minecolonies:blockhutwarehouse", [1, 64, 2], "Oak", "").unwrap());
+        let Tag::Compound(manager) = colony.get(&"buildingManager".into()).unwrap() else { panic!() };
+        let Tag::List(buildings) = manager.get(&"buildings".into()).unwrap() else { panic!() };
+        let Tag::Compound(building) = &buildings[0] else { panic!() };
+        let Tag::Compound(modules) = building.get(&"building_modules".into()).unwrap() else { panic!() };
+        let Tag::Compound(warehouse) = modules.get(&"warehouse_options".into()).unwrap() else { panic!() };
+        assert_eq!(warehouse.get(&"tagStorage".into()), Some(&Tag::Int(0)));
     }
 }

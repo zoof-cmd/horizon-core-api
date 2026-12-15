@@ -123,9 +123,9 @@ fn prepare(
             } else {
                 building.parent = anchor;
             }
-            buildings.push(Tag::Compound(crate::build_tool_orders::as_compound(
-                building.to_json(),
-            )?));
+            let mut record = crate::build_tool_orders::as_compound(building.to_json())?;
+            crate::building_modules::initialize(&kind.id, hut.pos, &mut record)?;
+            buildings.push(Tag::Compound(record));
         }
     }
     Ok(next)

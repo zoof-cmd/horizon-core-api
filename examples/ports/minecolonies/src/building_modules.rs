@@ -56,6 +56,69 @@ pub(crate) fn server_producers<'a>(
     }).collect()
 }
 
+/// Supported module instances for one building. Unknown producers remain in
+/// the original NBT and can continue to be managed by other groups.
+pub(crate) struct BuildingModules {
+    modules: Vec<Box<dyn PersistentBuildingModule>>,
+}
+
+impl BuildingModules {
+    pub(crate) fn new(kind: &str, position: [i32; 3]) -> Result<Self, String> {
+        let registry = BuildingRegistry::minecolonies();
+        let modules = server_producers(registry, kind)?.into_iter()
+            .filter_map(|producer| produce_module(producer, position))
+            .collect();
+        Ok(Self { modules })
+    }
+
+    pub(crate) fn load(kind: &str, position: [i32; 3], building: &Compound) -> Result<Self, String> {
+        let mut result = Self::new(kind, position)?;
+        for module in &mut result.modules {
+            read_module(module.as_mut(), building)?;
+        }
+        Ok(result)
+    }
+
+    /// Commit only once all module serialization succeeds.
+    pub(crate) fn save(&self, building: &mut Compound) -> Result<(), String> {
+        let mut next = building.clone();
+        for module in &self.modules {
+            write_module(module.as_ref(), &mut next)?;
+        }
+        *building = next;
+        Ok(())
+    }
+}
+
+/// New hut records begin with the default NBT of supported server modules.
+pub(crate) fn initialize(kind: &str, position: [i32; 3], building: &mut Compound) -> Result<(), String> {
+    BuildingModules::new(kind, position)?.save(building)
+}
+
+/// The attachment stores buildings as NBT rather than long-lived objects.
+/// Materialize supported modules on save, preserving unsupported records.
+pub(crate) fn save_colony_modules(colony: &mut Compound) -> Result<(), String> {
+    let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { return Ok(()) };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else { return Ok(()) };
+    let registry = BuildingRegistry::minecolonies();
+    for entry in buildings {
+        let Tag::Compound(building) = entry else { continue };
+        let Some(Tag::String(kind)) = building.get(&"type".into()) else { continue };
+        let kind = kind.to_string_lossy();
+        let Some(definition) = registry.get(&kind) else { continue };
+        if !definition.modules.iter().any(|key| registry.modules.get(key)
+            .is_some_and(|producer| matches!(producer.kind.as_str(), "WarehouseModule" | "WarehouseRequestQueueModule"))) {
+            continue;
+        }
+        let Some(Tag::Compound(location)) = building.get(&"location".into()) else { continue };
+        let [Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))] =
+            ["x", "y", "z"].map(|key| location.get(&key.into())) else { continue };
+        let position = [*x, *y, *z];
+        BuildingModules::load(&kind, position, building)?.save(building)?;
+    }
+    Ok(())
+}
+
 /// Select the named module compound or the legacy building root.
 pub(crate) fn module_source<'a>(building: &'a Compound, key: &str) -> Result<&'a Compound, String> {
     match building.get(&"building_modules".into()) {
@@ -153,5 +216,30 @@ mod tests {
         let producers = server_producers(&registry, &building.id).unwrap();
         let expected: Vec<_> = building.modules.iter().filter(|key| registry.modules[*key].kind != "null").collect();
         assert_eq!(producers.iter().map(|p| &p.key).collect::<Vec<_>>(), expected);
+    }
+    #[test]
+    fn building_modules_load_legacy_and_save_without_losing_foreign_modules() {
+        let mut building: Compound = [
+            ("tagStorage".into(), Tag::Int(2)),
+            ("building_modules".into(), Tag::Compound([
+                ("worker".into(), Tag::Compound([("other".into(), Tag::Int(9))].into())),
+            ].into())),
+        ].into();
+        let modules = BuildingModules::load("minecolonies:warehouse", [1, 2, 3], &building).unwrap();
+        modules.save(&mut building).unwrap();
+        let Tag::Compound(modules) = building.get(&"building_modules".into()).unwrap() else { panic!() };
+        let Tag::Compound(warehouse) = modules.get(&"warehouse_options".into()).unwrap() else { panic!() };
+        assert_eq!(warehouse.get(&"tagStorage".into()), Some(&Tag::Int(2)));
+        assert!(modules.contains_key(&"worker".into()));
+    }
+    #[test]
+    fn module_save_is_atomic_if_any_module_is_malformed() {
+        let modules = BuildingModules::new("minecolonies:warehouse", [1, 2, 3]).unwrap();
+        let mut building: Compound = [("building_modules".into(), Tag::Compound([
+            ("warehouse_request_queue".into(), Tag::Int(1)),
+        ].into()))].into();
+        let before = building.clone();
+        assert!(modules.save(&mut building).is_err());
+        assert_eq!(building, before);
     }
 }

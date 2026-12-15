@@ -119,7 +119,8 @@ pub(crate) fn prepare(
     let mut manager = BuildingManager::default();
     manager.buildings.insert(pos, building.clone());
     let mut order = WorkOrder::for_building(WorkOrderType::Build, &building, &manager);
-    let building = as_compound(building.to_json())?;
+    let mut building = as_compound(building.to_json())?;
+    crate::building_modules::initialize(&kind.id, pos, &mut building)?;
 
     // Record for a newly founded colony; older/unknown formats are not overwritten.
     let work = result.entry("work".into()).or_insert_with(|| {

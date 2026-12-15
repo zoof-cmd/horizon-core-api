@@ -1,7 +1,8 @@
 # Группа 4: инвентаризация методов Java
 
 Автоматическая инвентаризация объявленных непосредственно в классах public-методов
-и protected override; конструкторы, вложенные классы и унаследованные методы не включены.
+и protected override дополнена вручную методами модулей; конструкторы, вложенные
+классы и унаследованные методы не включены.
 Совпадение имени не доказывает перенос: такие строки требуют ручной проверки.
 «Частично» отдельно указывает отсутствие игровой интеграции; «перенесено» для
 поля означает перенос геттера/сеттера, но не доказательство полной совместимости.
@@ -170,8 +171,12 @@
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `onPlayerEnterNearby(final Player player)` (стр. 289) | TODO(Port) группа 4: проверка нахождения игрока и уведомление модулей |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `onPlacement()` (стр. 306) | частично: `examples/ports/minecolonies/src/hut_lifecycle.rs::add`; нет Java claimBuildingChunks |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `isMatchingBlock(@NotNull final Block block)` (стр. 321) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; нет метода сравнения block state |
-| `minecolonies.core.colony.buildings.AbstractBuilding` | `deserializeNBT(final CompoundTag compound)` (стр. 327) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::from_json`; request system и runtime-модули не восстановлены |
-| `minecolonies.core.colony.buildings.AbstractBuilding` | `serializeNBT()` (стр. 369) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building::to_json`; нет сериализации runtime-модулей и request system |
+| `minecolonies.core.colony.buildings.AbstractBuilding` | `deserializeNBT(final CompoundTag compound)` (стр. 327) | частично: `Building::from_json`; `building_modules::BuildingModules::load` восстанавливает поддержанные модули при сохранении attachment; остальные модули и request system не полностью подключены |
+| `minecolonies.core.colony.buildings.AbstractBuilding` | `serializeNBT()` (стр. 369) | частично: `Building::to_json`; `building_modules::save_colony_modules` сохраняет поддержанные модули при записи attachment; остальные модули и request system неполны |
+| `minecolonies.core.colony.buildings.modules.WarehouseModule` | `deserializeNBT(CompoundTag)` (стр. 33) | частично: `building_modules/warehouse.rs::read`, включая legacy fallback; некорректные типы отклоняются |
+| `minecolonies.core.colony.buildings.modules.WarehouseModule` | `serializeNBT(CompoundTag)` (стр. 39) | частично: `building_modules/warehouse.rs::write`, подключён к сохранению attachment; игровой upgrade и view не подключены |
+| `minecolonies.core.colony.buildings.modules.WarehouseRequestQueueModule` | `deserializeNBT(CompoundTag)` (стр. 30) | частично: `building_modules/warehouse_queue.rs::read`, opaque factory-токены; проверка factory и gameplay не подключены |
+| `minecolonies.core.colony.buildings.modules.WarehouseRequestQueueModule` | `serializeNBT(CompoundTag)` (стр. 40) | частично: `building_modules/warehouse_queue.rs::write`, подключён к сохранению attachment; factory и view не подключены |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `destroy()` (стр. 400) | частично: `examples/ports/minecolonies/src/hut_removal.rs::destroyed`; отсутствуют Java callbacks, запросы и жители |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `onDestroyed()` (стр. 417) | частично: `examples/ports/minecolonies/src/construction_tape.rs::remove`; нет вычисления углов, освобождения чанков и callbacks модулей |
 | `minecolonies.core.colony.buildings.AbstractBuilding` | `canDeconstruct()` (стр. 522) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/workorders.rs::WorkManager::request_work_order`; базовый true и исключение barracks tower учтены лишь в модели |
