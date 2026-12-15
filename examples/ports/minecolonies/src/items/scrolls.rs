@@ -1,5 +1,5 @@
 //! Shared scroll use timing, animation and hover text.
-use mod_api::{ClientHost, Compound, ItemPart, RandomSource, Registrar, Tag, Text, TooltipEvent};
+use mod_api::{ClientHost, Compound, HostBlockStates, ItemPart, RandomSource, Registrar, Tag, Text, TooltipEvent};
 
 const SCROLLS: &[(&str, bool, bool)] = &[
     ("scroll_tp", true, true),
@@ -28,6 +28,17 @@ fn binding(data: &Compound) -> Option<(i32, String)> {
         (Some(Tag::Int(id)), Some(Tag::String(dimension))) => Some((*id, dimension.to_string_lossy())),
         _ => None,
     }
+}
+
+fn bind_data(data: &mut Compound, id: i32, dimension: &str, name: &str, pos: [i32; 3]) {
+    data.insert("colony".into(), Tag::Int(id));
+    data.insert("colony_dim".into(), Tag::String(dimension.into()));
+    data.insert("cached_colony_name".into(), Tag::String(name.into()));
+    data.insert("building_pos".into(), Tag::Compound([
+        ("x".into(), Tag::Int(pos[0])),
+        ("y".into(), Tag::Int(pos[1])),
+        ("z".into(), Tag::Int(pos[2])),
+    ].into()));
 }
 
 /// Shared Java finish checks for the two teleport scrolls.
@@ -66,10 +77,7 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
         return;
     }
     let Some(level) = player.entity().level(host) else { return };
-    let Some(origin) = teleport_origin(colony) else { return };
     let Some(roll) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() else { return };
-    // The two failure paths differ in Java. Do not consume the item until they are ported.
-    if roll == 0 { return; }
     let players = if area {
         let Some([min, max]) = player.entity().bounding_box(host) else { return };
         level.entities_in(host,
@@ -81,6 +89,57 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
     } else {
         vec![player]
     };
+    if roll == 0 {
+        if let Some(number) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() {
+            let mut message = Text::translate(format!("minecolonies.scroll.failed{}", number + 1), vec![]);
+            message.style.color = Some("gold".into());
+            let _ = player.action_bar(host, message);
+        }
+        if area {
+            let mut rest = event.stack.clone();
+            *event.result = if rest.count() <= 1 {
+                None
+            } else if rest.set_count(rest.count() - 1).is_ok() {
+                match player.drop_stack(host, rest.clone(), true) {
+                    Ok(None) => None,
+                    Ok(Some(remainder)) => Some(remainder),
+                    Err(_) => Some(rest),
+                }
+            } else { Some(event.stack.clone()) };
+            for target in players {
+                target.play_sound(host, "minecraft:entity.evoker.prepare_summon", mod_api::SoundSource::Players, 4.8, 1.0);
+            }
+        } else {
+            if let Some(at) = player.entity().position(host) {
+                let start = at.map(|v| v.floor() as i32);
+                let air = |host: &dyn mod_api::Host, pos| {
+                    level.block_state(host, pos).and_then(|state| host.block_state_string(state))
+                        .is_some_and(|state| matches!(state.split('[').next(), Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")))
+                };
+                for [x, z] in [[0, -1], [1, 0], [0, 1], [-1, 0]] {
+                    let base = [start[0] + x * 10, start[1], start[2] + z * 10];
+                    if let Some(pos) = find_teleport_spot(base, |p| {
+                        air(host, p) && air(host, [p[0], p[1] + 1, p[2]])
+                            && level.block_state(host, [p[0], p[1] - 1, p[2]])
+                                .and_then(|s| host.block_states().is_solid_render(s)) == Some(true)
+                    }) {
+                        if let (Some(living), Some(effect)) = (host.living(player.entity()), host.effect_key("minecraft:nausea")) {
+                            living.add_effect(host, &mod_api::ActiveEffect::new(effect, 140, 0, false, true, true));
+                        }
+                        player.entity().teleport_to(host, pos.map(f64::from), None);
+                        break;
+                    }
+                }
+            }
+            player.play_sound(host, "minecraft:entity.bat.takeoff", mod_api::SoundSource::Players, 6.4, 1.0);
+            let mut rest = event.stack.clone();
+            *event.result = if rest.count() <= 1 { None }
+                else if rest.set_count(rest.count() - 1).is_ok() { Some(rest) }
+                else { Some(event.stack.clone()) };
+        }
+        return;
+    }
+    let Some(origin) = teleport_origin(colony) else { return };
     for target in players {
         if let Some(pos) = find_teleport_spot(origin, |pos| {
             [pos, [pos[0], pos[1] + 1, pos[2]]].into_iter().all(|p|
@@ -90,6 +149,8 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
         }) {
             target.entity().teleport_to(host, pos.map(f64::from), None);
         }
+        let sound = if area { "minecraft:ui.toast.challenge_complete" } else { "minecraft:block.enchantment_table.use" };
+        target.play_sound(host, sound, mod_api::SoundSource::Players, if area { 1.6 } else { 9.6 }, 1.0);
     }
     let mut remaining = event.stack.clone();
     *event.result = if remaining.count() <= 1 {
@@ -182,6 +243,36 @@ fn find_teleport_spot(start: [i32; 3], mut accepts: impl FnMut([i32; 3]) -> bool
 
 #[mod_api::horizon_part]
 impl ItemPart for Scroll {
+    fn use_on(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> {
+        let mod_api::HostSide::Server(host) = host else { return None };
+        if !self.colony { return None; }
+        let player = host.player(event.player)?;
+        if player.entity().is_shift_key_down(host) != Some(true) { return None; }
+        let level = player.entity().level(host)?;
+        if let Some(entity) = host.block_entity(level, event.pos).filter(|entity|
+            entity.kind(host).is_some_and(|kind| kind.id(host) == "minecolonies:colonybuilding")) {
+            if let Some(Tag::Int(id)) = entity.data(host).and_then(|saved| saved.get(&"colony".into()).cloned()) {
+                let manager = crate::colony_manager::read_level(host).ok()?;
+                if let Some(colony) = manager.colonies.iter().find(|colony|
+                    matches!(colony.get(&"id".into()), Some(Tag::Int(found)) if *found == id))
+                {
+                    let Some(Tag::String(name)) = colony.get(&"name".into()) else { return None };
+                    let name = name.to_string_lossy();
+                    let mut tags = data(event.stack).unwrap_or_default();
+                    bind_data(&mut tags, id, host.dimension(), &name, event.pos);
+                    let mut stack = event.stack.clone();
+                    let mut components = stack.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+                    components.insert("minecraft:custom_data".into(), Tag::Compound(tags));
+                    if stack.set_components(components).is_err() { return None; }
+                    let living = host.living(player.entity())?;
+                    if !matches!(living.set_hand_item(host, event.hand, Some(stack)), Ok(true)) { return None; }
+                    let _ = player.tell(host, Text::translate("minecolonies.scroll.registered", vec![Text::literal(name)]));
+                }
+            }
+        }
+        Some(mod_api::InteractionResult::Success)
+    }
+
     fn use_duration(&self, _: &dyn mod_api::Host, event: &mut mod_api::UseDurationEvent<'_>) {
         event.duration = use_duration(self.id);
     }
@@ -208,6 +299,15 @@ pub(super) fn register(registrar: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn binding_writes_java_coordinates_without_removing_other_data() {
+        let mut tags: Compound = [("other".into(), Tag::Int(9))].into();
+        bind_data(&mut tags, 3, "minecraft:overworld", "A", [-4, 70, 8]);
+        assert_eq!(binding(&tags), Some((3, "minecraft:overworld".into())));
+        assert_eq!(tags.get(&"other".into()), Some(&Tag::Int(9)));
+        let Some(Tag::Compound(pos)) = tags.get(&"building_pos".into()) else { panic!("missing position") };
+        assert_eq!(pos.get(&"x".into()), Some(&Tag::Int(-4)));
+    }
     #[test]
     fn teleport_search_checks_origin_then_horizontal_neighbours() {
         let mut visited = Vec::new();
