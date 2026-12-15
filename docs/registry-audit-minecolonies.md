@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **24 перенесено, кроме окна**, **248 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **34 перенесено, кроме окна**, **238 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 68 записей `TODO(Port)` и 14 записей `TODO(Library)`;
+Явные пометки есть у 78 записей `TODO(Port)` и 14 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -210,15 +210,15 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:veggie_soup` | частично | Еда: 11, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:yogurt_with_berries` | частично | Еда: 9, модификатор 0.25, tier 2; перенесены насыщение и длительность. Возврат миски задан компонентом. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:borscht` | частично | Еда: 9, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:hand_pie` | частично | Еда: 13, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:mintchoco_cheesecake` | частично | Еда: 13, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:schnitzel` | частично | Еда: 13, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:steak_dinner` | частично | Еда: 12, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
+| `minecolonies:hand_pie` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
+| `minecolonies:mintchoco_cheesecake` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
+| `minecolonies:schnitzel` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
+| `minecolonies:steak_dinner` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 12, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:squash_soup` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 6, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:cabochis` | частично | Еда: 11, модификатор 0.25, tier 2; перенесены насыщение и длительность. Возврат миски задан компонентом. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:veggie_quiche` | частично | Еда: 7, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:lamb_stew` | частично | Еда: 13, модификатор 0.25, tier 3; перенесены насыщение и длительность. Возврат миски задан компонентом. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:fish_dinner` | частично | Еда: 12, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
+| `minecolonies:fish_dinner` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 12, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:pea_soup` | частично | Еда: 7, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:rice_ball` | частично | Еда: 9, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:mutton_dinner` | частично | Еда: 8, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
@@ -229,14 +229,14 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:tortillas` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 6, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:pasta_tomato` | частично | Еда: 11, модификатор 0.25, tier 2; перенесены насыщение и длительность. Возврат миски задан компонентом. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:cheese_pizza` | частично | Еда: 13, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:eggplant_dolma` | частично | Еда: 12, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:stuffed_pita` | частично | Еда: 13, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:mushroom_pizza` | частично | Еда: 12, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
+| `minecolonies:eggplant_dolma` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 12, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
+| `minecolonies:stuffed_pita` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
+| `minecolonies:mushroom_pizza` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 12, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:spicy_grilled_chicken` | частично | Еда: 7, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:pepper_hummus` | частично | Еда: 9, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:kebab` | частично | Еда: 8, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:pita_hummus` | частично | Еда: 12, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
-| `minecolonies:spicy_eggplant` | частично | Еда: 12, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
+| `minecolonies:pita_hummus` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 12, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
+| `minecolonies:spicy_eggplant` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 12, модификатор 0.25, tier 3; подсказка и tier в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:congee` | частично | Еда: 9, модификатор 0.25, tier 2; перенесены насыщение и длительность. Возврат миски задан компонентом. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:kimchi` | частично | Еда: 11, модификатор 0.25, tier 2; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:stew_trencher` | частично | Еда: 13, модификатор 0.25, tier 3; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
