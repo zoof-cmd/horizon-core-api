@@ -275,4 +275,3 @@ fn friend_word(locale: &str) -> String {
 }
 
 use horizon_core_api::attachments::AttachmentType;
-use std::sync::OnceLock;

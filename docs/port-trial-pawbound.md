@@ -126,6 +126,8 @@
 * `Names` → чистый NFKC-нормализатор, переносится без API.
 * `Action`, `ColorState`, `Companion`, `OwnerContext`, `SkillMenuAppearance`, `DyeRemarks`, `SocialTask` → чистые структуры/логика поверх данных Бори; отдельные API не нужны.
 * `Dialogue` → загрузка JSON из ресурсов + выбор строки; замена `FabricLoader.getConfigDir` на ресурсный путь, config-dir оставить только для пользовательских переопределений.
+* Серверные события: рабочий образец `examples/ports/mcfriend/src/events.rs` регистрирует `ServerLifecycleEvents`, `ServerTickEvents` и `ServerPlayConnectionEvents` через библиотечные события, а не методы `Registrar::hook_*`.
+* Пакеты: `examples/ports/mcfriend/src/packets.rs` использует экземпляр `PayloadTypeRegistry`, `PayloadType`, `FriendlyByteBuf`, `StreamCodec::new` и `install`; у текущего `buddy_packets.rs` другой, несовместимый интерфейс.
 
 ## Обходы
 
@@ -136,6 +138,8 @@
 * **Чат и action bar.** `ChatHudAccessor` и `WheelNoticeLanguageMixin` требуют чтения/подмены ванильного HUD. `ClientReceiveMessageEvents` — pre-delivery и не даёт истории; `client_fx::set_overlay_message` только пишет свой текст.
 * **Рендер и текстуры.** `WalkerRendererMixin`, `BoryaModelMixin`, `SkillArtMixin` и `ColorTextures` требуют клиентского renderer/model/NativeImage, которых нет в api-index; `render_primitives` ограничен untextured линиями.
 * **Мод-база как зависимость.** Шесть миксинов целятся в классы Бори; в порте mcfriend это обычный код, поэтому аддон должен вызывать его функции, а не инжектить. Пока порт mcfriend не содержит соответствующих подсистем (колесо, навыки, задачи, HUD), эти миксины остаются TODO(port mcfriend).
+* **Серверная реализация пока не собрана.** `manager.rs`, `social_engine.rs`, `buddy_packets.rs` и код attachment используют несуществующие сигнатуры SDK; их нужно переносить по реальным API, а не отключать при компиляции. В частности, доступ к `mcfriend:borya` должен использовать существующий ключ и `attachment_query`, как в `mcfriend/src/borya.rs`, не создавая маркер на обычной кошке.
+* **Социальные игры.** Текущая реализация требует отдельной проверки относительно оригинала: сохранение одной сессии под обоими владельцами и блокировки `PLAYING`/`NEXT_GAME` нельзя считать корректными без переработки и тестов. Интеграция с системой задач Бори отсутствует; TODO(Library): публичная граница взаимодействия между портами.
 * **Лицензия.** Не указана; до выяснения не публиковать код и ресурсы аддона.
 
 ## Ручная проверка
