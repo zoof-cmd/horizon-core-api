@@ -1,18 +1,21 @@
 //! `ItemFood` tier metadata and tooltip.
-const CHEDDAR_TIER: u8 = 1;
+const FOODS: &[(&str, u8)] = &[
+    ("minecolonies:cheddar_cheese", 1),
+    ("minecolonies:feta_cheese", 1),
+];
 
 pub(crate) fn tier(item: &str) -> Option<u8> {
-    (item == "minecolonies:cheddar_cheese").then_some(CHEDDAR_TIER)
+    FOODS.iter().find_map(|(id, tier)| (*id == item).then_some(*tier))
 }
 
-struct Cheddar;
+struct Food(u8);
 
 #[mod_api::horizon_part]
-impl mod_api::ItemPart for Cheddar {
+impl mod_api::ItemPart for Food {
     fn tooltip(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::TooltipEvent<'_>) {
         // TODO(Port): suppress the tier while WindowCitizenInventory is open.
         event.lines.push((
-            mod_api::Text::translate(format!("com.minecolonies.core.item.food.tooltip.tier.{CHEDDAR_TIER}"), vec![]),
+            mod_api::Text::translate(format!("com.minecolonies.core.item.food.tooltip.tier.{}", self.0), vec![]),
             u32::MAX,
         ));
         // TODO(Port): RestaurantMenuModuleWindow supplies the ingredient image.
@@ -20,8 +23,10 @@ impl mod_api::ItemPart for Cheddar {
 }
 
 pub(super) fn register(registrar: &mut dyn mod_api::Registrar) {
-    let item = registrar.item_key("minecolonies:cheddar_cheese");
-    registrar.item_part(item, Cheddar);
+    for &(name, tier) in FOODS {
+        let item = registrar.item_key(name);
+        registrar.item_part(item, Food(tier));
+    }
 }
 
 #[cfg(test)]
@@ -30,10 +35,10 @@ mod tests {
     use mod_api::ItemPart;
 
     #[test]
-    fn cheddar_has_java_tier_and_tooltip_hook() {
-        assert_eq!(CHEDDAR_TIER, 1);
+    fn cheeses_have_java_tier_and_tooltip_hook() {
         assert_eq!(tier("minecolonies:cheddar_cheese"), Some(1));
+        assert_eq!(tier("minecolonies:feta_cheese"), Some(1));
         assert_eq!(tier("minecraft:bread"), None);
-        assert!(Cheddar.item_subscribed().iter().any(|hook| matches!(hook, Some(mod_api::HookId::Tooltip))));
+        assert!(Food(1).item_subscribed().iter().any(|hook| matches!(hook, Some(mod_api::HookId::Tooltip))));
     }
 }
