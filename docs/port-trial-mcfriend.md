@@ -244,7 +244,7 @@
 | `home/BoryaBeds` | Payload: список кроватей Бори для синхронизации клиенту | PayloadTypeRegistry, PacketByteBuf, CustomPacketPayload | mod/src/fabric/networking.rs | partial | нет PayloadTypeRegistry parity; нет clientbound registry sync |
 | `home/HomeEvents` | События дома: обустройство, почти дом, стал домом, трекинг зон | Diary, BoryaEntity, HomeGuess, Zones, BlockPos | mod/src/entity_data.rs; mod/src/saved.rs | partial | снимки SavedData вместо живого состояния; нет EntityData callbacks; нет Diary/advancement hooks |
 | `home/HomeGuess` | Оценка зон дома: BFS по клеткам, веса материалов, природность, обжитость | BlockPos, BlockState, Material, Biome, ChunkCache | mod/src/worldgen.rs; mod/src/world/mod.rs | partial | нет BiomeModifications API; нет ChunkCache для simulated reads; нет custom scoring |
-| `home/HomeMemory` | Память Бори о доме: дом, ждёт, игрок, ночи, проверка каждые 200 тиков | BoryaEntity, HomeGuess, ServerLevel, ServerPlayerEntity | mod/src/entity_data.rs; mod/src/entity_events.rs | partial | нет EntityData persistence; нет ServerPlayerEvents; нет PlayerAdvancements |
+| `home/HomeMemory` | Память Бори о доме: дом, ждёт, игрок, ночи, проверка каждые 200 тиков | BoryaEntity, HomeGuess, ServerLevel, ServerPlayerEntity | examples/ports/mcfriend/src/home.rs | partial | Только подтверждение дома и учёт ночей; кандидат, NBT и игра не подключены |
 | `home/HomeZones` | Payload: зоны дома (полигоны, вероятность, улики, признаки, ступень Бори) | PayloadTypeRegistry, PacketByteBuf, CustomPacketPayload | mod/src/fabric/networking.rs | partial | нет PayloadTypeRegistry parity; нет complex geometry serialization |
 | `home/NightSkip` | Пропуск ночи если все Бори спят/идут спать, уведомления игрокам | ServerLevel, ServerPlayerEntity, SleepStatus, Text | mod/src/entity_events.rs | partial | нет EntitySleepEvents.START_SLEEPING; нет CanPlayerSleepEvent; нет SleepStatus API |
 | `home/Placed` | PersistentState: отметки поставленных блоков, саженцы, сброс, чанки | PersistentState, ChunkPos, BlockPos, BlockState | mod/src/saved.rs; mod/src/world/mod.rs | partial | снимки SavedData вместо живого состояния; нет ChunkWatcher; нет BlockChangeEvent |
@@ -323,9 +323,9 @@
 | `move/Flood` | Уровни воды/течения вокруг точки: BFS по чанкам, toll за воду | ChunkAccess, FluidState, Section | mod/src/fluids.rs; mod/src/worldgen.rs | partial | нет FluidState API; нет FlowingFluid hooks; нет Forge FluidInteractionRegistry |
 | `move/Hazard` | Интерфейс опасности: body(feet), toll(feet, walkCost) | — | mod/src/mob_ai.rs | none | нет обобщённого Hazard API в Horizon |
 | `move/Heat` | Тепловая карта: источники жара (лава, огонь, магма), распространение, toll | ChunkAccess, FluidState, BlockState, Section | mod/src/fluids.rs; mod/src/worldgen.rs | partial | нет FluidState API; нет custom heat propagation |
-| `move/Move` | Record: шаг пути (from, to, cost, kind, breaks) | BlockPos, Enum | mod/src/mob_ai.rs | none | нет PathNode/PathPoint API |
+| `move/Move` | Record: шаг пути (from, to, cost, kind, breaks) | BlockPos, Enum | examples/ports/mcfriend/src/movement.rs | partial | Модель шага есть; генерация и выполнение отсутствуют |
 | `move/Moves` | Генерация возможных ходов: 직진, диагонали, паркур, лезание, мост, колонны | BlockState, VoxelShape, BlockPos, Direction | mod/src/mob_ai.rs; mod/src/world/mod.rs | partial | нет MoveControl/Navigation API; нет VoxelShape collision hooks |
-| `move/Route` | Record: список Move, reached, visited, exhausted, clipped | Move, List | mod/src/mob_ai.rs | none | нет Path API |
+| `move/Route` | Record: список Move, reached, visited, exhausted, clipped | Move, List | examples/ports/mcfriend/src/movement.rs | partial | Есть splice, позиции, стоимость и why; Router не перенесён |
 | `move/Router` | A* поиск сウォчером, sticky nodes, banned leaps, carved/placed/drained | PriorityQueue, Map, Set, Heuristic | mod/src/mob_ai.rs | partial | нет Pathfinder API; нет custom node expansion |
 | `move/Snapshot` | Снимок мира для оффлайн pathfinding: чанки, секции, неизвестные блоки | LevelAccessor, ChunkAccess, Section | mod/src/worldgen.rs | none | нет LevelReader для simulated worlds; нет ChunkAccess API |
 | `move/Surface` | Поиск выхода на поверхность: небо, сухой столбец, async far search | LevelHeightAccessor, ChunkCache, CompletableFuture | mod/src/worldgen.rs | none | нет LevelHeightAccessor; нет async world access |
@@ -343,8 +343,8 @@
 | `nodes/Question` | Функциональный интерфейс вопроса: ask(Run) -> String | Run | mod/src/pure/goal.rs | none | нет decision tree API |
 | `nodes/Rules` | Предикаты правил: лишнее, еда, съедобная, отрава, инструмент, что-нибудь | ItemStack, FoodComponent, Tool, TagKey | mod/src/items.rs; mod/src/components.rs | partial | нет DataComponent API; нет TagKey registry; нет ItemStack component access |
 | `nodes/Run` | Контекст выполнения ноды: who, level, chest, player, lookAt, gift, giver | BoryaEntity, ServerLevel, BlockPos, PlayerEntity, ItemStack | mod/src/entity_types.rs; mod/src/entity_data.rs | none | нет Run/Context API для behavior trees |
-| `nodes/Step` | Record: running + outcome, константы RUNNING/DONE, done(outcome) | Boolean, String | mod/src/pure/goal.rs | none | нет Step/Status API |
-| `nodes/Tree` | Builder для деревьев решений: sheets, nodes, arrows, validation, Task | Task, Map, List, Builder pattern | mod/src/pure/goal.rs | none | нет Behavior Tree / Decision Tree API |
+| `nodes/Step` | Record: running + outcome, константы RUNNING/DONE, done(outcome) | Boolean, String | examples/ports/mcfriend/src/nodes.rs | partial | Представлен результат шага; исполнитель TreeTask отсутствует |
+| `nodes/Tree` | Builder для деревьев решений: sheets, nodes, arrows, validation, Task | Task, Map, List, Builder pattern | examples/ports/mcfriend/src/nodes.rs | partial | Частичная валидация; Builder и выполнение отсутствуют |
 | `nodes/TreeTask` | Task реализация: выполнение дерева, стек вызовов, walk, claims, begin, tick, done | Task, Run, Tree, Deque, Gaze | mod/src/pure/goal.rs; mod/src/mob_ai.rs | none | нет Task/Goal API; нет behavior tree executor |
 | `nodes/Words` | Фабрика вопросов/действий: meter, belt, flag, mark, counter, bag, chest, talk, eat, give | Meter, Diary, Box, Book, TalkAction, ItemStack, BoryaEntity | mod/src/entity_data.rs; mod/src/pure/inventory.rs; mod/src/mob_ai.rs | partial | нет Meter/Attachment API; нет Diary/Advancement; нет Dialogue system |
 
@@ -570,12 +570,12 @@
 
 | Класс | Что делает | Java API | Модуль | Статус | Чего не хватает |
 |---|---|---|---|---|---|
-| `wood/Axes` | Ступень и ранг топора по материалу и скорости добычи плюс зачарования | ItemStack.getItem instanceof AxeItem/TierItem, Tiers, ItemStack.getDestroySpeed, EnchantmentHelper | mod/src/items.rs; mod/src/enchantments.rs | partial | чтение уровня тира инструмента не описано (items::ToolMaterial — декларация, не вывод правил материала); enchantment level без модификаторов других модов |
+| `wood/Axes` | Ступень и ранг топора по материалу и скорости добычи плюс зачарования | ItemStack.getItem instanceof AxeItem/TierItem, Tiers, ItemStack.getDestroySpeed, EnchantmentHelper | examples/ports/mcfriend/src/wood.rs | partial | Ранжирование и лимиты; извлечение материала, скорости и инвентаря отсутствует |
 | `wood/Chops` | Мировая память срубленных деревьев: загрузка с уровнем, отметка сломанного бревна | ServerWorldEvents.LOAD, PlayerBlockBreakEvents.AFTER, SavedData, NbtCompound, LongOpenHashSet | mod/src/fabric/lifecycle.rs; mod/src/saved.rs | partial | ServerWorldEvents.LOAD — только серверные уровни с key и host; PlayerBlockBreakEvents.AFTER — stub |
-| `wood/Request` | DTO заказа на дерево: шаги, брёвна, сундук, флаги, сериализация в NBT | NbtCompound, LongArrayList/LongOpenHashSet (fastutil), Vec3, BlockPos | mod/src/entity_nbt.rs | partial | NBT-codec parity отсутствует; fastutil-структуры как хранилище не описаны |
+| `wood/Request` | DTO заказа на дерево: шаги, брёвна, сундук, флаги, сериализация в NBT | NbtCompound, LongArrayList/LongOpenHashSet (fastutil), Vec3, BlockPos | examples/ports/mcfriend/src/wood.rs | partial | Сохранение сырого compound и проверка шага; полное состояние и действия не подключены |
 | `wood/Trees` | Разбор дерева: находит брёвна, живую листву, улей и размер | Level.getBlockState, BlockState.isIn(ItemTags.LOGS), LeavesBlock, Heightmap, ServerLevel | mod/src/world/mod.rs | partial | block-tag query и property read (getValue) не описаны в матрице; взаимодействие со structure и home вне Core APIdebug/ActionLog.java |
 
-Счёт: **full: 14**, **partial: 320**, **none: 61**; всего **395**.
+Счёт: **full: 14**, **partial: 324**, **none: 57**; всего **395**.
 
 ### Проверка task/*
 
