@@ -21,6 +21,7 @@ impl Hooks for McFriend {
         items::register_tab(registrar);
         packets::register(registrar).expect("mcfriend payload registration");
         sounds::prepare();
+        println!("mcfriend: loaded");
     }
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {

@@ -12,13 +12,11 @@ hca_build
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" wait 30 >/dev/null
 
-# src/lib.rs prints nothing on load and the port registers no command, so a
-# log marker only exists if the engine itself names the mod. Loading is proven
-# for real by the registered items and entity types checked further below.
-if grep -Fq 'mcfriend' "$t/ctl.log" 2>/dev/null; then
-    echo "PASS: mod id mentioned in the game log: $(grep -Fm1 'mcfriend' "$t/ctl.log")"
-else
-    echo 'DIAG: src/lib.rs prints no load marker, so the log has no mcfriend line; loading is checked indirectly by give and summon below'
+grep -Fq 'mcfriend: loaded' "$t/ctl.log" 2>/dev/null ||
+    fail 'не найден явный маркер загрузки mcfriend: loaded'
+echo 'PASS: explicit mcfriend: loaded marker'
+if grep -Eiq 'mod entity attributes of mcfriend:.*ignored' "$t/ctl.log"; then
+    fail 'движок проигнорировал атрибуты mcfriend'
 fi
 
 # --- Borya on first join (src/borya.rs::on_join) ---------------------------
@@ -108,6 +106,9 @@ echo 'PASS: control entity minecraft:cat exists after summon'
 # (src/entities.rs TODO(Fork)), so no health or AI behaviour is asserted; this
 # line only records what the client sees once all of them are spawned.
 "$ctl" wait 10 >/dev/null
+if grep -Eiq 'mod entity attributes of mcfriend:.*ignored' "$t/ctl.log"; then
+    fail 'двигатель проигнорировал атрибуты mcfriend'
+fi
 count="$("$ctl" entities 16 2>/dev/null | jq -r '(.entities // []) | length' 2>/dev/null || true)"
 echo "DIAG: client entity list within 16 blocks: ${count:-unavailable}"
 
