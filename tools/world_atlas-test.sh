@@ -53,7 +53,7 @@ hca_wait_client 30 ui '"kind"[[:space:]]*:[[:space:]]*"slot"' ||
 [[ -s "$t/minimap.png" ]] || fail 'скриншот minimap пуст'
 echo 'PASS: M opened the map; vanilla inventory control passed'
 
-"$ctl" chat '[Atlas] HcaShared 170 151 166 minecraft:overworld' >/dev/null
+"$ctl" chat '[Atlas] HcaShared @ 170 151 166 minecraft:overworld' >/dev/null
 hca_wait_message '[Import]' 30 || fail 'chat hook не добавил [Import] к shared waypoint'
 "$ctl" chat '/atlas import' >/dev/null
 hca_wait_message '[Atlas] Waypoint added' 30 || fail '/atlas import не принял shared waypoint'
