@@ -11,6 +11,10 @@
   общий обработчик событий. Лента подключена к созданию заказа здания через
   `build_request` и `build_tool_placement`; связи уже поставленных соседей
   пока не пересчитываются.
+- `TODO(Port) build_request.rs::notify_order_created`: сообщения о заказах
+  зданий отправляются игрокам в принадлежащем колонии чанке с правом
+  `RECEIVE_MESSAGES`. Это лишь приближение Java close subscribers: нет учёта
+  задержки обновления и явных подписчиков вне чанков колонии.
 - `TODO(Library) construction_tape.rs::world_solid`: для Java legacySolid
   используются блоковые collision boxes, а при недоступности — solid render;
   SDK не раскрывает отдельные принудительные solid-флаги блока.

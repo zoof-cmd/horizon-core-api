@@ -295,6 +295,9 @@ pub(crate) fn place(
         return Err(error);
     }
     crate::construction_tape::place_order(host, Some(level), tape);
+    if let Err(error) = crate::build_request::notify_order_created(host, level, claim, pos) {
+        let _ = host.messages().console_log("minecolonies", mod_api::ConsoleLevel::Warn, &format!("work order notification: {error}"));
+    }
     let _ = player.tell(
         host,
         mod_api::Text::literal("Building registered; build order created"),

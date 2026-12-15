@@ -42,6 +42,78 @@ fn research_warning(error: &str) -> Option<&'static str> {
     }
 }
 
+fn order_message_recipient(
+    permissions: &minecolonies_colony::permissions::Permissions,
+    uuid: u128,
+    colony_id: i32,
+    chunk_owner: Option<i32>,
+) -> bool {
+    chunk_owner == Some(colony_id)
+        && crate::permissions::allowed(
+            permissions, uuid, minecolonies_colony::permissions::Action::ReceiveMessages, false,
+        )
+}
+
+/// Notify the locally present, permitted subset of Java's close subscribers.
+/// TODO(Port): replace the current-claim approximation with the package
+/// manager's actual subscriber set, including explicitly subscribed players.
+pub(crate) fn notify_order_created(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    colony_id: i32,
+    at: [i32; 3],
+) -> Result<(), String> {
+    let manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let colony = manager.colonies.iter().find(|colony|
+        matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id))
+        .ok_or("colony missing")?;
+    let permissions = crate::permissions::read(colony).map_err(|_| "invalid permissions")?;
+    let colony_name = text(colony, "name")?;
+    let Some(Tag::Compound(work)) = colony.get(&"work".into()) else { return Err("invalid work manager".into()) };
+    let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else { return Err("invalid work orders".into()) };
+    let order = orders.iter().find_map(|entry| match entry {
+        Tag::Compound(order) if order.get(&"location".into()).and_then(pos) == Some(at)
+            && matches!(order.get(&"type".into()), Some(Tag::String(kind)) if kind.to_string_lossy() == "building") => Some(order),
+        _ => None,
+    }).ok_or("building work order missing")?;
+    let order = crate::work_order_nbt::read(order, &|_| None)?;
+    let WorkOrderKind::Building { custom_name, custom_parent_name, parent_translation_key } = &order.kind else {
+        return Err("invalid building work order".into());
+    };
+    let display = || {
+        let building = if custom_name.is_empty() {
+            mod_api::Text::translate(&order.translation_key, vec![])
+        } else {
+            mod_api::Text::literal(custom_name)
+        };
+        if parent_translation_key.is_empty() { building } else {
+            let parent = if custom_parent_name.is_empty() {
+                mod_api::Text::translate(parent_translation_key, vec![])
+            } else {
+                mod_api::Text::literal(custom_parent_name)
+            };
+            mod_api::Text::translate("%s / %s", vec![parent, building])
+        }
+    };
+    let players = level.online_players(host).ok_or("online players unavailable")?;
+    for player in players {
+        let Some(position) = player.entity().position(host) else { continue };
+        if position.iter().any(|n| !n.is_finite() || *n < f64::from(i32::MIN) || *n > f64::from(i32::MAX)) {
+            continue;
+        }
+        let chunk = [(position[0].floor() as i32).div_euclid(16), (position[2].floor() as i32).div_euclid(16)];
+        let owner = crate::colony_manager::read_claim(host, chunk).map_err(|e| format!("{e:?}"))?;
+        if order_message_recipient(&permissions, player.uuid(), colony_id, owner) {
+            let _ = player.tell(host, mod_api::Text::translate("com.minecolonies.coremod.workorderadded", vec![
+                display(), mod_api::Text::literal(&colony_name),
+                mod_api::Text::literal(at[0].to_string()), mod_api::Text::literal(at[1].to_string()),
+                mod_api::Text::literal(at[2].to_string()),
+            ]));
+        }
+    }
+    Ok(())
+}
+
 fn upgrade_research_allowed(
     global: &minecolonies_research::GlobalResearchTree,
     colony: &Compound,
@@ -503,6 +575,11 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
             let level = player.entity().level(host);
             crate::construction_tape::place_order(host, level, tape);
+            if let Some(level) = level {
+                if let Err(error) = notify_order_created(host, level, m.colony_id, at) {
+                    let _ = host.messages().console_log("minecolonies", mod_api::ConsoleLevel::Warn, &format!("work order notification: {error}"));
+                }
+            }
             Ok(())
         },
     );
@@ -511,6 +588,17 @@ pub(crate) fn register(r: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn order_notification_requires_receive_permission_and_owned_chunk() {
+        let mut permissions = minecolonies_colony::permissions::Permissions::new();
+        let owner = crate::colony_manager::uuid_string(1);
+        permissions.set_owner(&owner, "Owner");
+        assert!(order_message_recipient(&permissions, 1, 5, Some(5)));
+        assert!(!order_message_recipient(&permissions, 1, 5, Some(6)));
+        assert!(!order_message_recipient(&permissions, 2, 5, Some(5)));
+        assert!(!order_message_recipient(&permissions, 1, 5, None));
+    }
+
     #[test]
     fn research_denials_use_java_warning_keys() {
         assert_eq!(research_warning("building requires research unlock"),
