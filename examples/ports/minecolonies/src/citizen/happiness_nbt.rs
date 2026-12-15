@@ -149,6 +149,31 @@ pub(super) fn handler_equal(a: &HappinessHandler, b: &HappinessHandler) -> bool 
         && a.modifiers.iter().zip(&b.modifiers).all(|(a, b)| modifier_equal(a, b))
 }
 
+/// Advance only factors for which the caller can supply a reliable live value.
+/// TODO(Port) group 5: health, food, sleep and idle-at-job need entity/AI state.
+pub(crate) fn advance_available(
+    handler: &mut HappinessHandler,
+    ctx: &dyn minecolonies_colony::citizen::HappinessContext,
+) {
+    use minecolonies_colony::citizen::happiness::functions;
+    for modifier in &mut handler.modifiers {
+        let available = match &modifier.supplier {
+            Supplier::Static(_) => true,
+            Supplier::Dynamic { key, .. } => {
+                !matches!(key.as_str(), functions::HEALTH | functions::FOOD |
+                    functions::SLEPTTONIGHT | functions::IDLEATJOB)
+                    && ctx.function(key).is_some()
+            }
+        };
+        if !available { continue; }
+        match modifier.kind {
+            ModifierKind::Static => { modifier.factor(Some(ctx)); }
+            _ => modifier.day_end(ctx),
+        }
+    }
+    handler.invalidate();
+}
+
 /// `CitizenHappinessHandler.read/write` over the citizen compound.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HappinessNbt {
@@ -244,6 +269,28 @@ impl HappinessNbt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daily_update_preserves_unavailable_entity_factors() {
+        use minecolonies_colony::citizen::happiness::{functions, HOMELESSNESS, HEALTH, SLEPTTONIGHT};
+        struct Context;
+        impl minecolonies_colony::citizen::HappinessContext for Context {
+            fn function(&self, key: &str) -> Option<f64> {
+                match key {
+                    functions::HOUSING => Some(0.0),
+                    functions::HEALTH | functions::SLEPTTONIGHT => Some(0.5),
+                    _ => None,
+                }
+            }
+        }
+        let mut handler = HappinessHandler::default();
+        let health = handler.get(HEALTH).unwrap().clone();
+        let sleep = handler.get(SLEPTTONIGHT).unwrap().clone();
+        advance_available(&mut handler, &Context);
+        assert_eq!(handler.get(HOMELESSNESS).unwrap().days(), 1);
+        assert_eq!(handler.get(HEALTH), Some(&health));
+        assert_eq!(handler.get(SLEPTTONIGHT), Some(&sleep));
+    }
 
     fn fixture(kind: &str) -> Compound {
         [
