@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **4 перенесено, кроме окна и TODO(Library)**, **10 перенесено, кроме окна**, **264 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **5 перенесено, кроме окна и TODO(Library)**, **10 перенесено, кроме окна**, **263 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 54 записей `TODO(Port)` и 14 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -501,7 +501,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:scepterlumberjack` | частично | stack 1. TODO(Port): события `ItemScepterLumberjack::useOn`, `getDestroySpeed` и `getOverlayBoxes`. |
 | `minecolonies:scepterpermission` | частично | stack 1, durability 2. TODO(Port): события `ItemScepterPermission::useOn`, `use`, `getOverlayBoxes`. |
 | `minecolonies:spear` | частично | шаблон trident, stack 1, durability 250. TODO(Port): снаряд `ItemSpear::releaseUsing`, `getDamage` и рендер. |
-| `minecolonies:sugary_bread` | частично | еда 6/8.4, tier 1, скорость 600 тиков; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier; `items/bread.rs::finish`: снятие яда. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java снимает яд до него. TODO(Port): скрытие tier в `WindowCitizenInventory`. |
+| `minecolonies:sugary_bread` | перенесено, кроме окна и TODO(Library) | `ItemSugaryBread::{finishUsingItem,appendHoverText}`, `ItemFood::{getTooltipImage,getUseDuration,getTier}`: еда 6/8.4, tier 1, скорость 600 тиков, подсказки и снятие яда в `items/{food,tooltips,bread}.rs`. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java снимает яд до него. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:supplycampdeployer` | частично | stack 1. TODO(Port): меню и событие `ItemSupplyCampDeployer::useOn` и `use`. |
 | `minecolonies:supplychestdeployer` | частично | stack 1. TODO(Port): меню и событие `ItemSupplyChestDeployer::useOn` и `use`. |
 
