@@ -240,6 +240,7 @@ impl RequestNbt {
 
     /// Active job requests need Java's cancellation callbacks before the
     /// store can be removed; leave the manager unchanged in that case.
+    /// Deliverymen may discard queue tokens that no longer identify a request.
     pub fn remove_idle_job_store(&mut self, id: u128, kind: JobStoreKind) -> Result<bool, &'static str> {
         let (type_id, suffix, secondary) = kind.metadata();
         let Some(store) = self.store(id)? else { return Ok(false) };
@@ -250,6 +251,16 @@ impl RequestNbt {
         for key in ["List", secondary] {
             match data.get(&key.into()) {
                 Some(Tag::List(items)) if items.is_empty() => {}
+                Some(Tag::List(items)) if kind == JobStoreKind::Delivery && key == "List" => {
+                    let identity = self.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
+                    let store = self.store(identity)?.ok_or("identities store missing")?;
+                    factory_data(store, 32, ".StandardRequestIdentitiesDataStore").ok_or("invalid identities store")?;
+                    for item in items {
+                        let Tag::Compound(token) = item else { return Err("invalid job request token") };
+                        let request = token_value(token).ok_or("invalid job request token")?;
+                        if self.request(request)?.is_some() { return Err("job store has active requests"); }
+                    }
+                }
                 Some(Tag::List(_)) => return Err("job store has active requests"),
                 _ => return Err("invalid job store"),
             }
@@ -1022,6 +1033,43 @@ mod tests {
         let stores = compound_field(&manager.original, "DataStores").unwrap();
         let data = factory_data(stores, 40, ".StandardDataStoreManager").unwrap();
         assert_eq!(data.get(&"future".into()), Some(&Tag::Int(11)));
+    }
+
+    #[test]
+    fn delivery_store_removal_only_discards_verified_missing_queue_requests() {
+        let identity = 1;
+        let active = (1_u128 << 96) | 42;
+        let manager: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(identity)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![Tag::Compound([
+                ("Token".into(), token(identity)),
+                ("Value".into(), factory(32, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(active)),
+                    ("Request".into(), factory(8, Compound::default())),
+                ].into())]))].into())),
+            ].into())]))].into())),
+        ].into();
+        let mut manager = RequestNbt::read(&manager).unwrap();
+        manager.ensure_job_store(10, JobStoreKind::Delivery).unwrap();
+        let store = manager.store_mut(10).unwrap();
+        let store = factory_data_mut(store, 38, ".StandardRequestSystemDeliveryManJobDataStore").unwrap();
+        store.insert("List".into(), Tag::List(vec![token(active)]));
+        let before = manager.write();
+        assert_eq!(manager.remove_idle_job_store(10, JobStoreKind::Delivery), Err("job store has active requests"));
+        assert_eq!(manager.write(), before);
+        let store = manager.store_mut(10).unwrap();
+        let store = factory_data_mut(store, 38, ".StandardRequestSystemDeliveryManJobDataStore").unwrap();
+        store.insert("List".into(), Tag::List(vec![token(42)]));
+        store.insert("OngoingList".into(), Tag::List(vec![token(42)]));
+        let before = manager.write();
+        assert!(manager.remove_idle_job_store(10, JobStoreKind::Delivery).is_err());
+        assert_eq!(manager.write(), before);
+        let store = manager.store_mut(10).unwrap();
+        let store = factory_data_mut(store, 38, ".StandardRequestSystemDeliveryManJobDataStore").unwrap();
+        store.insert("OngoingList".into(), Tag::List(vec![]));
+        assert_eq!(manager.remove_idle_job_store(10, JobStoreKind::Delivery), Ok(true));
+        assert!(manager.store(10).unwrap().is_none());
+        assert!(manager.request(active).unwrap().is_some());
     }
 
     #[test]
