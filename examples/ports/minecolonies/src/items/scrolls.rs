@@ -77,6 +77,9 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
         return;
     }
     let Some(level) = player.entity().level(host) else { return };
+    let Some((min_y, _)) = level.height(host) else { return };
+    let Some(logical_height) = level.logical_height(host) else { return };
+    let bounds = (min_y, min_y.saturating_add(logical_height));
     let Some(roll) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() else { return };
     let players = if area {
         let Some([min, max]) = player.entity().bounding_box(host) else { return };
@@ -118,7 +121,9 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
                 };
                 for [x, z] in [[0, -1], [1, 0], [0, 1], [-1, 0]] {
                     let base = [start[0] + x * 10, start[1], start[2] + z * 10];
-                    if let Some(pos) = find_teleport_spot(base, |p| {
+                    if let Some(pos) = find_teleport_spot(base, bounds, |p| {
+                        // TODO(Library) structurize/src/resource_rules.rs::ResourceRules::is_weak_solid:
+                        // Java's isAnySolid also accepts support-capable non-full blocks.
                         air(host, p) && air(host, [p[0], p[1] + 1, p[2]])
                             && level.block_state(host, [p[0], p[1] - 1, p[2]])
                                 .and_then(|s| host.block_states().is_solid_render(s)) == Some(true)
@@ -141,13 +146,17 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
     }
     let Some(origin) = teleport_origin(colony) else { return };
     for target in players {
-        if let Some(pos) = find_teleport_spot(origin, |pos| {
+        if let Some(pos) = find_teleport_spot(origin, bounds, |pos| {
             [pos, [pos[0], pos[1] + 1, pos[2]]].into_iter().all(|p|
                 level.block_state(host, p)
                     .and_then(|state| host.block_state_string(state))
                     .is_some_and(|state| matches!(state.split('[').next(), Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"))))
         }) {
             target.entity().teleport_to(host, pos.map(f64::from), None);
+            if let Some(Tag::String(name)) = colony.get(&"name".into()) {
+                let _ = target.tell(host, Text::translate("com.minecolonies.command.teleport.success",
+                    vec![Text::literal(name.to_string_lossy())]));
+            }
         }
         let sound = if area { "minecraft:ui.toast.challenge_complete" } else { "minecraft:block.enchantment_table.use" };
         target.play_sound(host, sound, mod_api::SoundSource::Players, if area { 1.6 } else { 9.6 }, 1.0);
@@ -187,7 +196,7 @@ fn colony_hint(name: Option<String>) -> Text {
     text
 }
 
-struct Scroll { id: &'static str, colony: bool, cached: bool }
+struct Scroll { id: &'static str, colony: bool, cached: bool, particle: Option<mod_api::ParticleKey> }
 
 fn use_duration(id: &str) -> i32 {
     if id == "scroll_area_tp" { 64 } else { 32 }
@@ -216,7 +225,7 @@ fn teleport_origin(colony: &Compound) -> Option<[i32; 3]> {
 }
 
 /// The iteration order of `BlockPosUtil.findAround` for the 5/5 teleport search.
-fn find_teleport_spot(start: [i32; 3], mut accepts: impl FnMut([i32; 3]) -> bool) -> Option<[i32; 3]> {
+fn find_teleport_spot(start: [i32; 3], bounds: (i32, i32), mut accepts: impl FnMut([i32; 3]) -> bool) -> Option<[i32; 3]> {
     if accepts(start) { return Some(start); }
     for [x, z] in [[0, -1], [1, 0], [0, 1], [-1, 0]] {
         let pos = [start[0] + x, start[1], start[2] + z];
@@ -237,12 +246,43 @@ fn find_teleport_spot(start: [i32; 3], mut accepts: impl FnMut([i32; 3]) -> bool
         }
         y += offset;
         offset = if offset > 0 { -offset - 1 } else { 1 - offset };
+        let next_y = start[1].checked_add(y)?;
+        if next_y <= bounds.0 || next_y >= bounds.1 { return None; }
     }
     None
 }
 
 #[mod_api::horizon_part]
 impl ItemPart for Scroll {
+    fn on_use_tick(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::OnUseTickEvent<'_>) {
+        let mod_api::HostSide::Server(host) = host else { return };
+        let Some(particle) = self.particle else { return };
+        let entity = match event.entity {
+            Some(id) => u32::try_from(id).ok().and_then(|id| host.entity(id)),
+            None => host.players().acting_player().map(|player| player.entity()),
+        };
+        let Some(entity) = entity else { return };
+        let Some(level) = entity.level(host) else { return };
+        if !level.game_time(host).is_some_and(|time| time % 5 == 0) { return; }
+        let positions = if self.id == "scroll_area_tp" {
+            let Some([min, max]) = entity.bounding_box(host) else { return };
+            level.entities_in(host, [min[0]-10.0,min[1]-2.0,min[2]-10.0],
+                [max[0]+10.0,max[1]+2.0,max[2]+10.0]).unwrap_or_default()
+                .into_iter()
+                .filter(|e| e.known_uuid(host).and_then(|id| host.player(id)).is_some())
+                .filter_map(|e| e.position(host))
+                .collect::<Vec<_>>()
+        } else {
+            entity.position(host).into_iter().collect()
+        };
+        // TODO(Library) horizon-mod-vocab/src/host/levels.rs::level_send_particles:
+        // Java's client message uses uniform positions and independent Gaussian velocities.
+        for [x, y, z] in positions {
+            let _ = level.send_particles(host, &mod_api::ParticleOptions::simple(particle), None,
+                [x, y + 1.9, z], [0.6, 0.9, 0.6], 0.02, 5);
+        }
+    }
+
     fn use_on(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> {
         let mod_api::HostSide::Server(host) = host else { return None };
         if !self.colony { return None; }
@@ -292,7 +332,12 @@ impl ItemPart for Scroll {
 pub(super) fn register(registrar: &mut dyn Registrar) {
     for &(id, colony, cached) in SCROLLS {
         let key = registrar.item_key(&format!("minecolonies:{id}"));
-        registrar.item_part(key, Scroll { id, colony, cached });
+        let particle = match id {
+            "scroll_tp" | "scroll_area_tp" => Some(registrar.particle_key("minecraft:instant_effect")),
+            "scroll_guard_help" => Some(registrar.particle_key("minecraft:enchant")),
+            _ => None,
+        };
+        registrar.item_part(key, Scroll { id, colony, cached, particle });
     }
 }
 
@@ -311,12 +356,22 @@ mod tests {
     #[test]
     fn teleport_search_checks_origin_then_horizontal_neighbours() {
         let mut visited = Vec::new();
-        let found = find_teleport_spot([10, 64, 20], |pos| {
+        let found = find_teleport_spot([10, 64, 20], (-64, 320), |pos| {
             visited.push(pos);
             pos == [11, 64, 20]
         });
         assert_eq!(found, Some([11, 64, 20]));
         assert_eq!(visited, vec![[10, 64, 20], [10, 64, 19], [11, 64, 20]]);
+    }
+
+    #[test]
+    fn teleport_search_stops_at_java_logical_height_boundary() {
+        let mut seen = Vec::new();
+        assert_eq!(find_teleport_spot([0, 319, 0], (-64, 320), |pos| {
+            seen.push(pos);
+            false
+        }), None);
+        assert!(seen.iter().all(|pos| pos[1] == 319));
     }
     #[test]
     fn binding_requires_both_java_tags() {
