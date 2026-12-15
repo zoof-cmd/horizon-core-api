@@ -45,7 +45,7 @@ pub fn set_sleeping_visual(host: &mut dyn ServerHost, entity: EntityRef, sleepin
     let mut results = Vec::new();
     for player in host.players().server_players() {
         let data = sleeping.then(|| view(Pose::Sleeping));
-        let result = host.player_watch_entity_data(player, entity, data);
+        let result = player.watch_entity_data(host, entity, data);
         if !sleeping && result.is_ok() {
             if let Some(pose) = pose {
                 let _ = player.send_entity_data(host, entity, view(pose));
@@ -61,7 +61,7 @@ pub(crate) fn start_tracking(host: &mut dyn ServerHost, player: u128, id: u32, u
     let tracked = SLEEPERS.lock().unwrap_or_else(|e| e.into_inner()).get(&entity).copied() == Some(uuid);
     if tracked {
         if let Some(player) = host.player(player) {
-            let _ = host.player_watch_entity_data(player, entity, Some(view(Pose::Sleeping)));
+            let _ = player.watch_entity_data(host, entity, Some(view(Pose::Sleeping)));
         }
     }
 }

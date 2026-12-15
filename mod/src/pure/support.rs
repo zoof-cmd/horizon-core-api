@@ -712,7 +712,7 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "An instance-scoped vanilla renderer continuation and camera-facing name-tag submission.",
     },
     SupportEntry {
-        api: "fabric::EntityTypeBuilder::template / FabricDefaultAttributeRegistry", support: Support::Partial,
+        api: "entity_types::EntityTypeBuilder::template / fabric::FabricDefaultAttributeRegistry", support: Support::Partial,
         behaviour: "Build-time living content JSON and registrar attribute overrides; supported templates inherit category, dimensions, behaviour and saves.",
         unblocked_by: "Arbitrary mob factory, category, dimensions, spawn policy and runtime insertion.",
     },
