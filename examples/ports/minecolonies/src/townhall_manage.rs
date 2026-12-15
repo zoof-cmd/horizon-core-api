@@ -408,6 +408,7 @@ mod tests {
         }
         let manager = crate::colony_manager::ColonyManager {
             colonies: vec![colony("high", [0, 200, 0]), colony("near", [3, 0, 4])],
+            ..Default::default()
         };
         assert_eq!(closest(&manager, [0, 0, 0]), Some(("high".into(), 200)));
         assert_eq!(

@@ -6,6 +6,7 @@ use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ColonyManager {
     pub colonies: Vec<Compound>,
+    pub(crate) request_cache: std::collections::BTreeMap<i32, minecolonies_colony::requests::RequestManager>,
 }
 
 pub(crate) fn uuid_string(uuid: u128) -> String {
@@ -14,6 +15,29 @@ pub(crate) fn uuid_string(uuid: u128) -> String {
 }
 
 impl ColonyManager {
+    /// Mutate requests transactionally, writing the result through to the colony NBT.
+    pub(crate) fn update_requests<T>(
+        &mut self, colony_id: i32,
+        update: impl FnOnce(&mut minecolonies_colony::requests::RequestManager) -> Result<T, &'static str>,
+    ) -> Result<T, &'static str> {
+        let mut matching = self.colonies.iter_mut().filter(|colony|
+            matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id));
+        let colony = matching.next().ok_or("colony missing")?;
+        if matching.next().is_some() { return Err("duplicate colony id"); }
+        let current = Self::load_requests(colony).map_err(|_| "unsupported request manager")?;
+        let mut requests = match self.request_cache.get(&colony_id) {
+            Some(cached) if cached.java_nbt == current.java_nbt => cached.clone(),
+            _ => current,
+        };
+        let result = update(&mut requests)?;
+        let mut updated = colony.clone();
+        Self::save_requests(&mut updated, &requests).map_err(|_| "request save failed")?;
+        let refreshed = Self::load_requests(&updated).map_err(|_| "request reload failed")?;
+        *colony = updated;
+        self.request_cache.insert(colony_id, refreshed);
+        Ok(result)
+    }
+
     /// Load the request model from the colony's Java request-manager envelope.
     pub(crate) fn load_requests(colony: &Compound) -> Result<minecolonies_colony::requests::RequestManager, AttachmentError> {
         let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else {
@@ -252,7 +276,14 @@ fn decode(value: &Compound) -> Result<ColonyManager, AttachmentError> {
             _ => Err(AttachmentError::Decode),
         })
         .collect::<Result<_, _>>()?;
-    Ok(ColonyManager { colonies })
+    let mut manager = ColonyManager { colonies, ..Default::default() };
+    for colony in &manager.colonies {
+        let Some(Tag::Int(id)) = colony.get(&"id".into()) else { continue };
+        if let Ok(requests) = ColonyManager::load_requests(colony) {
+            manager.request_cache.insert(*id, requests);
+        }
+    }
+    Ok(manager)
 }
 
 static COLONIES: AttachmentType<ColonyManager> = AttachmentType {
@@ -348,9 +379,18 @@ mod tests {
         let factory = |kind, data| Tag::Compound([
             ("NType".into(), Tag::Short(kind)), ("Data".into(), Tag::Compound(data)),
         ].into());
+        let location = factory(1, [("Pos".into(), Tag::Long(0))].into());
+        let request = factory(13, [
+            ("Token".into(), token(100)), ("State".into(), Tag::Int(0)),
+            ("Requester".into(), factory(14, [("Location".into(), location), ("Id".into(), token(101))].into())),
+            ("Requested".into(), Tag::Compound([("Count".into(), Tag::Int(4))].into())),
+            ("Children".into(), Tag::List(vec![])), ("Deliveries".into(), Tag::List(vec![])),
+        ].into());
         let entry = |id, kind| Tag::Compound([
             ("Token".into(), token(id)),
-            ("Value".into(), factory(kind, [("List".into(), Tag::List(vec![]))].into())),
+            ("Value".into(), factory(kind, [("List".into(), Tag::List(if id == 1 {
+                vec![Tag::Compound([("Token".into(), token(100)), ("Request".into(), request.clone())].into())]
+            } else { vec![] }))].into())),
         ].into());
         let saved: Compound = [
             ("RequestIdentitiesStoreId".into(), token(1)),
@@ -361,6 +401,7 @@ mod tests {
             ]))].into())),
         ].into();
         let mut colony: Compound = [
+            ("id".into(), Tag::Int(7)),
             ("requestManager".into(), Tag::Compound(saved)),
             ("other".into(), Tag::Long(42)),
         ].into();
@@ -373,6 +414,19 @@ mod tests {
         let changed = colony.clone();
         assert!(ColonyManager::save_requests(&mut colony, &manager).is_err());
         assert_eq!(colony, changed);
+        let input: Compound = [("colonies".into(), Tag::List(vec![Tag::Compound(original)]))].into();
+        let mut loaded = decode(&input).unwrap();
+        assert_eq!(loaded.request_cache.len(), 1);
+        loaded.update_requests(7, |requests| {
+            let request = requests.requests.values_mut().next().ok_or("missing request")?;
+            request.state = minecolonies_colony::requests::RequestState::InProgress;
+            Ok(())
+        }).unwrap();
+        let written = encode(&loaded).unwrap();
+        let again = decode(&written).unwrap();
+        let request = again.request_cache[&7].requests.values().next().unwrap();
+        assert_eq!(request.state, minecolonies_colony::requests::RequestState::InProgress);
+        assert_eq!(again.colonies[0].get(&"other".into()), Some(&Tag::Long(42)));
     }
 
     #[test]
@@ -395,7 +449,7 @@ mod tests {
         let mut colony: Compound = [("id".into(), Tag::Int(2)),
             ("unrelated".into(), Tag::Long(17))].into();
         ColonyManager::set_citizens(&mut colony, vec![citizen.clone()]);
-        let manager = ColonyManager { colonies: vec![colony] };
+        let manager = ColonyManager { colonies: vec![colony], ..Default::default() };
         let decoded = decode(&encode(&manager).unwrap()).unwrap();
         assert_eq!(ColonyManager::citizens(&decoded.colonies[0]).unwrap(), vec![citizen]);
         assert_eq!(decoded.colonies[0].get(&"unrelated".into()), Some(&Tag::Long(17)));
@@ -415,7 +469,7 @@ mod tests {
             ("unknown".into(), Tag::Long(42)),
         ]
         .into();
-        let manager = ColonyManager { colonies: vec![colony] };
+        let manager = ColonyManager { colonies: vec![colony], ..Default::default() };
         assert_eq!(decode(&encode(&manager).unwrap()).unwrap(), manager);
     }
 
@@ -436,7 +490,7 @@ mod tests {
         let uuid = 0x00112233445566778899aabbccddeeff;
         let colony: Compound = [("ownerid".into(),
             Tag::String("00112233-4455-6677-8899-aabbccddeeff".into()))].into();
-        let manager = ColonyManager { colonies: vec![colony] };
+        let manager = ColonyManager { colonies: vec![colony], ..Default::default() };
         assert!(manager.has_owner(uuid));
         assert!(!manager.has_owner(uuid + 1));
     }
@@ -447,11 +501,11 @@ mod tests {
             ("z".into(), Tag::Int(0))].into();
         let colony: Compound = [("id".into(), Tag::Int(9)), ("center".into(), Tag::Compound(center)),
             ("name".into(), Tag::String("A".into()))].into();
-        let manager = ColonyManager { colonies: vec![colony] };
+        let manager = ColonyManager { colonies: vec![colony], ..Default::default() };
         assert_eq!(manager.next_id(), Some(10));
         assert_eq!(manager.nearby([127, 64, 0], 128), Ok(Some("A".into())));
         assert_eq!(manager.nearby([128, 64, 0], 128), Ok(None));
-        let bad = ColonyManager { colonies: vec![Compound::default()] };
+        let bad = ColonyManager { colonies: vec![Compound::default()], ..Default::default() };
         assert!(bad.next_id().is_none());
         assert!(bad.nearby([0, 0, 0], 128).is_err());
     }
