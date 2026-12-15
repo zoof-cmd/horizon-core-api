@@ -4,6 +4,7 @@ use mod_api::{Compound, Tag};
 
 mod warehouse;
 mod warehouse_queue;
+mod settings;
 
 /// Identifies a module instance without borrowing its owning building.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub(crate) fn produce_module(
             building,
             &producer.key,
         ))),
+        "SettingsModule" if producer.key == "beekeeper_settings" =>
+            Some(Box::new(settings::SettingsModule::beekeeper(building))),
         _ => None,
     }
 }
@@ -107,7 +110,7 @@ pub(crate) fn save_colony_modules(colony: &mut Compound) -> Result<(), String> {
         let kind = kind.to_string_lossy();
         let Some(definition) = registry.get(&kind) else { continue };
         if !definition.modules.iter().any(|key| registry.modules.get(key)
-            .is_some_and(|producer| matches!(producer.kind.as_str(), "WarehouseModule" | "WarehouseRequestQueueModule"))) {
+            .is_some_and(|producer| produce_module(producer, [0, 0, 0]).is_some())) {
             continue;
         }
         let Some(Tag::Compound(location)) = building.get(&"location".into()) else { continue };
