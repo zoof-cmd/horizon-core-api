@@ -108,6 +108,8 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 - `AbstractCraftingBuildingModule`: NBT `recipes`/`disabledrecipes` и legacy
   ключи классов для известных producer подключены к сохранению. Регистрируется
   только `StandardToken`; `registerUse`, менеджер рецептов и gameplay не подключены.
+- `FurnaceUserModule`: NBT `furnaces`/`pos` и legacy `furnacePos` подключены;
+  поиск печей и проверка типа блока, расход топлива и игровые события ещё открыты.
 - `AbstractSchematicProvider::getRotation` — частично: модель начинает с
   `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
   создание заказа вычисляет поворот по blueprint и состоянию хижины; окно
