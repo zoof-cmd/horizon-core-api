@@ -7,6 +7,7 @@ mod packets;
 mod sounds;
 mod state;
 mod tasks;
+mod wood;
 
 use mod_api::{Hooks, ItemsEvent, Registrar, RegistrationContext};
 
