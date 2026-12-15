@@ -10,6 +10,6 @@ serde_json = "1"
 # Keep the shared prebuilt game's indexmap graph when resolving the mod workspace.
 indexmap = { version = "=2.14.2", features = ["serde"] }
 equivalent = "=1.0.3"
-hashbrown = { version = "=0.17.2", features = ["serde"] }
+hashbrown = { version = "=0.17.2", default-features = false, features = ["serde", "default-hasher"] }
 # The pinned SDK's API crate; the launcher (and horizon-native-build in CI) provides it.
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
