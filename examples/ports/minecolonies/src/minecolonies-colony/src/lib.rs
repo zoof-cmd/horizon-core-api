@@ -14,4 +14,5 @@ pub mod requests;
 pub mod resources;
 pub mod storage;
 pub mod state_machine;
+pub mod worker_ai;
 pub mod workorders;
