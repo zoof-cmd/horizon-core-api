@@ -50,10 +50,14 @@ fn colony_hint(name: Option<String>) -> Text {
 
 struct Scroll { id: &'static str, colony: bool, cached: bool }
 
+fn use_duration(id: &str) -> i32 {
+    if id == "scroll_area_tp" { 64 } else { 32 }
+}
+
 #[mod_api::horizon_part]
 impl ItemPart for Scroll {
     fn use_duration(&self, _: &dyn mod_api::Host, event: &mut mod_api::UseDurationEvent<'_>) {
-        event.duration = 32;
+        event.duration = use_duration(self.id);
     }
 
     fn use_animation(&self, _: &dyn ClientHost, event: &mut mod_api::UseAnimationEvent<'_>) {
@@ -85,5 +89,12 @@ mod tests {
         assert_eq!(colony_hint(None).style.color.as_deref(), Some("gold"));
         assert_eq!(SCROLLS.iter().filter(|s| s.1).count(), 3);
         assert_eq!(SCROLLS.iter().filter(|s| s.2).count(), 1);
+    }
+
+    #[test]
+    fn area_scroll_takes_twice_as_long_as_other_scrolls() {
+        for &(id, _, _) in SCROLLS {
+            assert_eq!(use_duration(id), if id == "scroll_area_tp" { 64 } else { 32 });
+        }
     }
 }
