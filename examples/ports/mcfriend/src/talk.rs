@@ -1428,6 +1428,14 @@ pub fn say(_host: &mut dyn ServerHost, _кто: &EntityRef, _фраза: &str, _
     // TODO: Lines.Фраза из строки, глаза, ActionLog, мой(чья).
 }
 
+/// Temporary private-chat fallback for the original `mine_solo_go` reply.
+/// Bubble rendering and random line selection are not yet connected.
+pub fn mine_solo_go(host: &mut dyn ServerHost, player: mod_api::PlayerRef) {
+    if let Err(error) = player.tell(host, mod_api::Text::literal("Боря: Ладно, покопаю.")) {
+        eprintln!("mcfriend: mine reply: {error:?}");
+    }
+}
+
 /// Реплика по условиям (обёртка над `Remark.сказать` + `Lines.про`).
 pub fn remark(
     _кто: &EntityRef,

@@ -147,6 +147,7 @@ if [[ "${HCA_CHECK_MINE:-1}" == 1 ]]; then
     order="$("$ctl" command 'execute as @p at @s run mcfriend test_mine' 2>&1)" ||
         fail "не удалось выдать заказ шахты: $order"
     grep -Fq mcfriend_test_mine_requested <<<"$order" || fail "заказ шахты не принят: $order"
+    hca_wait_message 'Боря: Ладно, покопаю.' 5 || fail 'нет ответа Бори на заказ шахты'
     for ((i=0; i<240; i++)); do
         grep -Fq mcfriend_mine_dug "$t/ctl.log" 2>/dev/null && break
         sleep 0.25

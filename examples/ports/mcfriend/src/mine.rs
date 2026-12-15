@@ -319,6 +319,7 @@ pub fn request(
             work.remove(&uuid);
         }
     }
+    crate::talk::mine_solo_go(host, player);
     Ok(())
 }
 
