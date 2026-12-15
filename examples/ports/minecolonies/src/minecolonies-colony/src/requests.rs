@@ -694,6 +694,11 @@ impl RequestManager {
         self.next_token
     }
 
+    /// Reserve IDs imported by a persistence adapter before generating new tokens.
+    pub fn reserve_imported_tokens_through(&mut self, last: Token) {
+        self.next_token = self.next_token.max(last);
+    }
+
     pub fn add_resolver(&mut self, kind: ResolverKind, location: BlockPos) -> Token {
         let id = self.token();
         self.resolvers.push(Resolver {
@@ -2772,6 +2777,14 @@ mod tests {
         assert_eq!(m.resolver_for(t), m.retrying_resolver());
         assert!(m.retrying.contains_key(&t));
         assert!(removed.iter().all(|id| m.resolver(*id).is_none()));
+    }
+
+    #[test]
+    fn generated_tokens_do_not_overlap_reserved_imported_tokens() {
+        let mut manager = RequestManager::default();
+        manager.reserve_imported_tokens_through(100);
+        manager.reserve_imported_tokens_through(2);
+        assert_eq!(manager.add_resolver(ResolverKind::Retrying, [0, 0, 0]), 101);
     }
 
     #[test]
