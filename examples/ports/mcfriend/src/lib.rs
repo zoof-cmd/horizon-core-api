@@ -5,6 +5,7 @@ mod events;
 mod home;
 mod items;
 mod movement;
+mod nodes;
 mod packets;
 mod sounds;
 mod state;
