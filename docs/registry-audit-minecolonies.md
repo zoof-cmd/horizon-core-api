@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **3 перенесено, кроме TODO(Library)**, **281 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **4 перенесено, кроме TODO(Library)**, **280 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 47 записей `TODO(Port)` и 10 записей `TODO(Library)`;
+Явные пометки есть у 46 записей `TODO(Port)` и 11 записей `TODO(Library)`;
 9 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -460,7 +460,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:colony_banner` (block) | частично | WOOD, hardness/resistance 1, без коллизии, rotation. TODO(Port): block entity `AbstractColonyFlagBanner::newBlockEntity` и `setPlacedBy`. |
 | `minecolonies:colony_wall_banner` (block) | частично | WOOD, hardness/resistance 1, без коллизии, facing. TODO(Port): block entity `AbstractColonyFlagBanner::newBlockEntity` и `setPlacedBy`. |
 | `minecolonies:colonysign` (block) | частично | WOOD, hardness 5, resistance 1, без коллизии, connected. TODO(Port): block entity `BlockColonySign::newBlockEntity` и `setPlacedBy`. |
-| `minecolonies:composted_dirt` (block) | частично | GRAVEL, hardness 5, resistance 1. TODO(Port): block entity `BlockCompostedDirt::newBlockEntity` и `canSustainPlant`. |
+| `minecolonies:composted_dirt` (block) | перенесено, кроме TODO(Library) | GRAVEL, hardness 5, resistance 1; block entity зарегистрирован в `block_entities.rs::register`; `blocks/composted_dirt.rs::CompostedDirt` разрешает растения в игре и worldgen. TODO(Library): `hooks/can_sustain_plant.rs::can_sustain_plant` спрашивает только растение над блоком, а Forge передаёт произвольную сторону. Тикание block entity учтено отдельно в разделе block entities. |
 | `minecolonies:decorationcontroller` (block) | частично | WOOD, hardness 5, resistance 1, без коллизии, facing/mirror/waterlogged. TODO(Port): block entity и `BlockDecorationController::use`. |
 | `minecolonies:farmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=false. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
 | `minecolonies:floodedfarmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=true. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
