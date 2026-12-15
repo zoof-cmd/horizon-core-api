@@ -20,7 +20,25 @@ const CROPS: &[(&str, Option<&str>)] = &[
     ("tomato", Some("temperatebiomes")),
 ];
 
-struct Crop { biome: Option<&'static str>, soil: &'static str }
+struct Crop { biome: Option<&'static str>, soil: &'static str, item: mod_api::ItemKey }
+
+pub(super) fn configure(block: &mut mod_api::Block) {
+    let mut shapes = mod_api::BlockShapes {
+        properties: vec!["age".into()],
+        values: Default::default(),
+        default: None,
+    };
+    for age in 0..=6 {
+        shapes.values.insert(age.to_string(), vec![[0.0, 0.0, 0.0, 1.0, f64::from(age + 1) / 8.0, 1.0]]);
+    }
+    // TODO(Library) content_declarations.rs::Block::state_properties: wheat's inherited
+    // age 7 cannot be removed; avoid an absent shape for existing invalid states.
+    shapes.values.insert("7".into(), vec![[0.0, 0.0, 0.0, 1.0, 0.875, 1.0]]);
+    block.shapes = Some(shapes);
+    block.collision_shapes = Some(mod_api::BlockShapes {
+        properties: Vec::new(), values: Default::default(), default: Some(Vec::new()),
+    });
+}
 
 fn text(key: &str, color: Option<&str>, italic: bool) -> Text {
     let mut line = Text::translate(key, vec![]);
@@ -58,6 +76,10 @@ impl ItemPart for Crop {
 
 #[mod_api::horizon_part]
 impl BlockPart for Crop {
+    fn clone_item_stack(&self, _: &dyn mod_api::Host, _: &mut mod_api::CloneItemStackEvent<'_>) -> Option<mod_api::ItemStack> {
+        Some(mod_api::ItemStack::of(self.item))
+    }
+
     fn state_for_placement(&self, _: &dyn mod_api::LevelHost, _: &mut mod_api::StateForPlacementEvent<'_>) -> Option<Option<mod_api::BlockState>> {
         // TODO(Library) state_for_placement.rs::state_for_placement: no player or client
         // context; creative placement and the client warning cannot be distinguished.
@@ -86,9 +108,9 @@ pub(super) fn register(registrar: &mut dyn Registrar) {
         let id = format!("minecolonies:{name}");
         let soil = if name == "rice" { "minecolonies:floodedfarmland" } else { "minecolonies:farmland" };
         let item = registrar.item_key(&id);
-        registrar.item_part(item, Crop { biome, soil });
+        registrar.item_part(item, Crop { biome, soil, item });
         let block = registrar.block_key(&id);
-        registrar.block_part(block, Crop { biome, soil });
+        registrar.block_part(block, Crop { biome, soil, item });
     }
 }
 
@@ -106,5 +128,16 @@ mod tests {
         let hoe = text("com.minecolonies.core.item.crop.tooltip.hoe", Some("dark_aqua"), true);
         assert_eq!(hoe.style.italic, Some(true));
         assert_eq!(hoe.style.color.as_deref(), Some("dark_aqua"));
+    }
+
+    #[test]
+    fn crop_shapes_follow_java_age_and_have_no_collision() {
+        let mut block = mod_api::Block::new("minecolonies:rice", "minecraft:wheat");
+        configure(&mut block);
+        let shapes = block.shapes.unwrap();
+        for age in 0..=6 {
+            assert_eq!(shapes.values[&age.to_string()][0][4], f64::from(age + 1) / 8.0);
+        }
+        assert_eq!(block.collision_shapes.unwrap().default, Some(Vec::new()));
     }
 }

@@ -7,6 +7,10 @@ mod crop;
 pub(crate) mod adventure_token;
 pub(crate) mod bread;
 
+pub(crate) fn configure_crop(block: &mut mod_api::Block) {
+    crop::configure(block);
+}
+
 pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {
     tooltips::register(registrar);
     food::register(registrar);

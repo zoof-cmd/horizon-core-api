@@ -427,6 +427,13 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             // admits wall_block only for signs, not StandingAndWallBlockItem banners.
         }
         match id {
+            "minecolonies:bell_pepper" | "minecolonies:butternut_squash" | "minecolonies:cabbage"
+            | "minecolonies:chickpea" | "minecolonies:corn" | "minecolonies:durum"
+            | "minecolonies:eggplant" | "minecolonies:garlic" | "minecolonies:mint"
+            | "minecolonies:nether_pepper" | "minecolonies:onion" | "minecolonies:peas"
+            | "minecolonies:rice" | "minecolonies:soybean" | "minecolonies:tomato" => {
+                crate::items::configure_crop(&mut block);
+            }
             "minecolonies:blockstash" | "minecolonies:blockpostbox" => crate::blocks::configure_half_hut(&mut block),
             "minecolonies:blockhutfield" => {
                 block.state_properties.insert(
