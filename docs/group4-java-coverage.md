@@ -110,6 +110,9 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   только `StandardToken`; `registerUse`, менеджер рецептов и gameplay не подключены.
 - `FurnaceUserModule`: NBT `furnaces`/`pos` и legacy `furnacePos` подключены;
   поиск печей и проверка типа блока, расход топлива и игровые события ещё открыты.
+- `MinimumStockModule`: NBT item stack и `quantity` сохраняется без потери
+  дополнительных тегов; ItemStorage equality, дедупликация и жизненный цикл
+  запросов ещё не реализованы.
 - `AbstractSchematicProvider::getRotation` — частично: модель начинает с
   `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
   создание заказа вычисляет поворот по blueprint и состоянию хижины; окно
