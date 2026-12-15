@@ -19,7 +19,10 @@ pub const TAG_SUBSTITUTION: &str = "structurize:blocktagsubstitution";
 pub struct ItemStack {
     pub id: String,
     pub count: u32,
+    /// Legacy Java item `tag` (pre data components).
     pub nbt: Option<Compound>,
+    /// Datafixed item components, kept distinct from the legacy tag.
+    pub components: Option<Compound>,
 }
 
 impl ItemStack {
@@ -28,6 +31,7 @@ impl ItemStack {
             id: id.into(),
             count,
             nbt: None,
+            components: None,
         }
     }
 
@@ -163,7 +167,7 @@ pub fn inventory_items(te: &Compound) -> Vec<ItemStack> {
             let Value::String(id) = c.get("id")? else {
                 return None;
             };
-            let count = match c.get("Count") {
+            let count = match c.get("count").or_else(|| c.get("Count")) {
                 Some(Value::Byte(n)) => u32::try_from(*n).unwrap_or(0),
                 Some(Value::Int(n)) => u32::try_from(*n).unwrap_or(0),
                 _ => 1,
@@ -172,10 +176,15 @@ pub fn inventory_items(te: &Compound) -> Vec<ItemStack> {
                 Some(Value::Compound(t)) => Some(t.clone()),
                 _ => None,
             };
+            let components = match c.get("components") {
+                Some(Value::Compound(c)) => Some(c.clone()),
+                _ => None,
+            };
             Some(ItemStack {
                 id: id.clone(),
                 count,
                 nbt,
+                components,
             })
         })
         .filter(|s| !s.is_empty())
@@ -679,6 +688,41 @@ mod tests {
             Some("minecraft:fern")
         );
         assert_eq!(r.item_for(&st("minecraft:air")), None);
+    }
+
+    #[test]
+    fn inventory_keeps_datafixed_component_stacks() {
+        let te: Compound = [(
+            "Items".into(),
+            Value::List(vec![Value::Compound(
+                [
+                    ("id".into(), Value::String("minecraft:diamond".into())),
+                    ("count".into(), Value::Int(9)),
+                    (
+                        "components".into(),
+                        Value::Compound(
+                            [(
+                                "minecraft:custom_data".into(),
+                                Value::Compound([("marker".into(), Value::Int(7))].into()),
+                            )]
+                            .into(),
+                        ),
+                    ),
+                ]
+                .into(),
+            )]),
+        )]
+        .into();
+        let items = inventory_items(&te);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].count, 9);
+        assert!(
+            items[0]
+                .components
+                .as_ref()
+                .unwrap()
+                .contains_key("minecraft:custom_data")
+        );
     }
 
     #[test]

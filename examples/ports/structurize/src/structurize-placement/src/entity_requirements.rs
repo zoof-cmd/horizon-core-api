@@ -11,7 +11,7 @@ fn stack(value: &Value) -> Option<ItemStack> {
     let Some(Value::String(id)) = item.get("id") else {
         return None;
     };
-    let count = match item.get("Count") {
+    let count = match item.get("count").or_else(|| item.get("Count")) {
         Some(Value::Byte(n)) => u32::try_from(*n).unwrap_or(0),
         Some(Value::Int(n)) => u32::try_from(*n).unwrap_or(0),
         _ => 0,
@@ -20,10 +20,15 @@ fn stack(value: &Value) -> Option<ItemStack> {
         Some(Value::Compound(tag)) => Some(tag.clone()),
         _ => None,
     };
+    let components = match item.get("components") {
+        Some(Value::Compound(c)) => Some(c.clone()),
+        _ => None,
+    };
     let result = ItemStack {
         id: id.clone(),
         count,
         nbt,
+        components,
     };
     (!result.is_empty()).then_some(result)
 }

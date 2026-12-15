@@ -50,6 +50,146 @@ fn prop<'a>(s: &'a BlockState, k: &str) -> Option<&'a str> {
     s.properties.get(k).map(String::as_str)
 }
 
+#[cfg(test)]
+mod required_item_tests {
+    use super::*;
+    use crate::{MemoryWorld, WorkerBuilder};
+    use structurize_blueprint::Blueprint;
+
+    /// Explicit answers stand in for the runtime registry; no block-name
+    /// classification or item-name guesses are used by these fixtures.
+    struct RegistryRules;
+    impl BlockRules for RegistryRules {
+        fn can_float_in_air(&self, _: &BlockState) -> bool {
+            true
+        }
+        fn is_weak_solid(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_good_floor(&self, _: &BlockState) -> bool {
+            true
+        }
+        fn is_liquid_only(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn has_fluid(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_fluid_source(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_deco(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_falling(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_container(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_materially_textured(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_builder_undestroyable(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn is_dirt(&self, _: &BlockState) -> bool {
+            false
+        }
+        fn item_for(&self, s: &BlockState) -> Option<ItemStack> {
+            match s.name.as_str() {
+                "test:door" => Some(ItemStack::of("test:door_item")),
+                "test:slab" => Some(ItemStack::of("test:slab_item")),
+                "test:container" => Some(ItemStack::of("test:container_item")),
+                _ => None,
+            }
+        }
+        fn entity_items(&self, _: &Compound) -> Option<Vec<ItemStack>> {
+            None
+        }
+        fn is_mob(&self, _: &Compound) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn door_bed_and_double_slab_requirements_follow_java_handlers() {
+        let blueprint = Blueprint::new(1, 1, 1);
+        let rules = RegistryRules;
+        let structure = Structure::new(&blueprint, Pos::new(0, 0, 0), &rules);
+        let world = MemoryWorld::default();
+        let builder = WorkerBuilder::default();
+        let pos = Pos::new(0, 0, 0);
+        let door = BlockState::new("test:door").with("half", "lower");
+        assert_eq!(
+            Handler::Door.required_items(&world, &structure, &builder, pos, &door, None),
+            vec![ItemStack::of("test:door_item")]
+        );
+        let upper = door.clone().with("half", "upper");
+        assert!(
+            Handler::Door
+                .required_items(&world, &structure, &builder, pos, &upper, None)
+                .is_empty()
+        );
+        let bed = BlockState::new("test:bed").with("part", "foot");
+        assert_eq!(
+            Handler::Bed.required_items(&world, &structure, &builder, pos, &bed, None),
+            vec![ItemStack::of("test:bed")]
+        );
+        let head = bed.clone().with("part", "head");
+        assert!(
+            Handler::Bed
+                .required_items(&world, &structure, &builder, pos, &head, None)
+                .is_empty()
+        );
+        // Structurize's general handler asks BlockUtils for one item even for a double slab.
+        let slab = BlockState::new("test:slab").with("type", "double");
+        assert_eq!(
+            Handler::General.required_items(&world, &structure, &builder, pos, &slab, None),
+            vec![ItemStack::of("test:slab_item")]
+        );
+    }
+
+    #[test]
+    fn container_requirements_include_item_and_contents_with_nbt() {
+        let blueprint = Blueprint::new(1, 1, 1);
+        let rules = RegistryRules;
+        let structure = Structure::new(&blueprint, Pos::new(0, 0, 0), &rules);
+        let world = MemoryWorld::default();
+        let builder = WorkerBuilder::default();
+        let state = BlockState::new("test:container");
+        let te: Compound = [(
+            "Items".into(),
+            Value::List(vec![Value::Compound(
+                [
+                    ("id".into(), Value::String("test:gem".into())),
+                    ("Count".into(), Value::Byte(3)),
+                    (
+                        "tag".into(),
+                        Value::Compound([("mark".into(), Value::Int(7))].into()),
+                    ),
+                ]
+                .into(),
+            )]),
+        )]
+        .into();
+        let items = Handler::Container.required_items(
+            &world,
+            &structure,
+            &builder,
+            Pos::new(0, 0, 0),
+            &state,
+            Some(&te),
+        );
+        assert_eq!(items[0], ItemStack::of("test:container_item"));
+        assert_eq!(items[1].count, 3);
+        assert_eq!(
+            items[1].nbt.as_ref().unwrap().get("mark"),
+            Some(&Value::Int(7))
+        );
+    }
+}
+
 fn is_door(s: &BlockState) -> bool {
     s.properties.contains_key("hinge") && s.properties.contains_key("half")
 }
