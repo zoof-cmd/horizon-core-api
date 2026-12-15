@@ -22,3 +22,12 @@
 - `TODO(Port) workorders.rs::WorkManager::add`: созданное событие пока не
   подключает постановку ленты по границам, сообщение менеджерам и advancement
   `CREATE_BUILD_REQUEST`, которые Java запускает для новой декорации.
+
+## WorkOrderPlantationField
+
+- Цель 1 для build/upgrade/repair и 0 для remove, выбор строителя и NBT-тип
+  представлены в модели; режимы и round-trip проверяются тестами.
+- `TODO(Port) workorders.rs::WorkManager::add`: событие создания пока не
+  вызывает постановку строительной ленты и сообщение менеджерам, как
+  `WorkOrderPlantationField.onAdded`; удаление заказа также не подключено к
+  удалению ленты по его bounding box.
