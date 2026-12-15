@@ -1,5 +1,5 @@
 //! Shared ItemCrop and MinecoloniesCropBlock behaviour.
-use mod_api::{BlockPart, ClientHost, Flow, ItemPart, Registrar, Text, TooltipEvent};
+use mod_api::{BlockPart, ClientHost, Flow, HostBlockStates, ItemPart, RandomSource, Registrar, Text, TooltipEvent};
 
 // IDs and biome preferences from ModBlocksInitializer.
 const CROPS: &[(&str, Option<&str>)] = &[
@@ -21,6 +21,50 @@ const CROPS: &[(&str, Option<&str>)] = &[
 ];
 
 struct Crop { biome: Option<&'static str>, soil: &'static str, item: mod_api::ItemKey }
+
+fn next_age(age: u8, loaded: bool, light: i32) -> Option<u8> {
+    (loaded && light >= 9 && age < 6).then_some(age.saturating_add(1))
+}
+
+struct CropFarmland;
+
+#[mod_api::horizon_part]
+impl BlockPart for CropFarmland {
+    fn random_tick(&self, level: &mut dyn mod_api::LevelWriteHost, event: &mut mod_api::RandomTickEvent) -> Flow {
+        let p = event.pos;
+        let Some(y) = p.y.checked_add(1) else { return Flow::Continue };
+        let pos = [p.x, y, p.z];
+        let Some(state) = level.block_state(pos) else { return Flow::Continue };
+        let Some(id) = level.state_block(state) else { return Flow::Continue };
+        if !CROPS.iter().any(|(name, _)| id.strip_prefix("minecolonies:") == Some(*name)) {
+            return Flow::Continue;
+        }
+        let Some(mut random) = level.random() else { return Flow::Continue };
+        // TODO(Library) world/types.rs::LevelHost: no level-wide isRaining; this reads rain at the soil.
+        let chance = if level.is_raining_at(pos) { 12 } else { 4 };
+        let draw = random.next_int_bound(100).ok();
+        let mut growth = None;
+        if draw.is_some_and(|v| v <= chance) {
+            let loaded = [-1, 1].into_iter().all(|dx| [-1, 1].into_iter().all(|dz| {
+                p.x.checked_add(dx).zip(p.z.checked_add(dz)).is_some_and(|(x, z)| level.is_loaded([x, y, z]))
+            }));
+            if loaded && level.raw_brightness(pos, 0) >= 9 {
+                // Java always draws a horizontal direction before checking research.
+                let _ = random.next_int_bound(4);
+                // TODO(Library) world/types.rs::LevelHost: no colony/research lookup for
+                // GREEN_REVOLUTION spreading in a level-only random_tick callback.
+                let age = level.state_property(state, "age").and_then(|v| v.parse::<u8>().ok());
+                growth = age.and_then(|a| next_age(a, true, 9));
+            }
+        }
+        if draw.is_some() { level.set_random(random); }
+        if let Some(next) = growth {
+            let _ = level.set_block_property(pos, "age", &next.to_string(), 2);
+        }
+        // The wheat/farmland template still performs moisture updates after this hook.
+        Flow::Continue
+    }
+}
 
 pub(super) fn configure(block: &mut mod_api::Block) {
     let mut shapes = mod_api::BlockShapes {
@@ -76,6 +120,37 @@ impl ItemPart for Crop {
 
 #[mod_api::horizon_part]
 impl BlockPart for Crop {
+    fn use_item_on(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::UseItemOnEvent<'_>) -> Option<mod_api::InteractionResult> {
+        let click = event.click;
+        if click.hand != mod_api::Hand::Main { return None; }
+        let stack = click.stack?;
+        let tag = mod_api::Identifier::parse("minecraft:hoes").ok()?;
+        let tags = host.tags();
+        if !tags.is_in_tag(stack.item(), tags.key(&tag)?)? { return None; }
+        let states = host.block_states();
+        let age = event.state.property(&states, "age").ok().flatten()?.parse::<u8>().ok()?;
+        drop(states);
+        if age < 6 { return None; }
+        let player = host.player(click.player)?;
+        let level = player.entity().level(host)?;
+        let drops = level.block_drops(host, click.pos, None, None).ok()??;
+        let [x, y, z] = click.pos.map(f64::from);
+        // TODO(Library) host/levels.rs::level_spawn_item: Java InventoryUtils creates a
+        // fresh java.util.Random, splits stacks and draws its own offsets and velocity.
+        for stack in drops {
+            let _ = level.spawn_item(host, x + 0.5, y + 0.5, z + 0.5, stack, 10);
+        }
+        if let Some(living) = host.living(player.entity()) {
+            let _ = living.hurt_and_break(host, mod_api::EquipmentSlot::MainHand, 1);
+        }
+        let states = host.block_states();
+        let reset = event.state.with(&states, "age", "0").ok()?;
+        drop(states);
+        let _ = level.set_block(host, click.pos, reset, mod_api::BlockUpdateFlags::CLIENTS);
+        // Java returns super.use, not a consuming result.
+        Some(mod_api::InteractionResult::Pass)
+    }
+
     fn clone_item_stack(&self, _: &dyn mod_api::Host, _: &mut mod_api::CloneItemStackEvent<'_>) -> Option<mod_api::ItemStack> {
         Some(mod_api::ItemStack::of(self.item))
     }
@@ -104,6 +179,10 @@ impl BlockPart for Crop {
 }
 
 pub(super) fn register(registrar: &mut dyn Registrar) {
+    for soil in ["minecolonies:farmland", "minecolonies:floodedfarmland"] {
+        let block = registrar.block_key(soil);
+        registrar.block_part(block, CropFarmland);
+    }
     for &(name, biome) in CROPS {
         let id = format!("minecolonies:{name}");
         let soil = if name == "rice" { "minecolonies:floodedfarmland" } else { "minecolonies:farmland" };
@@ -139,5 +218,14 @@ mod tests {
             assert_eq!(shapes.values[&age.to_string()][0][4], f64::from(age + 1) / 8.0);
         }
         assert_eq!(block.collision_shapes.unwrap().default, Some(Vec::new()));
+    }
+
+    #[test]
+    fn growth_requires_loaded_area_light_and_immature_crop() {
+        assert_eq!(next_age(0, true, 9), Some(1));
+        assert_eq!(next_age(5, true, 15), Some(6));
+        assert_eq!(next_age(6, true, 15), None);
+        assert_eq!(next_age(0, false, 15), None);
+        assert_eq!(next_age(0, true, 8), None);
     }
 }
