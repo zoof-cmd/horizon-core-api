@@ -51,8 +51,8 @@ M — день-два, L — больше.
 
 ### Взаимодействие с сущностями: границы SDK 83fb8bb
 
-- Добавить `player: PlayerRef` в `EntityInteractEvent` на обеих сторонах и передавать именно инициатора из `interact_entity` и клиентского prediction. LAN-гость входит через `as_guest_at` и `use_item`, но `with_player_actor` выставляет только sculk-причину, а `native_acting_player` требует `lan_acting_name`, permission и uuid; клиентский `entity_interaction` вызывается отдельно из prediction. Контракт для всех путей не гарантирован, поэтому библиотека пока сообщает `None`.
-- Исправить `Game::entity_interaction` и `Game::interact_entity`: `InteractionResult::Fail` должен отменять текущий клик и дальнейший цикл рук без swing, а не возвращать `false` как неиспользованное действие.
+- Выполнено в `1a20499`: `EntityInteractEvent` передаёт доступный `PlayerRef` инициатора на обеих сторонах; `EntityInteractSpecific` также получает игрока.
+- Выполнено в `1a20499`: `InteractionResult::Fail` отменяет клик и дальнейший цикл рук без swing.
 
 ### Рендер отдельного экземпляра
 

@@ -5,9 +5,16 @@ use mod_api::{Flow, HostSide, InteractionResult, Text};
 pub fn register() {
     interaction::USE_ENTITY.register_with_player(|host, player, event| {
         if event.kind == "minecraft:sheep" {
-            if let HostSide::Server(host) = host {
-                let status = if player.is_none() { "unknown" } else { "known" };
-                let _ = host.messages().broadcast(Text::literal(format!("hca_entity_click: sheep player={status}")));
+            match host {
+                HostSide::Server(host) => {
+                    let name = player.and_then(|p| host.player_name(p)).unwrap_or_else(|| "unknown".into());
+                    let uuid = player.map(|p| p.uuid().to_string()).unwrap_or_else(|| "unknown".into());
+                    let _ = host.messages().broadcast(Text::literal(format!("hca_entity_click: sheep player={name} uuid={uuid}")));
+                }
+                HostSide::Client(host) => {
+                    let uuid = player.map(|p| p.uuid().to_string()).unwrap_or_else(|| "unknown".into());
+                    let _ = host.chat_line(Text::literal(format!("hca_entity_click_client: sheep uuid={uuid}")));
+                }
             }
         }
         None

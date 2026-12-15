@@ -67,11 +67,10 @@ impl Event<UseEntityCallbackFn> {
         self.register_arc(Arc::new(callback));
     }
 
-    /// Register a callback with an optional clicker. The pinned SDK does not
-    /// guarantee its identity on every dispatch path, so this is always None
-    /// on both sides. No nearby-player guess is made.
+    /// Register a callback with the SDK's clicker, when available. No
+    /// nearby-player guess is made.
     pub fn register_with_player(&self, callback: impl Fn(&mut HostSide, Option<PlayerRef>, &mut EntityInteractEvent<'_>) -> Option<InteractionResult> + Send + Sync + 'static) {
-        self.register(move |host, event| callback(host, None, event));
+        self.register(move |host, event| callback(host, event.player, event));
     }
 }
 

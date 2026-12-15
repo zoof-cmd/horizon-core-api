@@ -703,7 +703,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::UseEntityCallback / forge::PlayerInteractEvent::EntityInteract", support: Support::Partial,
-        behaviour: "register_with_player exposes None: the SDK does not guarantee clicker identity. FAIL may fall through; PASS continues listeners.",
+        behaviour: "The SDK supplies the clicker when available on both sides; no nearby-player guess. FAIL denies the click; PASS continues listeners.",
         unblocked_by: "An event player on both sides and a host interaction hook that stops entity interaction on FAIL.",
     },
     SupportEntry {
