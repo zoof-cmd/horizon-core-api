@@ -970,6 +970,27 @@ enum TransferBlock {
     MissingIngredients,
 }
 
+fn translated(host: &dyn ClientHost, key: &str, fallback: &str) -> String {
+    host.translate(key).unwrap_or_else(|| fallback.to_string())
+}
+
+fn category_title(host: &dyn ClientHost, category: &Category) -> String {
+    let key = match category {
+        Category::Crafting => "crafting",
+        Category::Smelting => "smelting",
+        Category::Blasting => "blasting",
+        Category::Smoking => "smoking",
+        Category::Campfire => "campfire",
+        Category::Stonecutting => "stonecutting",
+        Category::Smithing => "smithing",
+        Category::Brewing => "brewing",
+        Category::Fuel => "fuel",
+        Category::LootTable => "loot",
+        Category::Modded(_) => return category.title(),
+    };
+    translated(host, &format!("jei_horizon.category.{key}"), &category.title())
+}
+
 impl TransferBlock {
     fn label(self) -> &'static str {
         match self {
@@ -1084,7 +1105,7 @@ fn draw_page(
         contains(g.cat_next, mouse),
         multi_cat,
     );
-    let title = cat.title();
+    let title = category_title(host, cat);
     let tw = draw.text_width(&title);
     draw.text(
         &title,
@@ -1167,7 +1188,8 @@ fn draw_page(
             if let Some(ticks) = r.cook_ticks {
                 let items = (ticks as f32 / 200.0 * 10.0).round() / 10.0;
                 draw.text(
-                    &format!("Smelts {items} items"),
+                    &translated(host, "jei_horizon.fuel.items", "Smelts {count} items")
+                        .replace("{count}", &items.to_string()),
                     [ox + 46.0, oy + 20.0],
                     TEXT_GREY,
                     false,
@@ -1279,7 +1301,8 @@ fn draw_page(
         Hit::Output { recipe, output } => {
             let pl = g.placed.iter().find(|p| p.index == recipe).unwrap();
             let at = pl.layout.outputs[output];
-            let by = format!("Recipe by: {}", list[recipe].id.namespace());
+            let by = translated(host, "jei_horizon.recipe.by", "Recipe by: {mod}")
+                .replace("{mod}", list[recipe].id.namespace());
             hover_stack(
                 host,
                 draw,
@@ -1294,15 +1317,19 @@ fn draw_page(
             let msg = list
                 .get(i)
                 .and_then(|r| transfer_block_reason(state, creative_screen, r))
-                .map(|b| b.label())
-                .unwrap_or("Move Items");
+                .map(|b| match b {
+                    TransferBlock::NoGrid => translated(host, "jei_horizon.transfer.no_grid", b.label()),
+                    TransferBlock::LargerGrid => translated(host, "jei_horizon.transfer.large_grid", b.label()),
+                    TransferBlock::MissingIngredients => translated(host, "jei_horizon.transfer.missing", b.label()),
+                })
+                .unwrap_or_else(|| translated(host, "jei_horizon.transfer.move", "Move Items"));
             let _ = draw.gui_tooltip(&[Text::literal(msg)], mouse);
         }
         Hit::Tab(i) => {
-            let _ = draw.gui_tooltip(&[Text::literal(pv.groups[i].0.title())], mouse);
+            let _ = draw.gui_tooltip(&[Text::literal(category_title(host, &pv.groups[i].0))], mouse);
         }
         Hit::CatTitle => {
-            let _ = draw.gui_tooltip(&[Text::literal("CLICK to show all recipes.")], mouse);
+            let _ = draw.gui_tooltip(&[Text::literal(translated(host, "jei_horizon.category.show_all", "CLICK to show all recipes."))], mouse);
         }
         _ => {}
     }
@@ -1670,7 +1697,7 @@ fn draw_creative_panel(
         0xFF00_0000,
     );
     let search_label = if s.search.is_empty() && !s.creative_search_focused {
-        "Search...".to_string()
+        translated(host, "jei_horizon.search.placeholder", "Search...")
     } else if s.creative_search_focused {
         format!("{}_", s.search)
     } else {
