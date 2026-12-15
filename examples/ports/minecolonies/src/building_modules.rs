@@ -3,6 +3,7 @@ use minecolonies_colony::buildings::{BuildingRegistry, ModuleDef};
 use mod_api::{Compound, Tag};
 
 mod warehouse;
+mod warehouse_queue;
 
 /// Identifies a module instance without borrowing its owning building.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +29,10 @@ pub(crate) fn produce_module(
 ) -> Option<Box<dyn PersistentBuildingModule>> {
     match producer.kind.as_str() {
         "WarehouseModule" => Some(Box::new(warehouse::WarehouseModule::new(
+            building,
+            &producer.key,
+        ))),
+        "WarehouseRequestQueueModule" => Some(Box::new(warehouse_queue::WarehouseQueue::new(
             building,
             &producer.key,
         ))),

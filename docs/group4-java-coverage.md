@@ -96,6 +96,9 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 - `WarehouseModule`: добавлены factory по зарегистрированному producer,
   значение `tagStorage` и increment; серверный lifecycle и передача view ещё
   не подключены. Некорректный тип `tagStorage` отклоняется вместо Java default.
+- `WarehouseRequestQueueModule`: NBT очереди сохраняет factory-токены без
+  преобразования и потери UUID; создание токенов, проверка factory, view,
+  lifecycle и передача dirty зданию ещё не подключены.
 - `AbstractSchematicProvider::getRotation` — частично: модель начинает с
   `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
   создание заказа вычисляет поворот по blueprint и состоянию хижины; окно
