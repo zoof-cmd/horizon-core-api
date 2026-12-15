@@ -655,6 +655,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 block.properties.random_ticks = Some(mod_api::RandomTicks::All(true));
             }
             "minecolonies:gate_iron" | "minecolonies:gate_wood" => {
+                crate::blocks::configure_gate(&mut block);
                 let hardness = if id == "minecolonies:gate_iron" {
                     10.0
                 } else {

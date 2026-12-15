@@ -3,6 +3,33 @@ use mod_api::{BlockPart, BlockState, BlockUpdateFlags, HostBlockStates, Interact
 
 type Pos = [i32; 3];
 
+fn shape(facing: &str) -> Vec<[f64; 6]> {
+    match facing {
+        "east" | "west" => vec![[0.3, 0.0, 0.0, 0.7, 1.0, 1.0]],
+        _ => vec![[0.0, 0.0, 0.3, 1.0, 1.0, 0.7]],
+    }
+}
+
+pub(super) fn configure(block: &mut mod_api::Block) {
+    let mut outline = mod_api::BlockShapes {
+        properties: vec!["facing".into()],
+        values: Default::default(),
+        default: None,
+    };
+    let mut collision = mod_api::BlockShapes {
+        properties: vec!["facing".into(), "open".into()],
+        values: Default::default(),
+        default: None,
+    };
+    for facing in ["north", "south", "east", "west"] {
+        outline.values.insert(facing.into(), shape(facing));
+        collision.values.insert(format!("{facing},false"), shape(facing));
+        collision.values.insert(format!("{facing},true"), Vec::new());
+    }
+    block.shapes = Some(outline);
+    block.collision_shapes = Some(collision);
+}
+
 fn offset(pos: Pos, dir: Pos, count: i32) -> Option<Pos> {
     Some([
         pos[0].checked_add(dir[0].checked_mul(count)?)?,
@@ -109,5 +136,17 @@ mod tests {
         let blocks: HashSet<_> = [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [1, 2, 0]].into();
         let cells = positions([1, 1, 0], [1, 0, 0], 6, 8, |p| blocks.contains(&p));
         assert_eq!(cells, vec![([0, 0, 0], false), ([0, 1, 0], true), ([1, 0, 0], false), ([1, 1, 0], false), ([1, 2, 0], true)]);
+    }
+
+    #[test]
+    fn shapes_match_gate_facing_and_open_collision() {
+        let mut block = mod_api::Block::new("minecolonies:gate_wood", "minecraft:oak_door");
+        configure(&mut block);
+        let outline = block.shapes.unwrap();
+        let collision = block.collision_shapes.unwrap();
+        assert_eq!(outline.values["east"], vec![[0.3, 0.0, 0.0, 0.7, 1.0, 1.0]]);
+        assert_eq!(outline.values["north"], vec![[0.0, 0.0, 0.3, 1.0, 1.0, 0.7]]);
+        assert_eq!(collision.values["east,false"], outline.values["east"]);
+        assert!(collision.values["east,true"].is_empty());
     }
 }
