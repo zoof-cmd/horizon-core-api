@@ -104,6 +104,22 @@ impl ColonyManager {
         );
     }
 
+    /// Write a loaded citizen back without overwriting a concurrent NBT update.
+    pub(crate) fn save_citizen(
+        colony: &mut Compound, citizen: &crate::citizen::decode::LoadedCitizen,
+    ) -> Result<(), AttachmentError> {
+        let mut citizens = Self::citizens(colony)?;
+        let Some(Tag::Int(id)) = citizen.original.get(&"id".into()) else { return Err(AttachmentError::Decode) };
+        let indexes: Vec<_> = citizens.iter().enumerate()
+            .filter_map(|(index, value)| (value.get(&"id".into()) == Some(&Tag::Int(*id))).then_some(index))
+            .collect();
+        let [index] = indexes.as_slice() else { return Err(AttachmentError::Decode) };
+        if citizens[*index] != citizen.original { return Err(AttachmentError::Decode); }
+        citizens[*index] = citizen.write().ok_or(AttachmentError::Decode)?;
+        Self::set_citizens(colony, citizens);
+        Ok(())
+    }
+
     /// Java's `Permissions.savePermissions` stores the owner's UUID as `ownerid`.
     pub(crate) fn has_owner(&self, uuid: u128) -> bool {
         let owner = uuid_string(uuid);

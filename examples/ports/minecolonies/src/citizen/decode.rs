@@ -13,6 +13,112 @@ pub(crate) struct LoadedCitizen {
     pub model: CitizenData,
     pub inventory: Inventory,
     pub original: Compound,
+    baseline: Value,
+    baseline_inventory: Inventory,
+}
+
+fn new_field(key: &str, value: &Value) -> Option<Tag> {
+    if key == "textureUUID" {
+        let text = value.as_str()?.replace('-', "");
+        return Some(super::uuid::nbt_uuid(u128::from_str_radix(&text, 16).ok()?));
+    }
+    match value {
+        Value::Bool(_) | Value::Number(_) | Value::String(_) => super::tag(value),
+        Value::Object(_) if matches!(key, "pos" | "nextrespawnpos" | "beds" | "workPos") => super::tag(value),
+        _ => None,
+    }
+}
+
+/// Update a represented value without rebuilding unrelated or unknown NBT.
+fn merge_tag(key: &str, original: &Tag, before: &Value, after: &Value) -> Option<Tag> {
+    if before == after { return Some(original.clone()); }
+    Some(match original {
+        Tag::Byte(_) => Tag::Byte(if let Some(value) = after.as_bool() {
+            i8::from(value)
+        } else { i8::try_from(after.as_i64()?).ok()? }),
+        Tag::Short(_) => Tag::Short(i16::try_from(after.as_i64()?).ok()?),
+        Tag::Int(_) => Tag::Int(i32::try_from(after.as_i64()?).ok()?),
+        Tag::Long(_) => Tag::Long(after.as_i64()?),
+        Tag::Float(_) => {
+            let value = after.as_f64()? as f32;
+            if !value.is_finite() { return None; }
+            Tag::Float(value.to_bits())
+        }
+        Tag::Double(_) => {
+            let value = after.as_f64()?;
+            if !value.is_finite() { return None; }
+            Tag::Double(value.to_bits())
+        }
+        Tag::String(_) => Tag::String(after.as_str()?.into()),
+        Tag::IntArray(_) if key == "textureUUID" => return new_field(key, after),
+        Tag::IntArray(_) => Tag::IntArray(after.as_array()?.iter()
+            .map(|value| i32::try_from(value.as_i64()?).ok()).collect::<Option<Vec<_>>>()?),
+        Tag::LongArray(_) => Tag::LongArray(after.as_array()?.iter()
+            .map(Value::as_i64).collect::<Option<Vec<_>>>()?),
+        Tag::ByteArray(_) => Tag::ByteArray(after.as_array()?.iter()
+            .map(|value| i8::try_from(value.as_i64()?).ok().map(|value| value as u8))
+            .collect::<Option<Vec<_>>>()?),
+        Tag::List(values) => {
+            let before = before.as_array()?;
+            let after = after.as_array()?;
+            // Do not guess NBT types or discard opaque item data when list
+            // membership changes; callers can use a dedicated adapter.
+            if before.len() != values.len() || after.len() != values.len() { return None; }
+            Tag::List(values.iter().zip(before).zip(after)
+                .map(|((tag, before), after)| merge_tag("", tag, before, after))
+                .collect::<Option<Vec<_>>>()?)
+        }
+        Tag::Compound(values) => {
+            let before = before.as_object()?;
+            let after = after.as_object()?;
+            let mut updated = values.clone();
+            for (name, value) in after {
+                let old = before.get(name);
+                if old == Some(value) { continue; }
+                let tag = match (updated.get(&name.as_str().into()), old) {
+                    (Some(tag), Some(before)) => merge_tag(name, tag, before, value)?,
+                    (None, _) => new_field(name, value)?,
+                    _ => return None,
+                };
+                updated.insert(name.as_str().into(), tag);
+            }
+            for name in before.keys() {
+                if !after.contains_key(name) { updated.remove(&name.as_str().into()); }
+            }
+            Tag::Compound(updated)
+        }
+        Tag::End => return None,
+    })
+}
+
+impl LoadedCitizen {
+    /// Merge represented changes into the original NBT; refuse ambiguous edits.
+    pub(crate) fn write(&self) -> Option<Compound> {
+        let current = self.model.to_json();
+        let before = self.baseline.as_object()?;
+        let after = current.as_object()?;
+        if before.get("id") != after.get("id") { return None; }
+        // Changing the job requires the job lifecycle and datastore callbacks.
+        if before.get("job").and_then(|v| v.get("type")) != after.get("job").and_then(|v| v.get("type")) {
+            return None;
+        }
+        let mut result = self.original.clone();
+        for (key, value) in after {
+            let old = before.get(key);
+            if old == Some(value) { continue; }
+            let tag = match (result.get(&key.as_str().into()), old) {
+                (Some(tag), Some(before)) => merge_tag(key, tag, before, value)?,
+                (None, _) => new_field(key, value)?,
+                _ => return None,
+            };
+            result.insert(key.as_str().into(), tag);
+        }
+        for key in before.keys() {
+            if !after.contains_key(key) { result.remove(&key.as_str().into()); }
+        }
+        if self.inventory != self.baseline_inventory { self.inventory.write(&mut result); }
+        Some(result)
+    }
 }
 
 fn value(tag: &Tag, key: &str) -> Option<Value> {
@@ -99,9 +205,9 @@ pub(crate) fn read(
     if let Some(raw) = original.get(&"textureUUID".into()) {
         data.insert("textureUUID".into(), Value::String(uuid(raw)?));
     }
+    let model = CitizenData::from_json(&Value::Object(data), diseases, rand, make_name);
     Some(LoadedCitizen {
-        model: CitizenData::from_json(&Value::Object(data), diseases, rand, make_name),
-        inventory,
+        baseline: model.to_json(), baseline_inventory: inventory.clone(), model, inventory,
         original: original.clone(),
     })
 }
@@ -157,6 +263,71 @@ mod tests {
         let loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
         assert_eq!(loaded.model.name, "Ada");
         assert_eq!(loaded.original, data);
+    }
+
+    #[test]
+    fn writes_changed_citizen_through_colony_without_losing_opaque_nbt() {
+        let mut data: Compound = [
+            ("id".into(), Tag::Int(7)), ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())), ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())), ("paused".into(), Tag::Byte(0)),
+            ("saturation".into(), Tag::Double(5.0_f64.to_bits())),
+            ("pos".into(), Tag::Compound([
+                ("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(2)), ("z".into(), Tag::Int(3)),
+                ("future".into(), Tag::Long(9)),
+            ].into())),
+            ("job".into(), Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:builder".into())),
+                ("actionsDone".into(), Tag::Int(3)),
+                ("asyncRequests".into(), Tag::List(vec![])),
+                ("future".into(), Tag::LongArray(vec![1, 2])),
+            ].into())),
+            ("future".into(), Tag::Double(f64::NAN.to_bits())),
+        ].into();
+        Inventory::default().write(&mut data);
+        let mut rng = JavaRandom::new(2);
+        let mut loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert_eq!(loaded.write(), Some(data.clone()));
+        loaded.model.name = "Grace".into();
+        loaded.model.paused = true;
+        loaded.model.last_position = [-5, 6, 7];
+        loaded.model.job.as_mut().unwrap().actions_done = 11;
+        loaded.inventory.main_hand = 2;
+        let mut colony = Compound::new();
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, vec![data.clone()]);
+        crate::colony_manager::ColonyManager::save_citizen(&mut colony, &loaded).unwrap();
+        let saved = crate::colony_manager::ColonyManager::citizens(&colony).unwrap().remove(0);
+        assert_eq!(saved.get(&"name".into()), Some(&Tag::String("Grace".into())));
+        assert_eq!(saved.get(&"paused".into()), Some(&Tag::Byte(1)));
+        assert_eq!(saved.get(&"HeldItemSlot".into()), Some(&Tag::Int(2)));
+        assert_eq!(saved.get(&"future".into()), data.get(&"future".into()));
+        let Some(Tag::Compound(pos)) = saved.get(&"pos".into()) else { panic!() };
+        assert_eq!(pos.get(&"x".into()), Some(&Tag::Int(-5)));
+        assert_eq!(pos.get(&"future".into()), Some(&Tag::Long(9)));
+        let Some(Tag::Compound(job)) = saved.get(&"job".into()) else { panic!() };
+        assert_eq!(job.get(&"actionsDone".into()), Some(&Tag::Int(11)));
+        assert_eq!(job.get(&"future".into()), Some(&Tag::LongArray(vec![1, 2])));
+        let changed = colony.clone();
+        assert!(crate::colony_manager::ColonyManager::save_citizen(&mut colony, &loaded).is_err());
+        assert_eq!(colony, changed);
+    }
+
+    #[test]
+    fn refuses_ambiguous_citizen_edits_without_mutating_colony() {
+        let data: Compound = [
+            ("id".into(), Tag::Int(7)), ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())), ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())),
+            ("children".into(), Tag::List(vec![])),
+        ].into();
+        let mut rng = JavaRandom::new(2);
+        let mut loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        loaded.model.children.push(9);
+        let mut colony = Compound::new();
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, vec![data]);
+        let before = colony.clone();
+        assert!(crate::colony_manager::ColonyManager::save_citizen(&mut colony, &loaded).is_err());
+        assert_eq!(colony, before);
     }
 
     #[test]
