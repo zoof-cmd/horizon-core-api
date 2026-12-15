@@ -704,7 +704,7 @@ pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "fabric::UseEntityCallback / forge::PlayerInteractEvent::EntityInteract", support: Support::Partial,
         behaviour: "The SDK supplies the clicker when available on both sides; no nearby-player guess. FAIL denies the click; PASS continues listeners.",
-        unblocked_by: "An event player on both sides and a host interaction hook that stops entity interaction on FAIL.",
+        unblocked_by: "A guaranteed player handle for every dispatch path and full Fabric/NeoForge callback parity.",
     },
     SupportEntry {
         api: "forge::RenderLivingEvent::Pre", support: Support::Partial,
