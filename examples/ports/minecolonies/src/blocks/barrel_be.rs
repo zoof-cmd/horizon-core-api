@@ -1,5 +1,6 @@
 //! Compost barrel state transitions from `TileEntityBarrel`.
 use mod_api::{Compound, HostBlockStates, HostTransaction, RandomSource, Tag};
+use mod_api::serde_json;
 use std::collections::HashMap;
 
 const MAX_ITEMS: i32 = 64;
