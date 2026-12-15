@@ -344,7 +344,7 @@
 | `nodes/Rules` | Предикаты правил: лишнее, еда, съедобная, отрава, инструмент, что-нибудь | ItemStack, FoodComponent, Tool, TagKey | mod/src/items.rs; mod/src/components.rs | partial | нет DataComponent API; нет TagKey registry; нет ItemStack component access |
 | `nodes/Run` | Контекст выполнения ноды: who, level, chest, player, lookAt, gift, giver | BoryaEntity, ServerLevel, BlockPos, PlayerEntity, ItemStack | mod/src/entity_types.rs; mod/src/entity_data.rs | none | нет Run/Context API для behavior trees |
 | `nodes/Step` | Record: running + outcome, константы RUNNING/DONE, done(outcome) | Boolean, String | examples/ports/mcfriend/src/nodes.rs | partial | Представлен результат шага; исполнитель TreeTask отсутствует |
-| `nodes/Tree` | Builder для деревьев решений: sheets, nodes, arrows, validation, Task | Task, Map, List, Builder pattern | examples/ports/mcfriend/src/nodes.rs | partial | Частичная валидация; Builder и выполнение отсутствуют |
+| `nodes/Tree` | Builder для деревьев решений: sheets, nodes, arrows, validation, Task | Task, Map, List, Builder pattern | examples/ports/mcfriend/src/nodes.rs | partial | Частичная валидация и TreeTask; Builder и игровые Action не подключены |
 | `nodes/TreeTask` | Task реализация: выполнение дерева, стек вызовов, walk, claims, begin, tick, done | Task, Run, Tree, Deque, Gaze | mod/src/pure/goal.rs; mod/src/mob_ai.rs | none | нет Task/Goal API; нет behavior tree executor |
 | `nodes/Words` | Фабрика вопросов/действий: meter, belt, flag, mark, counter, bag, chest, talk, eat, give | Meter, Diary, Box, Book, TalkAction, ItemStack, BoryaEntity | mod/src/entity_data.rs; mod/src/pure/inventory.rs; mod/src/mob_ai.rs | partial | нет Meter/Attachment API; нет Diary/Advancement; нет Dialogue system |
 
@@ -717,7 +717,7 @@
 
 ### Группа 5a: nodes
 
-`nodes.rs`: частично представлены виды узлов, Step и статическая проверка стрелок/листов. Builder с диагностикой дубликатов, `TreeTask.entry/walk`, стек вызовов, ограничение 256 шагов, Action/Question и конкретные деревья ещё не реализованы и к планировщику не подключены.
+`nodes.rs`: виды узлов, Step, статическая проверка и исполнитель TreeTask: entry/walk, стек вызовов, предел 256 шагов, повторный запуск action и stop. Builder с диагностикой дубликатов, игровые Action/Question и конкретные деревья не реализованы и к планировщику не подключены.
 
 ### Группа 5a: тики планировщика
 
