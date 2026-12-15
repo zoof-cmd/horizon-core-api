@@ -327,6 +327,36 @@ impl RequestNbt {
         Ok(result)
     }
 
+    /// Register a serialized Java request without rewriting its factory payload.
+    /// Registration is transactional if the identity store is corrupt.
+    pub fn register_request(&mut self, request: Compound) -> Result<u128, &'static str> {
+        let record = RequestRecord::read(&request).ok_or("invalid request")?;
+        let id = record.id;
+        let identity = self.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
+        let store = self.store(identity)?.ok_or("identities store missing")?;
+        let store = factory_data(store, 32, ".StandardRequestIdentitiesDataStore")
+            .ok_or("invalid identities store")?;
+        for entry in entries(store)? {
+            let Tag::Compound(entry) = entry else { return Err("invalid request entry") };
+            let existing_id = token_value(compound_field(entry, "Token")?).ok_or("invalid request token")?;
+            let existing = compound_field(entry, "Request")?;
+            if existing_id == id || existing == &request {
+                return Err("request already registered");
+            }
+        }
+        let mut next = self.clone();
+        let store = next.store_mut(identity)?;
+        let store = factory_data_mut(store, 32, ".StandardRequestIdentitiesDataStore")
+            .ok_or("invalid identities store")?;
+        let Some(Tag::List(values)) = store.get_mut(&"List".into()) else { return Err("invalid request list") };
+        values.push(Tag::Compound([
+            ("Token".into(), serialized_token(id)),
+            ("Request".into(), Tag::Compound(request)),
+        ].into()));
+        *self = next;
+        Ok(id)
+    }
+
     /// `RequestHandler.isAssigned` / `ResolverHandler.getResolverForRequest`.
     /// Java stores resolver -> requests; reject conflicting reverse mappings
     /// instead of selecting one by serialization order.
@@ -1038,6 +1068,36 @@ mod tests {
         assert_eq!((record.id, record.state, record.parent), (id, 4, Some(parent)));
         assert_eq!(record.children, vec![child]);
         assert_eq!(record.original, wrapper);
+    }
+
+    #[test]
+    fn registers_request_without_replacing_extensions_and_rejects_duplicate_token() {
+        let identity = 77;
+        let id = (1_u128 << 110) | 19;
+        let wrapper = match factory(5, [
+            ("Token".into(), token(id)),
+            ("State".into(), Tag::Int(0)),
+            ("Requester".into(), factory(14, [("Id".into(), token(5))].into())),
+            ("Requested".into(), Tag::Compound([("future".into(), Tag::Int(7))].into())),
+            ("Children".into(), Tag::List(vec![])),
+            ("Deliveries".into(), Tag::List(vec![])),
+            ("extension".into(), Tag::Long(99)),
+        ].into()) { Tag::Compound(value) => value, _ => unreachable!() };
+        let manager: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(identity)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![Tag::Compound([
+                ("Token".into(), token(identity)),
+                ("Value".into(), factory(32, [("List".into(), Tag::List(vec![]))].into())),
+            ].into())]))].into())),
+        ].into();
+        let mut manager = RequestNbt::read(&manager).unwrap();
+        assert_eq!(manager.register_request(wrapper.clone()), Ok(id));
+        assert_eq!(manager.request(id), Ok(Some(&wrapper)));
+        let before = manager.write();
+        assert_eq!(manager.register_request(wrapper), Err("request already registered"));
+        assert_eq!(manager.write(), before);
+        assert_eq!(manager.register_request(Compound::default()), Err("invalid request"));
+        assert_eq!(manager.write(), before);
     }
 
     #[test]

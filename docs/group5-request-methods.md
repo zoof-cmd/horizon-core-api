@@ -67,7 +67,7 @@
 | `RequestHandler` | `processDirectCancellationAndNotifyRequesterOf` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `processDirectCancellationOf` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `reassignRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `registerRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `registerRequest` | Частично: атомарная регистрация подготовленной Java NBT-оболочки, проверка коллизий UUID; создание объекта и runtime не подключены |
 | `RequestHandler` | `removeRequester` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `resolve` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `resolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
