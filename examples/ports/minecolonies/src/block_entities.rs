@@ -270,6 +270,8 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) -> AdditionalValidity {
     r.block_entity_part(&colonybuilding, Building).expect("building part registration");
     let barrel = r.block_entity_type("barrel").blocks(&["barrel_block"]).build();
     r.block_entity_part(&barrel, CompostBarrel).expect("barrel part registration");
+    let particle = r.particle_key("minecraft:happy_villager");
+    r.block_entity_part(&barrel, crate::blocks::barrel_be::BarrelRuntime(particle)).expect("barrel runtime registration");
     let rack = r.block_entity_type("rack").blocks(&["blockminecoloniesrack"]).build();
     r.block_entity_part(&rack, Rack).expect("rack part registration");
     for (block, menu) in [

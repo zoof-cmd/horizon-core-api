@@ -53,7 +53,7 @@ TODO(Library): `crates/horizon-mod-vocab/src/hooks/contents_changed.rs::contents
 
 | Тип | Блоки | Java NBT / невыполненное поведение |
 | --- | --- | --- |
-| `barrel` | `barrel_block` | `items`, `timer`, `done`; TODO(Port): `TileEntityBarrel::tick`. |
+| `barrel` | `barrel_block` | `items`, `timer`, `done`; `blocks/barrel_be.rs`: взаимодействие, компостирование, тик и сохранение. API для компостера предоставлен, вызов рабочего здесь не подключён. |
 | `colony_flag` | `colony_banner`, `colony_wall_banner` | Начальные `Patterns` и `colony = -1`; TODO(Port): `TileEntityColonyFlag::load`, `AbstractColonyFlagBanner::setPlacedBy`. |
 | `colonybuilding` | `ModBlocks.getHuts()` | Начальные данные стойки и `blueprintDataProvider`, `version` как int (перезаписывает byte родителя), `colony`, `mirror`, `pack`, `path`. `blockpostbox`: 27 слотов 26.3 без автоматического меню; TODO(Port): `TileEntityColonyBuilding::load`, `tick`, составной инвентарь и расширение. Игровая проверка не выполнена. |
 | `colonysign` | `colonysign` | Начальные Java-поля, без необязательного `pos`; TODO(Port): `TileEntityColonySign::load`, `tick`. |
@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **5 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **276 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **275 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 45 записей `TODO(Port)` и 13 записей `TODO(Library)`;
+Явные пометки есть у 44 записей `TODO(Port)` и 14 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -447,7 +447,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:farmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:floodedfarmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 
-| `minecolonies:barrel_block` (block) | частично | WOOD, hardness 5, resistance 1; `blocks/barrel.rs`: форма, опора и направление при размещении; block entity зарегистрирован в `block_entities.rs::register`. Шаблон добавляет open. TODO(Port): `BlockBarrel::use` и тикание block entity. |
+| `minecolonies:barrel_block` (block) | перенесено, кроме TODO(Library) | `BlockBarrel::{getRegistryName,createBlockStateDefinition,newBlockEntity,use,getShape,rotate,mirror,getStateForPlacement,canSurvive}`; `TileEntityBarrel::{tick,updateTick,doBarrelCompostTick,useBarrel,consumeNeededItems,findCompostRecipe,updateBlock,saveAdditional,load,getUpdatePacket,getUpdateTag,onDataPacket,setChanged,handleUpdateTag,getItems,isDone,checkIfWorking,addItem,retrieveCompost}`: `blocks/barrel.rs`, `blocks/barrel_be.rs`, регистрация и NBT в `block_entities.rs`; рецепты компоста из data pack, пересечения по минимальной strength. Вызовы `addItem`/`retrieveCompost` рабочим пока не подключены. TODO(Library): `host/block_states.rs::item_block` не сообщает класс `CropBlock`/`StemBlock` для ингредиента `minecolonies:plant`; `host/items.rs::item_default_component` не предоставляет зависящие от стека свойства еды; `content/content_declarations.rs::Block::state_properties` не удаляет лишние состояния шаблона. |
 | `minecolonies:blockconstructiontape` (block) | частично | WOOD, hardness/resistance 0, DESTROY, без коллизии; facing и соединения. TODO(Port): события `BlockConstructionTape::updateShape` и `onLand`; replaceable/forceSolidOff не перенесены. |
 | `minecolonies:blockhutfield` (block) | частично | strength 10/10, WOOD; состояния facing/half/lantern. TODO(Port): события `BlockScarecrow::use`, `getLightEmission`, `neighborChanged` и block entity. |
 | `minecolonies:blockhutplantationfield` (block) | частично | strength 5/1, WOOD; facing/mirror. TODO(Port): block entity и события `BlockPlantationField::use`, `setPlacedBy`. |

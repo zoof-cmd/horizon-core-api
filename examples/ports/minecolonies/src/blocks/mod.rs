@@ -3,6 +3,7 @@ mod composted_dirt;
 mod half_hut;
 mod named_grave;
 mod barrel;
+pub(crate) mod barrel_be;
 mod grave;
 
 pub(crate) fn configure_grave(block: &mut mod_api::Block) {
@@ -30,6 +31,7 @@ pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {
     composted_dirt::register(registrar);
     named_grave::register(registrar);
     barrel::register(registrar);
+    barrel_be::register_recipes(registrar);
     grave::register(registrar);
     half_hut::register(registrar);
 }

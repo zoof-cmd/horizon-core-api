@@ -19,6 +19,14 @@ struct Barrel;
 
 #[mod_api::horizon_part]
 impl BlockPart for Barrel {
+    fn use_item_on(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::UseItemOnEvent<'_>) -> Option<mod_api::InteractionResult> {
+        Some(super::barrel_be::interact(host, event.click))
+    }
+
+    fn use_without_item(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::UseWithoutItemEvent<'_>) -> Option<mod_api::InteractionResult> {
+        Some(super::barrel_be::interact(host, event.click))
+    }
+
     fn can_survive(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::CanSurviveEvent) -> Option<bool> {
         let below = level.block_state([event.pos.x, event.pos.y.checked_sub(1)?, event.pos.z])?;
         Some(valid_ground(level.state_block(below)?, below.block() == event.state.block()))
