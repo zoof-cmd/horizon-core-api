@@ -707,6 +707,11 @@ pub const SUPPORT: &[SupportEntry] = &[
         unblocked_by: "An event player on both sides and a host interaction hook that stops entity interaction on FAIL.",
     },
     SupportEntry {
+        api: "forge::RenderLivingEvent::Pre", support: Support::Partial,
+        behaviour: "Exposes living render state, drawing, hidden parts and cancellation; cancellation also suppresses name, shadow and leash.",
+        unblocked_by: "An instance-scoped vanilla renderer continuation and camera-facing name-tag submission.",
+    },
+    SupportEntry {
         api: "fabric::DataComponentType / forge::DataComponentType", support: Support::Partial,
         behaviour: "NBT-backed component descriptors only; stack access sees the explicit patch, not the effective default. Registration takes names in the component-types hook; codec/network behavior is the SDK's NBT contract, not Java codec parity.",
         unblocked_by: "SDK support for effective component defaults and broader codec/network semantics.",

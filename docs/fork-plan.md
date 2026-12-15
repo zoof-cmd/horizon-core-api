@@ -54,6 +54,11 @@ M — день-два, L — больше.
 - Добавить `player: PlayerRef` в `EntityInteractEvent` на обеих сторонах и передавать именно инициатора из `interact_entity` и клиентского prediction. LAN-гость входит через `as_guest_at` и `use_item`, но `with_player_actor` выставляет только sculk-причину, а `native_acting_player` требует `lan_acting_name`, permission и uuid; клиентский `entity_interaction` вызывается отдельно из prediction. Контракт для всех путей не гарантирован, поэтому библиотека пока сообщает `None`.
 - Исправить `Game::entity_interaction` и `Game::interact_entity`: `InteractionResult::Fail` должен отменять текущий клик и дальнейший цикл рук без swing, а не возвращать `false` как неиспользованное действие.
 
+### Рендер отдельного экземпляра
+
+- Добавить `submit_vanilla_entity(state: &MobRender, draw: &mut dyn BlockEntityDrawContext)` или renderer с выбором `Pass/Replace` для отдельного экземпляра. Отмена `render_living_pre` удаляет также имя, тень, поводок и outline. `draw_entity_name` рисует текст в текущей системе координат и не заменяет camera-facing vanilla name tag.
+- На 83fb8bb `MobRender.custom_name` — клиентская строка имени, если она уже пришла; attachment в структуре render state нет. `Audience::TrackingClients` отправляет снимок отслеживающим, получатель сохраняет его в клиентском attachment map после доставки, но синхронную доступность на первом кадре хук не обещает. Не использовать отсутствие данных как подтверждение отсутствия серверной метки.
+
 ### ИИ животных: границы SDK 83fb8bb
 
 - Владельца и приказ сидеть библиотека хранит в persistent attachment. `crates/horizon-mod-vocab/src/host/living.rs`, `LivingBackendMut::living_set_tamed` меняет только флаг и не назначает владельца: для интеграции с ванильными целями, синхронизации состояния/рендера и побочных эффектов приручения нужна операция движка, применяющая настоящий owner/tame/sit.

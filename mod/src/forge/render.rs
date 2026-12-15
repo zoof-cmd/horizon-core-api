@@ -17,6 +17,33 @@ pub struct PlayerPostArgs<'a> {
     pub parts: Option<&'a PosedParts>,
     pub draw: &'a mut dyn BlockEntityDrawContext,
 }
+/// Before a living entity is rendered. Cancelling also suppresses name, shadow,
+/// leash, outline and all later entity render passes.
+pub struct LivingPreArgs<'a> {
+    pub host: &'a dyn ClientHost,
+    pub entity: &'a MobRender<'a>,
+    pub draw: &'a mut dyn BlockEntityDrawContext,
+    pub hidden: &'a mut HiddenParts,
+    pub cancelled: bool,
+}
+
+/// Draw text in the current entity pose. This is not a camera-facing vanilla
+/// name tag; callers must position, scale and orient it themselves.
+pub fn draw_entity_name(draw: &mut dyn BlockEntityDrawContext, name: &str) -> Result<f32, mod_api::TextFormError> {
+    let text = mod_api::Text::literal(name);
+    let width = draw.text_width(&text)?;
+    draw.text(&text, [-width / 2.0, 0.0], 0xffffff, false, None)
+}
+
+#[allow(non_snake_case)]
+pub mod RenderLivingEvent {
+    use super::*;
+    pub struct Pre;
+    impl BusEvent for Pre {
+        type Args<'a> = LivingPreArgs<'a>;
+        fn is_cancelled(args: &Self::Args<'_>) -> bool { args.cancelled }
+    }
+}
 pub struct HandArgs<'a> {
     pub host: &'a dyn ClientHost,
     pub hand: Hand,

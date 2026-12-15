@@ -29,6 +29,7 @@ mod entity_events_demo;
 mod saved_demo;
 mod config_demo;
 mod world_items_demo;
+mod living_render_demo;
 
 use horizon_core_api::fabric::{ClientTickEvents, ServerPlayConnectionEvents, ServerTickEvents};
 use horizon_core_api::forge::NeoForge;
@@ -60,6 +61,7 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    living_render_demo::register();
     client_demo::register();
     item_relay::register();
     lifecycle_demo::register();
@@ -114,6 +116,7 @@ fn listen() {
     // NeoForge layer.
     // The library runs the Fabric listeners first, so by now both counts include this tick.
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
+        living_render_demo::report(&mut *e.host);
         boss_demo::tick(&mut *e.host);
         attachment_demo::report(&mut *e.host);
         reload_demo::tick(&mut *e.host);

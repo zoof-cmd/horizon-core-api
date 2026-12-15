@@ -622,6 +622,14 @@ impl Hooks for HorizonCoreApi {
         }
     }
 
+    fn render_living_pre(&self, host: &dyn ClientHost, event: &mut mod_api::RenderLivingPreEvent<'_>) -> mod_api::Flow {
+        use forge::render::{LivingPreArgs, RenderLivingEvent};
+        let mut args = LivingPreArgs { host, entity: event.entity, draw: event.draw, hidden: event.hidden, cancelled: event.cancelled };
+        NeoForge::EVENT_BUS.post::<RenderLivingEvent::Pre>(&mut args);
+        event.cancelled = args.cancelled;
+        if event.cancelled { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
     fn render_player_pre(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPreEvent<'_>) -> mod_api::Flow {
         use forge::render::{PlayerPreArgs, RenderPlayerEvent};
         let mut args = PlayerPreArgs { host, player: event.player, who: event.who, draw: event.draw, hidden: event.hidden, cancelled: event.cancelled };
