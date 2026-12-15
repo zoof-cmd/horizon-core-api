@@ -100,6 +100,9 @@ impl mod_api::Hooks for MineColonies {
     fn mob_died(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::MobDiedEvent<'_>) {
         quest_runtime::mob_died(host, event);
     }
+    fn living_entity_use_item_finish(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        items::bread::finish(host, event);
+    }
     fn entity_place(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
         permissions::place(host, event)
     }
