@@ -2,6 +2,9 @@
 use mod_api::{Compound, Host, HostBlockStates, ServerHost, Tag};
 use std::collections::{HashMap, HashSet};
 
+#[path = "mine_route.rs"]
+mod route;
+
 pub type Pos = [i32; 3];
 
 /// `СвояШахта.норма`, including the original rounding and level bounds.
@@ -169,6 +172,7 @@ struct Work {
     block: Option<Pos>,
     progress: f64,
     last_navigation: i64,
+    search: Option<route::Search>,
 }
 static WORK: std::sync::Mutex<Option<HashMap<u128, Work>>> = std::sync::Mutex::new(None);
 
@@ -194,18 +198,6 @@ fn pickaxe(host: &dyn Host, entity: mod_api::EntityRef) -> Option<mod_api::ItemS
             | "minecraft:netherite_pickaxe"
     )
     .then_some(stack)
-}
-
-fn cardinal(yaw: f32) -> Option<[i32; 2]> {
-    if !yaw.is_finite() {
-        return None;
-    }
-    match ((f64::from(yaw) / 90.0 + 0.5).floor() as i64).rem_euclid(4) {
-        0 => Some([0, 1]),
-        1 => Some([-1, 0]),
-        2 => Some([0, -1]),
-        _ => Some([1, 0]),
-    }
 }
 
 /// Reuse only an actual recorded descending staircase, never reconstruct one
@@ -240,7 +232,7 @@ fn resume_start(mine: &Compound, current: Pos) -> Result<Option<(Pos, [i32; 2])>
     let dx = last[0].checked_sub(previous[0]).ok_or("Неверная ступень")?;
     let dz = last[2].checked_sub(previous[2]).ok_or("Неверная ступень")?;
     if !matches!([dx, dz], [0, 1] | [0, -1] | [1, 0] | [-1, 0])
-        || last[1].checked_sub(previous[1]) != Some(-1)
+        || !matches!(last[1].checked_sub(previous[1]), Some(-1 | 0))
     {
         return Err("Неподдерживаемая последняя ступень".into());
     }
@@ -271,20 +263,13 @@ pub fn request(
         .position(host)
         .ok_or("Нет позиции Бори")?
         .map(|v| v.floor() as i32);
-    let initial_direction = cardinal(
-        player
-            .entity()
-            .rotation(host)
-            .ok_or("Нет направления игрока")?[0],
-    )
-    .ok_or("Неверное направление")?;
     let mut root = Compound::new();
     let mut resume = None;
     if let Some(old) = crate::borya::mine_data(host, entity) {
         resume = resume_start(&old, current)?;
         root.insert("СвояШахта".into(), Tag::Compound(old));
     }
-    let (start, direction) = resume.unwrap_or((current, initial_direction));
+    let (start, direction) = resume.unwrap_or((current, [0, 0]));
     if resume.is_none() {
         let mut trail = MineTrail::default();
         if !trail.establish(start) {
@@ -310,7 +295,8 @@ pub fn request(
     mine.insert("hcaStart".into(), Tag::IntArray(start.to_vec()));
     mine.insert("hcaDirection".into(), Tag::IntArray(direction.to_vec()));
     mine.insert("hcaStep".into(), Tag::Int(0));
-    mine.insert("hcaLayer".into(), Tag::Int(2));
+    mine.insert("hcaLayer".into(), Tag::Int(-1));
+    mine.remove(&"hcaPath".into());
     mine.insert("hcaDug".into(), Tag::Int(0));
     mine.insert("hcaResume".into(), Tag::Byte(i8::from(resume.is_some())));
     crate::borya::set_mine_data(host, entity, mine.clone())?;
@@ -389,6 +375,97 @@ fn safe_block(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: Pos) -> 
     Some(true)
 }
 
+// The pinned SDK does not expose all of Terrain, Heat and the support-shape
+// query. Reject unknown materials, fluids, unsupported floors and falling
+// columns rather than permitting a potentially unsafe route.
+fn route_column(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    trail: &MineTrail,
+    tool: &mod_api::ItemStack,
+    feet: Pos,
+    height: u8,
+) -> Option<i32> {
+    let mut cost = 0i32;
+    for layer in 0..i32::from(height) {
+        let pos = [feet[0], feet[1].checked_add(layer)?, feet[2]];
+        if trail.is_floor(pos) || safe_block(host, level, pos) != Some(true) {
+            return None;
+        }
+        let state = level.block_state(host, pos)?;
+        let value = host.block_state_string(state)?;
+        let name = value.split('[').next()?;
+        if matches!(
+            name,
+            "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
+        ) {
+            cost += 30;
+        } else {
+            if !(allowed_stone(name) || ore_weight(name).is_some())
+                || host.block_states().is_correct_tool_for_drops(state, tool) != Some(true)
+            {
+                return None;
+            }
+            let hardness = host.block_states().destroy_speed(state)?;
+            if !hardness.is_finite() || hardness < 0.0 {
+                return None;
+            }
+            cost = cost.saturating_add(6 + (hardness * 8.0) as i32);
+        }
+    }
+    let floor = [feet[0], feet[1].checked_sub(1)?, feet[2]];
+    if !level.is_loaded(host, floor) || trail.is_own(floor) {
+        return None;
+    }
+    let floor_state = level.block_state(host, floor)?;
+    let floor_name = host.block_state_string(floor_state)?;
+    let floor_name = floor_name.split('[').next()?;
+    if !allowed_stone(floor_name) && ore_weight(floor_name).is_none() {
+        return None;
+    }
+    let above = [feet[0], feet[1].checked_add(i32::from(height))?, feet[2]];
+    if !level.is_loaded(host, above) {
+        return None;
+    }
+    let above_state = level.block_state(host, above)?;
+    let above_name = host.block_state_string(above_state)?;
+    let above_name = above_name.split('[').next()?;
+    if matches!(
+        above_name,
+        "minecraft:sand" | "minecraft:red_sand" | "minecraft:gravel"
+    ) || above_name.ends_with("_concrete_powder")
+    {
+        return None;
+    }
+    Some(cost)
+}
+
+fn danger_cost(mine: &Compound, start: Pos, pos: Pos) -> Option<i32> {
+    let Some(Tag::LongArray(danger)) = mine.get(&"danger".into()) else {
+        return Some(0);
+    };
+    let mut cost = 0i32;
+    for packed in danger {
+        let threat = crate::state::unpack(*packed);
+        let distance = |point: Pos| {
+            (0..3)
+                .map(|i| {
+                    let diff = f64::from(point[i]) - f64::from(threat[i]);
+                    diff * diff
+                })
+                .sum::<f64>()
+        };
+        let d = distance(pos);
+        if d < 36.0 && d <= distance(start) {
+            return None;
+        }
+        if d < 196.0 {
+            cost = cost.saturating_add(150);
+        }
+    }
+    Some(cost)
+}
+
 fn stop(host: &mut dyn ServerHost, entity: mod_api::EntityRef, mut mine: Compound, reason: &str) {
     mine.insert("hcaActive".into(), Tag::Byte(0));
     if let Some(Tag::Compound(trip)) = mine.get_mut(&"trip".into()) {
@@ -426,9 +503,12 @@ pub fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, uuid: u128) -
     };
     if start.len() != 3
         || direction.len() != 2
-        || !matches!(direction.as_slice(), [0, 1] | [0, -1] | [1, 0] | [-1, 0])
-        || !(0..3).contains(step)
-        || !(0..=2).contains(layer)
+        || !matches!(
+            direction.as_slice(),
+            [0, 0] | [0, 1] | [0, -1] | [1, 0] | [-1, 0]
+        )
+        || *step < 0
+        || !(-1..=2).contains(layer)
     {
         stop(host, entity, mine, "неверная трасса");
         return false;
@@ -461,22 +541,106 @@ pub fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, uuid: u128) -
         return true;
     }
     let (step, layer) = (*step, *layer);
-    let Some(x) = start[0].checked_add(direction[0] * (step + 1)) else {
-        return false;
-    };
-    let Some(y) = start[1]
-        .checked_sub(step + 1)
-        .and_then(|y| y.checked_add(layer))
-    else {
-        return false;
-    };
-    let Some(z) = start[2].checked_add(direction[1] * (step + 1)) else {
-        return false;
-    };
-    let target = [x, y, z];
     let Some(level) = entity.level(host) else {
         return true;
     };
+    let mut root = Compound::new();
+    root.insert("СвояШахта".into(), Tag::Compound(mine.clone()));
+    let trail = MineTrail::load(&root);
+    let Some(&bottom) = trail.steps().last() else {
+        stop(host, entity, mine, "нет ступеней шахты");
+        return false;
+    };
+    if !mine.contains_key(&"hcaPath".into()) {
+        let Some(tool) = pickaxe(host, entity) else {
+            stop(host, entity, mine, "нет кирки");
+            return false;
+        };
+        let side = trail
+            .steps()
+            .iter()
+            .rev()
+            .nth(1)
+            .and_then(|&p| route::side(p, bottom));
+        let mut guard = WORK.lock().unwrap_or_else(|e| e.into_inner());
+        let work = guard
+            .get_or_insert_with(HashMap::new)
+            .entry(uuid)
+            .or_default();
+        let search = work
+            .search
+            .get_or_insert_with(|| route::Search::new(bottom, side, -58));
+        search.advance(
+            16,
+            |p, h| route_column(host, level, &trail, &tool, p, h),
+            |p| danger_cost(&mine, bottom, p),
+        );
+        let Some(result) = search.result().cloned() else {
+            return true;
+        };
+        work.search = None;
+        let Some(path) = result.filter(|p| !p.is_empty()) else {
+            stop(host, entity, mine, "трассу проложить не удалось");
+            return false;
+        };
+        mine.insert(
+            "hcaPath".into(),
+            Tag::LongArray(path.into_iter().map(crate::state::pack).collect()),
+        );
+        mine.insert("hcaLayer".into(), Tag::Int(-1));
+        if let Err(error) = crate::borya::set_mine_data(host, entity, mine) {
+            eprintln!("mcfriend: mine save: {error}");
+        }
+        return true;
+    }
+    let Some(Tag::LongArray(path)) = mine.get(&"hcaPath".into()) else {
+        stop(host, entity, mine, "неверная трасса");
+        return false;
+    };
+    let Some(&packed) = path.first() else {
+        stop(host, entity, mine, "трасса пройдена");
+        return false;
+    };
+    let feet = crate::state::unpack(packed);
+    if route::side(bottom, feet).is_none()
+        || !matches!(feet[1].checked_sub(bottom[1]), Some(-1 | 0))
+    {
+        stop(host, entity, mine, "неверная следующая ступень");
+        return false;
+    }
+    let height = if feet[1] == bottom[1] { 2 } else { 3 };
+    if layer >= i32::from(height) {
+        stop(host, entity, mine, "неверный слой ступени");
+        return false;
+    }
+    if layer == -1 {
+        let Some(tool) = pickaxe(host, entity) else {
+            stop(host, entity, mine, "нет кирки");
+            return false;
+        };
+        if danger_cost(&mine, bottom, feet).is_none()
+            || route_column(host, level, &trail, &tool, feet, height).is_none()
+        {
+            stop(host, entity, mine, "трасса стала опасной");
+            return false;
+        }
+        let highest = if feet[1] == bottom[1] { 1 } else { 2 };
+        mine.insert("hcaLayer".into(), Tag::Int(highest));
+        if let Err(error) = crate::borya::set_mine_data(host, entity, mine) {
+            eprintln!("mcfriend: mine save: {error}");
+        }
+        return true;
+    }
+    let Some(y) = feet[1].checked_add(layer) else {
+        stop(host, entity, mine, "неверная высота");
+        return false;
+    };
+    let [x, _, z] = feet;
+    let target = [x, y, z];
+    if trail.is_floor(target) {
+        stop(host, entity, mine, "ступень пересекает сохранённый пол");
+        return false;
+    }
     if !level.is_loaded(host, target) {
         return true;
     }
@@ -585,8 +749,11 @@ pub fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, uuid: u128) -
         if work.progress < 1.0 {
             return true;
         }
-        if safe_block(host, level, target) != Some(true) {
-            return true;
+        if danger_cost(&mine, bottom, feet).is_none()
+            || route_column(host, level, &trail, &tool, feet, height).is_none()
+        {
+            stop(host, entity, mine, "трасса стала опасной");
+            return false;
         }
         let _ = level.set_break_progress(host, entity.id() as i32, target, -1);
         let Ok(Some(_)) = level.destroy_block(host, target, ore.is_some(), Some(&tool), false)
@@ -617,14 +784,16 @@ pub fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, uuid: u128) -
             return true;
         };
         mine = updated;
-        mine.insert("hcaStep".into(), Tag::Int(step + 1));
-        mine.insert("hcaLayer".into(), Tag::Int(2));
-        if step == 2 {
-            let dug = matches!(mine.get(&"hcaDug".into()), Some(Tag::Int(n)) if *n > 0);
-            stop(host, entity, mine, "этап пройден");
-            if dug {
-                println!("mcfriend_mine_dug");
-            }
+        mine.insert("hcaStep".into(), Tag::Int(step.saturating_add(1)));
+        mine.insert("hcaLayer".into(), Tag::Int(-1));
+        if let Some(Tag::LongArray(path)) = mine.get_mut(&"hcaPath".into()) {
+            path.remove(0);
+        }
+        if step == 2 && matches!(mine.get(&"hcaDug".into()), Some(Tag::Int(n)) if *n > 0) {
+            println!("mcfriend_mine_dug");
+        }
+        if matches!(mine.get(&"hcaPath".into()), Some(Tag::LongArray(path)) if path.is_empty()) {
+            stop(host, entity, mine, "трасса пройдена");
             return false;
         }
     }
