@@ -5,7 +5,7 @@ pub use blockui;
 pub mod runtime;
 pub use runtime::{
     ClickEvent, WindowError, active_xml, close_xml, input_text, open_xml, open_xml_with_handler,
-    set_text, set_text_component, set_visible,
+    dropdown_selected, set_dropdown_options, set_text, set_text_component, set_visible,
 };
 
 #[derive(Default)]

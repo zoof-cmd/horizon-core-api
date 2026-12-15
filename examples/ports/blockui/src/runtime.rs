@@ -125,9 +125,13 @@ pub fn set_text_component(id: &str, value: Text) -> bool {
     let Some(rt) = active.as_mut() else {
         return false;
     };
-    let Some(node) = rt.layout.find(id) else {
+    let Some(mut node) = rt.layout.find(id) else {
         return false;
     };
+    if matches!(rt.layout.nodes[node].element.as_ref().map(|e| &e.kind), Some(Kind::DropDown { .. })) {
+        let Some(button) = rt.layout.nodes[node].button else { return false };
+        node = button;
+    }
     if rt.fields.contains_key(&node) {
         // Input fields contain plain strings; resolving a component needs a client host.
         return false;
@@ -140,6 +144,29 @@ pub fn set_text_component(id: &str, value: Text) -> bool {
     }
     rt.text_overrides.insert(node, value);
     true
+}
+
+/// Replace a dropdown's choices and select one. A dropdown emits its own pane id
+/// when the user selects an entry; query it with `dropdown_selected`.
+pub fn set_dropdown_options(id: &str, options: Vec<String>, selected: usize) -> bool {
+    let mut active = write_active();
+    let Some(rt) = active.as_mut() else { return false };
+    let Some(node) = rt.layout.find(id) else { return false };
+    let Some(button) = rt.layout.nodes[node].button else { return false };
+    if !matches!(rt.layout.nodes[node].element.as_ref().map(|e| &e.kind), Some(Kind::DropDown { .. }))
+        || options.is_empty() || selected >= options.len() {
+        return false;
+    }
+    rt.text_overrides.insert(button, Text::literal(options[selected].clone()));
+    rt.dropdowns.insert(node, DropdownState { options, selected, page: selected / 8, open: false });
+    true
+}
+
+pub fn dropdown_selected(id: &str) -> Option<usize> {
+    let active = read_active();
+    let rt = active.as_ref()?;
+    let node = rt.layout.find(id)?;
+    Some(rt.dropdowns.get(&node)?.selected)
 }
 
 /// Returns the current value of an input pane.
@@ -237,11 +264,19 @@ struct Runtime {
     layout: Layout,
     textures: BTreeMap<String, [i32; 2]>,
     text_overrides: BTreeMap<NodeId, Text>,
+    dropdowns: BTreeMap<NodeId, DropdownState>,
     widgets: Widgets,
     fields: BTreeMap<NodeId, WidgetId>,
     handler: Option<Arc<dyn Fn(ClickEvent) + Send + Sync>>,
     origin: [f32; 2],
     scale: f32,
+}
+
+struct DropdownState {
+    options: Vec<String>,
+    selected: usize,
+    page: usize,
+    open: bool,
 }
 
 impl Runtime {
@@ -278,6 +313,7 @@ impl Runtime {
             layout,
             textures,
             text_overrides: BTreeMap::new(),
+            dropdowns: BTreeMap::new(),
             widgets,
             fields,
             handler,
@@ -303,6 +339,21 @@ impl Runtime {
         ];
         let root = self.layout.root;
         self.render_node(host, draw, root, mouse);
+        for (&id, dropdown) in &self.dropdowns {
+            if !dropdown.open || !self.layout.is_visible(id) { continue; }
+            let rect = self.rect(id);
+            let row_height = rect[3].max(15.0 * self.scale);
+            let start = dropdown.page * 8;
+            for (row, option) in dropdown.options.iter().skip(start).take(8).enumerate() {
+                let row_rect = [rect[0], rect[1] + row_height * (row + 1) as f32, rect[2], row_height];
+                let _ = draw.widget_button(row_rect, &Text::literal(option.clone()), true, contains(row_rect, mouse));
+            }
+            if dropdown.options.len() > 8 {
+                let count = (dropdown.options.len() - start).min(8);
+                let row_rect = [rect[0], rect[1] + row_height * (count + 1) as f32, rect[2], row_height];
+                let _ = draw.widget_button(row_rect, &Text::literal("◀ / ▶"), true, contains(row_rect, mouse));
+            }
+        }
         for (&id, &widget) in &self.fields {
             let visible = self.layout.is_visible(id);
             let rect = if visible {
@@ -520,9 +571,43 @@ impl Runtime {
         }
     }
 
-    fn click(&self, mouse: [f32; 2], button: i32) -> Option<ClickEvent> {
+    fn click(&mut self, mouse: [f32; 2], button: i32) -> Option<ClickEvent> {
         if button != 0 {
             return None;
+        }
+        let open = self.dropdowns.iter().find_map(|(&id, state)| state.open.then_some(id));
+        if let Some(id) = open {
+            let rect = self.rect(id);
+            let h = rect[3].max(15.0 * self.scale);
+            let state = self.dropdowns.get_mut(&id)?;
+            let start = state.page * 8;
+            let count = (state.options.len() - start).min(8);
+            for row in 0..count {
+                if contains([rect[0], rect[1] + h * (row + 1) as f32, rect[2], h], mouse) {
+                    state.selected = start + row;
+                    state.open = false;
+                    let button_node = self.layout.nodes[id].button?;
+                    self.text_overrides.insert(button_node, Text::literal(state.options[state.selected].clone()));
+                    return Some(ClickEvent { window: self.key.clone(), pane: self.layout.nodes[id].id.clone(), button });
+                }
+            }
+            let nav = [rect[0], rect[1] + h * (count + 1) as f32, rect[2], h];
+            if state.options.len() > 8 && contains(nav, mouse) {
+                let pages = (state.options.len() + 7) / 8;
+                state.page = if mouse[0] < rect[0] + rect[2] / 2.0 {
+                    (state.page + pages - 1) % pages
+                } else { (state.page + 1) % pages };
+                return Some(ClickEvent { window: self.key.clone(), pane: String::new(), button });
+            }
+            state.open = false;
+            return Some(ClickEvent { window: self.key.clone(), pane: String::new(), button });
+        }
+        for (&id, state) in &self.dropdowns {
+            if self.layout.is_visible(id) && self.layout.nodes[id].enabled && contains(self.rect(id), mouse) {
+                let _ = state;
+                self.dropdowns.get_mut(&id)?.open = true;
+                return Some(ClickEvent { window: self.key.clone(), pane: String::new(), button });
+            }
         }
         for (id, node) in self.layout.nodes.iter().enumerate().rev() {
             if !self.layout.is_visible(id) || !node.enabled {
@@ -646,7 +731,7 @@ pub(crate) fn click(
         return Flow::Cancel;
     }
     let clicked = write_active()
-        .as_ref()
+        .as_mut()
         .and_then(|runtime| runtime.click(event.screen.mouse, event.button));
     let Some(clicked) = clicked else {
         return Flow::Continue;
@@ -819,6 +904,7 @@ mod tests {
             layout,
             textures: BTreeMap::new(),
             text_overrides: BTreeMap::new(),
+            dropdowns: BTreeMap::new(),
             widgets,
             fields,
             handler: None,
@@ -837,6 +923,30 @@ mod tests {
         assert!(!rt.layout.is_visible(node));
         drop(active);
         *write_active() = None;
+    }
+
+    #[test]
+    fn dropdown_click_selects_a_real_option() {
+        let xml = r#"<window><dropdown id="worker" size="120 15" pos="0 0"><view/></dropdown></window>"#;
+        let guis = BTreeMap::from([("test:gui/w.xml".to_owned(), PaneParams::parse(xml).unwrap())]);
+        let resources = Resources { guis: &guis, texture_size: &|_| None };
+        let layout = layout_window("test:gui/w.xml", &resources).unwrap();
+        let (widgets, fields) = input_widgets(&layout);
+        let mut rt = Runtime {
+            key: "test:gui/w.xml".into(), layout, textures: BTreeMap::new(),
+            text_overrides: BTreeMap::new(), dropdowns: BTreeMap::new(),
+            widgets, fields, handler: None, origin: [0.0; 2], scale: 1.0,
+        };
+        let id = rt.layout.find("worker").unwrap();
+        rt.dropdowns.insert(id, DropdownState {
+            options: vec!["Automatic".into(), "Ada".into()], selected: 0, page: 0, open: false,
+        });
+        let rect = rt.rect(id);
+        assert!(rt.click([rect[0] + 1.0, rect[1] + 1.0], 0).is_some());
+        let event = rt.click([rect[0] + 1.0, rect[1] + rect[3] * 2.0 + 1.0], 0).unwrap();
+        assert_eq!(event.pane, "worker");
+        assert_eq!(rt.dropdowns[&id].selected, 1);
+        assert!(!rt.dropdowns[&id].open);
     }
 
     #[test]

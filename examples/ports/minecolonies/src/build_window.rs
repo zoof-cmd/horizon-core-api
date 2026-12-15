@@ -23,6 +23,53 @@ struct WindowReply {
     max_level: i32,
     parent_allows_upgrade: bool,
     deconstructed: bool,
+    builder_names: Vec<String>,
+    builder_positions: Vec<i64>,
+}
+
+fn available_builders(colony: &mod_api::Compound, at: [i32; 3]) -> Result<Vec<(String, i64)>, String> {
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+        return Err("invalid buildings".into());
+    };
+    let citizens = crate::colony_manager::ColonyManager::citizens(colony)
+        .map_err(|_| "invalid citizens")?;
+    let registry = minecolonies_colony::buildings::BuildingRegistry::minecolonies();
+    let mut builders = Vec::new();
+    for entry in buildings {
+        let Tag::Compound(building) = entry else { return Err("invalid building".into()) };
+        let Some(Tag::String(kind)) = building.get(&"type".into()) else { continue };
+        let kind = kind.to_string().map_err(|_| "invalid building type")?;
+        if kind == "minecolonies:miner" || !minecolonies_colony::workorders::is_structure_builder(&kind) {
+            continue;
+        }
+        let pos = building.get(&"location".into()).and_then(position).ok_or("invalid builder position")?;
+        let definition = registry.get(&kind).ok_or("unknown builder type")?;
+        let mut names = Vec::new();
+        for key in &definition.modules {
+            if !registry.modules.get(key).is_some_and(|module| module.worker.is_some()) { continue; }
+            let assigned = crate::citizen::housing::read(building, key).ok_or("invalid builder assignment")?;
+            for id in assigned.residents {
+                if let Some(name) = citizens.iter().find_map(|c| match (c.get(&"id".into()), c.get(&"name".into())) {
+                    (Some(Tag::Int(n)), Some(Tag::String(name))) if *n == id => name.to_string().ok(),
+                    _ => None,
+                }).filter(|name| !name.is_empty()) {
+                    names.push(name);
+                }
+            }
+        }
+        if let Some(name) = names.into_iter().next() {
+            let distance: i128 = pos.into_iter().zip(at).map(|(a, b)| {
+                let d = i128::from(a) - i128::from(b);
+                d * d
+            }).sum();
+            builders.push((distance, pos, name));
+        }
+    }
+    builders.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    Ok(builders.into_iter().map(|(_, pos, name)| (name, pack(pos))).collect())
 }
 
 fn button_visibility(
@@ -196,6 +243,9 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             None
         };
         let dimension = host.dimension().to_owned();
+        let mut builders = vec![("Builder: automatic".to_owned(), 0)];
+        builders.extend(available_builders(colony, at)?);
+        let (builder_names, builder_positions) = builders.into_iter().unzip();
         if let Some(token) = SEND.get() {
             let _ = token.send(
                 host,
@@ -208,6 +258,8 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                     max_level: definition.max_level,
                     parent_allows_upgrade: parent_allows_upgrade(*level, parent_levels),
                     deconstructed,
+                    builder_names,
+                    builder_positions,
                 },
             );
         }
@@ -273,7 +325,8 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
             blockui::set_visible("style", false);
             blockui::set_visible("previousStyle", false);
             blockui::set_visible("nextStyle", false);
-            blockui::set_visible("worker", false);
+            blockui::set_visible("worker", true);
+            blockui::set_dropdown_options("worker", reply.builder_names.clone(), 0);
             let (build, repair, deconstruct) =
                 button_visibility(reply.level, reply.max_level, reply.parent_allows_upgrade);
             blockui::set_visible("build", build);
@@ -306,6 +359,9 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
         *CURRENT.lock().unwrap() = None;
         return;
     }
+    if action == "worker" {
+        return;
+    }
     let mode = match action.as_str() {
         "build" => 0,
         "repair" => 1,
@@ -321,7 +377,7 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
         colony_id: current.colony_id,
         building: current.pos,
         mode,
-        builder: 0,
+        builder: current.builder_positions.get(blockui::dropdown_selected("worker").unwrap_or(0)).copied().unwrap_or(0),
     };
     if let Ok(bytes) = mod_api::encode_payload(&request, 4096) {
         let _ = host.queue_payload_to_server(
@@ -346,6 +402,34 @@ pub(crate) fn clear() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn builder_options_only_include_assigned_builders_sorted_by_distance() {
+        use minecolonies_colony::buildings::Building;
+        let hut = |pos, id| {
+            let mut hut = crate::build_tool_orders::as_compound(
+                Building::new("minecolonies:builder", pos, "Oak", "builder1.blueprint").to_json()
+            ).unwrap();
+            crate::citizen::housing::write_residents(&mut hut, "builder_work", &[id]).unwrap();
+            Tag::Compound(hut)
+        };
+        let citizen = |id, name: &str| Tag::Compound([
+            ("id".into(), Tag::Int(id)),
+            ("name".into(), Tag::String(name.into())),
+        ].into());
+        let colony: mod_api::Compound = [
+            ("buildingManager".into(), Tag::Compound([
+                ("buildings".into(), Tag::List(vec![
+                    hut([40, 64, 0], 1), hut([2, 64, 0], 2), hut([8, 64, 0], 3)
+                ])),
+            ].into())),
+            ("citizens".into(), Tag::List(vec![citizen(1, "Far"), citizen(2, "Near")])),
+        ].into();
+        assert_eq!(
+            available_builders(&colony, [0, 64, 0]).unwrap(),
+            vec![("Near".into(), pack([2, 64, 0])), ("Far".into(), pack([40, 64, 0]))]
+        );
+    }
+
     #[test]
     fn position_wire_matches_java_block_pos() {
         for p in [[0, 64, 0], [-42, -64, 900], [30_000_000, 319, -30_000_000]] {
@@ -416,5 +500,8 @@ mod tests {
         for id in ["build", "repair", "deconstruct", "cancel"] {
             assert!(layout.find(id).is_some(), "missing {id}");
         }
+        let worker = layout.find("worker").unwrap();
+        let button = layout.nodes[worker].button.expect("dropdown button");
+        assert_eq!(layout.nodes[button].id, "worker");
     }
 }

@@ -26,7 +26,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `minecolonies.core.colony.workorders.WorkOrderPlantationField` | TODO(Port) группа 4: чистая модель; игровая интеграция отсутствует. |
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | TODO(Port) группа 5: чистая модель; игровая интеграция отсутствует. |
 | `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | TODO(Port) группа 5: данные и логика вендора; работа строителя не подключена. |
-| `minecolonies.core.client.gui.WindowBuildBuilding` | TODO(Port) группа 4: XML открыт для авторизованного клика; стили, выбор строителя и список ресурсов не подключены. |
+| `minecolonies.core.client.gui.WindowBuildBuilding` | частично: XML и выбор назначенного строителя; нет выбора стиля, списка ресурсов, периодического обновления и проверки в игре. |
 | `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | TODO(Port) группа 4: проверки частичны; незанятый ожидающий заказ отменяется, занятый и legacy-заказ отклоняются, дочерние здания не реализованы. Сервер принимает указанного строителя с достаточным уровнем; выбор в UI ещё не подключён. |
 | `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | TODO(Port) группа 4: обработчик отсутствует. |
 | `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | TODO(Port) группа 4: обработчик отсутствует. |
