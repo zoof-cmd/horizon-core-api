@@ -536,7 +536,7 @@ impl WorkOrder {
         o.cleared = bo("cleared");
         o.requested = bo("requested");
         if v.get("stage").is_some() {
-            o.stage = ProgressStage::ALL.get(i("stage") as usize).copied();
+            o.stage = Some(*ProgressStage::ALL.get(usize::try_from(i("stage")).ok()?)?);
         }
         if let Some(bb) = v.get("bb") {
             let c = |k: &str| bb.get(k).and_then(Value::as_i64).unwrap_or(0) as i32;
@@ -1519,6 +1519,26 @@ mod tests {
                 assert_eq!(restored.target_level, order.target_level);
                 assert_eq!(restored.location, pos);
                 assert!(restored.mirrored);
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_stage_ordinal_rejects_all_work_order_types() {
+        let building = Building::new("minecolonies:builder", [1, 64, 1], "Oak", "builder1.blueprint");
+        let manager = BuildingManager::default();
+        let pos = [1, 64, 1];
+        let orders = [
+            WorkOrder::for_building(WorkOrderType::Build, &building, &manager),
+            WorkOrder::decoration(WorkOrderType::Build, "Oak", "deco1.blueprint", "deco", pos, 0, false, 0),
+            WorkOrder::plantation_field(WorkOrderType::Build, "Oak", "field1.blueprint", "field", pos, 0, false, 0),
+            WorkOrder::miner("Oak", "mine1.blueprint", "mine", 0, pos, false, pos),
+        ];
+        for order in orders {
+            for stage in [-1, ProgressStage::ALL.len() as i32] {
+                let mut data = order.to_json();
+                data["stage"] = json!(stage);
+                assert!(WorkOrder::from_json(&data, &|_| None).is_none());
             }
         }
     }
