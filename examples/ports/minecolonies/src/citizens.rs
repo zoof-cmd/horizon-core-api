@@ -21,7 +21,7 @@ impl Default for CitizenTimers {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 struct CitizenLink {
     colony: i32,
     citizen: i32,
@@ -42,6 +42,35 @@ static CITIZEN: AttachmentType<CitizenLink> = AttachmentType {
     namespace: "minecolonies", name: "citizen", default: CitizenLink::default,
     codec: Some(AttachmentCodec { encode, decode }), copy_on_death: false, sync: false,
 };
+
+#[derive(Debug, PartialEq, Eq)]
+enum LinkDisposition { Existing, Attach, Conflict }
+
+fn link_disposition(existing: Option<&CitizenLink>, expected: &CitizenLink) -> LinkDisposition {
+    match existing {
+        None => LinkDisposition::Attach,
+        Some(existing) if existing == expected => LinkDisposition::Existing,
+        Some(_) => LinkDisposition::Conflict,
+    }
+}
+
+/// Reattach a loaded citizen only when its type and dimension match. Never
+/// overwrite an existing attachment belonging to another citizen.
+fn restore_link(host: &mut dyn ServerHost, level: LevelRef, entity: mod_api::EntityRef, colony: i32, citizen: i32) -> bool {
+    if entity.level(host) != Some(level)
+        || entity.kind(host).map(|kind| kind.id(host)).as_deref() != Some("minecolonies:citizen") {
+        return false;
+    }
+    let expected = CitizenLink { colony, citizen };
+    match CITIZEN.get_existing(host, Holder::Entity(entity.id())) {
+        Ok(existing) => match link_disposition(existing.as_ref(), &expected) {
+            LinkDisposition::Existing => true,
+            LinkDisposition::Attach => CITIZEN.set(host, Holder::Entity(entity.id()), expected).is_ok(),
+            LinkDisposition::Conflict => false,
+        },
+        Err(_) => false,
+    }
+}
 
 pub(crate) fn quest_identity(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> Option<(i32, i32)> {
     let link = CITIZEN.get_existing(host, Holder::Entity(entity.id())).ok()??;
@@ -196,7 +225,12 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
         if crate::citizen::schedule::entity_check_due(&mut timer.entity_check) {
             for (index, identity) in identities.iter().enumerate() {
                 let uuid = crate::citizen::uuid::citizen_uuid(identity.id, id, &dimension);
-                if host.entity_by_uuid(mod_api::EntityUuid(uuid)).is_some() { continue; }
+                if let Some(entity) = host.entity_by_uuid(mod_api::EntityUuid(uuid)) {
+                    if !restore_link(host, level, entity, id, identity.id) {
+                        eprintln!("minecolonies: conflicting citizen entity for colony {id}, citizen {}", identity.id);
+                    }
+                    continue;
+                }
                 // A missing loaded entity is not evidence that its saved chunk
                 // has been loaded. Avoid replacing it while that chunk is away.
                 if let Some(last) = saved_position(&citizens[index], "pos") {
@@ -280,6 +314,14 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restoring_a_link_never_replaces_a_different_citizen() {
+        let expected = CitizenLink { colony: 2, citizen: 3 };
+        assert_eq!(link_disposition(None, &expected), LinkDisposition::Attach);
+        assert_eq!(link_disposition(Some(&expected), &expected), LinkDisposition::Existing);
+        assert_eq!(link_disposition(Some(&CitizenLink { colony: 2, citizen: 4 }), &expected), LinkDisposition::Conflict);
+        assert_eq!(link_disposition(Some(&CitizenLink { colony: 5, citizen: 3 }), &expected), LinkDisposition::Conflict);
+    }
     #[test]
     fn migrates_default_legacy_skills_but_preserves_custom_happiness() {
         let legacy: Compound = [
