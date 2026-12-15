@@ -191,8 +191,14 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32, r
             job.insert("DataStoreToken".into(), token);
         }
     } else if let Some(store_kind) = job_entry.store_kind() {
-        let Some(Tag::Compound(token)) = job.get(&"DataStoreToken".into()) else { return None };
-        crate::request_nbt::valid_job_store(&next, token, store_kind)?;
+        match job.get(&"DataStoreToken".into()) {
+            Some(Tag::Compound(token)) => crate::request_nbt::valid_job_store(&next, token, store_kind)?,
+            None => {
+                let token = crate::request_nbt::allocate_job_store(&mut next, store_kind, random)?;
+                job.insert("DataStoreToken".into(), token);
+            }
+            _ => return None,
+        }
     }
     if matches!(job_entry.java_class,
         "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery" |
@@ -405,6 +411,37 @@ mod tests {
             let Some(Tag::Compound(stores)) = manager.get(&"DataStores".into()) else { panic!() };
             let Some(Tag::Compound(data)) = stores.get(&"Data".into()) else { panic!() };
             assert_eq!(data.get(&"List".into()), Some(&Tag::List(vec![])));
+        }
+    }
+
+    #[test]
+    fn crafter_and_deliveryman_allocate_missing_job_store_by_default() {
+        for (building_type, worker_key, job_type, store_kind) in [
+            ("minecolonies:baker", "baker_work", "minecolonies:baker", crate::request_nbt::JobStoreKind::Crafter),
+            ("minecolonies:deliveryman", "courier_work", "minecolonies:deliveryman", crate::request_nbt::JobStoreKind::Delivery),
+        ] {
+            let mut colony = fixture();
+            let mut citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+            citizens[0].insert("job".into(), Tag::Compound([
+                ("type".into(), Tag::String(job_type.into())), ("future".into(), Tag::Long(17)),
+            ].into()));
+            crate::colony_manager::ColonyManager::set_citizens(&mut colony, citizens);
+            let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { panic!() };
+            let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else { panic!() };
+            let Tag::Compound(building) = &mut buildings[0] else { panic!() };
+            building.insert("type".into(), Tag::String(building_type.into()));
+            colony.insert("requestManager".into(), Tag::Compound([
+                ("DataStores".into(), Tag::Compound([
+                    ("NType".into(), Tag::Short(40)),
+                    ("Data".into(), Tag::Compound([("List".into(), Tag::List(vec![]))].into())),
+                ].into())),
+            ].into()));
+            assert_eq!(assign(&mut colony, [1, 2, 3], worker_key, 7), Some(true));
+            let citizens = crate::colony_manager::ColonyManager::citizens(&colony).unwrap();
+            let Some(Tag::Compound(job)) = citizens[0].get(&"job".into()) else { panic!() };
+            let Some(Tag::Compound(token)) = job.get(&"DataStoreToken".into()) else { panic!() };
+            assert!(crate::request_nbt::valid_job_store(&colony, token, store_kind).is_some());
+            assert_eq!(job.get(&"future".into()), Some(&Tag::Long(17)));
         }
     }
 

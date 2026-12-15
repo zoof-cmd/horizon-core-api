@@ -168,7 +168,7 @@ impl CrafterJobNbt {
             "JobChef" | "JobLumberjack" | "JobEnchanter" | "JobNetherWorker") {
             return None;
         }
-        // Java allocates a new store on legacy input without a token; the adapter
+        // Java allocates a new store when the token is absent; the adapter
         // cannot do so without the colony's token source and datastore manager.
         let Tag::Compound(store_token) = job.get(&"DataStoreToken".into())? else { return None };
         crate::request_nbt::read_token(store_token)?;
