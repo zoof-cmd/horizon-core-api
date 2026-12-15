@@ -110,7 +110,7 @@ pub(crate) fn click(host: HostSide<'_>, event: &mut mod_api::RightClickBlockEven
     let block = id.split('[').next().unwrap_or_default();
     if has_rack_access_rule(block) {
         if permit(host, player, event.click.pos, Action::AccessHuts) { return Flow::Continue; }
-        *event.cancellation_result = InteractionResult::Fail;
+        *event.cancellation_result = if block == "minecolonies:blockstash" { InteractionResult::Success } else { InteractionResult::Fail };
         return Flow::Cancel;
     }
     let toggleable = id.split('[').next().is_some_and(|id|
