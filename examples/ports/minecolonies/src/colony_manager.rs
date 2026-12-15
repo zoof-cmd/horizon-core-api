@@ -336,8 +336,58 @@ static COLONIES: AttachmentType<ColonyManager> = AttachmentType {
     sync: false,
 };
 
+fn job_stores_missing(manager: &ColonyManager) -> bool {
+    manager.colonies.iter().any(|colony| {
+        let Ok(citizens) = ColonyManager::citizens(colony) else { return false };
+        citizens.iter().any(|citizen| {
+            let Some(Tag::Compound(job)) = citizen.get(&"job".into()) else { return false };
+            let Some(Tag::String(kind)) = job.get(&"type".into()) else { return false };
+            crate::citizen::job_registry::get(&kind.to_string_lossy())
+                .and_then(|entry| entry.store_kind()).is_some()
+                && !job.contains_key(&"DataStoreToken".into())
+        })
+    })
+}
+
+/// Allocate missing stores and update jobs and request NBT together.
+fn ensure_job_stores(manager: &mut ColonyManager, random: &mut mod_api::LegacyRandom) -> Option<bool> {
+    let mut next = manager.clone();
+    let mut changed = false;
+    for colony in &mut next.colonies {
+        let mut citizens = ColonyManager::citizens(colony).ok()?;
+        let mut colony_changed = false;
+        for citizen in &mut citizens {
+            let Some(Tag::Compound(job)) = citizen.get_mut(&"job".into()) else { continue };
+            let Some(Tag::String(kind)) = job.get(&"type".into()) else { continue };
+            let Some(kind) = crate::citizen::job_registry::get(&kind.to_string_lossy())
+                .and_then(|entry| entry.store_kind()) else { continue };
+            if job.contains_key(&"DataStoreToken".into()) { continue; }
+            let token = crate::request_nbt::allocate_job_store(colony, kind, random)?;
+            job.insert("DataStoreToken".into(), token);
+            // Include allocated tokens in collision checks for subsequent jobs.
+            colony_changed = true;
+        }
+        if colony_changed {
+            ColonyManager::set_citizens(colony, citizens);
+            changed = true;
+        }
+    }
+    if changed {
+        next.request_cache.clear();
+        *manager = next;
+    }
+    Some(changed)
+}
+
 pub(crate) fn read_level(host: &mut dyn mod_api::ServerHost) -> Result<ColonyManager, AttachmentError> {
-    COLONIES.get(host, Holder::Level)
+    let mut manager = COLONIES.get(host, Holder::Level)?;
+    if job_stores_missing(&manager) {
+        let level = host.level(host.dimension()).ok_or(AttachmentError::Decode)?;
+        let changed = level.with_random(host, |random| ensure_job_stores(&mut manager, random))
+            .flatten().ok_or(AttachmentError::Decode)?;
+        if changed { COLONIES.set(host, Holder::Level, manager.clone())?; }
+    }
+    Ok(manager)
 }
 
 pub(crate) fn write_level(
@@ -408,6 +458,59 @@ pub(crate) fn write_owner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loading_allocates_missing_job_stores_once_and_preserves_nbt() {
+        let job = |kind: &str| Tag::Compound([
+            ("type".into(), Tag::String(kind.into())),
+            ("future".into(), Tag::Int(42)),
+        ].into());
+        let colony: Compound = [
+            ("id".into(), Tag::Int(1)),
+            ("citizens".into(), Tag::List(vec![
+                Tag::Compound([("id".into(), Tag::Int(1)), ("job".into(), job("minecolonies:baker"))].into()),
+                Tag::Compound([("id".into(), Tag::Int(2)), ("job".into(), job("minecolonies:deliveryman"))].into()),
+            ])),
+            ("requestManager".into(), Tag::Compound([
+                ("DataStores".into(), Tag::Compound([
+                    ("NType".into(), Tag::Short(40)),
+                    ("Data".into(), Tag::Compound([("List".into(), Tag::List(vec![]))].into())),
+                ].into())),
+            ].into())),
+        ].into();
+        let mut manager = ColonyManager { colonies: vec![colony], ..Default::default() };
+        assert!(job_stores_missing(&manager));
+        let mut random = mod_api::LegacyRandom::new(4);
+        assert_eq!(ensure_job_stores(&mut manager, &mut random), Some(true));
+        let colony = &manager.colonies[0];
+        let citizens = ColonyManager::citizens(colony).unwrap();
+        for (citizen, kind) in citizens.iter().zip([
+            crate::request_nbt::JobStoreKind::Crafter,
+            crate::request_nbt::JobStoreKind::Delivery,
+        ]) {
+            let Some(Tag::Compound(job)) = citizen.get(&"job".into()) else { panic!() };
+            let Some(Tag::Compound(token)) = job.get(&"DataStoreToken".into()) else { panic!() };
+            assert!(crate::request_nbt::valid_job_store(colony, token, kind).is_some());
+            assert_eq!(job.get(&"future".into()), Some(&Tag::Int(42)));
+        }
+        let before = manager.clone();
+        assert!(!job_stores_missing(&manager));
+        assert_eq!(ensure_job_stores(&mut manager, &mut random), Some(false));
+        assert_eq!(manager, before);
+    }
+
+    #[test]
+    fn failed_store_allocation_does_not_mutate_colony() {
+        let colony: Compound = [("citizens".into(), Tag::List(vec![
+            Tag::Compound([("job".into(), Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:baker".into())),
+            ].into()))].into()),
+        ]))].into();
+        let mut manager = ColonyManager { colonies: vec![colony], ..Default::default() };
+        let before = manager.clone();
+        assert_eq!(ensure_job_stores(&mut manager, &mut mod_api::LegacyRandom::new(2)), None);
+        assert_eq!(manager, before);
+    }
 
     #[test]
     fn request_manager_load_save_preserves_colony_and_rejects_stale_data() {
