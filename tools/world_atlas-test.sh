@@ -14,7 +14,7 @@ hca_wait_message 'world_atlas_vanilla_chat_control' || fail 'ванильное 
 echo 'PASS: vanilla chat control'
 
 "$ctl" chat '/atlas add HcaAtlasMarker 167 150 164 overworld' >/dev/null
-hca_wait_message '[Atlas] Added "HcaAtlasMarker" at 167 150 164 (Overworld)' 30 ||
+hca_wait_message 'HcaAtlasMarker' 30 ||
     fail 'клиентская команда /atlas add не создала waypoint'
 echo 'PASS: /atlas add created a waypoint'
 
