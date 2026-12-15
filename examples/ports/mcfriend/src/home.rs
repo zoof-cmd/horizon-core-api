@@ -11,6 +11,38 @@ pub struct BedMemory {
     pub assigned: bool,
 }
 
+/// Persistent substitute for the sleeping position unavailable to cat bodies.
+/// TODO(Fork): `host/living.rs::living_start_sleeping` refuses ordinary mobs;
+/// the future task must coordinate this with the cat's Sitting NBT.
+/// A missing position means awake; this prevents a sleeping flag without a bed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SleepState {
+    pub sleeping_pos: Option<[i32; 3]>,
+}
+
+impl SleepState {
+    pub fn load(nbt: &Compound) -> Self {
+        Self {
+            sleeping_pos: match nbt.get(&"hcaSleepingPos".into()) {
+                Some(Tag::Long(pos)) => Some(crate::state::unpack(*pos)),
+                _ => None,
+            },
+        }
+    }
+
+    pub fn save(&self, nbt: &mut Compound) {
+        if let Some(pos) = self.sleeping_pos {
+            nbt.insert("hcaSleepingPos".into(), Tag::Long(crate::state::pack(pos)));
+        } else {
+            nbt.remove(&"hcaSleepingPos".into());
+        }
+    }
+
+    pub fn sleeping(&self) -> bool {
+        self.sleeping_pos.is_some()
+    }
+}
+
 impl BedMemory {
     pub fn load(nbt: &Compound) -> Self {
         let Some(Tag::Compound(bed)) = nbt.get(&"Кровать".into()) else {
@@ -260,6 +292,19 @@ impl HomeMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sleep_state_round_trips_and_waking_clears_position() {
+        let mut nbt = Compound::new();
+        let asleep = SleepState {
+            sleeping_pos: Some([-23, 72, 41]),
+        };
+        asleep.save(&mut nbt);
+        assert!(SleepState::load(&nbt).sleeping());
+        assert_eq!(SleepState::load(&nbt), asleep);
+        SleepState::default().save(&mut nbt);
+        assert!(!SleepState::load(&nbt).sleeping());
+        assert_eq!(SleepState::load(&nbt).sleeping_pos, None);
+    }
     #[test]
     fn bed_memory_round_trips_and_keeps_carried_bed() {
         let mut nbt = Compound::new();

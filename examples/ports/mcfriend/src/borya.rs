@@ -58,6 +58,29 @@ pub(crate) fn bed_memory(host: &dyn Host, entity: EntityRef) -> Option<crate::ho
     Some(crate::home::BedMemory::load(nbt))
 }
 
+pub(crate) fn sleep_state(host: &dyn Host, entity: EntityRef) -> Option<crate::home::SleepState> {
+    let data = data(host, entity)?;
+    let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
+        return None;
+    };
+    Some(crate::home::SleepState::load(nbt))
+}
+
+pub(crate) fn set_sleep_state(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    sleep: crate::home::SleepState,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) else {
+        return Err("Borya NBT unavailable".into());
+    };
+    sleep.save(nbt);
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 fn follow_enabled(data: &Compound) -> bool {
     !matches!(data.get(&"follow".into()), Some(Tag::Byte(0)))
 }
