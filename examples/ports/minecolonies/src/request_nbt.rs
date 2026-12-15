@@ -220,11 +220,25 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
     let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
     save_cancelled_requests(&mut source, &original_baseline, manager)?;
     let baseline = load_request_manager(&source.write(), &ColonyRequestWorld::new(&empty_colony))?;
-    if manager.resolvers != baseline.resolvers
-        || manager.type_assignments != baseline.type_assignments
-        || manager.queues != baseline.queues || manager.player_requests != baseline.player_requests
+    if manager.queues != baseline.queues || manager.player_requests != baseline.player_requests
         || manager.crafting_queues != baseline.crafting_queues || manager.retrying != baseline.retrying {
         return Err("resolver changes require Java indexes");
+    }
+    for resolver in &manager.resolvers {
+        if !baseline.resolvers.contains(resolver) { return Err("resolver creation or modification is unsupported"); }
+    }
+    let removed_resolvers: Vec<_> = baseline.resolvers.iter()
+        .filter(|resolver| !manager.resolvers.contains(resolver)).collect();
+    let mut expected_types = baseline.type_assignments.clone();
+    for ids in expected_types.values_mut() {
+        ids.retain(|id| !removed_resolvers.iter().any(|resolver| resolver.id == *id));
+    }
+    expected_types.retain(|_, ids| !ids.is_empty());
+    let mut actual_types = manager.type_assignments.clone();
+    actual_types.retain(|_, ids| !ids.is_empty());
+    if expected_types != actual_types { return Err("unsupported resolver type assignments"); }
+    if removed_resolvers.iter().any(|resolver| matches!(resolver.kind, ResolverKind::Player | ResolverKind::Retrying)) {
+        return Err("cannot remove system resolver");
     }
     for resolver in &manager.resolvers {
         if matches!(resolver.kind, ResolverKind::Player | ResolverKind::Retrying)
@@ -346,6 +360,33 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
             value.insert("List".into(), Tag::List(Vec::new()));
             entries.push(Tag::Compound(value));
         }
+    }
+    if !removed_resolvers.is_empty() {
+        let removed = removed_resolvers.iter().map(|resolver|
+            baseline.imported_tokens.uuid(resolver.id).ok_or("missing resolver UUID")
+        ).collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+        let id = source.token("ProviderAssignmentsStoreId").ok_or("invalid provider token")?;
+        let store = source.store(id)?.ok_or("provider store missing")?;
+        let store = factory_data(store, 34, ".StandardProviderRequestResolverAssignmentDataStore")
+            .ok_or("invalid provider store")?;
+        let mut owners = Vec::new();
+        let mut found = std::collections::BTreeSet::new();
+        for entry in entries(store)? {
+            let Tag::Compound(entry) = entry else { return Err("invalid provider entry") };
+            let owner = token_value(compound_field(entry, "Token")?).ok_or("invalid provider token")?;
+            let Some(Tag::List(values)) = entry.get(&"List".into()) else { return Err("invalid provider resolvers") };
+            let ids = values.iter().map(|value| match value {
+                Tag::Compound(value) => token_value(value).ok_or("invalid resolver token"),
+                _ => Err("invalid resolver token"),
+            }).collect::<Result<Vec<_>, _>>()?;
+            if !ids.iter().any(|id| removed.contains(id)) { continue; }
+            if ids.iter().any(|id| !removed.contains(id) || !found.insert(*id)) {
+                return Err("partial or duplicate provider removal");
+            }
+            owners.push(owner);
+        }
+        if found != removed { return Err("removed resolver missing from provider index"); }
+        for owner in owners { source.remove_provider(owner)?; }
     }
     Ok(source.write())
 }
@@ -1576,6 +1617,8 @@ mod tests {
             ("RequestIdentitiesStoreId".into(), token(1)),
             ("RequestResolverIdentitiesStoreId".into(), token(2)),
             ("RequestResolverAssignmentsStoreId".into(), token(3)),
+            ("ProviderAssignmentsStoreId".into(), token(5)),
+            ("RequestableTypeAssignmentsStoreId".into(), token(6)),
             ("future".into(), Tag::LongArray(vec![1, -7])),
             ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
                 entry(1, factory(32, [("List".into(), Tag::List(vec![Tag::Compound([
@@ -1601,6 +1644,13 @@ mod tests {
                     ].into())])),
                     ("OpenRequestByRequestableType".into(), Tag::List(vec![])),
                 ].into())),
+                entry(5, factory(34, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(91)), ("List".into(), Tag::List(vec![token(resolver_id)])),
+                ].into())]))].into())),
+                entry(6, factory(36, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), Tag::Compound(Compound::new())),
+                    ("List".into(), Tag::List(vec![token(resolver_id)])),
+                ].into())]))].into())),
             ]))].into())),
         ].into();
         let colony = Compound::new();
@@ -1616,6 +1666,15 @@ mod tests {
         let indexes = RequestNbt::read(&cancelled_nbt).unwrap();
         assert_eq!(indexes.building_requests(4, -1).unwrap(), (vec![], vec![]));
         assert_eq!(indexes.assigned_resolver(request_id).unwrap(), None);
+        let mut removed_provider = manager.clone();
+        let resolver = removed_provider.resolvers[0].id;
+        removed_provider.assignments.clear();
+        removed_provider.remove_resolver(resolver).unwrap();
+        let removed_nbt = save_request_manager(&removed_provider).unwrap();
+        let reloaded = load_request_manager(&removed_nbt, &world).unwrap();
+        assert!(reloaded.resolvers.is_empty());
+        assert!(reloaded.assignments.is_empty());
+        assert!(RequestNbt::read(&removed_nbt).unwrap().provider_resolvers(91).unwrap().is_empty());
         let request = manager.requests.values_mut().next().unwrap();
         request.state = RequestState::InProgress;
         request.request = Requestable::Burnable { count: 7 };
