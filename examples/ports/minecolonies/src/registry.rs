@@ -427,6 +427,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
             // admits wall_block only for signs, not StandingAndWallBlockItem banners.
         }
         match id {
+            "minecolonies:blockstash" => crate::blocks::configure_half_hut(&mut block),
             "minecolonies:blockhutfield" => {
                 block.state_properties.insert(
                     "half".into(),

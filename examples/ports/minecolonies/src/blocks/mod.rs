@@ -1,5 +1,10 @@
 mod gates;
 mod composted_dirt;
+mod half_hut;
+
+pub(crate) fn configure_half_hut(block: &mut mod_api::Block) {
+    half_hut::configure(block);
+}
 
 pub(crate) fn configure_gate(block: &mut mod_api::Block) {
     gates::configure(block);
