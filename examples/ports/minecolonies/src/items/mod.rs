@@ -6,6 +6,7 @@ mod goggles;
 mod crop;
 mod armor;
 mod bottle;
+mod colony_tools;
 pub(crate) mod scrolls;
 pub(crate) mod adventure_token;
 pub(crate) mod bread;
@@ -26,6 +27,7 @@ pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {
     goggles::register(registrar);
     crop::register(registrar);
     bottle::register(registrar);
+    colony_tools::register(registrar);
     scrolls::register(registrar);
     adventure_token::register(registrar);
 }

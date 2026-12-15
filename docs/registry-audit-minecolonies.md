@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **56 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **53 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
 75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -487,8 +487,8 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
 | `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; скрытие tier в `WindowCitizenInventory`. |
-| `minecolonies:clipboard` | частично | stack 64. TODO(Port): меню и события `ItemClipboard::use` и `useOn`. |
-| `minecolonies:colonymap` | частично | stack 64. TODO(Port): меню и события `ItemColonyMap::use` и `useOn`. |
+| `minecolonies:clipboard` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowClipBoard`. |
+| `minecolonies:colonymap` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowColonyMap`. |
 | `minecolonies:compost` | частично | stack 64; TODO(Port): событие `ItemCompost::useOn` (рост культур). |
 | `minecolonies:cookie_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:firearrow` | частично | шаблон arrow, stack 64. TODO(Port): снаряд `ItemFireArrow::createArrow` и `createEntity`. |
@@ -498,7 +498,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:milky_bread` | перенесено, кроме окна и TODO(Library) | `ItemMilkyBread::{finishUsingItem,appendHoverText}`, `ItemFood::{getTooltipImage,getUseDuration,getTier}`: еда 5/6, tier 1 и подсказки в `items/{food,tooltips}.rs`. TODO(Library): `crates/horizon-mod-vocab/src/host/living.rs::living_effects` не предоставляет средства излечения эффектов для Forge `curePotionEffects(milk_bucket)`; лечение эффектов не выполняется. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:mistletoe` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:pharaoscepter` | частично | шаблон bow, stack 1, durability 384. TODO(Port): снаряд и события `ItemPharaoScepter::releaseUsing`, `customArrow`. |
-| `minecolonies:questlog` | частично | stack 64. TODO(Port): меню и события `ItemQuestLog::use` и `useOn`. |
+| `minecolonies:questlog` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowQuestLog`. |
 | `minecolonies:raw_pumpkin_pie` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:resourcescroll` | частично | stack 64. TODO(Port): меню и события `ItemResourceScroll::use`, `useOn`, `appendHoverText`. |
 | `minecolonies:scan_analyzer` | частично | stack 1, rarity UNCOMMON, без ремонта, durability 0. TODO(Port): события `ItemScanAnalyzer::useOn`, `use`, `saveStructure`. |
