@@ -1,5 +1,5 @@
-// Generated from Unicode 16.0.0; see tools/generate-normalization.py.
-// Copyright Unicode, Inc.; see tools/LICENSE-UNICODE.
+// Generated from Unicode 16.0.0; see tools/pawbound-generate-normalization.py.
+// Copyright Unicode, Inc.; see examples/ports/borya_colors/LICENSE-UNICODE.
 pub(super) static DECOMP: &[(u32, &str)] = &[
     (0xa0, "\u{20}"),
     (0xa8, "\u{20}\u{308}"),

@@ -37,12 +37,12 @@ fn load(host: &dyn ClientHost, locale: &str, wheel: bool) -> Dictionary {
         return Dictionary::new();
     }
     // Expanded byte-for-byte from the packaged .json.gz files; regenerate with
-    // tools/unpack-captions.py when the upstream assets change.
+    // tools/pawbound-unpack-captions.py when the upstream assets change.
     let source = match (wheel, locale == "uk_ua") {
-        (false, false) => include_str!("captions_data/native_dialogue/en_us.json"),
-        (false, true) => include_str!("captions_data/native_dialogue/uk_ua.json"),
-        (true, false) => include_str!("captions_data/native_ui/en_us.json"),
-        (true, true) => include_str!("captions_data/native_ui/uk_ua.json"),
+        (false, false) => include_str!("../../assets/borya_colors/native_dialogue/en_us.json"),
+        (false, true) => include_str!("../../assets/borya_colors/native_dialogue/uk_ua.json"),
+        (true, false) => include_str!("../../assets/borya_colors/native_ui/en_us.json"),
+        (true, true) => include_str!("../../assets/borya_colors/native_ui/uk_ua.json"),
     };
     let mut result = dictionary(source);
     if !wheel && valid_locale(locale) {
@@ -111,7 +111,7 @@ mod tests {
     fn catalogue_and_locale_validation() {
         assert!(valid_locale("uk_ua"));
         assert!(!valid_locale("../secrets"));
-        let data = dictionary(include_str!("captions_data/native_ui/en_us.json"));
+        let data = dictionary(include_str!("../../assets/borya_colors/native_ui/en_us.json"));
         assert_eq!(data.len(), 122);
     }
 }
