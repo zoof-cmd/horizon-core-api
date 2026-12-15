@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **53 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **1 перенесено, кроме TODO(Port) группы 4**, **1 перенесено, кроме TODO(Port) группы 5**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **51 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
 75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -462,7 +462,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:blockminecoloniesrack` (block) | частично | WOOD, hardness 10, resistance бесконечна; facing/variant. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность. TODO(Port): block entity и `BlockMinecoloniesRack::use`. |
 | `minecolonies:blockpostbox` (block) | перенесено, кроме окна и TODO(Library) | `BlockPostBox::{getHutName,getBuildingEntry,getDestroyProgress,getShape}`: регистрация, повёрнутые формы; унаследованные обработчики колонии и контейнер в `hut_lifecycle.rs`, `permissions.rs`, `block_entities.rs`; направление в `blocks/half_hut.rs::Postbox`. TODO(Port): `WindowPostBoxMain`, `WindowPostBoxMinStock`. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность; `hooks/player_break_speed.rs::player_break_speed` не переопределяет итоговый `getDestroyProgress`; `world/snapshots.rs::PlacementContext` не сообщает отсутствие игрока. |
 | `minecolonies:blockstash` (block) | перенесено, кроме окна и TODO(Library) | `BlockStash::{getHutName,newBlockEntity,getBuildingEntry,getDestroyProgress,getShape,use}`: регистрация, формы, проверка колонии и доступа в `blocks/half_hut.rs`; доступен обычный инвентарь. TODO(Port): `ContainerBuildingInventory`, `WindowBuildingInventory` — составной инвентарь и окно. TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` отклоняет бесконечность; `hooks/player_break_speed.rs::player_break_speed` не переопределяет итоговый `getDestroyProgress`; `world/snapshots.rs::PlacementContext` не сообщает отсутствие игрока. |
-| `minecolonies:blockwaypoint` (block) | частично | WOOD, hardness 0, resistance 1, без коллизии. TODO(Port): события навигации жителей через waypoint. |
+| `minecolonies:blockwaypoint` (block) | перенесено, кроме TODO(Port) группы 5 | `BlockWaypoint` содержит только свойства блока: WOOD, hardness 0, resistance 1, без коллизии; навигация жителей через waypoint — TODO(Port) группа 5. |
 | `minecolonies:colony_banner` (block) | частично | WOOD, hardness/resistance 1, без коллизии, rotation. TODO(Port): block entity `AbstractColonyFlagBanner::newBlockEntity` и `setPlacedBy`. |
 | `minecolonies:colony_wall_banner` (block) | частично | WOOD, hardness/resistance 1, без коллизии, facing. TODO(Port): block entity `AbstractColonyFlagBanner::newBlockEntity` и `setPlacedBy`. |
 | `minecolonies:colonysign` (block) | частично | WOOD, hardness 5, resistance 1, без коллизии, connected. TODO(Port): block entity `BlockColonySign::newBlockEntity` и `setPlacedBy`. |
@@ -483,7 +483,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:assistanthammer_iron` | частично | durability 400, stack 1; TODO(Port): событие использования молотка и радиус 2 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:banner_rally_guards` | частично | stack 1, durability 0. TODO(Port): события `ItemBannerRallyGuards::useOn` и `use`. |
 | `minecolonies:bread_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта; экипировка в `items/armor.rs`, строка lore в `items/goggles.rs`. TODO(Port): строка состояния `ItemBuildGoggles::appendHoverText` от `ColonyBlueprintRenderer::willRenderBlueprints`. |
+| `minecolonies:build_goggles` | перенесено, кроме TODO(Port) группы 4 | Stack 1, durability 22, rarity UNCOMMON, без ремонта; экипировка и обе строки подсказки. TODO(Port) группа 4: подключить состояние и горячую клавишу `ColonyBlueprintRenderer::willRenderBlueprints`; до этого показывается Java-значение по умолчанию. |
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
 | `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; скрытие tier в `WindowCitizenInventory`. |

@@ -11,13 +11,22 @@ fn lore() -> Text {
     outer
 }
 
+fn visibility(enabled: bool) -> Text {
+    let key = if enabled { "item.minecolonies.build_goggles.enabled" } else { "item.minecolonies.build_goggles.disabled" };
+    let mut line = Text::translate(key, vec![]);
+    line.style.color = Some("gray".into());
+    line
+}
+
 struct Goggles;
 
 #[mod_api::horizon_part]
 impl ItemPart for Goggles {
     fn tooltip(&self, _: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
         event.lines.push((lore(), u32::MAX));
-        // TODO(Port): ColonyBlueprintRenderer::willRenderBlueprints enabled/disabled line.
+        // Java's renderer defaults to enabled.
+        // TODO(Port) группа 4: connect ColonyBlueprintRenderer::willRenderBlueprints and its hotkey.
+        event.lines.push((visibility(true), u32::MAX));
     }
 }
 
@@ -35,5 +44,12 @@ mod tests {
         let text = lore();
         assert_eq!(text.style.color.as_deref(), Some("dark_gray"));
         assert_eq!(text.style.italic, Some(true));
+    }
+
+    #[test]
+    fn renderer_status_line_is_gray_for_both_states() {
+        assert_eq!(visibility(true).style.color.as_deref(), Some("gray"));
+        assert_eq!(visibility(false).style.color.as_deref(), Some("gray"));
+        assert_ne!(visibility(true), visibility(false));
     }
 }
