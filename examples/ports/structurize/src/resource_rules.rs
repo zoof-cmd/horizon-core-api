@@ -8,6 +8,7 @@ pub(crate) struct ResourceRules {
     items: HashMap<String, Option<ItemStack>>,
     blacklisted: HashMap<String, bool>,
     dirt: HashMap<String, bool>,
+    fluids: HashMap<String, (bool, bool)>,
     missing: RefCell<Option<String>>,
 }
 
@@ -19,7 +20,16 @@ impl ResourceRules {
         let mut items = HashMap::new();
         let mut blacklisted = HashMap::new();
         let mut dirt = HashMap::new();
+        let mut fluids = HashMap::new();
         for state in states {
+            let state_key = state.to_string();
+            if !fluids.contains_key(&state_key) {
+                let state_id = host.block_state_id(&state_key)
+                    .ok_or_else(|| format!("unknown block state {state_key}"))?;
+                let fluid = host.state_fluid_state(state_id)
+                    .ok_or_else(|| format!("fluid state unavailable for {state_key}"))?;
+                fluids.insert(state_key, (!fluid.is_empty(), fluid.is_source()));
+            }
             if items.contains_key(&state.name) {
                 continue;
             }
@@ -53,11 +63,21 @@ impl ResourceRules {
             dirt.insert(state.name.clone(), is_dirt);
             items.insert(state.name, item);
         }
-        Ok(Self { items, blacklisted, dirt, missing: RefCell::new(None) })
+        Ok(Self { items, blacklisted, dirt, fluids, missing: RefCell::new(None) })
     }
 
     pub(crate) fn error(&self) -> Option<String> {
         self.missing.borrow().clone()
+    }
+
+    fn fluid(&self, state: &BlockState) -> (bool, bool) {
+        match self.fluids.get(&state.to_string()) {
+            Some(&value) => value,
+            None => {
+                *self.missing.borrow_mut() = Some(format!("fluid state not resolved for {state}"));
+                (false, false)
+            }
+        }
     }
 }
 
@@ -70,8 +90,8 @@ impl BlockRules for ResourceRules {
     fn is_weak_solid(&self, s: &BlockState) -> bool { HeuristicRules.is_weak_solid(s) }
     fn is_good_floor(&self, s: &BlockState) -> bool { HeuristicRules.is_good_floor(s) }
     fn is_liquid_only(&self, s: &BlockState) -> bool { HeuristicRules.is_liquid_only(s) }
-    fn has_fluid(&self, s: &BlockState) -> bool { HeuristicRules.has_fluid(s) }
-    fn is_fluid_source(&self, s: &BlockState) -> bool { HeuristicRules.is_fluid_source(s) }
+    fn has_fluid(&self, s: &BlockState) -> bool { self.fluid(s).0 }
+    fn is_fluid_source(&self, s: &BlockState) -> bool { self.fluid(s).1 }
     fn is_blueprint_blacklisted(&self, s: &BlockState) -> bool {
         match self.blacklisted.get(&s.name) {
             Some(&value) => value,
@@ -124,6 +144,7 @@ mod tests {
             ]),
             blacklisted: HashMap::from([("test:block".into(), true)]),
             dirt: HashMap::new(),
+            fluids: HashMap::new(),
             missing: RefCell::new(None),
         };
         assert_eq!(rules.item_for(&BlockState::new("test:block")), Some(ItemStack::of("test:different_item")));
@@ -139,6 +160,7 @@ mod tests {
             items: HashMap::new(),
             blacklisted: HashMap::from([("test:forbidden".into(), true), ("test:allowed".into(), false)]),
             dirt: HashMap::new(),
+            fluids: HashMap::new(),
             missing: RefCell::new(None),
         };
         assert!(rules.is_blueprint_blacklisted(&BlockState::new("test:forbidden")));
@@ -153,11 +175,32 @@ mod tests {
             items: HashMap::new(),
             blacklisted: HashMap::new(),
             dirt: HashMap::from([("test:soil".into(), true), ("minecraft:stone".into(), false)]),
+            fluids: HashMap::new(),
             missing: RefCell::new(None),
         };
         assert!(rules.is_dirt(&BlockState::new("test:soil")));
         assert!(!rules.is_dirt(&BlockState::new("minecraft:stone")));
         assert!(!rules.is_dirt(&BlockState::new("test:missing")));
         assert!(rules.error().unwrap().contains("test:missing"));
+    }
+
+    #[test]
+    fn fluid_checks_use_the_state_not_the_block_name() {
+        let rules = ResourceRules {
+            items: HashMap::new(),
+            blacklisted: HashMap::new(),
+            dirt: HashMap::new(),
+            fluids: HashMap::from([
+                ("test:block[waterlogged=true]".into(), (true, true)),
+                ("test:block[waterlogged=false]".into(), (false, false)),
+            ]),
+            missing: RefCell::new(None),
+        };
+        let waterlogged = BlockState::new("test:block").with("waterlogged", "true");
+        assert!(rules.has_fluid(&waterlogged));
+        assert!(rules.is_fluid_source(&waterlogged));
+        assert!(!rules.has_fluid(&waterlogged.with("waterlogged", "false")));
+        assert!(!rules.is_fluid_source(&BlockState::new("test:unknown")));
+        assert!(rules.error().is_some());
     }
 }

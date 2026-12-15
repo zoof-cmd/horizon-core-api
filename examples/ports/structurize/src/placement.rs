@@ -333,7 +333,8 @@ pub(crate) fn requirements(
     let origin = Pos::new(anchor.x - offset.x, anchor.y - offset.y, anchor.z - offset.z);
     for (x, y, z, state) in blueprint.iter_blocks() {
         if !matches!(state.name.as_str(),
-            "minecraft:grass_block" | "minecraft:dirt" | "structurize:blocktagsubstitution")
+            "minecraft:grass_block" | "minecraft:dirt" | "structurize:blocktagsubstitution" |
+            "structurize:blockfluidsubstitution")
         {
             continue;
         }
