@@ -6,6 +6,10 @@ const HUTS: &[&str] = &[
     "blockhutbarrackstower", "blockhutbeekeeper", "blockhutblacksmith", "blockhutbuilder",
     "blockhutchickenherder", "blockhutcitizen", "blockhutcombatacademy", "blockhutcomposter",
     "blockhutconcretemixer", "blockhutcook",
+    "blockhutcowboy", "blockhutcrusher", "blockhutdeliveryman", "blockhutdyer",
+    "blockhutenchanter", "blockhutfarmer", "blockhutfisherman", "blockhutfletcher",
+    "blockhutflorist", "blockhutgatehouse", "blockhutglassblower", "blockhutgraveyard",
+    "blockhutguardtower", "blockhuthospital",
 ];
 
 // CompoundTag.contains/getInt: a present non-number reads as zero.
@@ -83,6 +87,6 @@ mod tests {
             vec![{ let mut value = Text::literal("3"); value.style.color = Some("gold".into()); value }],
         ).content);
         assert_eq!(colony_line(None).style.italic, Some(true));
-        assert_eq!(HUTS.len(), 14);
+        assert_eq!(HUTS.len(), 28);
     }
 }
