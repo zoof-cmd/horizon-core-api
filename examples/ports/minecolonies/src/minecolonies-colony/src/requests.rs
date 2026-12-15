@@ -94,6 +94,8 @@ pub enum RequestState {
 /// What is asked for (`IRequestable` implementations).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Requestable {
+    /// Unknown Java request payload, kept by the persistence adapter.
+    Opaque,
     /// `Stack` (or `MinimumStack` when `minimum`, a minimum-stock refill).
     Stack {
         item: ItemKey,
@@ -245,6 +247,7 @@ impl Requestable {
     pub fn types(&self) -> &'static [ReqType] {
         use ReqType::*;
         match self {
+            Self::Opaque => &[],
             Self::Stack { minimum: true, .. } => &[
                 MinimumStack,
                 Stack,
@@ -290,7 +293,7 @@ impl Requestable {
             | Self::Burnable { count }
             | Self::Delivery { count, .. }
             | Self::Crafting { count, .. } => *count,
-            Self::Tool { .. } | Self::Pickup { .. } => 1,
+            Self::Tool { .. } | Self::Pickup { .. } | Self::Opaque => 1,
         }
     }
 
@@ -351,7 +354,7 @@ impl Requestable {
                 !exclude.contains(item) && (info.is_cookable(item) || n >= *min_nutrition)
             }
             Self::Burnable { .. } => info.is_fuel(item),
-            Self::Delivery { .. } | Self::Pickup { .. } | Self::Crafting { .. } => false,
+            Self::Delivery { .. } | Self::Pickup { .. } | Self::Crafting { .. } | Self::Opaque => false,
         }
     }
 
@@ -366,7 +369,7 @@ impl Requestable {
             | Self::Burnable { count }
             | Self::Delivery { count, .. }
             | Self::Crafting { count, .. } => *count = n,
-            Self::Tool { .. } | Self::Pickup { .. } => {}
+            Self::Tool { .. } | Self::Pickup { .. } | Self::Opaque => {}
         }
         c
     }
@@ -750,6 +753,27 @@ impl RequestManager {
             self.type_assignments.entry(*ty).or_default().push(id);
         }
         id
+    }
+
+    /// Register an already identified resolver from persistent storage.
+    pub fn import_resolver(&mut self, resolver: Resolver) -> Result<(), &'static str> {
+        if self.resolvers.iter().any(|existing| existing.id == resolver.id) {
+            return Err("duplicate resolver token");
+        }
+        if matches!(resolver.kind, ResolverKind::Player) {
+            if self.player_resolver.is_some() { return Err("duplicate player resolver"); }
+            self.player_resolver = Some(resolver.id);
+        }
+        if matches!(resolver.kind, ResolverKind::Retrying) {
+            if self.retrying_resolver.is_some() { return Err("duplicate retrying resolver"); }
+            self.retrying_resolver = Some(resolver.id);
+        }
+        for ty in resolver.kind.request_type().supertypes() {
+            self.type_assignments.entry(*ty).or_default().push(resolver.id);
+        }
+        self.reserve_imported_tokens_through(resolver.id);
+        self.resolvers.push(resolver);
+        Ok(())
     }
 
     /// The resolvers a building provides (`createResolvers`): workers' buildings answer from their
@@ -2824,6 +2848,18 @@ mod tests {
         manager.reserve_imported_tokens_through(100);
         manager.reserve_imported_tokens_through(2);
         assert_eq!(manager.add_resolver(ResolverKind::Retrying, [0, 0, 0]), 101);
+    }
+
+    #[test]
+    fn imported_resolver_is_indexed_and_opaque_requests_do_not_resolve() {
+        let (mut manager, world) = colony();
+        let resolver = Resolver { id: 500, kind: ResolverKind::Building, location: SMITH, job: None };
+        manager.import_resolver(resolver.clone()).unwrap();
+        assert!(manager.type_assignments[&ReqType::Deliverable].contains(&500));
+        assert!(manager.import_resolver(resolver).is_err());
+        let request = manager.create(Requester::Building(SMITH), Requestable::Opaque);
+        assert!(request > 500);
+        assert_eq!(manager.assign(&world, request, &[]), None);
     }
 
     #[test]
