@@ -34,6 +34,18 @@ const FOODS: &[(&str, u8)] = &[
     ("minecolonies:mushroom_pizza", 3),
     ("minecolonies:pita_hummus", 3),
     ("minecolonies:spicy_eggplant", 3),
+    ("minecolonies:veggie_soup", 2),
+    ("minecolonies:borscht", 2),
+    ("minecolonies:veggie_quiche", 2),
+    ("minecolonies:rice_ball", 2),
+    ("minecolonies:mutton_dinner", 2),
+    ("minecolonies:sushi_roll", 3),
+    ("minecolonies:ramen", 3),
+    ("minecolonies:fried_rice", 3),
+    ("minecolonies:cheese_pizza", 2),
+    ("minecolonies:pepper_hummus", 2),
+    ("minecolonies:kebab", 2),
+    ("minecolonies:kimchi", 2),
 ];
 
 pub(crate) fn tier(item: &str) -> Option<u8> {
@@ -89,6 +101,12 @@ mod tests {
             assert_eq!(tier(&format!("minecolonies:{item}")), Some(2));
         }
         for item in ["hand_pie", "mintchoco_cheesecake", "schnitzel", "steak_dinner", "fish_dinner", "eggplant_dolma", "stuffed_pita", "mushroom_pizza", "pita_hummus", "spicy_eggplant"] {
+            assert_eq!(tier(&format!("minecolonies:{item}")), Some(3));
+        }
+        for item in ["veggie_soup", "borscht", "veggie_quiche", "rice_ball", "mutton_dinner", "cheese_pizza", "pepper_hummus", "kebab", "kimchi"] {
+            assert_eq!(tier(&format!("minecolonies:{item}")), Some(2));
+        }
+        for item in ["sushi_roll", "ramen", "fried_rice"] {
             assert_eq!(tier(&format!("minecolonies:{item}")), Some(3));
         }
         assert_eq!(tier("minecolonies:golden_bread"), Some(1));
