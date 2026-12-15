@@ -480,16 +480,16 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта; `items/goggles.rs::Goggles::tooltip`: строка lore. TODO(Port): экипировка и строка состояния `ItemBuildGoggles::appendHoverText` от `ColonyBlueprintRenderer::willRenderBlueprints`. |
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
-| `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказка эффекта. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; tier-подсказка `ItemFood::appendHoverText` с учётом `WindowCitizenInventory`. |
+| `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; скрытие tier в `WindowCitizenInventory`. |
 | `minecolonies:clipboard` | частично | stack 64. TODO(Port): меню и события `ItemClipboard::use` и `useOn`. |
 | `minecolonies:colonymap` | частично | stack 64. TODO(Port): меню и события `ItemColonyMap::use` и `useOn`. |
 | `minecolonies:compost` | частично | stack 64; TODO(Port): событие `ItemCompost::useOn` (рост культур). |
 | `minecolonies:cookie_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:firearrow` | частично | шаблон arrow, stack 64. TODO(Port): снаряд `ItemFireArrow::createArrow` и `createEntity`. |
-| `minecolonies:golden_bread` | частично | еда 5/6, tier 1; `items/tooltips.rs::Hint::tooltip`: подсказка эффекта; `items/bread.rs::finish`: лечение на 4. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java лечит до него. TODO(Port): tier-подсказка `ItemFood::appendHoverText` с учётом `WindowCitizenInventory`. |
+| `minecolonies:golden_bread` | частично | еда 5/6, tier 1; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier; `items/bread.rs::finish`: лечение на 4. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java лечит до него. TODO(Port): скрытие tier в `WindowCitizenInventory`. |
 | `minecolonies:iron_scimitar` | перенесено | Iron SwordItem: шаблон iron_sword, stack 1, durability 250. |
 | `minecolonies:magicpotion` | перенесено | `ItemMagicPotion`: stack 16, иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:milky_bread` | частично | еда 5/6, tier 1; `items/tooltips.rs::Hint::tooltip`: подсказка эффекта. TODO(Library): `crates/horizon-mod-vocab/src/host/living.rs::living_effects` не предоставляет список средств излечения эффектов, необходимый для Forge `curePotionEffects(milk_bucket)`. TODO(Port): `ItemMilkyBread::finishUsingItem` и tier-подсказка `ItemFood::appendHoverText` с учётом `WindowCitizenInventory`. |
+| `minecolonies:milky_bread` | частично | еда 5/6, tier 1; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Library): `crates/horizon-mod-vocab/src/host/living.rs::living_effects` не предоставляет список средств излечения эффектов, необходимый для Forge `curePotionEffects(milk_bucket)`. TODO(Port): `ItemMilkyBread::finishUsingItem` и скрытие tier в `WindowCitizenInventory`. |
 | `minecolonies:mistletoe` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:pharaoscepter` | частично | шаблон bow, stack 1, durability 384. TODO(Port): снаряд и события `ItemPharaoScepter::releaseUsing`, `customArrow`. |
 | `minecolonies:questlog` | частично | stack 64. TODO(Port): меню и события `ItemQuestLog::use` и `useOn`. |
@@ -501,7 +501,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:scepterlumberjack` | частично | stack 1. TODO(Port): события `ItemScepterLumberjack::useOn`, `getDestroySpeed` и `getOverlayBoxes`. |
 | `minecolonies:scepterpermission` | частично | stack 1, durability 2. TODO(Port): события `ItemScepterPermission::useOn`, `use`, `getOverlayBoxes`. |
 | `minecolonies:spear` | частично | шаблон trident, stack 1, durability 250. TODO(Port): снаряд `ItemSpear::releaseUsing`, `getDamage` и рендер. |
-| `minecolonies:sugary_bread` | частично | еда 6/8.4, tier 1, скорость 600 тиков; `items/tooltips.rs::Hint::tooltip`: подсказка эффекта; `items/bread.rs::finish`: снятие яда. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java снимает яд до него. TODO(Port): tier-подсказка `ItemFood::appendHoverText` с учётом `WindowCitizenInventory`. |
+| `minecolonies:sugary_bread` | частично | еда 6/8.4, tier 1, скорость 600 тиков; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier; `items/bread.rs::finish`: снятие яда. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java снимает яд до него. TODO(Port): скрытие tier в `WindowCitizenInventory`. |
 | `minecolonies:supplycampdeployer` | частично | stack 1. TODO(Port): меню и событие `ItemSupplyCampDeployer::useOn` и `use`. |
 | `minecolonies:supplychestdeployer` | частично | stack 1. TODO(Port): меню и событие `ItemSupplyChestDeployer::useOn` и `use`. |
 
