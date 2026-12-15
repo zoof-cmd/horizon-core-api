@@ -95,7 +95,11 @@ pub(crate) fn entity_items(entity: &Compound) -> Option<Vec<ItemStack>> {
             result.push(ItemStack::of(id));
             append_inventory(&mut result, entity, "Items");
         }
-        "minecraft:painting" | "minecraft:minecart" | "minecraft:boat" => {}
+        "minecraft:painting" | "minecraft:minecart" | "minecraft:boat"
+        | "minecraft:oak_boat" | "minecraft:spruce_boat" | "minecraft:birch_boat"
+        | "minecraft:jungle_boat" | "minecraft:acacia_boat" | "minecraft:dark_oak_boat"
+        | "minecraft:mangrove_boat" | "minecraft:cherry_boat" | "minecraft:pale_oak_boat"
+        | "minecraft:bamboo_raft" => {}
         _ => return None,
     }
     Some(result)
@@ -138,6 +142,7 @@ mod tests {
     fn painting_requires_nothing_and_unknown_types_are_not_guessed() {
         let entity = |id: &str| [("id".into(), Value::String(id.into()))].into();
         assert_eq!(entity_items(&entity("minecraft:painting")), Some(vec![]));
+        assert_eq!(entity_items(&entity("minecraft:spruce_boat")), Some(vec![]));
         assert_eq!(entity_items(&entity("example:unknown")), None);
     }
 

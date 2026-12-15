@@ -140,13 +140,61 @@ impl World for ServerWorld<'_> {
         fallback_dimension_fluid(dimension.water_evaporates)
     }
 
-    // TODO(Library) placement.rs::ServerWorld::has_entity_at: entity snapshots and
-    // full NBT spawning are not connected; caller must reject entity-bearing blueprints.
-    fn has_entity_at(&self, _: &str, _: [f64; 3]) -> bool {
-        false
+    fn has_entity_at(&self, id: &str, pos: [f64; 3]) -> bool {
+        // TODO(Library) placement.rs::ServerWorld::has_entity_at: level_entities_in
+        // excludes hanging entities, so an existing item frame cannot be checked.
+        if matches!(id, "minecraft:item_frame" | "minecraft:glow_item_frame") {
+            self.fail("item frame lookup is unavailable".into());
+            return false;
+        }
+        // Paintings cost nothing in ItemStackUtils, whether already present or not.
+        if id == "minecraft:painting" {
+            return false;
+        }
+        let Some(class) = entity_class(id) else {
+            self.fail(format!("entity class lookup is unavailable for {id}"));
+            return false;
+        };
+        let min = pos.map(|v| v - 1.0);
+        let max = pos.map(|v| v + 1.0);
+        let Some(entities) = self.level.entities_in(self.host, min, max) else {
+            self.fail("entity lookup is unavailable".into());
+            return false;
+        };
+        entities.into_iter().any(|entity| {
+            entity.position(self.host) == Some(pos)
+                && entity.kind(self.host)
+                    .and_then(|kind| entity_class(&kind.id(self.host)))
+                    .is_some_and(|candidate| entity_class_matches(class, candidate))
+        })
     }
     fn add_entity(&mut self, _: structurize_blueprint::Compound) {
         self.fail("blueprint entities are not supported".into());
+    }
+}
+
+fn entity_class_matches(expected: &str, actual: &str) -> bool {
+    expected == actual || (expected == "boat" && actual == "chest_boat")
+}
+
+fn entity_class(id: &str) -> Option<&'static str> {
+    // TODO(Library) placement.rs::entity_class: Java compares runtime classes
+    // and subclasses; entity registry keys alone cannot classify modded types.
+    match id {
+        "minecraft:armor_stand" => Some("armor_stand"),
+        "minecraft:chest_minecart" => Some("chest_minecart"),
+        "minecraft:hopper_minecart" => Some("hopper_minecart"),
+        "minecraft:minecart" => Some("minecart"),
+        "minecraft:boat" | "minecraft:oak_boat" | "minecraft:spruce_boat"
+        | "minecraft:birch_boat" | "minecraft:jungle_boat" | "minecraft:acacia_boat"
+        | "minecraft:dark_oak_boat" | "minecraft:mangrove_boat" | "minecraft:cherry_boat"
+        | "minecraft:pale_oak_boat" | "minecraft:bamboo_raft" => Some("boat"),
+        "minecraft:chest_boat" | "minecraft:oak_chest_boat" | "minecraft:spruce_chest_boat"
+        | "minecraft:birch_chest_boat" | "minecraft:jungle_chest_boat"
+        | "minecraft:acacia_chest_boat" | "minecraft:dark_oak_chest_boat"
+        | "minecraft:mangrove_chest_boat" | "minecraft:cherry_chest_boat"
+        | "minecraft:pale_oak_chest_boat" | "minecraft:bamboo_chest_raft" => Some("chest_boat"),
+        _ => None,
     }
 }
 
@@ -318,9 +366,6 @@ pub(crate) fn requirements(
     if blueprint.volume() == 0 || blueprint.volume() > 100_000 {
         return Err("invalid blueprint volume".into());
     }
-    if !blueprint.entities.is_empty() {
-        return Err("resource scan does not yet support blueprint entities".into());
-    }
     let offset = blueprint.primary_offset();
     let (sx, sy, sz) = blueprint.size();
     for (center, offset, size) in [(anchor.x, offset.x, sx), (anchor.y, offset.y, sy), (anchor.z, offset.z, sz)] {
@@ -376,7 +421,7 @@ fn requirements_in_world(
     let mut progress = NULL_POS;
     let mut items = Vec::new();
     for _ in 0..=blueprint.volume() {
-        let result = placer.execute_step(world, &structure, &mut builder, progress, Operation::GetResRequirements, &iteration, false);
+        let result = placer.execute_step(world, &structure, &mut builder, progress, Operation::GetResRequirements, &iteration, true);
         items.extend(result.block.required_items);
         match result.block.kind {
             ResultKind::Finished => return Ok(items),
@@ -445,6 +490,34 @@ pub(crate) fn from_compound(value: Compound) -> Option<structurize_blueprint::Co
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn entity_scan_counts_a_stand_only_when_absent() {
+        use structurize_placement::World;
+        let mut blueprint = structurize_blueprint::Blueprint::new(1, 1, 1);
+        blueprint.stored_primary_offset = Some(Pos::new(0, 0, 0));
+        let entity: structurize_blueprint::Compound = [
+            ("id".into(), Value::String("minecraft:armor_stand".into())),
+            ("Pos".into(), Value::List(vec![Value::Double(0.5), Value::Double(0.0), Value::Double(0.5)])),
+        ].into();
+        blueprint.entities.push(entity.clone());
+        let anchor = Pos::new(10, 64, 10);
+        let mut world = structurize_placement::MemoryWorld::new();
+        let items = requirements_in_world(&mut world, &blueprint, anchor, &structurize_placement::HeuristicRules).unwrap();
+        assert_eq!(items, vec![structurize_placement::ItemStack::of("minecraft:armor_stand")]);
+        let mut existing = entity;
+        existing.insert("Pos".into(), Value::List(vec![Value::Double(10.5), Value::Double(64.0), Value::Double(10.5)]));
+        world.add_entity(existing);
+        assert!(requirements_in_world(&mut world, &blueprint, anchor, &structurize_placement::HeuristicRules).unwrap().is_empty());
+    }
+
+    #[test]
+    fn entity_class_groups_wood_variants_like_java() {
+        assert_eq!(entity_class("minecraft:oak_chest_boat"), entity_class("minecraft:bamboo_chest_raft"));
+        assert_ne!(entity_class("minecraft:oak_boat"), entity_class("minecraft:oak_chest_boat"));
+        assert!(entity_class_matches("boat", "chest_boat"));
+        assert!(!entity_class_matches("chest_boat", "boat"));
+        assert_eq!(entity_class("example:unknown"), None);
+    }
     #[test]
     fn fluid_fallback_tracks_ultrawarm_dimensions() {
         assert_eq!(fallback_dimension_fluid(false).name, "minecraft:water");
