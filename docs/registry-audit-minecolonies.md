@@ -447,7 +447,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:farmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:floodedfarmland` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 
-| `minecolonies:barrel_block` (block) | частично | WOOD, hardness 5, resistance 1; facing/variant. Шаблон добавляет open. TODO(Port): block entity и `BlockBarrel::use`. |
+| `minecolonies:barrel_block` (block) | частично | WOOD, hardness 5, resistance 1; `blocks/barrel.rs`: форма, опора и направление при размещении; block entity зарегистрирован в `block_entities.rs::register`. Шаблон добавляет open. TODO(Port): `BlockBarrel::use` и тикание block entity. |
 | `minecolonies:blockconstructiontape` (block) | частично | WOOD, hardness/resistance 0, DESTROY, без коллизии; facing и соединения. TODO(Port): события `BlockConstructionTape::updateShape` и `onLand`; replaceable/forceSolidOff не перенесены. |
 | `minecolonies:blockhutfield` (block) | частично | strength 10/10, WOOD; состояния facing/half/lantern. TODO(Port): события `BlockScarecrow::use`, `getLightEmission`, `neighborChanged` и block entity. |
 | `minecolonies:blockhutplantationfield` (block) | частично | strength 5/1, WOOD; facing/mirror. TODO(Port): block entity и события `BlockPlantationField::use`, `setPlacedBy`. |
