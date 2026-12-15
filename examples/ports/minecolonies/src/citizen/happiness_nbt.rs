@@ -187,8 +187,10 @@ impl HappinessNbt {
         let mut ids = std::collections::BTreeSet::new();
         for modifier in &self.handler.modifiers {
             if !VALID_MODIFIERS.contains(&modifier.id.as_str()) || !ids.insert(modifier.id.clone()) { return None; }
-            if let Some(default) = defaults.get(&modifier.id) {
-                if std::mem::discriminant(&default.kind) != std::mem::discriminant(&modifier.kind) { return None; }
+            if self.persist {
+                if let Some(default) = defaults.get(&modifier.id) {
+                    if std::mem::discriminant(&default.kind) != std::mem::discriminant(&modifier.kind) { return None; }
+                }
             }
             if self.persist {
                 if let ModifierKind::TimeBased { thresholds, always_count, .. } = &modifier.kind {
@@ -382,6 +384,18 @@ mod tests {
         assert_eq!(loaded.write(), Some(citizen));
         let ModifierKind::TimeBased { thresholds, .. } = &mut loaded.handler.modifiers[0].kind else { panic!() };
         thresholds.push((6, 0.2));
+        let restored = HappinessNbt::read(&loaded.write().unwrap(), false).unwrap();
+        assert_eq!(restored.handler.modifiers[0], loaded.handler.modifiers[0]);
+    }
+
+    #[test]
+    fn network_handler_allows_java_valid_id_with_nondefault_type() {
+        let mut entry = fixture("minecolonies:static");
+        entry.insert("id".into(), Tag::String("homelessness".into()));
+        let citizen: Compound = [("newhappinesshandler".into(),
+            Tag::List(vec![Tag::Compound(entry)]))].into();
+        let mut loaded = HappinessNbt::read(&citizen, false).unwrap();
+        loaded.handler.modifiers[0].weight = 3.0;
         let restored = HappinessNbt::read(&loaded.write().unwrap(), false).unwrap();
         assert_eq!(restored.handler.modifiers[0], loaded.handler.modifiers[0]);
     }
