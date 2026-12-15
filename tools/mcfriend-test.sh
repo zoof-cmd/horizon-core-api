@@ -46,11 +46,38 @@ else
     echo "DIAG: cat body has no Боря custom name, and the mcfriend:borya attachment is not queryable by command: $cat_name"
 fi
 echo 'DIAG: the mcfriend:borya attachment is a saved attachment (Audience::TrackingClients), not a scoreboard tag; only CustomName and Owner are visible through commands, so the marker itself is not asserted'
+"$ctl" command 'execute at @p run tag @e[type=minecraft:cat,distance=..16,sort=nearest,limit=1] add mcfriend_test_borya' >/dev/null
 
 # --- Items: nine port items plus the vanilla stick they are declared from --
 "$ctl" command 'fill 158 149 160 178 149 168 minecraft:stone' >/dev/null
+"$ctl" command 'tp @e[tag=mcfriend_test_borya,limit=1] 161.5 150 164.5' >/dev/null
+"$ctl" command 'summon minecraft:cat 161.5 150 162.5 {NoAI:1b,Tags:["mcfriend_follow_control"]}' >/dev/null
 "$ctl" command 'tp @p 167.5 150 164.5' >/dev/null
-"$ctl" wait 5 >/dev/null
+"$ctl" wait 100 >/dev/null
+"$ctl" command 'execute positioned 161.5 150 162.5 if entity @e[tag=mcfriend_follow_control,distance=..1] run say mcfriend_follow_control_still' >/dev/null
+hca_wait_message mcfriend_follow_control_still 5 || fail 'неподвижный ванильный контроль сдвинулся'
+echo 'PASS: vanilla NoAI control stayed at its position'
+"$ctl" command 'execute positioned 161.5 150 164.5 unless entity @e[tag=mcfriend_test_borya,distance=..1] run say mcfriend_follow_moved' >/dev/null
+hca_wait_message mcfriend_follow_moved 5 || fail 'помеченная кошка не сдвинулась после перемещения игрока'
+echo 'PASS: Borya moved after the player teleported'
+
+# The original Wood task requires an explicit wood request or a player chopping;
+# arbitrary nearby trees do not trigger it. Opt in only after a command/UI can
+# create that request: otherwise this is an honest failing regression test.
+if [[ "${HCA_CHECK_WOOD:-0}" == 1 ]]; then
+    "$ctl" command 'fill 170 150 162 170 153 162 minecraft:oak_log' >/dev/null
+    "$ctl" command 'fill 169 153 161 171 154 163 minecraft:oak_leaves[persistent=false]' >/dev/null
+    "$ctl" command 'setblock 170 153 162 minecraft:oak_log' >/dev/null
+    "$ctl" command 'setblock 175 150 162 minecraft:oak_log' >/dev/null
+    "$ctl" wait 600 >/dev/null
+    "$ctl" command 'execute if block 175 150 162 minecraft:oak_log run say mcfriend_wood_control_intact' >/dev/null
+    hca_wait_message mcfriend_wood_control_intact 5 || fail 'контрольное бревно отсутствует'
+    "$ctl" command 'execute unless block 170 150 162 minecraft:oak_log run say mcfriend_wood_chopped' >/dev/null
+    hca_wait_message mcfriend_wood_chopped 5 || fail 'Боря не срубил дерево: создать заказ на дрова до запуска HCA_CHECK_WOOD=1'
+    echo 'PASS: Borya chopped the requested tree'
+else
+    echo 'DIAG: wood test not run; set HCA_CHECK_WOOD=1 once a wood request can be issued'
+fi
 
 check_item() {
     local id="$1" out give_out
