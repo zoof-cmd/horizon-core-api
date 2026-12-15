@@ -1,0 +1,22 @@
+{
+  "jei_horizon.setting.cheat_mode": "Режим читов",
+  "jei_horizon.setting.cheat_mode.tooltip": "Нажмите на предмет в списке, чтобы получить его в творческом режиме: левый щелчок — один предмет, правый — стопка.",
+  "jei_horizon.setting.centred_search": "Строка поиска по центру",
+  "jei_horizon.setting.centred_search.tooltip": "Расположить строку поиска под окном инвентаря, как в JEI.",
+  "jei_horizon.setting.show_bookmarks": "Показывать закладки",
+  "jei_horizon.setting.show_bookmarks.tooltip": "Показывать список закладок слева от окон контейнеров.",
+  "jei_horizon.setting.show_mod_name": "Показывать название мода",
+  "jei_horizon.setting.show_mod_name.tooltip": "Показывать название мода в подсказках предметов и рецептов JEI.",
+  "jei_horizon.setting.show_recipe_by": "Показывать автора рецепта",
+  "jei_horizon.setting.show_recipe_by.tooltip": "Показывать название мода в подсказке результата рецепта.",
+  "jei_horizon.setting.key_recipe": "Клавиша просмотра рецептов",
+  "jei_horizon.setting.key_recipe.tooltip": "Показать рецепты предмета под курсором.",
+  "jei_horizon.setting.key_uses": "Клавиша просмотра применений",
+  "jei_horizon.setting.key_uses.tooltip": "Показать применения предмета под курсором.",
+  "jei_horizon.setting.key_bookmark": "Клавиша закладок",
+  "jei_horizon.setting.key_bookmark.tooltip": "Добавить предмет под курсором в закладки или удалить его из них.",
+  "jei_horizon.setting.key_back": "Клавиша возврата",
+  "jei_horizon.setting.key_back.tooltip": "Вернуться к предыдущей странице рецептов.",
+  "jei_horizon.setting.key_toggle_overlay": "Клавиша переключения панели (Ctrl + клавиша)",
+  "jei_horizon.setting.key_toggle_overlay.tooltip": "В сочетании с Ctrl скрывает или показывает список предметов JEI."
+}
