@@ -443,6 +443,38 @@ pub(crate) struct ColonyRequestWorld<'a> {
 impl<'a> ColonyRequestWorld<'a> {
     pub(crate) fn new(colony: &'a Compound) -> Self { Self { colony } }
 
+    /// Resolve both Java identities; the requester's UUID is not the building
+    /// datastore UUID. Refuse ambiguous positions or mismatched requester data.
+    pub(crate) fn request_owner(&self, pos: [i32; 3]) -> Result<(u128, Compound), &'static str> {
+        let manager = compound_field(self.colony, "buildingManager")?;
+        let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else {
+            return Err("invalid buildings");
+        };
+        let mut found = None;
+        for entry in buildings {
+            let Tag::Compound(building) = entry else { return Err("invalid building") };
+            let location = compound_field(building, "location")?;
+            let mut coordinates = [0; 3];
+            for (index, key) in ["x", "y", "z"].iter().enumerate() {
+                let Some(Tag::Int(value)) = location.get(&(*key).into()) else {
+                    return Err("invalid building location");
+                };
+                coordinates[index] = *value;
+            }
+            if coordinates != pos { continue; }
+            if found.is_some() { return Err("duplicate building location"); }
+            let datastore = token_value(compound_field(building, "DataStoreToken")?)
+                .ok_or("invalid building datastore token")?;
+            let requester = compound_field(building, "Requestor")?;
+            let data = factory_data(requester, 14, ".BuildingBasedRequester")
+                .ok_or("invalid building requester")?;
+            token_value(compound_field(data, "Id")?).ok_or("invalid requester token")?;
+            if location_of_requester(data) != Some(pos) { return Err("requester location mismatch"); }
+            found = Some((datastore, requester.clone()));
+        }
+        found.ok_or("building missing")
+    }
+
     fn building(&self, pos: [i32; 3]) -> Option<&Compound> {
         let manager = compound_field(self.colony, "buildingManager").ok()?;
         let Tag::List(buildings) = manager.get(&"buildings".into())? else { return None };
@@ -454,6 +486,10 @@ impl<'a> ColonyRequestWorld<'a> {
             same.then_some(building)
         })
     }
+}
+
+fn location_of_requester(requester: &Compound) -> Option<[i32; 3]> {
+    location(compound_field(requester, "Location").ok()?)
 }
 
 impl ItemInfo for ColonyRequestWorld<'_> {
@@ -1666,6 +1702,39 @@ pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn building_request_owner_uses_requester_not_datastore_identity() {
+        let requester: Compound = [
+            ("NType".into(), Tag::Short(14)),
+            ("Data".into(), Tag::Compound([
+                ("Id".into(), serialized_token(2)),
+                ("Location".into(), Tag::Compound([
+                    ("NType".into(), Tag::Short(1)),
+                    ("Data".into(), Tag::Compound([("Pos".into(), Tag::Long(0))].into())),
+                ].into())),
+            ].into())),
+        ].into();
+        let building: Compound = [
+            ("location".into(), Tag::Compound([
+                ("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0)),
+            ].into())),
+            ("DataStoreToken".into(), serialized_token(1)),
+            ("Requestor".into(), Tag::Compound(requester.clone())),
+        ].into();
+        let colony = |entries| -> Compound {
+            [("buildingManager".into(), Tag::Compound([
+                ("buildings".into(), Tag::List(entries)),
+            ].into()))].into()
+        };
+        let single = colony(vec![Tag::Compound(building.clone())]);
+        let (datastore, owner) = ColonyRequestWorld::new(&single).request_owner([0, 0, 0]).unwrap();
+        assert_eq!(datastore, 1);
+        assert_eq!(token_value(compound_field(compound_field(&owner, "Data").unwrap(), "Id").unwrap()), Some(2));
+        assert_eq!(owner, requester);
+        let duplicate = colony(vec![Tag::Compound(building.clone()), Tag::Compound(building)]);
+        assert!(ColonyRequestWorld::new(&duplicate).request_owner([0, 0, 0]).is_err());
+    }
 
     #[test]
     fn request_manager_clone_preserves_full_uuid_mapping() {
