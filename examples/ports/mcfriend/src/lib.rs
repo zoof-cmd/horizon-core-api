@@ -3,6 +3,7 @@ mod borya;
 mod entities;
 mod events;
 mod items;
+mod movement;
 mod packets;
 mod sounds;
 mod state;
