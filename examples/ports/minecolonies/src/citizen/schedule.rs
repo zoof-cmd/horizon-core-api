@@ -1,6 +1,14 @@
 //! Initial settler interval from `CitizenManager.onColonyTick`.
 use mod_api::{Compound, Tag};
 
+/// Track Java's day/night transition; `Colony.isDay` starts as true.
+pub(crate) fn nightfall(previous_day: &mut bool, day_time: i64) -> bool {
+    let day = minecolonies_colony::colony::is_day_time(day_time);
+    let transition = *previous_day && !day;
+    *previous_day = day;
+    transition
+}
+
 pub(crate) fn townhall_level(colony: &Compound) -> Option<i32> {
     let Tag::Compound(manager) = colony.get(&"buildingManager".into())? else { return None };
     let Tag::List(buildings) = manager.get(&"buildings".into())? else { return None };
@@ -46,6 +54,24 @@ pub(crate) fn entity_check_due(timer: &mut i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nightfall_fires_once_on_day_to_night_and_rearms_at_dawn() {
+        let mut previous = true;
+        assert!(!nightfall(&mut previous, 12_000));
+        assert!(!nightfall(&mut previous, 12_600));
+        assert!(nightfall(&mut previous, 12_601));
+        assert!(!nightfall(&mut previous, 13_000));
+        assert!(!nightfall(&mut previous, 24_000));
+        assert!(nightfall(&mut previous, 36_601));
+    }
+
+    #[test]
+    fn starting_at_night_matches_java_initial_day_state() {
+        let mut previous = true;
+        assert!(nightfall(&mut previous, 13_000));
+        assert!(!nightfall(&mut previous, 14_000));
+    }
 
     #[test]
     fn counts_down_with_townhall_level_and_resets_before_spawn() {
