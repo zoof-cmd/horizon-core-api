@@ -1,4 +1,8 @@
 //! BoryaColors — dye interaction and color state for marked Borya cats.
+// TODO(Fork): EntityInteractEvent exposes the target and held stack, but not
+// the interacting player. Ownership checks and name-tag consumption cannot be
+// implemented safely until the event identifies the actor; guessing a nearby
+// player can let another player rename or dye somebody else's companion.
 use horizon_core_api::attachments::{
     self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
 };
