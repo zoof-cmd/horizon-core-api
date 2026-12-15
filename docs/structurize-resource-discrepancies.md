@@ -4,6 +4,8 @@
   `BlockUtils.getItemStackFromBlockState` возвращает один предмет независимо
   от `type=double`. Распознавание пока основано на имени блока (`*_slab` или
   `slab`) и свойстве `type`; нестандартные имена модовых плит не распознаются.
+  `TODO(Library) handlers.rs::Handler::required_items`: SDK не раскрывает
+  принадлежность произвольного блока к классу `SlabBlock`.
 
 ## Проверенные примеры `getRequiredItems`
 

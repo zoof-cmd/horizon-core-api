@@ -594,6 +594,8 @@ impl Handler {
             rules
                 .item_for(s)
                 .map(|mut stack| {
+                    // TODO(Library) handlers.rs::Handler::required_items: identify
+                    // modded SlabBlock instances without inferring from their names.
                     if (s.name.ends_with("_slab") || s.name.ends_with(":slab"))
                         && prop(s, "type") == Some("double")
                     {
