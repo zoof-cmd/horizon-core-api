@@ -85,6 +85,39 @@ pub(crate) fn follows(host: &dyn Host, entity: EntityRef) -> bool {
     data(host, entity).is_some_and(|data| follow_enabled(&data))
 }
 
+fn wood_busy(host: &dyn Host, entity: EntityRef) -> bool {
+    wood_request(host, entity).is_some_and(|request| {
+        !request.tree_logs().is_empty()
+            && matches!(request.step().as_deref(), Some("ИДТИ" | "РУБИТЬ"))
+    })
+}
+
+pub(crate) fn wood_request(host: &dyn Host, entity: EntityRef) -> Option<crate::wood::Request> {
+    let data = data(host, entity)?;
+    let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
+        return None;
+    };
+    let Tag::Compound(request) = nbt.get(&"Дрова".into())? else {
+        return None;
+    };
+    Some(crate::wood::Request::load(request.clone()))
+}
+
+pub(crate) fn set_wood_request(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    request: &crate::wood::Request,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) else {
+        return Err("Borya NBT unavailable".into());
+    };
+    nbt.insert("Дрова".into(), Tag::Compound(request.save()));
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 pub(crate) fn set_follow(
     host: &mut dyn ServerHost,
     entity: EntityRef,
@@ -193,7 +226,9 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         10
     }
     fn claims(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(follows(cx.host(), cx.mob().entity()) && self.0.can_use(cx))
+        Ok(!wood_busy(cx.host(), cx.mob().entity())
+            && follows(cx.host(), cx.mob().entity())
+            && self.0.can_use(cx))
     }
     fn begin(&mut self, cx: &mut GoalContext<'world>) -> Result<(), String> {
         self.0.start(cx);
@@ -208,7 +243,9 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         Ok(())
     }
     fn done(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(!follows(cx.host(), cx.mob().entity()) || !self.0.can_continue(cx))
+        Ok(wood_busy(cx.host(), cx.mob().entity())
+            || !follows(cx.host(), cx.mob().entity())
+            || !self.0.can_continue(cx))
     }
 }
 impl Goal for BoryaFollow {

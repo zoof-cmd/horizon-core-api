@@ -1,7 +1,7 @@
 //! Pure parts of wood/Axes and the persistent wood/Request envelope.
 // TODO(Fork): crates/horizon-mod-vocab/src/host/levels.rs::level_destroy_block
 // — нет параметра breaker (источник GameEvent, THIS_ENTITY в луте).
-use mod_api::{Compound, Tag};
+use mod_api::{Compound, HostBlockStates, Tag};
 use std::collections::{HashMap, VecDeque};
 
 /// Chops.java tracks the player's recent tree breaks, not Borya's break delay.
@@ -491,6 +491,203 @@ pub fn observe_player_chop(
     }
 }
 
+struct WoodContext<'a> {
+    host: &'a mut dyn mod_api::ServerHost,
+    entity: mod_api::EntityRef,
+    request: Request,
+}
+
+#[derive(Default)]
+struct WoodTask {
+    target: Option<[i32; 3]>,
+    progress: f64,
+}
+
+impl<'a> crate::tasks::Task<WoodContext<'a>> for WoodTask {
+    fn name(&self) -> &str {
+        "Wood"
+    }
+    fn rank(&self) -> i32 {
+        2
+    }
+    fn claims(&mut self, cx: &mut WoodContext<'a>) -> Result<bool, String> {
+        Ok(
+            matches!(cx.request.step().as_deref(), Some("ИДТИ" | "РУБИТЬ"))
+                && !cx.request.tree_logs().is_empty(),
+        )
+    }
+    fn begin(&mut self, _: &mut WoodContext<'a>) -> Result<(), String> {
+        Ok(())
+    }
+    fn done(&mut self, cx: &mut WoodContext<'a>) -> Result<bool, String> {
+        Ok(!self.claims(cx)?)
+    }
+    fn end(&mut self, cx: &mut WoodContext<'a>) -> Result<(), String> {
+        if let Some(mob) = cx.host.mob(cx.entity) {
+            let _ = mob.stop(cx.host);
+        }
+        self.target = None;
+        self.progress = 0.0;
+        Ok(())
+    }
+    fn tick(&mut self, cx: &mut WoodContext<'a>) -> Result<(), String> {
+        let Some(level) = cx.entity.level(cx.host) else {
+            return Ok(());
+        };
+        let Some(pos) = cx.entity.position(cx.host) else {
+            return Ok(());
+        };
+        let Some(mob) = cx.host.mob(cx.entity) else {
+            return Ok(());
+        };
+        let placed =
+            crate::state::read(cx.host, crate::state::PLACED).map_err(|e| format!("{e:?}"))?;
+        let placed: std::collections::HashSet<_> =
+            crate::state::cells(&placed).into_iter().collect();
+        let expected = cx.request.species();
+        let mut target = None;
+        // A missing read is not air: pause rather than finishing an unloaded tree.
+        for p in cx.request.tree_logs() {
+            if !level.is_loaded(cx.host, p) {
+                return Ok(());
+            }
+            let Some(state) = level.block_state(cx.host, p) else {
+                return Ok(());
+            };
+            let Some(name) = cx.host.block_state_string(state) else {
+                return Ok(());
+            };
+            let name = name.split('[').next().unwrap_or("");
+            let Some(key) = cx.host.block_key(name) else {
+                return Ok(());
+            };
+            if cx.host.block_in_tag(key, "minecraft:logs") == Some(true) {
+                if placed.contains(&crate::state::pack(p)) {
+                    return Err("player-placed log in remembered tree".into());
+                }
+                if expected.as_deref().is_some_and(|species| species != name) {
+                    continue;
+                }
+                if expected.is_none() {
+                    cx.request.set_species(name);
+                    crate::borya::set_wood_request(cx.host, cx.entity, &cx.request)?;
+                }
+                target = Some((p, state));
+                break;
+            }
+        }
+        let Some((p, state)) = target else {
+            cx.request.finish();
+            crate::borya::set_wood_request(cx.host, cx.entity, &cx.request)?;
+            return Ok(());
+        };
+        if self.target != Some(p) {
+            self.target = Some(p);
+            self.progress = 0.0;
+        }
+        let distance = (pos[0] - (p[0] as f64 + 0.5)).hypot(pos[2] - (p[2] as f64 + 0.5));
+        if distance > 2.5 || (pos[1] - p[1] as f64).abs() > 3.0 {
+            if cx.request.step().as_deref() != Some("ИДТИ") {
+                cx.request.set_step("ИДТИ");
+                crate::borya::set_wood_request(cx.host, cx.entity, &cx.request)?;
+            }
+            let _ = mob.move_to(
+                cx.host,
+                [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5],
+                1.0,
+            );
+            return Ok(());
+        }
+        let _ = mob.stop(cx.host);
+        if cx.request.step().as_deref() != Some("РУБИТЬ") {
+            cx.request.set_step("РУБИТЬ");
+            crate::borya::set_wood_request(cx.host, cx.entity, &cx.request)?;
+        }
+        let Some(hardness) = cx.host.block_states().destroy_speed(state) else {
+            return Ok(());
+        };
+        let tool = cx
+            .host
+            .living(cx.entity)
+            .and_then(|living| living.hand_item(cx.host, mod_api::Hand::Main));
+        let Some(speed) = level.block_break_speed(cx.host, p, tool.as_ref()) else {
+            return Ok(());
+        };
+        // TODO(Fork): resolve Efficiency and mining/haste attributes for the live holder.
+        let ticks = break_ticks(
+            hardness as f64,
+            speed as f64,
+            0.0,
+            1.0,
+            cx.entity.on_ground(cx.host).unwrap_or(false),
+            true,
+        )
+        .max(1.0);
+        self.progress += 1.0 / ticks;
+        let _ = level.set_break_progress(
+            cx.host,
+            cx.entity.id() as i32,
+            p,
+            (self.progress * 10.0).min(9.0) as i32,
+        );
+        if self.progress >= 1.0 {
+            let _ = level.set_break_progress(cx.host, cx.entity.id() as i32, p, -1);
+            if level
+                .destroy_block(cx.host, p, true, tool.as_ref(), false)
+                .map_err(|e| format!("{e:?}"))?
+                .is_some()
+            {
+                cx.request.record_chop();
+                crate::borya::set_wood_request(cx.host, cx.entity, &cx.request)?;
+            }
+            self.target = None;
+            self.progress = 0.0;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct WoodRunner {
+    scheduler: crate::tasks::Scheduler,
+    task: WoodTask,
+}
+
+static WOOD_RUNNERS: std::sync::Mutex<Option<HashMap<u128, WoodRunner>>> =
+    std::sync::Mutex::new(None);
+
+pub fn reset_runners() {
+    WOOD_RUNNERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+}
+
+pub fn tick_borya(host: &mut dyn mod_api::ServerHost, entity: mod_api::EntityRef, uuid: u128) {
+    let mut runners = WOOD_RUNNERS.lock().unwrap_or_else(|e| e.into_inner());
+    let runners = runners.get_or_insert_with(HashMap::new);
+    let Some(request) = crate::borya::wood_request(host, entity) else {
+        runners.remove(&uuid);
+        return;
+    };
+    if !request.active() {
+        runners.remove(&uuid);
+        return;
+    }
+    let runner = runners.entry(uuid).or_default();
+    let mut cx = WoodContext {
+        host,
+        entity,
+        request,
+    };
+    if let Err(error) = runner
+        .scheduler
+        .tick(&mut [&mut runner.task], &mut cx, false)
+    {
+        eprintln!("mcfriend: wood task: {error}");
+    }
+}
+
 const STEPS: [&str; 14] = [
     "ТОПОР",
     "ИСКАТЬ",
@@ -565,6 +762,19 @@ impl Request {
         };
         step.to_string().ok()
     }
+    fn set_step(&mut self, step: &str) {
+        self.tag.insert("step".into(), Tag::String(step.into()));
+    }
+    fn species(&self) -> Option<String> {
+        let Tag::String(value) = self.tag.get(&"hcaSpecies".into())? else {
+            return None;
+        };
+        value.to_string().ok()
+    }
+    fn set_species(&mut self, value: &str) {
+        self.tag
+            .insert("hcaSpecies".into(), Tag::String(value.into()));
+    }
     /// Remember the exact inspected tree, so a resumed request does not
     /// accidentally select a different tree after some logs have been cut.
     pub fn remember_tree(&mut self, tree: &Tree) -> Result<(), &'static str> {
@@ -635,12 +845,14 @@ mod tests {
             grown_by_player: false,
         };
         request.remember_tree(&tree).unwrap();
+        request.set_species("minecraft:oak_log");
         request.record_chop();
         let mut request = Request::load(request.save());
         assert_eq!(request.owner(), Some(u128::MAX - 7));
         assert_eq!(request.origin(), Some([-12, 70, 25]));
         assert_eq!(request.step().as_deref(), Some("ИДТИ"));
         assert_eq!(request.tree_logs(), tree.logs);
+        assert_eq!(request.species().as_deref(), Some("minecraft:oak_log"));
         assert_eq!(request.chopped(), 1);
         assert!(request.active());
         request.finish();

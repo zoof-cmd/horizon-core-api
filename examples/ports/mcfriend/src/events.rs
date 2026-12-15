@@ -20,6 +20,7 @@ static PLACEMENTS: Mutex<Vec<(String, [i32; 3], mod_api::BlockState)>> = Mutex::
 
 pub fn register() {
     ServerLifecycleEvents::SERVER_STARTED.register(|host| {
+        crate::wood::reset_runners();
         TICK.store(0, Ordering::Relaxed);
         PLACING.store(0, Ordering::Relaxed);
         LOADED.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -123,6 +124,17 @@ pub fn level_tick(host: &mut dyn ServerHost, level: mod_api::LevelRef) {
         return;
     }
     commit_placements(host);
+    // As in nearby_owned, only loaded companions of present players are ticked.
+    for player in host.players().server_players() {
+        if player.entity().level(host) != Some(level) {
+            continue;
+        }
+        if let Some(entity) = crate::borya::nearby_owned(host, player) {
+            if let Some(uuid) = entity.uuid(host) {
+                crate::wood::tick_borya(host, entity, uuid);
+            }
+        }
+    }
     if (TICK.load(Ordering::Relaxed) + 1) % 20 == 0 {
         presence_tick(host);
     }
