@@ -237,6 +237,8 @@ pub struct Building {
     /// The building this one is part of (e.g. a guard tower inside a town hall), or `[0, 0, 0]`.
     pub parent: BlockPos,
     pub custom_name: String,
+    /// `AbstractBuilding.prestige`, saved under the Java `prestige` key.
+    pub prestige: i32,
     /// Citizens assigned per module key (workers, residents).
     pub assigned: BTreeMap<String, Vec<i32>>,
     /// Hiring mode per module key (`AbstractAssignedCitizenModule.hiringMode`); absent = default.
@@ -279,6 +281,7 @@ impl Building {
             deconstructed: false,
             parent: [0, 0, 0],
             custom_name: String::new(),
+            prestige: 0,
             assigned: BTreeMap::new(),
             hiring_modes: BTreeMap::new(),
             built: false,
@@ -363,6 +366,7 @@ impl Building {
             "deconstructed": self.deconstructed,
             "parentSchem": pos(&self.parent),
             "customName": self.custom_name,
+            "prestige": self.prestige,
             "assigned": self.assigned,
             "hiringModes": self.hiring_modes.iter().map(|(k, m)| (k.clone(), json!(*m as u32))).collect::<serde_json::Map<_, _>>(),
             "isBuilt": self.built,
@@ -396,6 +400,7 @@ impl Building {
             .unwrap_or(false);
         b.parent = pos("parentSchem").unwrap_or([0, 0, 0]);
         b.custom_name = s("customName");
+        b.prestige = v.get("prestige").and_then(Value::as_i64).unwrap_or(0) as i32;
         if let Some((a, z)) = pos("corner1").zip(pos("corner2")) {
             b.set_corners(a, z);
         }
@@ -583,6 +588,19 @@ impl BuildingManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn building_prestige_uses_java_nbt_name_and_defaults() {
+        let mut building = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
+        assert_eq!(building.prestige, 0);
+        building.prestige = 123;
+        let saved = building.to_json();
+        assert_eq!(saved["prestige"], 123);
+        assert_eq!(Building::from_json(&saved).unwrap().prestige, 123);
+        let mut legacy = saved;
+        legacy.as_object_mut().unwrap().remove("prestige");
+        assert_eq!(Building::from_json(&legacy).unwrap().prestige, 0);
+    }
 
     #[test]
     fn level_setter_matches_java_bounds_and_deconstruction() {

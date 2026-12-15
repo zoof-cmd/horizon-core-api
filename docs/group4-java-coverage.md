@@ -75,6 +75,9 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   удаляет ленту по известным углам. Она ещё не вызывается строительным AI;
   пересчёт углов, callbacks модулей, запросы, исследования и prestige остаются
   TODO(Port), поэтому метод целиком не считается закрытым.
+- NBT: модель `Building` читает и пишет `prestige` и использует ноль для старых
+  записей без этого поля. `Resolver`, request-system и сериализация модулей
+  ещё не сведены с Java; полная NBT-совместимость остаётся открытой.
 - Сверка ограничений: `BuildRequestMessage` делегирует в методы здания;
   `WindowBuildBuilding.canBeUpgraded` проверяет максимум и уровень родителя.
   `AbstractBuilding.requestUpgrade` дополнительно проверяет силу research
