@@ -1,5 +1,5 @@
 //! Java happiness modifier NBT, with unknown fields retained.
-use minecolonies_colony::citizen::{Modifier, ModifierKind, Supplier};
+use minecolonies_colony::citizen::{HappinessHandler, Modifier, ModifierKind, Supplier};
 use mod_api::{Compound, Tag};
 
 fn number(data: &Compound, key: &str) -> Option<f64> {
@@ -124,6 +124,114 @@ impl ModifierNbt {
     }
 }
 
+fn modifier_equal(a: &Modifier, b: &Modifier) -> bool {
+    let supplier = match (&a.supplier, &b.supplier) {
+        (Supplier::Static(a), Supplier::Static(b)) => a.to_bits() == b.to_bits(),
+        (Supplier::Dynamic { key: ak, last: av }, Supplier::Dynamic { key: bk, last: bv }) =>
+            ak == bk && av.to_bits() == bv.to_bits(),
+        _ => false,
+    };
+    let kind = match (&a.kind, &b.kind) {
+        (ModifierKind::Static, ModifierKind::Static) => true,
+        (ModifierKind::Expiration { days: a, period: ap }, ModifierKind::Expiration { days: b, period: bp }) =>
+            a == b && ap == bp,
+        (ModifierKind::TimeBased { days: a, thresholds: at, always_count: aa },
+         ModifierKind::TimeBased { days: b, thresholds: bt, always_count: ba }) =>
+            a == b && aa == ba && at.len() == bt.len()
+                && at.iter().zip(bt).all(|((ad, av), (bd, bv))| ad == bd && av.to_bits() == bv.to_bits()),
+        _ => false,
+    };
+    a.id == b.id && a.weight.to_bits() == b.weight.to_bits() && supplier && kind
+}
+
+/// `CitizenHappinessHandler.read/write` over the citizen compound.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct HappinessNbt {
+    original: Compound,
+    baseline: HappinessHandler,
+    pub handler: HappinessHandler,
+    persist: bool,
+}
+
+impl HappinessNbt {
+    pub(crate) fn read(citizen: &Compound, persist: bool) -> Option<Self> {
+        use minecolonies_colony::citizen::happiness::VALID_MODIFIERS;
+        let mut handler = HappinessHandler::default();
+        let entries = match citizen.get(&"newhappinesshandler".into()) {
+            None => &[][..],
+            Some(Tag::List(values)) => values.as_slice(),
+            _ => return None,
+        };
+        for entry in entries {
+            let Tag::Compound(entry) = entry else { return None };
+            let Some(Tag::String(id)) = entry.get(&"id".into()) else { continue };
+            let Ok(id) = id.to_string() else { continue };
+            let previous = handler.get(&id).cloned();
+            if previous.is_none() && !VALID_MODIFIERS.contains(&id.as_str()) { continue; }
+            let loaded = ModifierNbt::read(entry, persist, previous.as_ref())?;
+            handler.add(loaded.modifier);
+        }
+        Some(Self { original: citizen.clone(), baseline: handler.clone(), handler, persist })
+    }
+
+    pub(crate) fn write(&self) -> Option<Compound> {
+        use minecolonies_colony::citizen::happiness::VALID_MODIFIERS;
+        let defaults = HappinessHandler::default();
+        let mut ids = std::collections::BTreeSet::new();
+        for modifier in &self.handler.modifiers {
+            if !VALID_MODIFIERS.contains(&modifier.id.as_str()) || !ids.insert(modifier.id.clone()) { return None; }
+            if let Some(default) = defaults.get(&modifier.id) {
+                if std::mem::discriminant(&default.kind) != std::mem::discriminant(&modifier.kind) { return None; }
+            }
+            if self.persist {
+                if let ModifierKind::TimeBased { thresholds, always_count, .. } = &modifier.kind {
+                    match self.baseline.get(&modifier.id).map(|old| &old.kind) {
+                        Some(ModifierKind::TimeBased { thresholds: old, always_count: old_always, .. })
+                            if *always_count == *old_always && thresholds.len() == old.len()
+                                && thresholds.iter().zip(old).all(|((a, av), (b, bv))| a == b && av.to_bits() == bv.to_bits()) => {}
+                        None if thresholds.is_empty() && !*always_count => {}
+                        _ => return None,
+                    }
+                }
+            }
+        }
+        if defaults.modifiers.iter().any(|modifier| self.handler.get(&modifier.id).is_none()) { return None; }
+        let mut out = self.original.clone();
+        let old = match out.remove(&"newhappinesshandler".into()) {
+            None => Vec::new(), Some(Tag::List(values)) => values, _ => return None,
+        };
+        let mut saved = Vec::new();
+        let mut written = std::collections::BTreeSet::new();
+        for value in old {
+            let Tag::Compound(data) = value else { return None };
+            let id = match data.get(&"id".into()) {
+                Some(Tag::String(value)) => value.to_string().ok(), _ => None,
+            };
+            let Some(id) = id else { saved.push(Tag::Compound(data)); continue };
+            let Some(modifier) = self.handler.get(&id) else {
+                // Unknown modifiers are opaque; removed known modifiers are omitted.
+                if self.baseline.get(&id).is_none() { saved.push(Tag::Compound(data)); }
+                continue;
+            };
+            if !written.insert(id.clone()) { return None; }
+            let unchanged = self.baseline.get(&id).is_some_and(|before| modifier_equal(before, modifier));
+            let data = if unchanged { data } else {
+                ModifierNbt { original: data, modifier: modifier.clone() }.write(self.persist)?
+            };
+            saved.push(Tag::Compound(data));
+        }
+        for modifier in &self.handler.modifiers {
+            if written.insert(modifier.id.clone()) {
+                saved.push(Tag::Compound(ModifierNbt {
+                    original: Compound::new(), modifier: modifier.clone(),
+                }.write(self.persist)?));
+            }
+        }
+        out.insert("newhappinesshandler".into(), Tag::List(saved));
+        Some(out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,5 +300,41 @@ mod tests {
         *days = 2;
         let saved = loaded.write(true).unwrap();
         assert_eq!(ModifierNbt::read(&saved, true, None).unwrap().modifier, loaded.modifier);
+    }
+
+    #[test]
+    fn handler_roundtrip_updates_days_adds_modifier_and_keeps_unknown_nbt() {
+        let mut time = fixture("minecolonies:time");
+        time.insert("id".into(), Tag::String("homelessness".into()));
+        time.insert("day".into(), Tag::Int(4));
+        let unknown: Compound = [
+            ("id".into(), Tag::String("other:future".into())),
+            ("payload".into(), Tag::LongArray(vec![1, -2])),
+        ].into();
+        let citizen: Compound = [
+            ("newhappinesshandler".into(), Tag::List(vec![Tag::Compound(time), Tag::Compound(unknown.clone())])),
+            ("outside".into(), Tag::Int(9)),
+        ].into();
+        let mut saved = HappinessNbt::read(&citizen, true).unwrap();
+        let homeless = saved.handler.modifiers.iter_mut().find(|m| m.id == "homelessness").unwrap();
+        let ModifierKind::TimeBased { days, .. } = &mut homeless.kind else { panic!() };
+        *days = 5;
+        saved.handler.add(Modifier::expiring("quest", 1.5, 0.8, 4));
+        let written = saved.write().unwrap();
+        let restored = HappinessNbt::read(&written, true).unwrap();
+        assert_eq!(restored.handler.get("homelessness").unwrap().days(), 5);
+        assert_eq!(restored.handler.get("quest"), saved.handler.get("quest"));
+        let Some(Tag::List(entries)) = written.get(&"newhappinesshandler".into()) else { panic!() };
+        assert!(entries.contains(&Tag::Compound(unknown)));
+        assert_eq!(written.get(&"outside".into()), Some(&Tag::Int(9)));
+    }
+
+    #[test]
+    fn handler_rejects_threshold_changes_that_persisted_nbt_cannot_represent() {
+        let mut handler = HappinessNbt::read(&Compound::new(), true).unwrap();
+        let time = handler.handler.modifiers.iter_mut().find(|m| m.id == "homelessness").unwrap();
+        let ModifierKind::TimeBased { thresholds, .. } = &mut time.kind else { panic!() };
+        thresholds.push((20, 0.1));
+        assert!(handler.write().is_none());
     }
 }
