@@ -1,16 +1,14 @@
 //! The lore line of `ItemBuildGoggles::appendHoverText`.
-use mod_api::{ClientHost, ItemPart, Registrar, Text, TextStyle, TooltipEvent};
+use mod_api::{ClientHost, ItemPart, Registrar, Text, TooltipEvent};
 
 fn lore() -> Text {
-    let mut inner = TextStyle::default();
-    inner.color = Some("dark_purple".into());
-    inner.italic = Some(true);
-    let mut outer = TextStyle::default();
-    outer.color = Some("dark_gray".into());
-    outer.italic = Some(true);
-    Text::translate("\"%s\"", vec![
-        Text::translate("item.minecolonies.build_goggles.lore", vec![]).with_style(inner),
-    ]).with_style(outer)
+    let mut inner = Text::translate("item.minecolonies.build_goggles.lore", vec![]);
+    inner.style.color = Some("dark_purple".into());
+    inner.style.italic = Some(true);
+    let mut outer = Text::translate("\"%s\"", vec![inner]);
+    outer.style.color = Some("dark_gray".into());
+    outer.style.italic = Some(true);
+    outer
 }
 
 struct Goggles;
