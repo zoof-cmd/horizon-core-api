@@ -25,6 +25,12 @@ fn new_field(key: &str, value: &Value) -> Option<Tag> {
     match value {
         Value::Bool(_) | Value::Number(_) | Value::String(_) => super::tag(value),
         Value::Object(_) if matches!(key, "pos" | "nextrespawnpos" | "beds" | "workPos") => super::tag(value),
+        Value::Array(values) if matches!(key, "children" | "siblings") => Some(Tag::List(
+            values.iter().map(|value| Some(Tag::Int(i32::try_from(value.as_i64()?).ok()?)))
+                .collect::<Option<Vec<_>>>()?)),
+        Value::Array(values) if matches!(key, "avquests" | "partquests" | "finavquests" | "finpartquests") =>
+            Some(Tag::List(values.iter().map(|value| Some(Tag::String(value.as_str()?.into())))
+                .collect::<Option<Vec<_>>>()?)),
         _ => None,
     }
 }
@@ -61,12 +67,26 @@ fn merge_tag(key: &str, original: &Tag, before: &Value, after: &Value) -> Option
         Tag::List(values) => {
             let before = before.as_array()?;
             let after = after.as_array()?;
-            // Do not guess NBT types or discard opaque item data when list
-            // membership changes; callers can use a dedicated adapter.
-            if before.len() != values.len() || after.len() != values.len() { return None; }
-            Tag::List(values.iter().zip(before).zip(after)
-                .map(|((tag, before), after)| merge_tag("", tag, before, after))
-                .collect::<Option<Vec<_>>>()?)
+            if before.len() != values.len() { return None; }
+            let mut unused: Vec<_> = before.iter().zip(values).collect();
+            let retained = after.iter().map(|item| {
+                let index = unused.iter().position(|(value, _)| *value == item)?;
+                Some(unused.remove(index).1.clone())
+            }).collect::<Option<Vec<_>>>();
+            if let Some(retained) = retained {
+                Tag::List(retained)
+            } else if key == "asyncRequests" {
+                return None;
+            } else if after.len() == values.len() {
+                Tag::List(values.iter().zip(before).zip(after)
+                    .map(|((tag, before), after)| merge_tag("", tag, before, after))
+                    .collect::<Option<Vec<_>>>()?)
+            } else if matches!(key, "children" | "siblings" | "avquests" | "partquests" | "finavquests" | "finpartquests") {
+                new_field(key, &Value::Array(after.clone()))?
+            } else {
+                // Never invent an opaque item or token wrapper.
+                return None;
+            }
         }
         Tag::Compound(values) => {
             let before = before.as_object()?;
@@ -291,6 +311,8 @@ mod tests {
         loaded.model.name = "Grace".into();
         loaded.model.paused = true;
         loaded.model.last_position = [-5, 6, 7];
+        loaded.model.children.push(12);
+        loaded.model.available_quests.insert("minecolonies:example".into());
         loaded.model.job.as_mut().unwrap().actions_done = 11;
         loaded.inventory.main_hand = 2;
         let mut colony = Compound::new();
@@ -300,6 +322,8 @@ mod tests {
         assert_eq!(saved.get(&"name".into()), Some(&Tag::String("Grace".into())));
         assert_eq!(saved.get(&"paused".into()), Some(&Tag::Byte(1)));
         assert_eq!(saved.get(&"HeldItemSlot".into()), Some(&Tag::Int(2)));
+        assert_eq!(saved.get(&"children".into()), Some(&Tag::List(vec![Tag::Int(12)])));
+        assert_eq!(saved.get(&"avquests".into()), Some(&Tag::List(vec![Tag::String("minecolonies:example".into())])));
         assert_eq!(saved.get(&"future".into()), data.get(&"future".into()));
         let Some(Tag::Compound(pos)) = saved.get(&"pos".into()) else { panic!() };
         assert_eq!(pos.get(&"x".into()), Some(&Tag::Int(-5)));
@@ -319,10 +343,17 @@ mod tests {
             ("suffix".into(), Tag::String("_a".into())), ("soundProfile".into(), Tag::Int(0)),
             ("height".into(), Tag::Double(1.0_f64.to_bits())),
             ("children".into(), Tag::List(vec![])),
+            ("job".into(), Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:builder".into())),
+                ("asyncRequests".into(), Tag::List(vec![])),
+                ("actionsDone".into(), Tag::Int(0)),
+            ].into())),
         ].into();
         let mut rng = JavaRandom::new(2);
         let mut loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
-        loaded.model.children.push(9);
+        loaded.model.job.as_mut().unwrap().async_requests.push(serde_json::json!({
+            "NType": 0, "Data": { "Id_MSB": 1, "Id_LSB": 2 }
+        }));
         let mut colony = Compound::new();
         crate::colony_manager::ColonyManager::set_citizens(&mut colony, vec![data]);
         let before = colony.clone();
