@@ -1,9 +1,11 @@
 //! Registration-only first stage of the mcfriend port.
 mod borya;
 mod entities;
+mod events;
 mod items;
 mod packets;
 mod sounds;
+mod state;
 
 use mod_api::{Hooks, ItemsEvent, Registrar, RegistrationContext};
 
@@ -15,6 +17,7 @@ impl Hooks for McFriend {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         entities::register(registrar);
         borya::register(registrar);
+        events::register();
         items::register_tab(registrar);
         packets::register(registrar).expect("mcfriend payload registration");
         sounds::prepare();
@@ -30,6 +33,37 @@ impl Hooks for McFriend {
         event: &mut mod_api::LivingIncomingDamageEvent<'_>,
     ) -> mod_api::Flow {
         borya::incoming_damage(level, event);
+        mod_api::Flow::Continue
+    }
+
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        if let mod_api::HostSide::Server(host) = host {
+            events::level_tick(host, event.level);
+        }
+    }
+
+    fn player_destroyed_block(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::PlayerDestroyedBlockEvent,
+    ) {
+        events::player_destroyed(host, event);
+    }
+
+    fn entity_tick_post(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::EntityTickPostEvent<'_>,
+    ) {
+        events::entity_tick(host, event);
+    }
+
+    fn entity_place(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::EntityPlaceEvent,
+    ) -> mod_api::Flow {
+        events::queue_placement(host, event);
         mod_api::Flow::Continue
     }
 }

@@ -40,19 +40,78 @@ const RAW: StreamCodec<Vec<u8>> = StreamCodec::new(encode, decode);
 
 pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     let mut registry = PayloadTypeRegistry::default();
-    for id in C2S {
+    let mut marks = None;
+    let mut zones = None;
+    for id in S2C {
         let ty = PayloadType::new(id);
-        registry.play_c2s().register(ty, RAW)?;
-        ServerPlayNetworking::register_global_receiver(&mut registry, ty, |_data, _cx| {
-            // TODO: validate and implement group home/wheel/connection handlers.
+        let endpoint = registry.play_s2c().register(ty, RAW)?;
+        if id == "mcfriend:placed_marks" {
+            marks = Some(std::sync::Arc::new(endpoint));
+        } else if id == "mcfriend:home_zones" {
+            zones = Some(std::sync::Arc::new(endpoint));
+        }
+        ClientPlayNetworking::register_global_receiver(&mut registry, ty, |_data, _cx| {
+            // TODO: implement client handlers in the relevant feature groups.
             Ok(())
         })?;
     }
-    for id in S2C {
+    let marks = marks.ok_or("missing placed_marks")?;
+    let zones = zones.ok_or("missing home_zones")?;
+    for id in C2S {
         let ty = PayloadType::new(id);
-        registry.play_s2c().register(ty, RAW)?;
-        ClientPlayNetworking::register_global_receiver(&mut registry, ty, |_data, _cx| {
-            // TODO: implement client handlers in the relevant feature groups.
+        registry.play_c2s().register(ty, RAW)?;
+        let marks = marks.clone();
+        let zones = zones.clone();
+        ServerPlayNetworking::register_global_receiver(&mut registry, ty, move |data, cx| {
+            match id {
+                "mcfriend:world_loaded" => {
+                    if !data.is_empty() {
+                        return Err("world_loaded must be empty".into());
+                    }
+                    let player = cx.player().map_err(|e| format!("{e:?}"))?;
+                    crate::events::world_loaded(player.uuid());
+                }
+                "mcfriend:placed_ask" => {
+                    let mut buf = FriendlyByteBuf::from_bytes(data);
+                    let radius = buf
+                        .read_var_int()
+                        .map_err(|e| format!("{e:?}"))?
+                        .clamp(8, 64);
+                    if buf.remaining() != 0 {
+                        return Err("placed_ask trailing data".into());
+                    }
+                    let player = cx.player().map_err(|e| format!("{e:?}"))?;
+                    let cells = {
+                        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+                        let entity = player.entity();
+                        if entity.level(host) != host.level(host.dimension()) {
+                            return Err("placed_ask level is not current".into());
+                        }
+                        let pos = entity.position(host).ok_or("player position unavailable")?;
+                        let center = pos.map(|n| n.floor() as i32);
+                        let state = crate::state::read(host, crate::state::PLACED)
+                            .map_err(|e| format!("{e:?}"))?;
+                        // Vec<u8> frames are limited to 4096 bytes: 511 longs and a VarInt.
+                        crate::state::nearby(&state, center, radius, 511)
+                    };
+                    let mut response = FriendlyByteBuf::bounded(4096);
+                    response.write_var_int(cells.len() as i32);
+                    for value in cells {
+                        response.write_bytes(&value.to_be_bytes());
+                    }
+                    let frame = response.finish().map_err(|e| format!("{e:?}"))?;
+                    marks
+                        .token()?
+                        .reply(cx, &frame)
+                        .map_err(|e| format!("{e:?}"))?;
+                    // TODO(group home): replace empty zones with HomeGuess output.
+                    zones
+                        .token()?
+                        .reply(cx, &vec![0])
+                        .map_err(|e| format!("{e:?}"))?;
+                }
+                _ => { /* TODO(group client): wheel and window handlers. */ }
+            }
             Ok(())
         })?;
     }

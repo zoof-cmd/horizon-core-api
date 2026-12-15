@@ -32,16 +32,7 @@ static BORYA: AttachmentType<Compound> = attachments::saved(
     false,
     Audience::TrackingClients,
 );
-static APPEARED: AttachmentType<Compound> = attachments::saved(
-    "mcfriend",
-    "appeared",
-    empty,
-    AttachmentCodec { encode, decode },
-    false,
-    Audience::ServerOnly,
-);
-
-fn marked(host: &dyn Host, entity: EntityRef) -> bool {
+pub(crate) fn marked(host: &dyn Host, entity: EntityRef) -> bool {
     // Query, never get(): this must not create a Borya marker on ordinary cats.
     host.attachment_query(BORYA.namespace, BORYA.name)
         .query(&BORYA)
@@ -100,6 +91,11 @@ fn initial_data(owner: u128) -> Compound {
     nbt.insert("НораОткрыть".into(), Tag::LongArray(Vec::new()));
     nbt.insert("НораВход".into(), Tag::LongArray(Vec::new()));
     nbt.insert("ДроваОтказ".into(), Tag::String("".into()));
+    // HomeMemory.save stores these in the entity NBT; Дом is absent until known.
+    nbt.insert("ДомНочей".into(), Tag::Int(0));
+    nbt.insert("ДомДругойX".into(), Tag::Double(0f64.to_bits()));
+    nbt.insert("ДомДругойZ".into(), Tag::Double(0f64.to_bits()));
+    nbt.insert("ДомДень".into(), Tag::Long(-1));
     nbt.insert("Инвентарь".into(), Tag::Compound(Compound::new()));
     nbt.insert("Выключатели".into(), Tag::Compound(Compound::new()));
     let mut data = Compound::new();
@@ -154,14 +150,15 @@ pub fn register(registrar: &mut dyn Registrar) {
 }
 
 fn on_join(host: &mut dyn ServerHost, uuid: u128, _: &str) {
+    crate::events::reset_join(uuid);
     // SavedData in 1.0.0 lives in the overworld, not once per player.
     if host.dimension() != "minecraft:overworld" {
         return;
     }
-    let Ok(previous) = APPEARED.get_existing(host, Holder::Level) else {
+    let Ok(previous) = crate::state::read(host, crate::state::APPEARED) else {
         return;
     };
-    if previous.is_some() {
+    if matches!(previous.0.get(&"решено".into()), Some(Tag::Byte(v)) if *v != 0) {
         return;
     }
     let Some(level) = host.level("minecraft:overworld") else {
@@ -178,7 +175,7 @@ fn on_join(host: &mut dyn ServerHost, uuid: u128, _: &str) {
     // 1.0.0 persists the decision even if spawning is not eligible or fails.
     let mut decided = Compound::new();
     decided.insert("решено".into(), Tag::Byte(1));
-    if APPEARED.set(host, Holder::Level, decided).is_err() {
+    if crate::state::write(host, crate::state::APPEARED, crate::state::State(decided)).is_err() {
         return;
     }
     if time >= 1200 || !in_overworld {
