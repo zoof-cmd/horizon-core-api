@@ -24,13 +24,15 @@ mod tests {
 
     #[test]
     fn matches_java_rotations_and_collision() {
-        let mut block = mod_api::Block::new("minecolonies:blockstash", "minecraft:chest");
-        configure(&mut block);
-        let outline = block.shapes.unwrap();
-        assert_eq!(outline.values["north"], vec![[0.0, 0.0, 0.0, 1.0, 1.0, 0.5]]);
-        assert_eq!(outline.values["south"], vec![[0.0, 0.0, 0.5, 1.0, 1.0, 1.0]]);
-        assert_eq!(outline.values["east"], vec![[0.5, 0.0, 0.0, 1.0, 1.0, 1.0]]);
-        assert_eq!(outline.values["west"], vec![[0.0, 0.0, 0.0, 0.5, 1.0, 1.0]]);
-        assert_eq!(block.collision_shapes, Some(outline));
+        for id in ["minecolonies:blockstash", "minecolonies:blockpostbox"] {
+            let mut block = mod_api::Block::new(id, "minecraft:chest");
+            configure(&mut block);
+            let outline = block.shapes.unwrap();
+            assert_eq!(outline.values["north"], vec![[0.0, 0.0, 0.0, 1.0, 1.0, 0.5]]);
+            assert_eq!(outline.values["south"], vec![[0.0, 0.0, 0.5, 1.0, 1.0, 1.0]]);
+            assert_eq!(outline.values["east"], vec![[0.5, 0.0, 0.0, 1.0, 1.0, 1.0]]);
+            assert_eq!(outline.values["west"], vec![[0.0, 0.0, 0.0, 0.5, 1.0, 1.0]]);
+            assert_eq!(block.collision_shapes, Some(outline));
+        }
     }
 }
