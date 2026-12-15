@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **102 перенесено**, **32 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **57 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **56 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
 75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -177,7 +177,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 | ID | Статус | Причина |
 | --- | --- | --- |
-| `minecolonies:large_empty_bottle` | частично | `ItemLargeBottle` использует свойства предмета по умолчанию; интерактивное наполнение водой и молоком не перенесено. |
+| `minecolonies:large_empty_bottle` | перенесено, кроме TODO(Library) | Молоко от взрослых коров и коз, вода через `use_on`, расход, выдача/сброс и cooldown; вода доступна только при попадании по блоку. TODO(Library) `horizon-mod-vocab/src/host/levels.rs::level_clip`: луч не видит источники жидкостей; `horizon-mod-vocab/src/host/levels.rs`: нет `Level.mayInteract` (защита спавна); `horizon-mod-vocab/src/host/mobs.rs`: нет признака кричащей козы для звука. |
 | `minecolonies:large_milk_bottle` | перенесено | `ItemLargeBottle::use` и `interactLivingEntity` для наполненной бутылки оставляют обычное поведение Item; `craftRemainder` перенесён. |
 | `minecolonies:large_soy_milk_bottle` | перенесено | `ItemLargeBottle::use` и `interactLivingEntity` для наполненной бутылки оставляют обычное поведение Item; `craftRemainder` перенесён. |
 | `minecolonies:large_water_bottle` | перенесено | `ItemLargeBottle::use` и `interactLivingEntity` для наполненной бутылки оставляют обычное поведение Item; `craftRemainder` перенесён. |
