@@ -1,6 +1,124 @@
 //! Pure parts of wood/Axes and the persistent wood/Request envelope.
 use mod_api::{Compound, Tag};
 
+/// Reads must refuse unloaded positions instead of treating them as air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TreeCell {
+    Log(u32),
+    LiveLeaves,
+    Sapling,
+    Torch,
+    Other,
+    Unloaded,
+}
+pub trait TreeView {
+    fn cell(&self, pos: [i32; 3]) -> TreeCell;
+    fn placed(&self, pos: [i32; 3]) -> bool;
+    fn grown(&self, pos: [i32; 3]) -> bool;
+    /// Original Trees also checks the canopy, structures and nearby hives.
+    /// None means this protection cannot be established; never chop then.
+    fn protections_clear(&self, logs: &[[i32; 3]]) -> Option<bool>;
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Tree {
+    pub logs: Vec<[i32; 3]>,
+    pub grown_by_player: bool,
+}
+pub fn inspect_tree(
+    view: &impl TreeView,
+    start: [i32; 3],
+    started: bool,
+) -> Result<Tree, &'static str> {
+    use std::collections::{HashSet, VecDeque};
+    let TreeCell::Log(species) = view.cell(start) else {
+        return Err("not a log");
+    };
+    let mut seen = HashSet::from([start]);
+    let mut queue = VecDeque::from([start]);
+    let mut logs = Vec::new();
+    while let Some(pos) = queue.pop_front() {
+        logs.push(pos);
+        if logs.len() > 400 {
+            return Err("more than 400 logs");
+        }
+        for dx in -1i32..=1 {
+            for dy in -1i32..=1 {
+                for dz in -1i32..=1 {
+                    let Some(x) = pos[0].checked_add(dx) else {
+                        continue;
+                    };
+                    let Some(y) = pos[1].checked_add(dy) else {
+                        continue;
+                    };
+                    let Some(z) = pos[2].checked_add(dz) else {
+                        continue;
+                    };
+                    let next = [x, y, z];
+                    if (i64::from(x) - i64::from(start[0])).abs() > 12
+                        || (i64::from(z) - i64::from(start[2])).abs() > 12
+                        || !seen.insert(next)
+                    {
+                        continue;
+                    }
+                    match view.cell(next) {
+                        TreeCell::Unloaded => return Err("unloaded search block"),
+                        TreeCell::Log(found) if found == species => queue.push_back(next),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    logs.sort_by_key(|p| (p[1], p[0], p[2]));
+    let mut grown = false;
+    let mut leaves = 0;
+    for &pos in &logs {
+        if view.placed(pos) {
+            return Err("player-placed log");
+        }
+        grown |= view.grown(pos);
+        for delta in [
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+        ] {
+            let Some(x) = pos[0].checked_add(delta[0]) else {
+                return Err("position overflow");
+            };
+            let Some(y) = pos[1].checked_add(delta[1]) else {
+                return Err("position overflow");
+            };
+            let Some(z) = pos[2].checked_add(delta[2]) else {
+                return Err("position overflow");
+            };
+            let adjacent = [x, y, z];
+            let cell = view.cell(adjacent);
+            if cell == TreeCell::Unloaded {
+                return Err("unloaded adjacent block");
+            }
+            if view.placed(adjacent) && !matches!(cell, TreeCell::Sapling | TreeCell::Torch) {
+                return Err("player block beside tree");
+            }
+            if cell == TreeCell::LiveLeaves {
+                leaves += 1;
+            }
+        }
+    }
+    if leaves < 4 && !started {
+        return Err("too few live leaves");
+    }
+    if view.protections_clear(&logs) != Some(true) {
+        return Err("tree protection unresolved or denied");
+    }
+    Ok(Tree {
+        logs,
+        grown_by_player: grown,
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AxeMaterial {
     Wood,
@@ -111,6 +229,68 @@ impl Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+    struct View {
+        placed: bool,
+        safety: Option<bool>,
+    }
+    impl TreeView for View {
+        fn cell(&self, p: [i32; 3]) -> TreeCell {
+            if p == [0, 0, 0] {
+                TreeCell::Log(1)
+            } else if [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].contains(&p) {
+                TreeCell::LiveLeaves
+            } else {
+                TreeCell::Other
+            }
+        }
+        fn placed(&self, p: [i32; 3]) -> bool {
+            self.placed && p == [0, 0, 0]
+        }
+        fn grown(&self, _: [i32; 3]) -> bool {
+            false
+        }
+        fn protections_clear(&self, _: &[[i32; 3]]) -> Option<bool> {
+            self.safety
+        }
+    }
+    #[test]
+    fn rejects_player_blocks_and_unverified_protection() {
+        assert!(
+            inspect_tree(
+                &View {
+                    placed: true,
+                    safety: Some(true)
+                },
+                [0, 0, 0],
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            inspect_tree(
+                &View {
+                    placed: false,
+                    safety: None
+                },
+                [0, 0, 0],
+                false
+            )
+            .is_err()
+        );
+        assert_eq!(
+            inspect_tree(
+                &View {
+                    placed: false,
+                    safety: Some(true)
+                },
+                [0, 0, 0],
+                false
+            )
+            .unwrap()
+            .logs,
+            vec![[0, 0, 0]]
+        );
+    }
     #[test]
     fn axe_limits_match_tiers() {
         assert_eq!(amount(1, 128), 16);
