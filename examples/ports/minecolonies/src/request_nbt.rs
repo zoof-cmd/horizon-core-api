@@ -1153,6 +1153,80 @@ impl RequestNbt {
         Ok(id)
     }
 
+    /// Add a registered request to the three maps maintained by
+    /// AbstractBuilding.addRequestToMaps. The type token is the Java factory
+    /// wrapper for the concrete requestable class, not the request class.
+    fn index_building_request(
+        &mut self, store_id: u128, citizen: i32, id: u128, request_type: &Compound,
+    ) -> Result<(), &'static str> {
+        if self.request(id)?.is_none() { return Err("request missing"); }
+        let ty = factory_data(request_type, 31, ".TypeToken").ok_or("invalid requestable type")?;
+        if !matches!(ty.get(&"Value".into()), Some(Tag::String(_))) {
+            return Err("invalid requestable type");
+        }
+        let mut next = self.clone();
+        let store = next.store_mut(store_id)?;
+        let store = factory_data_mut(store, 37, ".StandardRequestSystemBuildingDataStore")
+            .ok_or("invalid building store")?;
+        let citizen_token = Tag::Compound([
+            ("NType".into(), Tag::Short(30)),
+            ("Data".into(), Tag::Compound([("Value".into(), Tag::Int(citizen))].into())),
+        ].into());
+        for (key, expected) in [
+            ("OpenRequestByCitizen", citizen_token.clone()),
+            ("OpenRequestByRequestableType", Tag::Compound(request_type.clone())),
+        ] {
+            let Some(Tag::List(entries)) = store.get_mut(&key.into()) else { return Err("invalid request index") };
+            let mut matching = None;
+            for (index, entry) in entries.iter().enumerate() {
+                let Tag::Compound(entry) = entry else { return Err("invalid index entry") };
+                let current = entry.get(&"Token".into()).ok_or("index key missing")?;
+                let Some(Tag::List(tokens)) = entry.get(&"List".into()) else { return Err("invalid index tokens") };
+                for token in tokens {
+                    let Tag::Compound(token) = token else { return Err("invalid request token") };
+                    if token_value(token).ok_or("invalid request token")? == id {
+                        return Err("request already indexed");
+                    }
+                }
+                let Tag::Compound(current) = current else { return Err("invalid index key") };
+                let equal = if key == "OpenRequestByCitizen" {
+                    factory_data(current, 30, ".Integer")
+                        .ok_or("invalid citizen id")?.get(&"Value".into()) == Some(&Tag::Int(citizen))
+                } else {
+                    factory_data(current, 31, ".TypeToken")
+                        .ok_or("invalid requestable type")?.get(&"Value".into()) == ty.get(&"Value".into())
+                };
+                if equal {
+                    if matching.replace(index).is_some() { return Err("duplicate index key"); }
+                }
+            }
+            if let Some(index) = matching {
+                let Tag::Compound(entry) = &mut entries[index] else { unreachable!() };
+                let Some(Tag::List(tokens)) = entry.get_mut(&"List".into()) else { unreachable!() };
+                tokens.push(serialized_token(id));
+            } else {
+                entries.push(Tag::Compound([
+                    ("Token".into(), expected),
+                    ("List".into(), Tag::List(vec![serialized_token(id)])),
+                ].into()));
+            }
+        }
+        let Some(Tag::List(entries)) = store.get_mut(&"CitizenByOpenRequest".into()) else {
+            return Err("invalid citizen index");
+        };
+        for entry in entries.iter() {
+            let Tag::Compound(entry) = entry else { return Err("invalid citizen index entry") };
+            if token_value(compound_field(entry, "Token")?).ok_or("invalid request token")? == id {
+                return Err("request already indexed");
+            }
+        }
+        entries.push(Tag::Compound([
+            ("Token".into(), serialized_token(id)), ("Value".into(), citizen_token),
+        ].into()));
+        *self = next;
+        Ok(())
+    }
+
     /// `RequestHandler.isAssigned` / `ResolverHandler.getResolverForRequest`.
     /// Java stores resolver -> requests; reject conflicting reverse mappings
     /// instead of selecting one by serialization order.
@@ -1734,6 +1808,39 @@ mod tests {
         assert_eq!(owner, requester);
         let duplicate = colony(vec![Tag::Compound(building.clone()), Tag::Compound(building)]);
         assert!(ColonyRequestWorld::new(&duplicate).request_owner([0, 0, 0]).is_err());
+    }
+
+    #[test]
+    fn building_request_indexes_update_together_and_reject_duplicates() {
+        let request = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
+        let store = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
+        let source: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(1)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                store(1, factory(32, [("List".into(), Tag::List(vec![]))].into())),
+                store(4, factory(37, [
+                    ("OpenRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CompletedRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CitizenByOpenRequest".into(), Tag::List(vec![])),
+                    ("OpenRequestByRequestableType".into(), Tag::List(vec![])),
+                ].into())),
+            ]))].into())),
+        ].into();
+        let mut nbt = RequestNbt::read(&source).unwrap();
+        let id = nbt.register_request(request).unwrap();
+        let Tag::Compound(ty) = factory(31, [
+            ("Value".into(), Tag::String("com.minecolonies.api.colony.requestsystem.requestable.Burnable".into())),
+        ].into()) else { panic!() };
+        nbt.index_building_request(4, 7, id, &ty).unwrap();
+        assert_eq!(nbt.building_requests(4, 7).unwrap(), (vec![id], vec![]));
+        let before = nbt.write();
+        assert!(nbt.index_building_request(4, 7, id, &ty).is_err());
+        assert_eq!(nbt.write(), before);
+        let store = nbt.store(4).unwrap().unwrap();
+        let data = factory_data(store, 37, ".StandardRequestSystemBuildingDataStore").unwrap();
+        for key in ["CitizenByOpenRequest", "OpenRequestByRequestableType"] {
+            assert!(matches!(data.get(&key.into()), Some(Tag::List(entries)) if entries.len() == 1));
+        }
     }
 
     #[test]
