@@ -1,1 +1,1 @@
-{"model":{"type":"minecraft:model","model":"minecolonies:item/barbarianegg"}}
+{"model":{"type":"minecraft:model","model":"minecolonies:item/barbarianegg","tints":[{"type":"minecraft:constant","value":16753920},{"type":"minecraft:constant","value":0}]}}
