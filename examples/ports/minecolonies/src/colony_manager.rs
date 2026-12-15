@@ -15,8 +15,21 @@ pub(crate) fn uuid_string(uuid: u128) -> String {
 }
 
 impl ColonyManager {
-    // TODO(Port) group 5: create_request needs the Java requester UUID and citizen
-    // index; connect it when building and citizen AI are available.
+    /// Create a synchronous request in the cached manager and persist its
+    /// Java identity and building indexes transactionally. Assignment is a
+    /// separate step until the live request world is available.
+    pub(crate) fn create_request(
+        &mut self, colony_id: i32, workplace: [i32; 3], citizen: i32,
+        request: minecolonies_colony::requests::Requestable, random: &mut mod_api::LegacyRandom,
+    ) -> Result<minecolonies_colony::requests::Token, &'static str> {
+        let mut colonies = self.colonies.iter().filter(|colony|
+            matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id));
+        let colony = colonies.next().ok_or("colony missing")?.clone();
+        if colonies.next().is_some() { return Err("duplicate colony id"); }
+        self.update_requests(colony_id, |manager|
+            crate::request_nbt::prepare_building_request(manager, &colony, workplace, citizen, request, random))
+    }
+
     /// Stage job request failures in the cached manager and write them through.
     pub(crate) fn fail_job_requests(
         &mut self, colony_id: i32, store_id: u128, kind: crate::request_nbt::JobStoreKind,

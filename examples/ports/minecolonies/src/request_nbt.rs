@@ -527,6 +527,59 @@ fn location_of_requester(requester: &Compound) -> Option<[i32; 3]> {
     location(compound_field(requester, "Location").ok()?)
 }
 
+/// Prepare a synchronous building request without mutating the cached model
+/// on failure. The caller must commit through ColonyManager::update_requests.
+pub(crate) fn prepare_building_request(
+    manager: &mut RequestManager, colony: &Compound, pos: [i32; 3], citizen: i32,
+    requested: Requestable, random: &mut mod_api::LegacyRandom,
+) -> Result<minecolonies_colony::requests::Token, &'static str> {
+    if citizen <= 0 { return Err("invalid citizen id"); }
+    let (store, requester) = ColonyRequestWorld::new(colony).request_owner(pos)?;
+    let (factory_id, class, payload): (i16, &str, Compound) = match &requested {
+        Requestable::Burnable { count } if *count > 0 => (
+            13, "com.minecolonies.api.colony.requestsystem.requestable.Burnable",
+            [("Count".into(), Tag::Int(i32::try_from(*count).map_err(|_| "invalid count")?))].into(),
+        ),
+        Requestable::Stack { item, match_nbt, count, min_count, building_ok, minimum: false }
+            if item.nbt.is_none() && !item.id.is_empty() && *count > 0 && *min_count > 0 && min_count <= count => (
+                5, "com.minecolonies.api.colony.requestsystem.requestable.Stack",
+                [
+                    ("Stack".into(), Tag::Compound([
+                        ("id".into(), Tag::String(item.id.as_str().into())), ("Count".into(), Tag::Byte(1)),
+                    ].into())),
+                    ("MatchMeta".into(), Tag::Byte(0)), ("MatchNBT".into(), Tag::Byte(i8::from(*match_nbt))),
+                    ("BuildingRes".into(), Tag::Byte(i8::from(*building_ok))),
+                    ("Count".into(), Tag::Int(i32::try_from(*count).map_err(|_| "invalid count")?)),
+                    ("MinCount".into(), Tag::Int(i32::try_from(*min_count).map_err(|_| "invalid count")?)),
+                ].into(),
+            ),
+        _ => return Err("unsupported requestable"),
+    };
+    let uuid = (0..8).map(|_| new_token(random))
+        .find(|id| !contains_token(colony, *id) && manager.imported_tokens.token(*id).is_none())
+        .ok_or("could not allocate request UUID")?;
+    let wrapper: Compound = [
+        ("NType".into(), Tag::Short(factory_id)),
+        ("Data".into(), Tag::Compound([
+            ("Token".into(), serialized_token(uuid)), ("State".into(), Tag::Int(0)),
+            ("Requester".into(), Tag::Compound(requester)), ("Requested".into(), Tag::Compound(payload)),
+            ("Children".into(), Tag::List(vec![])), ("Deliveries".into(), Tag::List(vec![])),
+        ].into())),
+    ].into();
+    let ty = Tag::Compound([
+        ("NType".into(), Tag::Short(31)),
+        ("Data".into(), Tag::Compound([("Value".into(), Tag::String(class.into()))].into())),
+    ].into());
+    let mut staged = manager.clone();
+    let id = staged.create(Requester::Building(pos), requested);
+    if !staged.imported_tokens.associate(id, uuid) { return Err("duplicate request UUID"); }
+    staged.pending_java_requests.insert(id, minecolonies_colony::requests::PendingJavaRequest {
+        building_store: store, citizen, request: retain_nbt(&Tag::Compound(wrapper)), requestable_type: retain_nbt(&ty),
+    });
+    *manager = staged;
+    Ok(id)
+}
+
 impl ItemInfo for ColonyRequestWorld<'_> {
     // TODO(Port) group 5: query live item tags, fuel, food and tool registries.
     fn in_tag(&self, _: &ItemKey, _: &str) -> bool { false }
@@ -1897,32 +1950,36 @@ mod tests {
                 ].into())),
             ]))].into())),
         ].into();
-        let colony = Compound::new();
-        let world = ColonyRequestWorld::new(&colony);
-        let mut manager = load_request_manager(&original, &world).unwrap();
-        let requested = Requestable::Burnable { count: 4 };
-        let id = manager.create(Requester::Building([0, 0, 0]), requested.clone());
-        let uuid = (1_u128 << 110) | 37;
-        assert!(manager.imported_tokens.associate(id, uuid));
-        let mut wrapper = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
-        let Some(Tag::Compound(data)) = wrapper.get_mut(&"Data".into()) else { panic!() };
-        data.insert("Token".into(), token(uuid));
-        data.insert("State".into(), Tag::Int(0));
-        data.insert("Requester".into(), factory(14, [
-            ("Id".into(), token(55)), ("Location".into(), factory(1, [("Pos".into(), Tag::Long(0))].into())),
-        ].into()));
-        manager.pending_java_requests.insert(id, minecolonies_colony::requests::PendingJavaRequest {
-            building_store: 4, citizen: 7,
-            request: retain_nbt(&Tag::Compound(wrapper)),
-            requestable_type: retain_nbt(&factory(31, [
-                ("Value".into(), Tag::String("com.minecolonies.api.colony.requestsystem.requestable.Burnable".into())),
+        let colony: Compound = [
+            ("id".into(), Tag::Int(1)),
+            ("requestManager".into(), Tag::Compound(original)),
+            ("buildingManager".into(), Tag::Compound([
+                ("buildings".into(), Tag::List(vec![Tag::Compound([
+                    ("location".into(), Tag::Compound([
+                        ("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0)),
+                    ].into())),
+                    ("DataStoreToken".into(), token(4)),
+                    ("Requestor".into(), factory(14, [
+                        ("Id".into(), token(55)),
+                        ("Location".into(), factory(1, [("Pos".into(), Tag::Long(0))].into())),
+                    ].into())),
+                ].into())])),
             ].into())),
-        });
-        let saved = save_request_manager(&manager).unwrap();
-        let loaded = load_request_manager(&saved, &world).unwrap();
+        ].into();
+        let mut manager = crate::colony_manager::ColonyManager {
+            colonies: vec![colony], ..Default::default()
+        };
+        let requested = Requestable::Burnable { count: 4 };
+        let id = manager.create_request(1, [0, 0, 0], 7, requested.clone(), &mut mod_api::LegacyRandom::new(42)).unwrap();
+        let saved = compound_field(&manager.colonies[0], "requestManager").unwrap();
+        let loaded = load_request_manager(saved, &ColonyRequestWorld::new(&manager.colonies[0])).unwrap();
         assert_eq!(loaded.requests[&id].request, requested);
-        assert_eq!(loaded.imported_tokens.uuid(id), Some(uuid));
-        assert_eq!(RequestNbt::read(&saved).unwrap().building_requests(4, 7).unwrap(), (vec![uuid], vec![]));
+        let uuid = loaded.imported_tokens.uuid(id).unwrap();
+        assert_eq!(manager.request_cache[&1].imported_tokens.uuid(id), Some(uuid));
+        assert_eq!(RequestNbt::read(saved).unwrap().building_requests(4, 7).unwrap(), (vec![uuid], vec![]));
+        let before = manager.clone();
+        assert!(manager.create_request(1, [0, 0, 0], 7, Requestable::Opaque, &mut mod_api::LegacyRandom::new(1)).is_err());
+        assert_eq!(manager, before);
     }
 
     #[test]

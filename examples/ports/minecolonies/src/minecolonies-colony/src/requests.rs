@@ -83,6 +83,10 @@ impl ImportedTokens {
         self.by_token.get(&token).copied()
     }
 
+    pub fn token(&self, uuid: u128) -> Option<Token> {
+        self.by_uuid.get(&uuid).copied()
+    }
+
     /// Associate a freshly generated model token with a newly generated Java UUID.
     pub fn associate(&mut self, token: Token, uuid: u128) -> bool {
         if self.by_token.contains_key(&token) || self.by_uuid.contains_key(&uuid) {
