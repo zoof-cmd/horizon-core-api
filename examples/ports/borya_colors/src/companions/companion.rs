@@ -1,69 +1,56 @@
-//! Companion trait — marks an entity as a Borya companion with owner, action, friends.
-use horizon_core_api::attachments::{
-    AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
-};
-use horizon_core_api::fabric::AttachmentRegistry;
-use mod_api::{AttachmentHolder, Compound, EntityRef, Host, ServerHost, Tag};
+//! Companion fields stored alongside the mcfriend Borya marker.
+use horizon_core_api::attachments::{self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder};
+use mod_api::{AttachmentHolder, Compound, EntityPart, EntityRef, Host, ServerHost, Tag};
 use std::collections::HashSet;
-use std::sync::OnceLock;
 
 type Uuid = u128;
-// The companion data is stored inside the mcfriend:borya attachment compound
-// under specific keys. We use the same attachment as mcfriend.
 
-static BORYA_ATTACHMENT: OnceLock<AttachmentType<Compound>> = OnceLock::new();
+fn empty() -> Compound { Compound::new() }
+fn copy(value: &Compound) -> Result<Compound, AttachmentError> { Ok(value.clone()) }
 
-fn borya_attachment() -> &'static AttachmentType<Compound> {
-    BORYA_ATTACHMENT.get_or_init(|| {
-        AttachmentRegistry::saved(
-            "mcfriend",
-            "borya",
-            || Compound::new(),
-            AttachmentCodec {
-                encode: |v| Ok(v.clone()),
-                decode: |v| Ok(v.clone()),
-            },
-            false,
-            Audience::TrackingClients,
-        )
-    })
+pub(crate) static BORYA: AttachmentType<Compound> = attachments::saved(
+    "mcfriend", "borya", empty,
+    AttachmentCodec { encode: copy, decode: copy }, false, Audience::TrackingClients,
+);
+
+/// Query, rather than create, the marker: ordinary cats must remain ordinary cats.
+pub(crate) fn companion_data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
+    host.attachment_query(BORYA.namespace, BORYA.name)
+        .query(&BORYA).ok()?
+        .get(AttachmentHolder::Entity(entity)).ok()?
 }
 
-/// Get the mutable companion data compound for an entity.
-fn companion_data_mut(host: &mut dyn ServerHost, entity: EntityRef) -> Option<Compound> {
-    let attachment = borya_attachment();
-    attachment
-        .get_existing(host.attachments(), Holder::Entity(entity.id()))
-        .ok()
-        .flatten()
+pub(crate) fn set_companion_data(host: &mut dyn ServerHost, entity: EntityRef, data: Compound) -> bool {
+    BORYA.set(host, Holder::Entity(entity.id()), data).is_ok()
 }
 
-/// Get the companion data compound for an entity (read-only).
-fn companion_data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
-    let attachment = borya_attachment();
-    attachment
-        .get_existing(host.attachments(), Holder::Entity(entity.id()))
-        .ok()
-        .flatten()
-}
-
-/// Set the companion data compound for an entity.
-fn set_companion_data(host: &mut dyn ServerHost, entity: EntityRef, data: Compound) -> bool {
-    let attachment = borya_attachment();
-    attachment
-        .set(host, Holder::Entity(entity.id()), data)
-        .is_ok()
-}
-
-/// Keys used in the companion compound
 const OWNER_KEY: &str = "owner";
 const ACTION_KEY: &str = "buddy_action";
 const ACTION_START_KEY: &str = "buddy_action_start";
 const FRIENDS_KEY: &str = "buddy_friends";
 const PLAYERS_KEY: &str = "buddy_players";
 
-/// Trait-like functions for Companion behavior.
-/// In Rust we use free functions with the entity reference.
+fn read_uuid(data: &Compound, key: &str) -> Option<Uuid> {
+    let Tag::LongArray(parts) = data.get(&key.into())? else { return None };
+    let [high, low] = parts.as_slice() else { return None };
+    Some(((*high as u64 as u128) << 64) | (*low as u64 as u128))
+}
+
+fn read_set(data: &Compound, key: &str) -> HashSet<Uuid> {
+    let Some(Tag::LongArray(parts)) = data.get(&key.into()) else { return HashSet::new() };
+    parts.chunks_exact(2)
+        .map(|pair| ((pair[0] as u64 as u128) << 64) | (pair[1] as u64 as u128))
+        .collect()
+}
+
+fn insert_set(data: &mut Compound, key: &str, value: Uuid) {
+    let mut entries = read_set(data, key);
+    entries.insert(value);
+    let parts = entries.into_iter()
+        .flat_map(|value| [(value >> 64) as i64, value as i64]).collect();
+    data.insert(key.into(), Tag::LongArray(parts));
+}
+
 pub trait CompanionExt {
     fn buddy_owner(&self, host: &dyn Host) -> Option<Uuid>;
     fn set_buddy_owner(&self, host: &mut dyn ServerHost, owner: Option<Uuid>) -> bool;
@@ -75,148 +62,81 @@ pub trait CompanionExt {
     fn add_buddy_friend(&self, host: &mut dyn ServerHost, friend: Uuid) -> bool;
     fn buddy_players(&self, host: &dyn Host) -> HashSet<Uuid>;
     fn add_buddy_player(&self, host: &mut dyn ServerHost, player: Uuid) -> bool;
-    fn buddy_animate(
-        &self,
-        host: &mut dyn ServerHost,
-        action: crate::companions::action::Action,
-    ) -> bool;
+    fn buddy_animate(&self, host: &mut dyn ServerHost, action: crate::companions::action::Action) -> bool;
 }
 
 impl CompanionExt for EntityRef {
     fn buddy_owner(&self, host: &dyn Host) -> Option<Uuid> {
-        companion_data(host, *self)
-            .and_then(|c| c.get(OWNER_KEY).and_then(Tag::as_long_array))
-            .and_then(|arr| {
-                if arr.len() == 2 {
-                    Some(((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF))
-                } else {
-                    None
-                }
-            })
+        read_uuid(&companion_data(host, *self)?, OWNER_KEY)
     }
-
     fn set_buddy_owner(&self, host: &mut dyn ServerHost, owner: Option<Uuid>) -> bool {
-        let Some(mut data) = companion_data_mut(host, *self) else {
-            return false;
-        };
-        if let Some(u) = owner {
-            let high = (u >> 64) as i64;
-            let low = (u & 0xFFFF_FFFF_FFFF_FFFF) as i64;
-            data.insert(OWNER_KEY.into(), Tag::LongArray(vec![high, low]));
+        let Some(mut data) = companion_data(host, *self) else { return false };
+        if let Some(value) = owner {
+            data.insert(OWNER_KEY.into(), Tag::LongArray(vec![(value >> 64) as i64, value as i64]));
         } else {
-            data.remove(OWNER_KEY);
+            data.remove(&OWNER_KEY.into());
         }
         set_companion_data(host, *self, data)
     }
-
     fn buddy_action(&self, host: &dyn Host) -> i32 {
-        companion_data(host, *self)
-            .and_then(|c| c.get(ACTION_KEY).and_then(Tag::as_int))
-            .unwrap_or(0)
+        match companion_data(host, *self).and_then(|data| data.get(&ACTION_KEY.into()).cloned()) {
+            Some(Tag::Int(value)) => value,
+            _ => 0,
+        }
     }
-
     fn set_buddy_action(&self, host: &mut dyn ServerHost, action: i32) -> bool {
-        let Some(mut data) = companion_data_mut(host, *self) else {
-            return false;
-        };
+        let Some(mut data) = companion_data(host, *self) else { return false };
         data.insert(ACTION_KEY.into(), Tag::Int(action));
         set_companion_data(host, *self, data)
     }
-
     fn buddy_action_start(&self, host: &dyn Host) -> i64 {
-        companion_data(host, *self)
-            .and_then(|c| c.get(ACTION_START_KEY).and_then(Tag::as_long))
-            .unwrap_or(-1)
+        match companion_data(host, *self).and_then(|data| data.get(&ACTION_START_KEY.into()).cloned()) {
+            Some(Tag::Long(value)) => value,
+            _ => -1,
+        }
     }
-
     fn set_buddy_action_start(&self, host: &mut dyn ServerHost, start: i64) -> bool {
-        let Some(mut data) = companion_data_mut(host, *self) else {
-            return false;
-        };
+        let Some(mut data) = companion_data(host, *self) else { return false };
         data.insert(ACTION_START_KEY.into(), Tag::Long(start));
         set_companion_data(host, *self, data)
     }
-
     fn buddy_friends(&self, host: &dyn Host) -> HashSet<Uuid> {
-        companion_data(host, *self)
-            .and_then(|c| c.get(FRIENDS_KEY).and_then(Tag::as_long_array))
-            .map(|arr| {
-                arr.chunks_exact(2)
-                    .filter_map(|chunk| {
-                        if chunk.len() == 2 {
-                            Some(
-                                ((chunk[0] as u128) << 64)
-                                    | (chunk[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF),
-                            )
-                        } else {
-                            None
-                        }
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        companion_data(host, *self).map(|data| read_set(&data, FRIENDS_KEY)).unwrap_or_default()
     }
-
     fn add_buddy_friend(&self, host: &mut dyn ServerHost, friend: Uuid) -> bool {
-        let Some(mut data) = companion_data_mut(host, *self) else {
-            return false;
-        };
-        let mut friends = self.buddy_friends(host);
-        friends.insert(friend);
-        let arr: Vec<i64> = friends
-            .iter()
-            .flat_map(|u| vec![(u >> 64) as i64, (u & 0xFFFF_FFFF_FFFF_FFFF) as i64])
-            .collect();
-        data.insert(FRIENDS_KEY.into(), Tag::LongArray(arr));
+        let Some(mut data) = companion_data(host, *self) else { return false };
+        insert_set(&mut data, FRIENDS_KEY, friend);
         set_companion_data(host, *self, data)
     }
-
     fn buddy_players(&self, host: &dyn Host) -> HashSet<Uuid> {
-        companion_data(host, *self)
-            .and_then(|c| c.get(PLAYERS_KEY).and_then(Tag::as_long_array))
-            .map(|arr| {
-                arr.chunks_exact(2)
-                    .filter_map(|chunk| {
-                        if chunk.len() == 2 {
-                            Some(
-                                ((chunk[0] as u128) << 64)
-                                    | (chunk[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF),
-                            )
-                        } else {
-                            None
-                        }
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        companion_data(host, *self).map(|data| read_set(&data, PLAYERS_KEY)).unwrap_or_default()
     }
-
     fn add_buddy_player(&self, host: &mut dyn ServerHost, player: Uuid) -> bool {
-        let Some(mut data) = companion_data_mut(host, *self) else {
-            return false;
-        };
-        let mut players = self.buddy_players(host);
-        players.insert(player);
-        let arr: Vec<i64> = players
-            .iter()
-            .flat_map(|u| vec![(u >> 64) as i64, (u & 0xFFFF_FFFF_FFFF_FFFF) as i64])
-            .collect();
-        data.insert(PLAYERS_KEY.into(), Tag::LongArray(arr));
+        let Some(mut data) = companion_data(host, *self) else { return false };
+        insert_set(&mut data, PLAYERS_KEY, player);
         set_companion_data(host, *self, data)
     }
+    fn buddy_animate(&self, host: &mut dyn ServerHost, action: crate::companions::action::Action) -> bool {
+        let Some(now) = self.level(host).and_then(|level| level.game_time(host)) else { return false };
+        let Some(mut data) = companion_data(host, *self) else { return false };
+        data.insert(ACTION_KEY.into(), Tag::Int(action as i32));
+        data.insert(ACTION_START_KEY.into(), Tag::Long(now));
+        set_companion_data(host, *self, data)
+    }
+}
 
-    fn buddy_animate(
-        &self,
-        host: &mut dyn ServerHost,
-        action: crate::companions::action::Action,
-    ) -> bool {
-        let action_id = action as i32;
-        self.set_buddy_action(host, action_id)
-            && self.set_buddy_action_start(
-                host,
-                host.level(self.level(host).unwrap_or_default())
-                    .and_then(|l| l.game_time(host))
-                    .unwrap_or(0),
-            )
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uuids_keep_sign_bits_and_sets_are_unique() {
+        let uuid = 0xfedc_ba98_7654_3210_8123_4567_89ab_cdef;
+        let mut data = Compound::new();
+        data.insert(OWNER_KEY.into(), Tag::LongArray(vec![(uuid >> 64) as i64, uuid as i64]));
+        assert_eq!(read_uuid(&data, OWNER_KEY), Some(uuid));
+        insert_set(&mut data, FRIENDS_KEY, uuid);
+        insert_set(&mut data, FRIENDS_KEY, uuid);
+        assert_eq!(read_set(&data, FRIENDS_KEY), HashSet::from([uuid]));
     }
 }

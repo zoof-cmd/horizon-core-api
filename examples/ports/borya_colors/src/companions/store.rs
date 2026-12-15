@@ -1,149 +1,130 @@
-//! CompanionStore — world-persistent storage for companion data (SavedData equivalent).
-use horizon_core_api::attachments::{
-    self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
-};
-use horizon_core_api::fabric::AttachmentRegistry;
-use mod_api::{AttachmentHolder, Compound, Host, Level, ServerHost, Tag};
-
-type Uuid = u128;
+//! CompanionStore — saved snapshots keyed by owner UUID.
+use horizon_core_api::attachments::AttachmentError;
+use horizon_core_api::saved::{Factory, LevelData, SavedData};
+use mod_api::{Compound, Registrar, ServerHost, Tag};
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
-#[derive(Debug, Clone)]
+const KEY: &str = "borya_colors:borya_companions";
+
+#[derive(Debug, Clone, Default)]
 pub struct Entry {
-    pub entity: Option<u32>, // Entity ID
+    pub entity: Option<u128>,
     pub name: String,
     pub snapshot: Compound,
 }
 
-impl Default for Entry {
-    fn default() -> Self {
-        Self {
-            entity: None,
-            name: String::new(),
-            snapshot: Compound::new(),
-        }
-    }
-}
-
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct CompanionStore {
-    pub entries: HashMap<Uuid, Entry>,
+    pub entries: HashMap<u128, Entry>,
 }
 
-static STORE_ATTACHMENT: OnceLock<AttachmentType<CompanionStore>> = OnceLock::new();
-
-fn store_attachment() -> &'static AttachmentType<CompanionStore> {
-    STORE_ATTACHMENT.get_or_init(|| {
-        AttachmentRegistry::saved(
-            "borya_colors",
-            "companions",
-            CompanionStore::default,
-            AttachmentCodec {
-                encode: |store| Ok(encode_store(store)),
-                decode: |compound| Ok(decode_store(compound)),
-            },
-            true, // persistent
-            Audience::ServerOnly,
-        )
-    })
+fn uuid_tag(uuid: u128) -> Tag {
+    Tag::IntArray([96, 64, 32, 0].map(|shift| (uuid >> shift) as i32).to_vec())
 }
 
-fn encode_store(store: &CompanionStore) -> Compound {
-    let mut nbt = Compound::new();
-    let mut list = Vec::new();
-
-    for (owner, entry) in &store.entries {
-        let mut row = Compound::new();
-        let (high, low) = uuid_to_long_array(*owner);
-        row.insert("Owner".into(), Tag::LongArray(vec![high, low]));
-        if let Some(entity) = entry.entity {
-            row.insert("Entity".into(), Tag::Int(entity as i32));
-        }
-        row.insert("Name".into(), Tag::String(entry.name.clone()));
-        row.insert("Companion".into(), Tag::Compound(entry.snapshot.clone()));
-        list.push(Tag::Compound(row));
-    }
-
-    nbt.insert("Players".into(), Tag::List(list));
-    nbt
+fn uuid_from_tag(tag: Option<&Tag>) -> Option<u128> {
+    let Tag::IntArray(parts) = tag? else { return None };
+    let [a, b, c, d] = parts.as_slice() else { return None };
+    Some([a, b, c, d].into_iter().fold(0u128, |n, part| (n << 32) | u128::from(*part as u32)))
 }
 
-fn decode_store(compound: &Compound) -> CompanionStore {
-    let mut store = CompanionStore::default();
-    if let Some(Tag::List(list)) = compound.get("Players") {
-        for item in list {
-            if let Tag::Compound(row) = item {
-                if let Some(Tag::LongArray(arr)) = row.get("Owner") {
-                    if arr.len() == 2 {
-                        let owner =
-                            ((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
-                        let mut entry = Entry::default();
-                        entry.entity = row.get("Entity").and_then(Tag::as_int).map(|v| v as u32);
-                        entry.name = row.get("Name").and_then(Tag::as_string).unwrap_or_default();
-                        entry.snapshot = row
-                            .get("Companion")
-                            .and_then(Tag::as_compound)
-                            .cloned()
-                            .unwrap_or_default();
-                        store.entries.insert(owner, entry);
-                    }
-                }
+impl SavedData for CompanionStore {
+    fn save(&self, output: &mut Compound) -> Result<(), AttachmentError> {
+        let rows = self.entries.iter().map(|(&owner, entry)| {
+            let mut row = Compound::new();
+            row.insert("Owner".into(), uuid_tag(owner));
+            if let Some(entity) = entry.entity {
+                row.insert("Entity".into(), uuid_tag(entity));
             }
-        }
+            row.insert("Name".into(), Tag::String(entry.name.as_str().into()));
+            row.insert("Companion".into(), Tag::Compound(entry.snapshot.clone()));
+            Tag::Compound(row)
+        }).collect();
+        output.insert("Players".into(), Tag::List(rows));
+        Ok(())
     }
-    store
 }
 
-fn uuid_to_long_array(uuid: Uuid) -> (i64, i64) {
-    ((uuid >> 64) as i64, (uuid & 0xFFFF_FFFF_FFFF_FFFF) as i64)
+fn load(compound: &Compound) -> Result<CompanionStore, AttachmentError> {
+    let mut store = CompanionStore::default();
+    if let Some(Tag::List(rows)) = compound.get(&"Players".into()) {
+        for row in rows {
+            let Tag::Compound(row) = row else { continue };
+            let Some(owner) = uuid_from_tag(row.get(&"Owner".into())) else { continue };
+            let name = match row.get(&"Name".into()) {
+                Some(Tag::String(name)) => name.to_string_lossy(),
+                _ => String::new(),
+            };
+            let snapshot = match row.get(&"Companion".into()) {
+                Some(Tag::Compound(data)) => data.clone(),
+                _ => Compound::new(),
+            };
+            store.entries.insert(owner, Entry {
+                entity: uuid_from_tag(row.get(&"Entity".into())),
+                name,
+                snapshot,
+            });
+        }
+    }
+    Ok(store)
 }
 
 impl CompanionStore {
-    /// Get or create the store for the overworld level.
-    pub fn of(host: &dyn Host) -> Self {
-        // In Horizon, SavedData is an attachment on the overworld level.
-        // We need to get the overworld level first.
-        if let Some(overworld) = host.level("minecraft:overworld") {
-            if let Ok(Some(store)) =
-                store_attachment().get_existing(host.attachments(), Holder::Level(overworld))
-            {
-                return store;
+    pub fn of(host: &mut dyn ServerHost) -> Self {
+        // TODO(Library): SavedData is scoped to the host's current level; the
+        // original always reads the overworld, even from another dimension.
+        match host.get_data_storage().get_or_create(Factory(Self::default, load), KEY) {
+            Ok(entry) => entry.value,
+            Err(error) => {
+                eprintln!("borya_colors: companion store read failed: {error:?}");
+                Self::default()
             }
         }
-        // Return default if not found (will be created on first write)
-        CompanionStore::default()
     }
 
-    /// Get or create the store for the overworld level (mutable).
     pub fn of_mut(host: &mut dyn ServerHost) -> Self {
-        if let Some(overworld) = host.level("minecraft:overworld") {
-            if let Ok(Some(store)) =
-                store_attachment().get_existing(host.attachments(), Holder::Level(overworld))
-            {
-                return store;
-            }
-        }
-        CompanionStore::default()
+        Self::of(host)
     }
 
-    /// Get or create an entry for a player.
-    pub fn entry(&mut self, owner: Uuid) -> &mut Entry {
+    pub fn entry(&mut self, owner: u128) -> &mut Entry {
         self.entries.entry(owner).or_default()
     }
 
-    /// Mark the store as dirty (save).
     pub fn mark_dirty(&self, host: &mut dyn ServerHost) {
-        if let Some(overworld) = host.level("minecraft:overworld") {
-            let _ = store_attachment().set(host, Holder::Level(overworld), self.clone());
+        let result = host.get_data_storage().get_or_create(Factory(Self::default, load), KEY)
+            .and_then(|mut entry| {
+                entry.value = self.clone();
+                entry.set_dirty()
+            });
+        if let Err(error) = result {
+            eprintln!("borya_colors: companion store write failed: {error:?}");
         }
     }
 
-    /// Register the store attachment with the registrar.
-    pub fn register(registrar: &mut dyn mod_api::Registrar) {
-        // The attachment is registered automatically when first used via AttachmentRegistry::saved
-        // But we need to ensure it's known to the registrar for persistence.
-        registrar.register_attachment(store_attachment().clone());
-        tracing::debug!("borya_colors: CompanionStore attachment registered");
+    pub fn register(_registrar: &mut dyn Registrar) {
+        // SavedData resolves its attachment through get_data_storage.
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_round_trip_keeps_full_uuids_and_data() {
+        let owner = 0xfedc_ba98_7654_3210_0123_4567_89ab_cdef;
+        let entity = 0x0123_4567_89ab_cdef_fedc_ba98_7654_3210;
+        let mut store = CompanionStore::default();
+        let entry = store.entry(owner);
+        entry.entity = Some(entity);
+        entry.name = "Боря".into();
+        entry.snapshot.insert("value".into(), Tag::Int(42));
+        let mut nbt = Compound::new();
+        store.save(&mut nbt).unwrap();
+        let decoded = load(&nbt).unwrap();
+        let entry = &decoded.entries[&owner];
+        assert_eq!(entry.entity, Some(entity));
+        assert_eq!(entry.name, "Боря");
+        assert_eq!(entry.snapshot.get(&"value".into()), Some(&Tag::Int(42)));
     }
 }
