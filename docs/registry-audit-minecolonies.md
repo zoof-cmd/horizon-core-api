@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **275 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **1 перенесено, кроме окна**, **274 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 44 записей `TODO(Port)` и 14 записей `TODO(Library)`;
+Явные пометки есть у 45 записей `TODO(Port)` и 14 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -182,7 +182,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:large_soy_milk_bottle` | частично | `craftRemainder` перенесён; поведение `ItemLargeBottle` не перенесено. |
 | `minecolonies:large_water_bottle` | частично | `craftRemainder` перенесён; поведение `ItemLargeBottle` не перенесено. |
 
-| `minecolonies:cheddar_cheese` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
+| `minecolonies:cheddar_cheese` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 6, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
 | `minecolonies:feta_cheese` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:cooked_rice` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Возврат миски задан компонентом. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:tofu` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
