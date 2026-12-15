@@ -733,7 +733,7 @@ impl RequestManager {
 
     /// `onProviderRemovedFromColony` + `removeRequester`: the building's own requests are
     /// cancelled and the requests its resolvers held go to other resolvers.
-    pub fn remove_provider(&mut self, w: &dyn RequestWorld, pos: BlockPos) {
+    pub fn remove_provider(&mut self, w: &dyn RequestWorld, pos: BlockPos) -> Result<(), &'static str> {
         let own: Vec<Token> = self
             .requests
             .values()
@@ -761,15 +761,17 @@ impl RequestManager {
                 for c in self.requests[&t].children.clone() {
                     self.cancel_directly(c);
                 }
+            }
+            for t in self.assignments.get(rid).cloned().unwrap_or_default() {
                 self.reassign(w, t, &gone);
             }
         }
-        self.resolvers.retain(|r| !gone.contains(&r.id));
-        for ids in self.type_assignments.values_mut() {
-            ids.retain(|id| !gone.contains(id));
-        }
+        // Do not unregister a resolver that still owns requests.
+        let result = self.remove_resolvers(&gone);
         self.removing_resolvers.retain(|id| !gone.contains(id));
+        result?;
         self.queues.remove(&pos);
+        Ok(())
     }
 
     /// `RequestHandler.removeRequester`: cancel all requests from a requester.
@@ -2745,17 +2747,31 @@ mod tests {
 
         w.warehouses.clear();
         w.racks.remove(&WH);
-        m.remove_provider(&w, WH);
+        m.remove_provider(&w, WH).unwrap();
         assert!(m.queues.is_empty());
         assert!(m.retrying.contains_key(&t));
         // The building's own requests go when it does.
-        m.remove_provider(&w, SMITH);
+        m.remove_provider(&w, SMITH).unwrap();
         assert!(m.requests.is_empty());
         assert!(
             m.events
                 .iter()
                 .any(|e| matches!(e, RequestEvent::Cancelled { token, .. } if *token == t))
         );
+    }
+
+    #[test]
+    fn removing_provider_reassigns_active_request_to_retrying_resolver() {
+        let (mut m, mut w) = colony();
+        let t = m.create_and_assign(&w, Requester::Building(SMITH), stone(12));
+        let removed = m.get_provider_resolvers(WH);
+        assert!(removed.contains(&m.resolver_for(t).unwrap()));
+        w.warehouses.clear();
+        w.racks.remove(&WH);
+        m.remove_provider(&w, WH).unwrap();
+        assert_eq!(m.resolver_for(t), m.retrying_resolver());
+        assert!(m.retrying.contains_key(&t));
+        assert!(removed.iter().all(|id| m.resolver(*id).is_none()));
     }
 
     #[test]
