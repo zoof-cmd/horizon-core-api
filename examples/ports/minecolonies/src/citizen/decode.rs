@@ -30,7 +30,7 @@ fn new_field(key: &str, value: &Value) -> Option<Tag> {
         Value::Array(values) if matches!(key, "children" | "siblings") => Some(Tag::List(
             values.iter().map(|value| Some(Tag::Int(i32::try_from(value.as_i64()?).ok()?)))
                 .collect::<Option<Vec<_>>>()?)),
-        Value::Array(values) if matches!(key, "avquests" | "partquests" | "finavquests" | "finpartquests") =>
+        Value::Array(values) if matches!(key, "avquests" | "partquests" | "finavquests" | "finpartquests" | "lastfoods") =>
             Some(Tag::List(values.iter().map(|value| Some(Tag::String(value.as_str()?.into())))
                 .collect::<Option<Vec<_>>>()?)),
         _ => None,
@@ -83,7 +83,7 @@ fn merge_tag(key: &str, original: &Tag, before: &Value, after: &Value) -> Option
                 Tag::List(values.iter().zip(before).zip(after)
                     .map(|((tag, before), after)| merge_tag("", tag, before, after))
                     .collect::<Option<Vec<_>>>()?)
-            } else if matches!(key, "children" | "siblings" | "avquests" | "partquests" | "finavquests" | "finpartquests") {
+            } else if matches!(key, "children" | "siblings" | "avquests" | "partquests" | "finavquests" | "finpartquests" | "lastfoods") {
                 new_field(key, &Value::Array(after.clone()))?
             } else {
                 // Never invent an opaque item or token wrapper.

@@ -4,7 +4,7 @@ use minecolonies_colony::state_machine::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Task { Decide, Idle, Sleep }
+pub(crate) enum Task { Decide, Idle, Sleep, Eat }
 
 pub(crate) struct CitizenAi {
     age: i32,
@@ -12,6 +12,8 @@ pub(crate) struct CitizenAi {
     decide: usize,
     idle: usize,
     sleep: usize,
+    eat: usize,
+    eating_ticks: u8,
 }
 
 impl CitizenAi {
@@ -22,20 +24,24 @@ impl CitizenAi {
         let decide = machine.add(TickingTransition::new(None, Some(EventType::Event), false, 10));
         let idle = machine.add(TickingTransition::new(Some(CitizenAIState::Idle), None, false, 100));
         let sleep = machine.add(TickingTransition::new(Some(CitizenAIState::Sleep), None, false, 20));
-        Self { age: 0, machine, decide, idle, sleep }
+        let eat = machine.add(TickingTransition::new(Some(CitizenAIState::Eating), None, false, 20));
+        Self { age: 0, machine, decide, idle, sleep, eat, eating_ticks: 0 }
     }
 
-    pub(crate) fn tick(&mut self, mut run: impl FnMut(Task, &mut i32, CitizenAIState) -> Option<CitizenAIState>) {
+    pub(crate) fn tick(&mut self, mut run: impl FnMut(Task, &mut i32, CitizenAIState, &mut u8) -> Option<CitizenAIState>) {
         self.age = self.age.wrapping_add(1);
         if self.age % 5 != 0 { return; }
         let decide = self.decide;
         let idle = self.idle;
         let sleep = self.sleep;
+        let eat = self.eat;
         let state = self.machine.state();
+        if state != CitizenAIState::Eating { self.eating_ticks = 0; }
+        let eating_ticks = &mut self.eating_ticks;
         let _ = self.machine.tick::<()>(|id, delay| {
             let task = if id == decide { Task::Decide } else if id == idle { Task::Idle }
-                else if id == sleep { Task::Sleep } else { return Ok(None) };
-            Ok(run(task, delay, state))
+                else if id == sleep { Task::Sleep } else if id == eat { Task::Eat } else { return Ok(None) };
+            Ok(run(task, delay, state, eating_ticks))
         });
     }
 }
@@ -47,9 +53,9 @@ mod tests {
     fn scheduler_ticks_only_every_fifth_entity_tick() {
         let mut ai = CitizenAi::new();
         let mut called = 0;
-        for _ in 0..4 { ai.tick(|_, _, _| { called += 1; None }); }
+        for _ in 0..4 { ai.tick(|_, _, _, _| { called += 1; None }); }
         assert_eq!(called, 0);
-        for _ in 0..110 { ai.tick(|_, _, _| { called += 1; None }); }
+        for _ in 0..110 { ai.tick(|_, _, _, _| { called += 1; None }); }
         assert!(called > 0);
     }
 }
