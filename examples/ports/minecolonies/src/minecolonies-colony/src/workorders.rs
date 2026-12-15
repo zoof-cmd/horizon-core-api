@@ -711,7 +711,11 @@ impl WorkManager {
             order.id = self.top_id;
         }
         let id = order.id;
-        self.orders.push(order);
+        if let Some(existing) = self.orders.iter_mut().find(|existing| existing.id == id) {
+            *existing = order;
+        } else {
+            self.orders.push(order);
+        }
         if !reading {
             self.events.push(WorkEvent::Created { id });
         }
@@ -1442,6 +1446,24 @@ mod tests {
             (BUILDER_HUT, WorkOrderType::Remove)
         );
         assert!(matches!(o.kind, WorkOrderKind::Building { .. }));
+    }
+
+    #[test]
+    fn miner_order_with_existing_id_replaces_entry_without_reordering() {
+        let mut buildings = BuildingManager::default();
+        let mut manager = WorkManager::default();
+        let mut first = WorkOrder::miner("P", "old.blueprint", "old", 0, [0, 1, 0], false, [1, 1, 1]);
+        first.id = 10;
+        let mut other = WorkOrder::miner("P", "other.blueprint", "other", 0, [0, 2, 0], false, [1, 1, 1]);
+        other.id = 20;
+        let mut replacement = WorkOrder::miner("P", "new.blueprint", "new", 0, [0, 3, 0], false, [1, 1, 1]);
+        replacement.id = 10;
+        manager.add(&mut buildings, &OpenWorld, first, true);
+        manager.add(&mut buildings, &OpenWorld, other, true);
+        manager.add(&mut buildings, &OpenWorld, replacement, true);
+        assert_eq!(manager.orders.len(), 2);
+        assert_eq!(manager.orders[0].path, "new.blueprint");
+        assert_eq!(manager.orders[1].id, 20);
     }
 
     #[test]
