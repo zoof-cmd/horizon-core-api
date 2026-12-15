@@ -90,7 +90,13 @@ pub(crate) fn send_beds(
 
 pub fn ask_wheel(host: &mut dyn mod_api::ClientHost) -> Result<(), String> {
     let token = WHEEL_ASK.get().ok_or("wheel_ask not installed")?;
-    ClientPlayNetworking::send(host, token, &i64::MIN.to_be_bytes().to_vec())
+    let target = match host.crosshair_target() {
+        Some(mod_api::CrosshairTarget::Block { pos, .. }) => {
+            crate::state::pack([pos.x, pos.y, pos.z])
+        }
+        _ => i64::MIN,
+    };
+    ClientPlayNetworking::send(host, token, &target.to_be_bytes().to_vec())
         .map_err(|e| format!("{e:?}"))?;
     Ok(())
 }
@@ -158,14 +164,21 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
                         return Err("wheel_ask must contain one long".into());
                     }
                     let player = cx.player().map_err(|e| format!("{e:?}"))?;
-                    let follow = {
+                    let looked_at = i64::from_be_bytes(
+                        data.as_slice()
+                            .try_into()
+                            .map_err(|_| "invalid wheel_ask")?,
+                    );
+                    let (follow, bed) = {
                         let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
                         let Some(borya) = crate::borya::nearby_owned(host, player) else {
                             return Ok(());
                         };
-                        crate::borya::follows(host, borya)
+                        let bed = resolve_bed(host, player, looked_at)
+                            .map(|pos| (crate::state::pack(pos), bed_reason(host, borya, pos)));
+                        (crate::borya::follows(host, borya), bed)
                     };
-                    let frame = wheel_response(follow)?;
+                    let frame = wheel_response(follow, bed)?;
                     wheel_show
                         .token()?
                         .reply(cx, &frame)
@@ -173,12 +186,13 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
                 }
                 "mcfriend:wheel_pick" => {
                     let (choice, bed) = read_wheel_pick(data)?;
-                    if bed != i64::MIN {
-                        return Err("unsupported wheel bed".into());
-                    }
                     let player = cx.player().map_err(|e| format!("{e:?}"))?;
                     let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-                    handle_wheel_pick(host, player, &choice)?;
+                    if choice == "кровать" {
+                        assign_bed(host, player, bed)?;
+                    } else {
+                        handle_wheel_pick(host, player, &choice)?;
+                    }
                 }
                 "mcfriend:world_loaded" => {
                     if !data.is_empty() {
@@ -247,7 +261,7 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     Ok(())
 }
 
-fn wheel_response(follow: bool) -> Result<Vec<u8>, String> {
+fn wheel_response(follow: bool, bed: Option<(i64, &'static str)>) -> Result<Vec<u8>, String> {
     let (id, label) = if follow {
         ("не_ходи", "Можешь не ходить за мной")
     } else {
@@ -256,7 +270,7 @@ fn wheel_response(follow: bool) -> Result<Vec<u8>, String> {
     let mut buf = FriendlyByteBuf::bounded(4096);
     buf.write_utf("Что попросить у Бори?", 32767)
         .map_err(|e| format!("{e:?}"))?;
-    buf.write_var_int(2);
+    buf.write_var_int(if bed.is_some() { 3 } else { 2 });
     buf.write_utf(id, 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_utf(label, 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_bytes(&[1]);
@@ -270,8 +284,120 @@ fn wheel_response(follow: bool) -> Result<Vec<u8>, String> {
     buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_utf("Попросить…", 32767)
         .map_err(|e| format!("{e:?}"))?;
-    buf.write_bytes(&i64::MIN.to_be_bytes());
+    if let Some((_, reason)) = bed {
+        buf.write_utf("кровать", 32767)
+            .map_err(|e| format!("{e:?}"))?;
+        buf.write_utf("Это твоя кровать", 32767)
+            .map_err(|e| format!("{e:?}"))?;
+        buf.write_bytes(&[u8::from(reason.is_empty())]);
+        buf.write_utf(reason, 32767).map_err(|e| format!("{e:?}"))?;
+        buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+    }
+    buf.write_bytes(&bed.map_or(i64::MIN, |(pos, _)| pos).to_be_bytes());
     buf.finish().map_err(|e| format!("{e:?}"))
+}
+
+pub(crate) fn resolve_bed(
+    host: &dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    packed: i64,
+) -> Option<[i32; 3]> {
+    if packed == i64::MIN {
+        return None;
+    }
+    let pos = crate::state::unpack(packed);
+    let eye = player.entity().eye_position(host)?;
+    if (0..3)
+        .map(|i| (eye[i] - (f64::from(pos[i]) + 0.5)).powi(2))
+        .sum::<f64>()
+        > 36.0
+    {
+        return None;
+    }
+    let level = player.entity().level(host)?;
+    if !level.is_loaded(host, pos) {
+        return None;
+    }
+    let value = host.block_state_string(level.block_state(host, pos)?)?;
+    let (name, props) = value.split_once('[')?;
+    if host.block_in_tag(host.block_key(name)?, "minecraft:beds") != Some(true) {
+        return None;
+    }
+    let parts: Vec<_> = props.trim_end_matches(']').split(',').collect();
+    if parts.contains(&"part=head") {
+        return Some(pos);
+    }
+    if !parts.contains(&"part=foot") {
+        return None;
+    }
+    let delta = if parts.contains(&"facing=north") {
+        [0, 0, -1]
+    } else if parts.contains(&"facing=south") {
+        [0, 0, 1]
+    } else if parts.contains(&"facing=west") {
+        [-1, 0, 0]
+    } else if parts.contains(&"facing=east") {
+        [1, 0, 0]
+    } else {
+        return None;
+    };
+    let head = [
+        pos[0].checked_add(delta[0])?,
+        pos[1],
+        pos[2].checked_add(delta[2])?,
+    ];
+    if !level.is_loaded(host, head) {
+        return None;
+    }
+    let other = host.block_state_string(level.block_state(host, head)?)?;
+    let (other_name, other_props) = other.split_once('[')?;
+    if other_name != name
+        || !other_props
+            .trim_end_matches(']')
+            .split(',')
+            .any(|p| p == "part=head")
+    {
+        return None;
+    }
+    Some(head)
+}
+
+fn bed_reason(
+    host: &dyn mod_api::ServerHost,
+    borya: mod_api::EntityRef,
+    bed: [i32; 3],
+) -> &'static str {
+    let Some(home) = crate::borya::home_memory(host, borya).and_then(|memory| memory.home) else {
+        return "Дома нет";
+    };
+    if !home.contains_bed(bed) {
+        return "Кровать не в доме";
+    }
+    if crate::borya::bed_memory(host, borya).and_then(|memory| memory.head) == Some(bed) {
+        return "Она и так его";
+    }
+    ""
+}
+
+fn assign_bed(
+    host: &mut dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    packed: i64,
+) -> Result<(), String> {
+    let borya = crate::borya::nearby_owned(host, player).ok_or("Боря не найден")?;
+    let bed = resolve_bed(host, player, packed).ok_or("Кровать недоступна")?;
+    let reason = bed_reason(host, borya, bed);
+    if !reason.is_empty() {
+        return Err(reason.into());
+    }
+    crate::borya::set_bed_memory(
+        host,
+        borya,
+        crate::home::BedMemory {
+            head: Some(bed),
+            assigned: true,
+        },
+    )
 }
 
 pub(crate) fn handle_wheel_pick(
@@ -340,14 +466,21 @@ mod tests {
 
     #[test]
     fn wheel_options_and_untrusted_picks_are_checked() {
-        let show = crate::client_wheel::decode_show(&wheel_response(true).unwrap()).unwrap();
+        let show = crate::client_wheel::decode_show(&wheel_response(true, None).unwrap()).unwrap();
         assert_eq!(show.answers[0].id, "не_ходи");
         assert_eq!(show.answers[1].id, "дерево");
         assert_eq!(show.answers[1].folder, "Попросить…");
         assert!(!show.answers[1].disabled);
         assert_eq!(show.bed, i64::MIN);
-        let show = crate::client_wheel::decode_show(&wheel_response(false).unwrap()).unwrap();
+        let show = crate::client_wheel::decode_show(&wheel_response(false, None).unwrap()).unwrap();
         assert_eq!(show.answers[0].id, "иди");
+        let show = crate::client_wheel::decode_show(
+            &wheel_response(false, Some((123, "Дома нет"))).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(show.bed, 123);
+        assert_eq!(show.answers[2].id, "кровать");
+        assert!(show.answers[2].disabled);
         let bytes = crate::client_wheel::encode_pick("иди", i64::MIN);
         assert_eq!(
             read_wheel_pick(bytes.clone()).unwrap(),

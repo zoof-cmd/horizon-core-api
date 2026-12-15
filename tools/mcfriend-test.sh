@@ -122,6 +122,25 @@ if [[ "${HCA_CHECK_SLEEP:-1}" == 1 ]]; then
     hca_wait_message mcfriend_test_sleeping 1 || fail 'Боря не сел на кровать за 60 секунд'
     "$ctl" command 'execute if entity @e[type=minecraft:cat,tag=mcfriend_sleep_control,nbt={Sitting:0b}] run say mcfriend_test_control_awake' >/dev/null
     hca_wait_message mcfriend_test_control_awake 5 || fail 'контрольная приручённая кошка села'
+    # In the original a right click does not assign a bed: it asks a sleeping
+    # Borya to yield it. Assignment is a separate WheelPick and requires HomeGuess.
+    "$ctl" command 'tp @p 169.5 150 165.5' >/dev/null
+    "$ctl" interact 172 150 166 >/dev/null || fail 'не удалось нажать на кровать'
+    for ((i=0; i<40; i++)); do
+        "$ctl" command 'execute if entity @e[type=minecraft:cat,name="Боря",tag=mcfriend_test_borya,nbt={Sitting:0b}] run say mcfriend_test_bed_yielded' >/dev/null
+        "$ctl" messages 200 | grep -Fq mcfriend_test_bed_yielded && break
+        sleep 0.25
+    done
+    hca_wait_message mcfriend_test_bed_yielded 1 || fail 'Боря не уступил кровать по клику'
+    echo 'PASS: bed interaction woke Borya'
+    echo 'DIAG: назначение через игровое колесо требует ещё не перенесённого HomeGuess; test_bed остаётся подготовкой этого теста'
+    "$ctl" wait 220 >/dev/null
+    for ((i=0; i<120; i++)); do
+        "$ctl" command 'execute if entity @e[type=minecraft:cat,name="Боря",tag=mcfriend_test_borya,nbt={Sitting:1b},x=172.5,y=150,z=166.5,distance=..2] run say mcfriend_test_sleep_again' >/dev/null
+        "$ctl" messages 200 | grep -Fq mcfriend_test_sleep_again && break
+        sleep 0.25
+    done
+    hca_wait_message mcfriend_test_sleep_again 1 || fail 'Боря не вернулся спать после паузы'
     "$ctl" command 'time set day' >/dev/null
     for ((i=0; i<40; i++)); do
         "$ctl" command 'execute if entity @e[type=minecraft:cat,name="Боря",tag=mcfriend_test_borya,nbt={Sitting:0b}] run say mcfriend_test_awake' >/dev/null

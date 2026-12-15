@@ -58,6 +58,14 @@ pub(crate) fn bed_memory(host: &dyn Host, entity: EntityRef) -> Option<crate::ho
     Some(crate::home::BedMemory::load(nbt))
 }
 
+pub(crate) fn home_memory(host: &dyn Host, entity: EntityRef) -> Option<crate::home::HomeMemory> {
+    let data = data(host, entity)?;
+    let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
+        return None;
+    };
+    Some(crate::home::HomeMemory::load(nbt))
+}
+
 pub(crate) fn set_bed_memory(
     host: &mut dyn ServerHost,
     entity: EntityRef,
@@ -91,6 +99,33 @@ pub(crate) fn set_sleep_state(
         return Err("Borya NBT unavailable".into());
     };
     sleep.save(nbt);
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
+pub(crate) fn sleep_yield_until(host: &dyn Host, entity: EntityRef) -> Option<i64> {
+    let data = data(host, entity)?;
+    let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
+        return None;
+    };
+    match nbt.get(&"hcaYieldUntil".into()) {
+        Some(Tag::Long(tick)) => Some(*tick),
+        _ => None,
+    }
+}
+
+pub(crate) fn remember_sleep_yield(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    until: i64,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) else {
+        return Err("Borya NBT unavailable".into());
+    };
+    crate::home::SleepState::default().save(nbt);
+    nbt.insert("hcaYieldUntil".into(), Tag::Long(until));
     BORYA
         .set(host, Holder::Entity(entity.id()), data)
         .map_err(|e| format!("{e:?}"))

@@ -340,10 +340,36 @@ mod future {
     pub fn watch_tools(_: &mut dyn ServerHost) { /* TODO(group items): Wand.watchTools */
     }
     pub fn bed_use(
-        _: &mut HostSide,
-        _: &mut mod_api::RightClickBlockEvent<'_>,
+        side: &mut HostSide,
+        event: &mut mod_api::RightClickBlockEvent<'_>,
     ) -> InteractionResult {
-        // TODO(group task): Sleep.уступить; PASS preserves vanilla until ported.
+        let HostSide::Server(host) = side else {
+            return InteractionResult::Pass;
+        };
+        let Some(player) = host.player(event.click.player) else {
+            return InteractionResult::Pass;
+        };
+        let Some(head) = crate::packets::resolve_bed(*host, player, state::pack(event.click.pos))
+        else {
+            return InteractionResult::Pass;
+        };
+        let Some(level) = player.entity().level(*host) else {
+            return InteractionResult::Pass;
+        };
+        let min = head.map(|n| f64::from(n) - 2.0);
+        let max = head.map(|n| f64::from(n) + 3.0);
+        let Some(entities) = level.entities_in(*host, min, max) else {
+            return InteractionResult::Pass;
+        };
+        for entity in entities {
+            if crate::borya::marked(*host, entity)
+                && crate::borya::sleep_state(*host, entity).and_then(|sleep| sleep.sleeping_pos)
+                    == Some(head)
+                && crate::home::yield_bed(*host, entity)
+            {
+                return InteractionResult::Success;
+            }
+        }
         InteractionResult::Pass
     }
     pub fn craft_use(

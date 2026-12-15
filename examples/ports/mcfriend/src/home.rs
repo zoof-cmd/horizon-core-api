@@ -123,6 +123,14 @@ pub(crate) fn sleep_busy(host: &dyn Host, entity: mod_api::EntityRef) -> bool {
     let Some(level) = entity.level(host) else {
         return false;
     };
+    if let (Some(until), Some(now)) = (
+        crate::borya::sleep_yield_until(host, entity),
+        level.game_time(host),
+    ) {
+        if now < until {
+            return false;
+        }
+    }
     level.day_time(host).is_some_and(night) && bed_available(host, level, bed) == Some(true)
 }
 
@@ -141,6 +149,21 @@ fn set_sitting(host: &mut dyn ServerHost, entity: mod_api::EntityRef, sitting: b
         Some(Tag::Byte(value)) if (value != 0) == sitting)
 }
 
+pub(crate) fn yield_bed(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> bool {
+    let Some(now) = entity.level(host).and_then(|level| level.game_time(host)) else {
+        return false;
+    };
+    if !set_sitting(host, entity, false) {
+        return false;
+    }
+    if let Err(error) = crate::borya::remember_sleep_yield(host, entity, now.saturating_add(200)) {
+        let _ = set_sitting(host, entity, true);
+        eprintln!("mcfriend: bed yield save: {error}");
+        return false;
+    }
+    true
+}
+
 /// Tick only a marked Borya. Do not infer a bed when the saved one is absent.
 pub(crate) fn sleep_tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> bool {
     let Some(level) = entity.level(host) else {
@@ -152,6 +175,16 @@ pub(crate) fn sleep_tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef) 
     let Some(state) = crate::borya::sleep_state(host, entity) else {
         return false;
     };
+    if !state.sleeping() {
+        if let (Some(until), Some(now)) = (
+            crate::borya::sleep_yield_until(host, entity),
+            level.game_time(host),
+        ) {
+            if now < until {
+                return false;
+            }
+        }
+    }
     let bed = crate::borya::bed_memory(host, entity).and_then(|bed| bed.head);
     let available = bed.and_then(|pos| bed_available(host, level, pos));
     if state.sleeping()
@@ -224,6 +257,22 @@ pub struct Home {
     pub owner: Option<u128>,
 }
 impl Home {
+    pub fn contains_bed(&self, pos: [i32; 3]) -> bool {
+        if pos[1] < self.low.saturating_sub(1)
+            || pos[1] > self.high
+            || self.corners_x.len() < 3
+            || self.corners_x.len() != self.corners_z.len()
+        {
+            return false;
+        }
+        let (x, z) = (f64::from(pos[0]) + 0.5, f64::from(pos[2]) + 0.5);
+        (0..self.corners_x.len()).all(|i| {
+            let j = (i + 1) % self.corners_x.len();
+            let (x0, z0) = (f64::from(self.corners_x[i]), f64::from(self.corners_z[i]));
+            let (x1, z1) = (f64::from(self.corners_x[j]), f64::from(self.corners_z[j]));
+            (x1 - x0) * (z - z0) - (z1 - z0) * (x - x0) >= -1e-9
+        })
+    }
     pub fn same_place(&self, other: &Self) -> bool {
         (self.x - other.x).hypot(self.z - other.z) <= 3.0
     }
@@ -423,6 +472,20 @@ impl HomeMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn home_contains_bed_checks_polygon_and_height() {
+        let home = Home {
+            low: 64,
+            high: 70,
+            corners_x: vec![0.0, 4.0, 4.0, 0.0],
+            corners_z: vec![0.0, 0.0, 4.0, 4.0],
+            ..Home::default()
+        };
+        assert!(home.contains_bed([1, 64, 1]));
+        assert!(home.contains_bed([1, 63, 1]));
+        assert!(!home.contains_bed([1, 62, 1]));
+        assert!(!home.contains_bed([4, 64, 1]));
+    }
     #[test]
     fn nighttime_wraps_across_days() {
         assert!(!night(12541));
