@@ -1,4 +1,6 @@
 //! Pure parts of wood/Axes and the persistent wood/Request envelope.
+// TODO(Fork): crates/horizon-mod-vocab/src/host/levels.rs::level_destroy_block
+// — нет параметра breaker (источник GameEvent, THIS_ENTITY в луте).
 use mod_api::{Compound, Tag};
 use std::collections::{HashMap, VecDeque};
 
