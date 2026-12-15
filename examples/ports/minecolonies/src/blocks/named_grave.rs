@@ -13,12 +13,19 @@ pub(super) fn configure(block: &mut mod_api::Block) {
     };
     block.shapes = Some(shape.clone());
     block.collision_shapes = Some(shape);
+    block.properties.occludes = Some(false);
+    block.default_state.insert("facing".into(), "north".into());
 }
 
 struct Grave;
 
 #[mod_api::horizon_part]
 impl BlockPart for Grave {
+    fn state_for_placement(&self, _: &dyn mod_api::LevelHost, event: &mut mod_api::StateForPlacementEvent<'_>) -> Option<Option<mod_api::BlockState>> {
+        // Both Java branches return the default state before setPlacedBy.
+        Some(Some(event.state))
+    }
+
     fn can_survive(&self, level: &dyn mod_api::LevelHost, event: &mut mod_api::CanSurviveEvent) -> Option<bool> {
         let pos = [event.pos.x, event.pos.y.checked_sub(1)?, event.pos.z];
         let below = level.block_state(pos)?;
@@ -68,5 +75,7 @@ mod tests {
         let expected = Some(vec![[0.0, 0.0, 0.0, 1.0, 1.1, 1.0]]);
         assert_eq!(block.shapes.unwrap().default, expected);
         assert_eq!(block.collision_shapes.unwrap().default, expected);
+        assert_eq!(block.properties.occludes, Some(false));
+        assert_eq!(block.default_state.get("facing").map(String::as_str), Some("north"));
     }
 }
