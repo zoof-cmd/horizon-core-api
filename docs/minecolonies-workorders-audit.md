@@ -46,7 +46,8 @@
 - Создание, привязка к шахте, назначение, NBT и замена повторного ID
   проверяются тестами `miner_orders_and_saves` и
   `miner_order_with_existing_id_replaces_entry_without_reordering`.
-- `TODO(Port) workorders.rs::WorkOrder::miner`: Java `loadBlueprint` при
-  отсутствии выбранного стиля повторяет загрузку из `Minecolonies Original`
-  и сохраняет выбранный fallback; в модели и адаптере заказов этот путь
-  загрузки пока не подключён.
+- `WorkOrder::load_blueprint_with` моделирует повторную загрузку из
+  `Minecolonies Original` и сохраняет выбранный fallback только при успехе.
+  `TODO(Port) WorkOrderMiner::loadBlueprint`: подключить эту модель к
+  асинхронному игровому загрузчику и сохранению заказа; кэширование
+  blueprint и игровой AI шахтёра пока отсутствуют.

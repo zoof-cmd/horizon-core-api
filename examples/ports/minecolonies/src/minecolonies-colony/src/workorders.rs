@@ -151,6 +151,24 @@ pub fn building_translation_key(type_id: &str) -> String {
 }
 
 impl WorkOrder {
+    /// Load an order's blueprint. A miner retries the same path in Java's
+    /// storage style and remembers that pack only when the retry succeeds.
+    /// Caching and asynchronous scheduling belong to the runtime loader.
+    pub fn load_blueprint_with<T, E>(
+        &mut self,
+        mut load: impl FnMut(&str, &str) -> Result<T, E>,
+    ) -> Result<T, E> {
+        match load(&self.pack, &self.path) {
+            Ok(blueprint) => Ok(blueprint),
+            Err(error) if !matches!(self.kind, WorkOrderKind::Miner { .. }) => Err(error),
+            Err(_) => {
+                let blueprint = load("Minecolonies Original", &self.path)?;
+                self.pack = "Minecolonies Original".to_owned();
+                Ok(blueprint)
+            }
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn base(
         kind: WorkOrderKind,
@@ -1573,4 +1591,31 @@ mod tests {
                 assert!(WorkOrder::from_json(&data, &|_| None).is_none());
             }
         }
+    }
+    #[test]
+    fn miner_blueprint_fallback_changes_pack_only_after_success() {
+        let mut miner = WorkOrder::miner("Custom", "miner/shaft.blueprint", "shaft", 0,
+            [1, 32, 2], false, [1, 64, 2]);
+        let mut attempts = Vec::new();
+        let result = miner.load_blueprint_with(|pack, path| {
+            attempts.push((pack.to_owned(), path.to_owned()));
+            if pack == "Minecolonies Original" { Ok(7) } else { Err("missing") }
+        });
+        assert_eq!(result, Ok(7));
+        assert_eq!(miner.pack, "Minecolonies Original");
+        assert_eq!(attempts, vec![
+            ("Custom".into(), "miner/shaft.blueprint".into()),
+            ("Minecolonies Original".into(), "miner/shaft.blueprint".into()),
+        ]);
+
+        let mut missing = WorkOrder::miner("Custom", "miner/missing.blueprint", "shaft", 0,
+            [1, 32, 2], false, [1, 64, 2]);
+        assert!(missing.load_blueprint_with::<(), _>(|_, _| Err("missing")).is_err());
+        assert_eq!(missing.pack, "Custom");
+
+        let mut ordinary = WorkOrder::decoration(WorkOrderType::Build, "Custom",
+            "deco1.blueprint", "deco", [1, 64, 2], 0, false, 0);
+        let mut calls = 0;
+        assert!(ordinary.load_blueprint_with::<(), _>(|_, _| { calls += 1; Err("missing") }).is_err());
+        assert_eq!(calls, 1);
     }
