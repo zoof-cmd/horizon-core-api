@@ -1,12 +1,29 @@
 //! A content-defined cat with its own type, attributes, goal and renderer.
 use horizon_core_api::{entity_types::EntityTypeBuilder, mob_ai::{EntityPart, Goal, GoalContext, GoalFlags, GoalRegistrar}};
 use mod_api::{BlockEntityDrawContext, CubeFace, EntityRenderState, EntityRenderer, Registrar};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+static SLEEP_SEEN: AtomicBool = AtomicBool::new(false);
+static REPORTED: AtomicBool = AtomicBool::new(false);
 
 pub fn register(r: &mut dyn Registrar) {
     EntityTypeBuilder::template("hca_consumer:probe_cat", "minecraft:cat")
         .attribute("minecraft:max_health", 30.0).shadow_radius(0.3)
         .register_attributes(r).expect("cat attributes");
     r.entity_part("hca_consumer:probe_cat", CatGoals);
+}
+pub fn listen() {
+    horizon_core_api::entity_events::ENTITY_LOAD.register(|host, _, id, kind| {
+        if kind == "hca_consumer:probe_cat" {
+            if let Some(entity) = host.entity(id) {
+                let _ = horizon_core_api::sleep_visual::set_sleeping_visual(host, entity, true);
+            }
+        }
+    });
+}
+pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
+    if SLEEP_SEEN.load(Relaxed) && !REPORTED.swap(true, Relaxed) {
+        let _ = host.chat_line(mod_api::Text::literal("hca_sleep: client pose=sleeping"));
+    }
 }
 
 struct CatGoals;
@@ -24,7 +41,10 @@ impl Goal for WalkToProbe {
 
 pub struct CatRenderer;
 impl EntityRenderer for CatRenderer {
-    fn submit(&self, _: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
+    fn submit(&self, entity: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
+        if entity.living.as_ref().is_some_and(|living| living.pose == mod_api::Pose::Sleeping) {
+            SLEEP_SEEN.store(true, Relaxed);
+        }
         let face = Some(CubeFace::new("block/stone"));
         draw.cube([-4.0, 0.0, -4.0], [4.0, 8.0, 4.0], [face; 6], 0xffffff);
         Ok(())

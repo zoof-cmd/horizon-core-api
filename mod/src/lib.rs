@@ -83,6 +83,7 @@ pub mod brewing;
 pub mod content_effects;
 pub mod fluids;
 pub mod mob_ai;
+pub mod sleep_visual;
 pub mod render_primitives;
 pub mod energy;
 pub mod fabric;
@@ -144,6 +145,7 @@ impl Hooks for HorizonCoreApi {
         post::<forge::event::TagsUpdatedEvent>(event.cause);
     }
     fn player_start_tracking(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerStartTrackingEvent<'_>) {
+        sleep_visual::start_tracking(host, event.player, event.entity, event.uuid);
         let mut args = entity_events::TrackingArgs { host, player: event.player, name: event.name, entity: event.entity, uuid: event.uuid, kind: event.kind };
         for callback in entity_events::START_TRACKING.listeners() { callback(&mut args); }
         NeoForge::EVENT_BUS.post::<forge::event::TrackingEvent::StartTracking>(&mut args);
@@ -981,6 +983,7 @@ impl Hooks for HorizonCoreApi {
     }
 
     fn server_stopped(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        sleep_visual::clear();
         config::sync::hosting(false);
         server::stop();
         resources::sync::clear(false);

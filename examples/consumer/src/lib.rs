@@ -62,6 +62,7 @@ fn report(host: &mut dyn ServerHost) {
 }
 
 fn listen() {
+    template_cat_demo::listen();
     living_render_demo::register();
     client_demo::register();
     item_relay::register();
@@ -94,6 +95,7 @@ fn listen() {
         FABRIC_SERVER.fetch_add(1, Relaxed);
     });
     ClientTickEvents::END_CLIENT_TICK.register(|host| {
+        template_cat_demo::client_tick(host);
         network_demo::tick(host);
         config_demo::tick(host);
         FABRIC_CLIENT.fetch_add(1, Relaxed);
