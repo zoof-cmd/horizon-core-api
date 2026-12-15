@@ -465,6 +465,44 @@ impl JobStoreKind {
     }
 }
 
+/// Apply Java job-removal failure transitions to a staged request manager.
+/// Persist the manager and remove its job store together with the citizen update.
+pub(crate) fn fail_job_requests(
+    source: &RequestNbt, manager: &mut RequestManager, world: &dyn RequestWorld,
+    store_id: u128, kind: JobStoreKind,
+) -> Result<(), &'static str> {
+    let store = source.store(store_id)?.ok_or("job store missing")?;
+    let (factory, suffix, secondary) = kind.metadata();
+    let data = factory_data(store, factory, suffix).ok_or("invalid job store")?;
+    if token_value(compound_field(data, "Token")?) != Some(store_id) {
+        return Err("job store token mismatch");
+    }
+    let mut ids = Vec::new();
+    let keys: &[&str] = match kind {
+        JobStoreKind::Crafter => &["List", secondary],
+        JobStoreKind::Delivery => &["List"],
+    };
+    for key in keys {
+        let Some(Tag::List(values)) = data.get(&(*key).into()) else { return Err("invalid job request list") };
+        for value in values {
+            let Tag::Compound(value) = value else { return Err("invalid job request token") };
+            let uuid = token_value(value).ok_or("invalid job request token")?;
+            if !ids.contains(&uuid) { ids.push(uuid); }
+        }
+    }
+    let mut next = manager.clone();
+    for uuid in ids {
+        let id = next.requests.keys().find(|&&id| next.imported_tokens.uuid(id) == Some(uuid)).copied();
+        match id {
+            Some(id) => next.update_state(world, id, RequestState::Failed),
+            None if kind == JobStoreKind::Delivery => {}
+            None => return Err("assigned crafter request missing"),
+        }
+    }
+    *manager = next;
+    Ok(())
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RequestRecord {
     pub id: u128,
@@ -1597,6 +1635,36 @@ mod tests {
             ("future".into(), Tag::Long(123)),
         ].into()) else { unreachable!() };
         result
+    }
+
+    #[test]
+    fn request_job_removal_fails_assigned_tasks_and_rejects_missing_crafter_tokens() {
+        let store_id = 7_u128;
+        let request_id = (1_u128 << 96) | 8;
+        let original: Compound = [("DataStores".into(), factory(40, [
+            ("List".into(), Tag::List(vec![Tag::Compound([
+                ("Token".into(), token(store_id)),
+                ("Value".into(), factory(39, [
+                    ("Token".into(), token(store_id)), ("List".into(), Tag::List(vec![token(request_id)])),
+                    ("AssignedList".into(), Tag::List(vec![token(request_id)])),
+                ].into())),
+            ].into())])),
+        ].into()))].into();
+        let source = RequestNbt::read(&original).unwrap();
+        let mut manager = RequestManager::default();
+        let id = manager.import_uuid(request_id).unwrap();
+        manager.requests.insert(id, Request {
+            id, requester: Requester::Building([0, 0, 0]), request: Requestable::Opaque,
+            state: RequestState::InProgress, parent: None, children: vec![], deliveries: vec![],
+        });
+        let colony = Compound::new();
+        let world = ColonyRequestWorld::new(&colony);
+        fail_job_requests(&source, &mut manager, &world, store_id, JobStoreKind::Crafter).unwrap();
+        assert!(manager.requests.is_empty());
+        let before = manager.clone();
+        assert_eq!(fail_job_requests(&source, &mut manager, &world, store_id, JobStoreKind::Crafter),
+                   Err("assigned crafter request missing"));
+        assert_eq!(manager, before);
     }
 
     #[test]

@@ -15,6 +15,24 @@ pub(crate) fn uuid_string(uuid: u128) -> String {
 }
 
 impl ColonyManager {
+    // TODO(Port) group 5: create_request needs the Java requester UUID and citizen
+    // index; connect it when building and citizen AI are available.
+    /// Stage job request failures in the cached manager and write them through.
+    pub(crate) fn fail_job_requests(
+        &mut self, colony_id: i32, store_id: u128, kind: crate::request_nbt::JobStoreKind,
+    ) -> Result<(), &'static str> {
+        let colony = self.colonies.iter().find(|colony|
+            matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id))
+            .cloned().ok_or("colony missing")?;
+        let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else {
+            return Err("request manager missing");
+        };
+        let source = crate::request_nbt::RequestNbt::read(saved).ok_or("invalid request manager")?;
+        let world = crate::request_nbt::ColonyRequestWorld::new(&colony);
+        self.update_requests(colony_id, |manager|
+            crate::request_nbt::fail_job_requests(&source, manager, &world, store_id, kind))
+    }
+
     /// Mutate requests transactionally, writing the result through to the colony NBT.
     pub(crate) fn update_requests<T>(
         &mut self, colony_id: i32,
