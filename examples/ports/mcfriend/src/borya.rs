@@ -181,6 +181,28 @@ pub(crate) fn follows(host: &dyn Host, entity: EntityRef) -> bool {
     data(host, entity).is_some_and(|data| follow_enabled(&data))
 }
 
+pub(crate) fn combat_active(host: &dyn Host, entity: EntityRef) -> bool {
+    data(host, entity).is_some_and(
+        |data| matches!(data.get(&"hcaCombat".into()), Some(Tag::Byte(value)) if *value != 0),
+    )
+}
+
+pub(crate) fn set_combat_active(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    active: bool,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let was_active = matches!(data.get(&"hcaCombat".into()), Some(Tag::Byte(value)) if *value != 0);
+    if was_active == active {
+        return Ok(());
+    }
+    data.insert("hcaCombat".into(), Tag::Byte(i8::from(active)));
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 fn wood_busy(host: &dyn Host, entity: EntityRef) -> bool {
     wood_request(host, entity).is_some_and(|request| {
         !request.tree_logs().is_empty()
@@ -322,7 +344,8 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         10
     }
     fn claims(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(!crate::home::sleep_busy(cx.host(), cx.mob().entity())
+        Ok(!combat_active(cx.host(), cx.mob().entity())
+            && !crate::home::sleep_busy(cx.host(), cx.mob().entity())
             && !wood_busy(cx.host(), cx.mob().entity())
             && follows(cx.host(), cx.mob().entity())
             && self.0.can_use(cx))
@@ -340,7 +363,8 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         Ok(())
     }
     fn done(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(crate::home::sleep_busy(cx.host(), cx.mob().entity())
+        Ok(combat_active(cx.host(), cx.mob().entity())
+            || crate::home::sleep_busy(cx.host(), cx.mob().entity())
             || wood_busy(cx.host(), cx.mob().entity())
             || !follows(cx.host(), cx.mob().entity())
             || !self.0.can_continue(cx))

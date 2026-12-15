@@ -100,6 +100,41 @@ else
     echo 'DIAG: wood test disabled with HCA_CHECK_WOOD=0'
 fi
 
+# The original gates Fight behind the combat skill. Only the temporary test
+# package can unlock it directly; zombies and ordinary cats use normal AI.
+if [[ "${HCA_CHECK_FIGHT:-1}" == 1 ]]; then
+    "$ctl" command 'time set night' >/dev/null
+    "$ctl" command 'tp @p 165.5 150 164.5' >/dev/null
+    "$ctl" command 'tp @e[tag=mcfriend_test_borya,limit=1] 166.5 150 164.5' >/dev/null
+    "$ctl" command 'gamemode survival @p' >/dev/null
+    "$ctl" command 'effect give @p minecraft:resistance 120 4 true' >/dev/null
+    "$ctl" command 'summon minecraft:zombie 169.5 150 164.5 {Tags:["mcfriend_fight_zombie"],PersistenceRequired:1b}' >/dev/null
+    "$ctl" command 'summon minecraft:zombie 176.5 150 167.5 {Tags:["mcfriend_fight_control_zombie"],PersistenceRequired:1b,NoAI:1b}' >/dev/null
+    "$ctl" command 'summon minecraft:cat 175.5 150 167.5 {Tags:["mcfriend_fight_control_cat"],Sitting:0b}' >/dev/null
+    "$ctl" command 'data modify entity @e[tag=mcfriend_fight_control_cat,limit=1] Owner set from entity @p UUID' >/dev/null
+    "$ctl" command 'effect give @e[tag=mcfriend_fight_zombie] minecraft:resistance 120 1 true' >/dev/null
+    "$ctl" command 'scoreboard objectives add mcfriend_hp dummy' >/dev/null
+    enable="$("$ctl" command 'execute as @p at @s run mcfriend test_fight' 2>&1)" ||
+        fail "не удалось открыть боевой навык: $enable"
+    grep -Fq mcfriend_test_fight_enabled <<<"$enable" || fail "боевой навык не открыт: $enable"
+    for ((i=0; i<240; i++)); do
+        "$ctl" command 'execute store result score #fight mcfriend_hp run data get entity @e[tag=mcfriend_fight_zombie,limit=1] Health 100' >/dev/null || true
+        "$ctl" command 'execute if score #fight mcfriend_hp matches ..1999 run say mcfriend_test_zombie_hurt' >/dev/null
+        "$ctl" messages 200 | grep -Fq mcfriend_test_zombie_hurt && break
+        sleep 0.25
+    done
+    hca_wait_message mcfriend_test_zombie_hurt 1 || fail 'здоровье зомби не уменьшилось за 60 секунд'
+    grep -Fq 'mcfriend: combat hit' "$t/ctl.log" 2>/dev/null || fail 'нет подтверждения удара Бори'
+    "$ctl" command 'execute store result score #control mcfriend_hp run data get entity @e[tag=mcfriend_fight_control_zombie,limit=1] Health 100' >/dev/null
+    "$ctl" command 'execute if score #control mcfriend_hp matches 2000 run say mcfriend_test_fight_control_intact' >/dev/null
+    hca_wait_message mcfriend_test_fight_control_intact 5 || fail 'здоровье контрольного зомби изменилось'
+    "$ctl" command 'gamemode creative @p' >/dev/null
+    "$ctl" command 'kill @e[tag=mcfriend_fight_zombie]' >/dev/null || true
+    "$ctl" command 'kill @e[tag=mcfriend_fight_control_zombie]' >/dev/null || true
+    "$ctl" command 'kill @e[tag=mcfriend_fight_control_cat]' >/dev/null || true
+    echo 'PASS: Borya damaged the zombie; the ordinary tamed cat did not'
+fi
+
 # Bed assignment uses a command enabled only in the temporary test package;
 # production bed selection is a separate, not-yet-implemented path.
 if [[ "${HCA_CHECK_SLEEP:-1}" == 1 ]]; then

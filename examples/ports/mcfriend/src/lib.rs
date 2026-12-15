@@ -34,6 +34,7 @@ impl Hooks for McFriend {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         entities::register(registrar);
         borya::register(registrar);
+        combat::register();
         events::register();
         items::register_tab(registrar);
         item_behavior::register(registrar);
