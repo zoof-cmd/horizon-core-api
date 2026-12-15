@@ -14,6 +14,27 @@ pub(crate) fn uuid_string(uuid: u128) -> String {
 }
 
 impl ColonyManager {
+    /// Load the request model from the colony's Java request-manager envelope.
+    pub(crate) fn load_requests(colony: &Compound) -> Result<minecolonies_colony::requests::RequestManager, AttachmentError> {
+        let Some(Tag::Compound(saved)) = colony.get(&"requestManager".into()) else {
+            return Err(AttachmentError::Decode);
+        };
+        let world = crate::request_nbt::ColonyRequestWorld::new(colony);
+        crate::request_nbt::load_request_manager(saved, &world).map_err(|_| AttachmentError::Decode)
+    }
+
+    /// Update only the request-manager field after a successful lossless merge.
+    pub(crate) fn save_requests(
+        colony: &mut Compound, requests: &minecolonies_colony::requests::RequestManager,
+    ) -> Result<(), AttachmentError> {
+        if Self::load_requests(colony)?.java_nbt != requests.java_nbt {
+            return Err(AttachmentError::Decode);
+        }
+        let saved = crate::request_nbt::save_request_manager(requests).map_err(|_| AttachmentError::Decode)?;
+        colony.insert("requestManager".into(), Tag::Compound(saved));
+        Ok(())
+    }
+
     /// Java's CitizenManager persists full citizen compounds directly under
     /// `citizens`. Reject corrupt entries instead of silently dropping them.
     pub(crate) fn citizens(colony: &Compound) -> Result<Vec<Compound>, AttachmentError> {
@@ -315,6 +336,44 @@ pub(crate) fn write_owner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn request_manager_load_save_preserves_colony_and_rejects_stale_data() {
+        let token = |id| Tag::Compound([
+            ("NType".into(), Tag::Short(0)),
+            ("Data".into(), Tag::Compound([
+                ("Id_MSB".into(), Tag::Long(0)), ("Id_LSB".into(), Tag::Long(id)),
+            ].into())),
+        ].into());
+        let factory = |kind, data| Tag::Compound([
+            ("NType".into(), Tag::Short(kind)), ("Data".into(), Tag::Compound(data)),
+        ].into());
+        let entry = |id, kind| Tag::Compound([
+            ("Token".into(), token(id)),
+            ("Value".into(), factory(kind, [("List".into(), Tag::List(vec![]))].into())),
+        ].into());
+        let saved: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(1)),
+            ("RequestResolverIdentitiesStoreId".into(), token(2)),
+            ("RequestResolverAssignmentsStoreId".into(), token(3)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                entry(1, 32), entry(2, 33), entry(3, 35),
+            ]))].into())),
+        ].into();
+        let mut colony: Compound = [
+            ("requestManager".into(), Tag::Compound(saved)),
+            ("other".into(), Tag::Long(42)),
+        ].into();
+        let original = colony.clone();
+        let manager = ColonyManager::load_requests(&colony).unwrap();
+        ColonyManager::save_requests(&mut colony, &manager).unwrap();
+        assert_eq!(colony, original);
+        let Some(Tag::Compound(envelope)) = colony.get_mut(&"requestManager".into()) else { panic!() };
+        envelope.insert("future".into(), Tag::Int(1));
+        let changed = colony.clone();
+        assert!(ColonyManager::save_requests(&mut colony, &manager).is_err());
+        assert_eq!(colony, changed);
+    }
 
     #[test]
     fn citizen_compounds_survive_colony_attachment_roundtrip() {
