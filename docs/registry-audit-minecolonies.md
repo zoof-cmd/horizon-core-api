@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **30 перенесено**, **286 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **284 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 52 записей `TODO(Port)` и 4 записей `TODO(Library)`;
+Явные пометки есть у 50 записей `TODO(Port)` и 4 записей `TODO(Library)`;
 все 4 входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -468,8 +468,8 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:gate_wood` (block) | частично | WOOD, hardness 7, resistance 35, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
 | `minecolonies:colony_banner` (block item) | частично | BannerItem stack 16; TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` не принимает wall_block для флагов. TODO(Port): `ItemColonyFlagBanner::useOn`. |
 | `minecolonies:colonysign` (block item) | частично | BlockItem stack 64. TODO(Port): `ItemColonySign::canPlace` и `useOn`. |
-| `minecolonies:gate_iron` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |
-| `minecolonies:gate_wood` (block item) | частично | `ItemGate` использует обычные Item.Properties; TODO(Port): tooltip предельных размеров ворот (`ItemGate::appendHoverText`). |
+| `minecolonies:gate_iron` (block item) | перенесено | `ItemGate` использует обычные Item.Properties; `items/gates.rs::GateHint::tooltip`: подсказка размеров 6×8 и площади 48. |
+| `minecolonies:gate_wood` (block item) | перенесено | `ItemGate` использует обычные Item.Properties; `items/gates.rs::GateHint::tooltip`: подсказка размеров 6×5 и площади 30. |
 | `minecolonies:adventure_token` | частично | Item.Properties по умолчанию; `items/tooltips.rs::Hint::tooltip`: подсказка `ItemAdventureToken::appendHoverText`. TODO(Port): название `ItemAdventureToken::getName`. |
 | `minecolonies:ancienttome` | частично | stack 64; TODO(Port): событие `ItemAncientTome::inventoryTick` и `isFoil`. |
 | `minecolonies:assistanthammer_diamond` | частично | durability 1000, stack 1; TODO(Port): событие использования молотка и радиус 3 (`ItemAssistantHammer::useOn`, `use`). |
@@ -477,7 +477,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:assistanthammer_iron` | частично | durability 400, stack 1; TODO(Port): событие использования молотка и радиус 2 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:banner_rally_guards` | частично | stack 1, durability 0. TODO(Port): события `ItemBannerRallyGuards::useOn` и `use`. |
 | `minecolonies:bread_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта. TODO(Port): экипировка и `ItemBuildGoggles::appendHoverText`. |
+| `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта; `items/goggles.rs::Goggles::tooltip`: строка lore. TODO(Port): экипировка и строка состояния `ItemBuildGoggles::appendHoverText` от `ColonyBlueprintRenderer::willRenderBlueprints`. |
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
 | `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказка эффекта. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; tier-подсказка `ItemFood::appendHoverText` с учётом `WindowCitizenInventory`. |
