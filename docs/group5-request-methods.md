@@ -100,8 +100,8 @@
 | `IRequestResolver` | `getRequestType` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `getSuitabilityMetric` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `isValid` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `IRequestResolver` | `onAssignedRequestBeingCancelled` | Частично: пустые callbacks building, station, warehouse, crafting request и private crafting production при отмене корневого запроса |
-| `IRequestResolver` | `onAssignedRequestCancelled` | Частично: пустые callbacks building, station, warehouse, crafting request и private crafting production; player удаляет запрос из списка |
+| `IRequestResolver` | `onAssignedRequestBeingCancelled` | Частично: trait вызывается в чистой модели до снятия назначения; очищаются очереди player/retrying; Java NBT/runtime не подключены |
+| `IRequestResolver` | `onAssignedRequestCancelled` | Частично: trait вызывается в чистой модели после снятия назначения; очищаются очереди доставки и ремесленника; живые AI не подключены |
 | `IRequestResolver` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `onRequestAssigned` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `resolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |

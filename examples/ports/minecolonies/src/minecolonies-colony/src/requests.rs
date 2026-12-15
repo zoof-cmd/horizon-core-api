@@ -417,6 +417,50 @@ pub struct Resolver {
     pub job: Option<String>,
 }
 
+/// Resolver and requester lifecycle hooks from `IRequestResolver` / `IRequester`.
+pub trait ResolverCallbacks {
+    fn on_assigned_request_being_cancelled(&self, manager: &mut RequestManager, request: &Request);
+    fn on_assigned_request_cancelled(&self, manager: &mut RequestManager, request: &Request);
+    fn on_requested_request_complete(&self, manager: &mut RequestManager, request: &Request);
+    fn on_requested_request_cancelled(&self, manager: &mut RequestManager, request: &Request);
+}
+
+impl ResolverCallbacks for Resolver {
+    fn on_assigned_request_being_cancelled(&self, manager: &mut RequestManager, request: &Request) {
+        match self.kind {
+            ResolverKind::Player => manager.player_requests.retain(|id| *id != request.id),
+            ResolverKind::Retrying => { manager.retrying.remove(&request.id); }
+            _ => {}
+        }
+    }
+
+    fn on_assigned_request_cancelled(&self, manager: &mut RequestManager, request: &Request) {
+        match self.kind {
+            ResolverKind::Delivery | ResolverKind::Pickup => {
+                if let Some(queue) = manager.queues.get_mut(&self.location) {
+                    queue.retain(|id| *id != request.id);
+                }
+                // TODO(Port) group 5: remove the live deliveryman's assigned task.
+            }
+            ResolverKind::CraftingProduction { public: true } => {
+                if let Some(queue) = manager.crafting_queues.get_mut(&self.location) {
+                    queue.retain(|id| *id != request.id);
+                }
+                // TODO(Port) group 5: notify the live crafter job.
+            }
+            _ => {}
+        }
+    }
+
+    fn on_requested_request_complete(&self, _manager: &mut RequestManager, _request: &Request) {
+        // TODO(Port) group 5: resolver-specific live inventory and delivery effects.
+    }
+
+    fn on_requested_request_cancelled(&self, _manager: &mut RequestManager, _request: &Request) {
+        // TODO(Port) group 5: resolver-specific live AI callbacks.
+    }
+}
+
 /// The rest of the colony as the request system sees it.
 pub trait RequestWorld {
     fn items(&self) -> &dyn ItemInfo;
@@ -1511,27 +1555,6 @@ impl RequestManager {
         out
     }
 
-    /// Resolver hook `onAssignedRequestCancelled`: couriers drop the task.
-    fn on_assigned_cancelled(&mut self, res: &Resolver, t: Token) {
-        match res.kind {
-            ResolverKind::Delivery | ResolverKind::Pickup => {
-                if let Some(q) = self.queues.get_mut(&res.location) {
-                    q.retain(|x| *x != t);
-                }
-            }
-            ResolverKind::Player => self.player_requests.retain(|x| *x != t),
-            ResolverKind::Retrying => {
-                self.retrying.remove(&t);
-            }
-            ResolverKind::CraftingProduction { public: true } => {
-                if let Some(q) = self.crafting_queues.get_mut(&res.location) {
-                    q.retain(|x| *x != t);
-                }
-            }
-            _ => {}
-        }
-    }
-
     // ---- RequestHandler ----
 
     fn is_assigned(&self, t: Token) -> bool {
@@ -1653,9 +1676,14 @@ impl RequestManager {
         }
         if let Some(rid) = self.resolver_for(t) {
             let res = self.resolver(rid).cloned();
+            if let Some(res) = &res {
+                let request = self.requests[&t].clone();
+                res.on_assigned_request_being_cancelled(self, &request);
+            }
             self.unassign(rid, t);
             if let Some(res) = res {
-                self.on_assigned_cancelled(&res, t);
+                let request = self.requests[&t].clone();
+                res.on_assigned_request_cancelled(self, &request);
             }
         }
         self.set_state(t, RequestState::Reported);
@@ -1719,7 +1747,12 @@ impl RequestManager {
 
     fn on_completed(&mut self, w: &dyn RequestWorld, t: Token) {
         let r = self.requests[&t].clone();
-        // TODO(Port) group 5: dispatch the live Java requester callback, not just an event.
+        if let Requester::Resolver(id) = r.requester
+            && let Some(resolver) = self.resolver(id).cloned()
+        {
+            resolver.on_requested_request_complete(self, &r);
+        }
+        // TODO(Port) group 5: dispatch the live building requester callback.
         self.events.push(RequestEvent::Completed {
             requester: r.requester,
             token: t,
@@ -1749,9 +1782,18 @@ impl RequestManager {
         for c in self.requests[&t].children.clone() {
             self.cancel_directly(c);
         }
+        let resolver = self.resolver(rid).cloned();
+        if let Some(resolver) = &resolver {
+            let request = self.requests[&t].clone();
+            resolver.on_assigned_request_being_cancelled(self, &request);
+        }
+        let mut completed = self.requests[&t].clone();
+        completed.state = RequestState::Completed;
         self.update_state(w, t, RequestState::Completed);
-        if let Some(res) = self.resolver(rid).cloned() {
-            self.on_assigned_cancelled(&res, t);
+        if let Some(resolver) = resolver {
+            // The callback also runs when completion consumed the request.
+            let request = self.requests.get(&t).cloned().unwrap_or(completed);
+            resolver.on_assigned_request_cancelled(self, &request);
         }
     }
 
@@ -1790,6 +1832,11 @@ impl RequestManager {
         }
         let requester = self.requests[&t].requester;
         let rid = self.resolver_for(t);
+        let resolver = rid.and_then(|id| self.resolver(id).cloned());
+        if let Some(resolver) = &resolver {
+            let request = self.requests[&t].clone();
+            resolver.on_assigned_request_being_cancelled(self, &request);
+        }
         if let Some(rid) = rid {
             self.unassign(rid, t);
         }
@@ -1801,10 +1848,16 @@ impl RequestManager {
         let r = self.requests.get_mut(&t).expect("known");
         r.parent = None;
         r.state = RequestState::Cancelled;
-        if let Some(res) = rid.and_then(|rid| self.resolver(rid).cloned()) {
-            self.on_assigned_cancelled(&res, t);
+        let request = self.requests[&t].clone();
+        if let Some(resolver) = resolver {
+            resolver.on_assigned_request_cancelled(self, &request);
         }
-        // TODO(Port) group 5: dispatch the live Java requester cancellation callback.
+        if let Requester::Resolver(id) = requester
+            && let Some(resolver) = self.resolver(id).cloned()
+        {
+            resolver.on_requested_request_cancelled(self, &request);
+        }
+        // TODO(Port) group 5: dispatch the live building requester cancellation callback.
         self.events.push(RequestEvent::Cancelled {
             requester,
             token: t,
@@ -2544,6 +2597,33 @@ mod tests {
         assert!(manager.events.contains(&RequestEvent::Cancelled {
             requester: Requester::Resolver(player), token: child,
         }));
+    }
+
+    #[test]
+    fn resolver_cancellation_hooks_clear_player_retry_and_delivery_tasks() {
+        let world = World::default();
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let player = manager.player_resolver().unwrap();
+        let retry = manager.retrying_resolver().unwrap();
+        let delivery = manager.add_resolver(ResolverKind::Delivery, WH);
+        let requester = Requester::Building(SMITH);
+        let a = manager.create(requester, stone(1));
+        let b = manager.create(requester, stone(2));
+        let c = manager.create(requester, stone(3));
+        manager.assignments.insert(player, vec![a]);
+        manager.assignments.insert(retry, vec![b]);
+        manager.assignments.insert(delivery, vec![c]);
+        manager.player_requests.push(a);
+        manager.retrying.insert(b, (1, RETRY_DELAY));
+        manager.queues.insert(WH, vec![c]);
+        for token in [a, b, c] {
+            manager.update_state(&world, token, RequestState::Cancelled);
+            assert!(manager.get(token).is_none());
+        }
+        assert!(manager.player_requests.is_empty());
+        assert!(manager.retrying.is_empty());
+        assert!(manager.queues[&WH].is_empty());
+        assert!(manager.assignments.is_empty());
     }
 
     #[test]
