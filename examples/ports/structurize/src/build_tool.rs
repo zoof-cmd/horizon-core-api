@@ -40,6 +40,35 @@ pub fn blueprint_exists(pack: &str, path: &str) -> bool {
     crate::packs::snapshot().is_some_and(|packs| packs.blueprint_data(pack, path).is_some())
 }
 
+/// Load and orient a server-owned blueprint and return its inclusive world corners.
+pub fn blueprint_corners(
+    host: &mut dyn mod_api::ServerHost,
+    pack: &str,
+    path: &str,
+    anchor: [i32; 3],
+    orientation: RotationMirror,
+) -> Result<([i32; 3], [i32; 3]), String> {
+    let mut blueprint = crate::packs::snapshot()
+        .and_then(|packs| packs.blueprint(pack, path))
+        .ok_or("blueprint not found")?;
+    crate::migration::upgrade(host, &mut blueprint)?;
+    blueprint.set_rotation_mirror(orientation);
+    let offset = blueprint.primary_offset();
+    let (x, y, z) = blueprint.size();
+    let size = [x, y, z];
+    let offsets = [offset.x, offset.y, offset.z];
+    let mut first = [0; 3];
+    let mut last = [0; 3];
+    for axis in 0..3 {
+        if size[axis] == 0 || offsets[axis] < 0 || offsets[axis] >= i32::from(size[axis]) {
+            return Err("invalid blueprint bounds".into());
+        }
+        first[axis] = anchor[axis].checked_sub(offsets[axis]).ok_or("blueprint bounds overflow")?;
+        last[axis] = first[axis].checked_add(i32::from(size[axis]) - 1).ok_or("blueprint bounds overflow")?;
+    }
+    Ok((first, last))
+}
+
 /// Scan a server-owned blueprint against the current world for build-window resources.
 pub fn blueprint_requirements(
     host: &mut dyn mod_api::ServerHost,

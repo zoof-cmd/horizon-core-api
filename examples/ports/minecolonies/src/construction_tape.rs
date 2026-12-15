@@ -1,5 +1,102 @@
 //! ConstructionTapeHelper.removeConstructionTape for saved building corners.
-use mod_api::{HostBlockStates, LevelRef, ServerHost};
+use mod_api::{Compound, HostBlockStates, LevelRef, ServerHost, Tag};
+
+fn setting_enabled(colony: &Compound) -> Result<bool, String> {
+    let Some(settings) = colony.get(&"townhall_settings".into()) else { return Ok(true) };
+    let Tag::Compound(settings) = settings else { return Err("invalid town hall settings".into()) };
+    let settings = match settings.get(&"settings".into()) {
+        Some(Tag::Compound(nested)) => nested,
+        Some(_) => return Err("invalid town hall settings".into()),
+        None => settings,
+    };
+    let Some(list) = settings.get(&"settingslist".into()) else { return Ok(true) };
+    let Tag::List(list) = list else { return Err("invalid town hall settings list".into()) };
+    for entry in list {
+        let Tag::Compound(entry) = entry else { return Err("invalid town hall setting".into()) };
+        if matches!(entry.get(&"key".into()), Some(Tag::String(key)) if key.to_string_lossy() == "minecolonies:tape") {
+            let Some(Tag::Compound(wrapper)) = entry.get(&"value".into()) else { return Err("invalid tape setting".into()) };
+            let Some(Tag::Compound(data)) = wrapper.get(&"Data".into()) else { return Err("invalid tape setting data".into()) };
+            return match data.get(&"value".into()) {
+                Some(Tag::Byte(value)) => Ok(*value != 0),
+                _ => Err("invalid tape setting value".into()),
+            };
+        }
+    }
+    Ok(true)
+}
+
+/// Calculate and persist the building corners before placing its new order's tape.
+pub(crate) fn prepare_order(
+    host: &mut dyn ServerHost,
+    colony: &mut Compound,
+    at: [i32; 3],
+) -> Result<Option<([i32; 3], [i32; 3])>, String> {
+    let enabled = setting_enabled(colony)?;
+    let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else {
+        return Err("invalid building manager".into());
+    };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else {
+        return Err("invalid building list".into());
+    };
+    let position = |value: &Tag| -> Option<[i32; 3]> {
+        let Tag::Compound(value) = value else { return None };
+        let get = |key: &str| match value.get(&key.into()) { Some(Tag::Int(n)) => Some(*n), _ => None };
+        Some([get("x")?, get("y")?, get("z")?])
+    };
+    let mut matches = buildings.iter_mut().filter_map(|entry| match entry {
+        Tag::Compound(building) if building.get(&"location".into()).and_then(position) == Some(at) => Some(building),
+        _ => None,
+    });
+    let building = matches.next().ok_or("building missing")?;
+    if matches.next().is_some() { return Err("duplicate building".into()); }
+    let text = |key: &str| match building.get(&key.into()) {
+        Some(Tag::String(s)) => s.to_string().map_err(|_| format!("invalid {key}")),
+        _ => Err(format!("missing {key}")),
+    };
+    let pack = text("pack")?;
+    let path = text("path")?;
+    let rotation = match building.get(&"rotation".into()) {
+        Some(Tag::Int(value)) => *value,
+        None => 0,
+        _ => return Err("invalid rotation".into()),
+    };
+    let mirror = match building.get(&"mirror".into()) {
+        Some(Tag::Byte(value)) => *value != 0,
+        None => false,
+        _ => return Err("invalid mirror".into()),
+    };
+    let message = structurize::build_tool::BuildToolPlacementMessage {
+        kind: 2, handler_id: String::new(), pack: pack.clone(), path: path.clone(),
+        position: 0, rotation, mirror: if mirror { 2 } else { 0 },
+    };
+    let orientation = message.orientation().ok_or("invalid blueprint orientation")?;
+    let (a, b) = structurize::build_tool::blueprint_corners(host, &pack, &path, at, orientation)?;
+    let tag = |p: [i32; 3]| Tag::Compound([
+        ("x".into(), Tag::Int(p[0])), ("y".into(), Tag::Int(p[1])), ("z".into(), Tag::Int(p[2])),
+    ].into());
+    building.insert("corner1".into(), tag(a));
+    building.insert("corner2".into(), tag(b));
+    Ok(enabled.then_some((a, b)))
+}
+
+pub(crate) fn warn(host: &mut dyn ServerHost, error: &str) {
+    let _ = host.messages().console_log(
+        "minecolonies", mod_api::ConsoleLevel::Warn,
+        &format!("work order construction tape: {error}"),
+    );
+}
+
+pub(crate) fn place_order(
+    host: &mut dyn ServerHost,
+    level: Option<LevelRef>,
+    corners: Option<([i32; 3], [i32; 3])>,
+) {
+    if let Some((a, b)) = corners {
+        let result = level.ok_or_else(|| "level unavailable".to_owned())
+            .and_then(|level| place(host, level, a, b));
+        if let Err(error) = result { warn(host, &error); }
+    }
+}
 
 pub(crate) fn configure(block: &mut mod_api::Block) {
     block.state_properties.insert(
@@ -274,6 +371,28 @@ pub(crate) fn remove(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tape_setting_defaults_to_enabled_and_respects_java_value() {
+        let mut colony = Compound::default();
+        assert_eq!(setting_enabled(&colony), Ok(true));
+        let entry = |value| Tag::Compound([
+            ("key".into(), Tag::String("minecolonies:tape".into())),
+            ("value".into(), Tag::Compound([
+                ("Data".into(), Tag::Compound([("value".into(), Tag::Byte(value))].into())),
+            ].into())),
+        ].into());
+        colony.insert("townhall_settings".into(), Tag::Compound([
+            ("settingslist".into(), Tag::List(vec![entry(0)])),
+        ].into()));
+        assert_eq!(setting_enabled(&colony), Ok(false));
+        colony.insert("townhall_settings".into(), Tag::Compound([
+            ("settings".into(), Tag::Compound([
+                ("settingslist".into(), Tag::List(vec![entry(1)])),
+            ].into())),
+        ].into()));
+        assert_eq!(setting_enabled(&colony), Ok(true));
+    }
 
     #[test]
     fn placement_perimeter_matches_java_order_and_corners() {

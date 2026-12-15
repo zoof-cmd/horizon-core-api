@@ -368,8 +368,14 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             if !structurize::build_tool::blueprint_exists(&pack, &path) {
                 return Err("target blueprint not found".into());
             }
+            let tape = match crate::construction_tape::prepare_order(host, &mut updated, at) {
+                Ok(corners) => corners,
+                Err(error) => { crate::construction_tape::warn(host, &error); None }
+            };
             *colony = updated;
             crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
+            let level = player.entity().level(host);
+            crate::construction_tape::place_order(host, level, tape);
             Ok(())
         },
     );

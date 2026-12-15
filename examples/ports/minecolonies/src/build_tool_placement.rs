@@ -177,7 +177,7 @@ pub(crate) fn place(
         .get("facing")
         .ok_or("hut state has no facing property")?;
     let rotation = rotation_from_facing(&original_facing, facing).ok_or("invalid hut facing")?;
-    let prepared = crate::build_tool_orders::prepare(
+    let mut prepared = crate::build_tool_orders::prepare(
         &manager.colonies[index],
         &state.name,
         &message.pack,
@@ -190,6 +190,10 @@ pub(crate) fn place(
     if !structurize::build_tool::blueprint_exists(&message.pack, &next_path) {
         return Err("level-one blueprint not found".into());
     }
+    let tape = match crate::construction_tape::prepare_order(host, &mut prepared, pos) {
+        Ok(corners) => corners,
+        Err(error) => { crate::construction_tape::warn(host, &error); None }
+    };
     manager.colonies[index] = prepared;
 
     let creative = player.is_creative(host) == Some(true);
@@ -290,6 +294,7 @@ pub(crate) fn place(
         }
         return Err(error);
     }
+    crate::construction_tape::place_order(host, Some(level), tape);
     let _ = player.tell(
         host,
         mod_api::Text::literal("Building registered; build order created"),
