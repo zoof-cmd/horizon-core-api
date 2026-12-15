@@ -14,6 +14,7 @@ const FOODS: &[(&str, u8)] = &[
 
 pub(crate) fn tier(item: &str) -> Option<u8> {
     FOODS.iter().find_map(|(id, tier)| (*id == item).then_some(*tier))
+        .or_else(|| (item == "minecolonies:golden_bread").then_some(1))
 }
 
 struct Food(u8);
@@ -54,6 +55,7 @@ mod tests {
         assert_eq!(tier("minecolonies:mint_jelly"), Some(1));
         assert_eq!(tier("minecolonies:mint_tea"), Some(1));
         assert_eq!(tier("minecolonies:polenta"), Some(1));
+        assert_eq!(tier("minecolonies:golden_bread"), Some(1));
         assert_eq!(tier("minecraft:bread"), None);
         assert!(Food(1).item_subscribed().iter().any(|hook| matches!(hook, Some(mod_api::HookId::Tooltip))));
     }

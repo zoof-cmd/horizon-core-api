@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **10 перенесено, кроме окна**, **265 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **4 перенесено, кроме окна и TODO(Library)**, **10 перенесено, кроме окна**, **264 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 54 записей `TODO(Port)` и 14 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -486,7 +486,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:compost` | частично | stack 64; TODO(Port): событие `ItemCompost::useOn` (рост культур). |
 | `minecolonies:cookie_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:firearrow` | частично | шаблон arrow, stack 64. TODO(Port): снаряд `ItemFireArrow::createArrow` и `createEntity`. |
-| `minecolonies:golden_bread` | частично | еда 5/6, tier 1; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier; `items/bread.rs::finish`: лечение на 4. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java лечит до него. TODO(Port): скрытие tier в `WindowCitizenInventory`. |
+| `minecolonies:golden_bread` | перенесено, кроме окна и TODO(Library) | `ItemGoldenBread::{finishUsingItem,appendHoverText}`, `ItemFood::{getTooltipImage,getUseDuration,getTier}`: еда 5/6, tier 1, подсказки и лечение на 4 в `items/{food,tooltips,bread}.rs`. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java лечит до него. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:iron_scimitar` | перенесено | Iron SwordItem: шаблон iron_sword, stack 1, durability 250. |
 | `minecolonies:magicpotion` | перенесено | `ItemMagicPotion`: stack 16, иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:milky_bread` | частично | еда 5/6, tier 1; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Library): `crates/horizon-mod-vocab/src/host/living.rs::living_effects` не предоставляет список средств излечения эффектов, необходимый для Forge `curePotionEffects(milk_bucket)`. TODO(Port): `ItemMilkyBread::finishUsingItem` и скрытие tier в `WindowCitizenInventory`. |
