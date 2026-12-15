@@ -22,6 +22,7 @@ pub(crate) mod happiness_runtime;
 pub(crate) mod skill_nbt;
 pub(crate) mod job_handler;
 pub(crate) mod ai_runtime;
+pub(crate) mod wander;
 pub(crate) mod work;
 pub(crate) mod work_messages;
 pub(crate) mod legacy_skills;

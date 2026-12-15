@@ -120,9 +120,19 @@ pub(crate) fn tick_ai(
         runtimes.insert(key.clone(), crate::citizen::ai_runtime::CitizenAi::new());
     }
     if let Some(ai) = runtimes.get_mut(&key) {
-        // TODO(Port) group 5: CitizenAI decisions and wander/eat/sleep handlers
-        // must supply these actions; do not invent transitions or change NBT.
-        ai.tick(|_, _| None);
+        ai.tick(|task, _| {
+            if task != crate::citizen::ai_runtime::Task::Idle { return None; }
+            let entity = host.entity(event.entity)?;
+            let (colony_id, citizen_id) = quest_identity(host, entity)?;
+            let manager = crate::colony_manager::read_level(host).ok()?;
+            let colony = manager.colonies.iter().find(|colony|
+                colony.get(&"id".into()) == Some(&Tag::Int(colony_id)))?;
+            let records = crate::colony_manager::ColonyManager::citizens(colony).ok()?;
+            let citizen = records.iter().find(|citizen|
+                citizen.get(&"id".into()) == Some(&Tag::Int(citizen_id)))?;
+            crate::citizen::wander::tick(host, entity, citizen);
+            Some(minecolonies_colony::state_machine::CitizenAIState::Idle)
+        });
     }
 }
 
