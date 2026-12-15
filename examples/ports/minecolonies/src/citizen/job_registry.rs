@@ -146,7 +146,9 @@ impl CrafterJobNbt {
         use mod_api::Tag;
         let Tag::String(kind) = job.get(&"type".into())? else { return None };
         let entry = get(&kind.to_string().ok()?)?;
-        if !matches!(entry.java_class, "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery") {
+        if !matches!(entry.java_class,
+            "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery" |
+            "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer") {
             return None;
         }
         // Java allocates a new store on legacy input without a token; the adapter
@@ -271,4 +273,8 @@ mod tests {
     #[test] fn sawmill_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:sawmill"); }
     #[test] fn blacksmith_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:blacksmith"); }
     #[test] fn stonesmeltery_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:stonesmeltery"); }
+    #[test] fn stonemason_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:stonemason"); }
+    #[test] fn crusher_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:crusher"); }
+    #[test] fn sifter_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:sifter"); }
+    #[test] fn concrete_mixer_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:concretemixer"); }
 }

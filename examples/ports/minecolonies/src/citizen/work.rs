@@ -194,7 +194,9 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32, r
         let Some(Tag::Compound(token)) = job.get(&"DataStoreToken".into()) else { return None };
         crate::request_nbt::valid_job_store(&next, token, store_kind)?;
     }
-    if matches!(job_entry.java_class, "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery") {
+    if matches!(job_entry.java_class,
+        "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery" |
+        "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer") {
         job = super::job_registry::CrafterJobNbt::read(&job)?.write()?;
     }
     citizens[citizen].insert("job".into(), Tag::Compound(job));
