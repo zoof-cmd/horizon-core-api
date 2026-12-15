@@ -21,6 +21,7 @@ static PLACEMENTS: Mutex<Vec<(String, [i32; 3], mod_api::BlockState)>> = Mutex::
 pub fn register() {
     ServerLifecycleEvents::SERVER_STARTED.register(|host| {
         crate::wood::reset_runners();
+        crate::mine::reset();
         crate::combat::reset();
         crate::home_guess::reset();
         TICK.store(0, Ordering::Relaxed);
@@ -138,6 +139,7 @@ pub fn level_tick(host: &mut dyn ServerHost, level: mod_api::LevelRef) {
                 }
                 if !crate::combat::tick(host, player, entity, uuid)
                     && !crate::home::sleep_tick(host, entity)
+                    && !crate::mine::tick(host, entity, uuid)
                 {
                     crate::wood::tick_borya(host, entity, uuid);
                 }

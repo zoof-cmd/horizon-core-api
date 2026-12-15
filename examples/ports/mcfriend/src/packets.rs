@@ -270,7 +270,8 @@ fn wheel_response(follow: bool, bed: Option<(i64, &'static str)>) -> Result<Vec<
     let mut buf = FriendlyByteBuf::bounded(4096);
     buf.write_utf("Что попросить у Бори?", 32767)
         .map_err(|e| format!("{e:?}"))?;
-    buf.write_var_int(if bed.is_some() { 3 } else { 2 });
+    let mine = crate::skills::MineProgress::taken("сам");
+    buf.write_var_int(2 + i32::from(bed.is_some()) + i32::from(mine));
     buf.write_utf(id, 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_utf(label, 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_bytes(&[1]);
@@ -284,6 +285,16 @@ fn wheel_response(follow: bool, bed: Option<(i64, &'static str)>) -> Result<Vec<
     buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_utf("Попросить…", 32767)
         .map_err(|e| format!("{e:?}"))?;
+    if mine {
+        buf.write_utf("в_шахту", 32767)
+            .map_err(|e| format!("{e:?}"))?;
+        buf.write_utf("Сходи в шахту", 32767)
+            .map_err(|e| format!("{e:?}"))?;
+        buf.write_bytes(&[1]);
+        buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+        buf.write_utf("Попросить…", 32767)
+            .map_err(|e| format!("{e:?}"))?;
+    }
     if let Some((_, reason)) = bed {
         buf.write_utf("кровать", 32767)
             .map_err(|e| format!("{e:?}"))?;
@@ -366,6 +377,7 @@ pub(crate) fn handle_wheel_pick(
         ("иди", false) => crate::borya::set_follow(host, borya, true),
         ("не_ходи", true) => crate::borya::set_follow(host, borya, false),
         ("дерево", _) => crate::wood::request_wood(host, player, borya),
+        ("в_шахту", _) => crate::mine::request(host, player, borya),
         _ => Err("wheel choice unavailable".into()),
     }
 }
@@ -435,8 +447,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(show.bed, 123);
-        assert_eq!(show.answers[2].id, "кровать");
-        assert!(show.answers[2].disabled);
+        assert!(
+            show.answers
+                .iter()
+                .find(|answer| answer.id == "кровать")
+                .unwrap()
+                .disabled
+        );
         let bytes = crate::client_wheel::encode_pick("иди", i64::MIN);
         assert_eq!(
             read_wheel_pick(bytes.clone()).unwrap(),

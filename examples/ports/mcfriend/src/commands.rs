@@ -13,6 +13,7 @@ pub fn register() {
         if TEST_COMMANDS {
             root = root.then(literal("test_wood").executes(|_| 1));
             root = root.then(literal("test_fight").executes(|_| 1));
+            root = root.then(literal("test_mine").executes(|_| 1));
             root =
                 root.then(literal("test_bed").then(argument("bed", block_pos()).executes(|_| 1)));
         }
@@ -21,6 +22,16 @@ pub fn register() {
         }
     });
     commands::server_executor("mcfriend", |host, literals, args| {
+        if TEST_COMMANDS && literals == ["mcfriend", "test_mine"] {
+            let Some(player) = host.players().acting_player() else {
+                return "Команда требует игрока".into();
+            };
+            crate::skills::OpenSkills::open("mine", "сам");
+            return match crate::packets::handle_wheel_pick(host, player, "в_шахту") {
+                Ok(()) => "mcfriend_test_mine_requested".into(),
+                Err(error) => format!("mcfriend_test_mine_error: {error}"),
+            };
+        }
         if TEST_COMMANDS && literals == ["mcfriend", "test_fight"] {
             crate::skills::OpenSkills::open(crate::skills::OpenSkills::BORYA, "бой");
             return "mcfriend_test_fight_enabled".into();

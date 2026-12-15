@@ -221,6 +221,32 @@ pub(crate) fn wood_request(host: &dyn Host, entity: EntityRef) -> Option<crate::
     Some(crate::wood::Request::load(request.clone()))
 }
 
+pub(crate) fn mine_data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
+    let data = data(host, entity)?;
+    let Tag::Compound(nbt) = data.get(&"nbt".into())? else {
+        return None;
+    };
+    let Tag::Compound(mine) = nbt.get(&"СвояШахта".into())? else {
+        return None;
+    };
+    Some(mine.clone())
+}
+
+pub(crate) fn set_mine_data(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    mine: Compound,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) else {
+        return Err("Borya NBT unavailable".into());
+    };
+    nbt.insert("СвояШахта".into(), Tag::Compound(mine));
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 pub(crate) fn set_wood_request(
     host: &mut dyn ServerHost,
     entity: EntityRef,
@@ -345,6 +371,7 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
     }
     fn claims(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
         Ok(!combat_active(cx.host(), cx.mob().entity())
+            && !crate::mine::active(cx.host(), cx.mob().entity())
             && !crate::home::sleep_busy(cx.host(), cx.mob().entity())
             && !wood_busy(cx.host(), cx.mob().entity())
             && follows(cx.host(), cx.mob().entity())
@@ -364,6 +391,7 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
     }
     fn done(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
         Ok(combat_active(cx.host(), cx.mob().entity())
+            || crate::mine::active(cx.host(), cx.mob().entity())
             || crate::home::sleep_busy(cx.host(), cx.mob().entity())
             || wood_busy(cx.host(), cx.mob().entity())
             || !follows(cx.host(), cx.mob().entity())

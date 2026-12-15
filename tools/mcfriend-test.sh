@@ -135,6 +135,30 @@ if [[ "${HCA_CHECK_FIGHT:-1}" == 1 ]]; then
     echo 'PASS: Borya damaged the zombie; the ordinary tamed cat did not'
 fi
 
+# The temporary command unlocks the skill and invokes the normal WheelPick handler.
+if [[ "${HCA_CHECK_MINE:-1}" == 1 ]]; then
+    "$ctl" command 'time set day' >/dev/null
+    "$ctl" command 'fill 196 145 196 205 149 205 minecraft:stone' >/dev/null
+    "$ctl" command 'fill 196 150 196 205 154 205 minecraft:air' >/dev/null
+    "$ctl" command 'tp @e[tag=mcfriend_test_borya,limit=1] 200.5 150 200.5' >/dev/null
+    "$ctl" command 'tp @p 198.5 150 200.5 0 0' >/dev/null
+    "$ctl" command 'item replace entity @e[tag=mcfriend_test_borya,limit=1] weapon.mainhand with minecraft:iron_pickaxe' >/dev/null
+    "$ctl" command 'setblock 203 148 200 minecraft:stone' >/dev/null
+    order="$("$ctl" command 'execute as @p at @s run mcfriend test_mine' 2>&1)" ||
+        fail "не удалось выдать заказ шахты: $order"
+    grep -Fq mcfriend_test_mine_requested <<<"$order" || fail "заказ шахты не принят: $order"
+    for ((i=0; i<240; i++)); do
+        grep -Fq mcfriend_mine_dug "$t/ctl.log" 2>/dev/null && break
+        sleep 0.25
+    done
+    grep -Fq mcfriend_mine_dug "$t/ctl.log" 2>/dev/null || fail 'нет маркера копания шахты за 60 секунд'
+    "$ctl" command 'execute unless block 200 149 201 minecraft:stone unless block 200 148 202 minecraft:stone unless block 200 147 203 minecraft:stone run say mcfriend_mine_route_gone' >/dev/null
+    hca_wait_message mcfriend_mine_route_gone 5 || fail 'камни на трассе шахты сохранились'
+    "$ctl" command 'execute if block 203 148 200 minecraft:stone run say mcfriend_mine_control_intact' >/dev/null
+    hca_wait_message mcfriend_mine_control_intact 5 || fail 'контрольный камень вне трассы исчез'
+    echo 'PASS: Borya dug the requested direction; the control stone remained'
+fi
+
 # Bed assignment uses a command enabled only in the temporary test package;
 # production bed selection is a separate, not-yet-implemented path.
 if [[ "${HCA_CHECK_SLEEP:-1}" == 1 ]]; then
