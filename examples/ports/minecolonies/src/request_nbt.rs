@@ -162,20 +162,22 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
     let Tag::Compound(original) = restore_nbt(manager.java_nbt.as_ref().ok_or("missing Java envelope")?) else { return Err("invalid Java envelope") };
     let empty_colony = Compound::new();
     let baseline = load_request_manager(&original, &ColonyRequestWorld::new(&empty_colony))?;
-    if manager.resolvers != baseline.resolvers || manager.assignments != baseline.assignments
+    if manager.resolvers != baseline.resolvers
         || manager.type_assignments != baseline.type_assignments
         || manager.queues != baseline.queues || manager.player_requests != baseline.player_requests
         || manager.crafting_queues != baseline.crafting_queues || manager.retrying != baseline.retrying {
         return Err("resolver changes require Java indexes");
     }
+    for resolver in &manager.resolvers {
+        if matches!(resolver.kind, ResolverKind::Player | ResolverKind::Retrying)
+            && manager.assignments.get(&resolver.id) != baseline.assignments.get(&resolver.id) {
+            return Err("player and retrying resolver assignments need resolver payload updates");
+        }
+    }
     let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
     for request in manager.requests.values() {
         let uuid = manager.imported_tokens.uuid(request.id).ok_or("missing request UUID")?;
-        let assigned = manager.resolver_for(request.id)
-            .map(|id| manager.imported_tokens.uuid(id).ok_or("missing resolver UUID")).transpose()?;
-        if source.assigned_resolver(uuid)? != assigned {
-            return Err("assignment changes require Java indexes");
-        }
+        source.assigned_resolver(uuid)?;
         let wrapper = source.request(uuid)?.ok_or("request missing")?;
         let data = compound_field(wrapper, "Data")?;
         let requester = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester").ok_or("unsupported requester")?;
@@ -222,6 +224,71 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
             data.insert("Deliveries".into(), Tag::List(stacks));
         }
         item.insert("Request".into(), Tag::Compound(saved));
+    }
+    if manager.assignments != baseline.assignments {
+        let mut seen = std::collections::BTreeSet::new();
+        for (&resolver, requests) in &manager.assignments {
+            if !manager.resolvers.iter().any(|value| value.id == resolver) {
+                return Err("assigned resolver missing");
+            }
+            for request in requests {
+                if !manager.requests.contains_key(request) || !seen.insert(*request) {
+                    return Err("invalid or duplicate request assignment");
+                }
+            }
+        }
+        let id = source.token("RequestResolverAssignmentsStoreId").ok_or("invalid assignments token")?;
+        let store = source.store_mut(id)?;
+        let store = factory_data_mut(store, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+            .ok_or("invalid assignments store")?;
+        let Some(Tag::List(entries)) = store.get_mut(&"List".into()) else { return Err("invalid assignments") };
+        let mut old_resolvers = std::collections::BTreeSet::new();
+        for entry in entries.iter() {
+            let Tag::Compound(entry) = entry else { return Err("invalid assignment entry") };
+            let resolver = token_value(compound_field(entry, "Token")?).ok_or("invalid resolver token")?;
+            if !old_resolvers.insert(resolver) { return Err("duplicate resolver assignment"); }
+            let Some(Tag::List(requests)) = entry.get(&"List".into()) else { return Err("invalid assignments") };
+            for request in requests {
+                let Tag::Compound(request) = request else { return Err("invalid assigned token") };
+                let uuid = token_value(request).ok_or("invalid assigned token")?;
+                if !manager.requests.keys().any(|&id| manager.imported_tokens.uuid(id) == Some(uuid)) {
+                    return Err("orphan request assignment");
+                }
+            }
+        }
+        let mut old = std::mem::take(entries);
+        for (&resolver, requests) in &manager.assignments {
+            let uuid = manager.imported_tokens.uuid(resolver).ok_or("missing resolver UUID")?;
+            let index = old.iter().position(|entry| match entry {
+                Tag::Compound(entry) => compound_field(entry, "Token").ok().and_then(token_value) == Some(uuid),
+                _ => false,
+            });
+            let mut entry = match index.map(|index| old.remove(index)) {
+                Some(Tag::Compound(value)) => value,
+                _ => [("Token".into(), serialized_token(uuid))].into(),
+            };
+            let mut previous = match entry.remove(&"List".into()) {
+                Some(Tag::List(values)) => values, None => Vec::new(), _ => return Err("invalid assignments"),
+            };
+            let mut tokens = Vec::with_capacity(requests.len());
+            for &request in requests {
+                let id = manager.imported_tokens.uuid(request).ok_or("missing request UUID")?;
+                let index = previous.iter().position(|value| match value {
+                    Tag::Compound(value) => token_value(value) == Some(id), _ => false,
+                });
+                tokens.push(index.map(|index| previous.remove(index)).unwrap_or_else(|| serialized_token(id)));
+            }
+            entry.insert("List".into(), Tag::List(tokens));
+            entries.push(Tag::Compound(entry));
+        }
+        // Keep entry extensions even when the last request is unassigned.
+        for entry in old {
+            let Tag::Compound(mut value) = entry else { return Err("invalid assignment entry") };
+            token_value(compound_field(&value, "Token")?).ok_or("invalid resolver token")?;
+            if !matches!(value.get(&"List".into()), Some(Tag::List(_))) { return Err("invalid assignments"); }
+            value.insert("List".into(), Tag::List(Vec::new()));
+            entries.push(Tag::Compound(value));
+        }
     }
     Ok(source.write())
 }
@@ -1489,6 +1556,30 @@ mod tests {
         assert_eq!(loaded.imported_tokens.uuid(restored.id), Some(request_id));
         assert!(loaded.resolver_for(restored.id).is_some());
         assert_eq!(saved.get(&"future".into()), original.get(&"future".into()));
+        let mut unassigned = loaded.clone();
+        let request = *unassigned.requests.keys().next().unwrap();
+        let resolver = unassigned.resolver_for(request).unwrap();
+        unassigned.assignments.get_mut(&resolver).unwrap().clear();
+        let saved = save_request_manager(&unassigned).unwrap();
+        let mut reloaded = load_request_manager(&saved, &world).unwrap();
+        let request = *reloaded.requests.keys().next().unwrap();
+        assert_eq!(reloaded.resolver_for(request), None);
+        let resolver = reloaded.resolvers[0].id;
+        reloaded.assignments.entry(resolver).or_default().push(request);
+        let saved = save_request_manager(&reloaded).unwrap();
+        let reloaded = load_request_manager(&saved, &world).unwrap();
+        let request = *reloaded.requests.keys().next().unwrap();
+        assert_eq!(reloaded.resolver_for(request), Some(reloaded.resolvers[0].id));
+        let mut orphan_source = RequestNbt::read(&original).unwrap();
+        let store = orphan_source.store_mut(3).unwrap();
+        let store = factory_data_mut(store, 35, ".StandardRequestResolverRequestAssignmentDataStore").unwrap();
+        let Some(Tag::List(entries)) = store.get_mut(&"List".into()) else { panic!() };
+        let Tag::Compound(entry) = &mut entries[0] else { panic!() };
+        let Some(Tag::List(requests)) = entry.get_mut(&"List".into()) else { panic!() };
+        requests.push(token(0xdead));
+        let mut orphan = load_request_manager(&orphan_source.write(), &world).unwrap();
+        orphan.assignments.clear();
+        assert_eq!(save_request_manager(&orphan), Err("orphan request assignment"));
     }
 
     #[test]
