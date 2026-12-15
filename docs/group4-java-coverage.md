@@ -27,7 +27,7 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `minecolonies.core.colony.workorders.WorkOrderMiner` | TODO(Port) группа 5: чистая модель; игровая интеграция отсутствует. |
 | `minecolonies.core.colony.buildings.workerbuildings.BuildingBuilder` | TODO(Port) группа 5: данные и логика вендора; работа строителя не подключена. |
 | `minecolonies.core.client.gui.WindowBuildBuilding` | частично: XML и выбор назначенного строителя; нет выбора стиля, списка ресурсов, периодического обновления и проверки в игре. |
-| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | TODO(Port) группа 4: проверки частичны; незанятый ожидающий заказ отменяется, занятый и legacy-заказ отклоняются, дочерние здания не реализованы. Сервер принимает указанного строителя с достаточным уровнем; выбор в UI ещё не подключён. |
+| `minecolonies.core.network.messages.server.colony.building.BuildRequestMessage` | TODO(Port) группа 4: проверки частичны; незанятый ожидающий заказ отменяется, занятый и legacy-заказ отклоняются. Для улучшения проверяются research effect и уровень родителя; каскадное удаление детей и прочие проверки ещё не подключены. Сервер принимает указанного строителя с достаточным уровнем. |
 | `minecolonies.core.network.messages.server.colony.building.BuildPickUpMessage` | TODO(Port) группа 4: обработчик отсутствует. |
 | `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | TODO(Port) группа 4: обработчик отсутствует. |
 | `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | TODO(Port) группа 4: смена приоритета и удаление незанятого заказа; отмена строителя и удаление ленты не подключены. |
@@ -63,9 +63,11 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 проинвентаризированы на уровне методов.
 
 **`AbstractBuilding` / `AbstractSchematicProvider`**
-- `getBuildingLevel`, `getMaxBuildingLevel`, `setBuildingLevel` — модель
-  учитывает максимум типа, сброс `deconstructed` и dirty-флаги; TODO(Port):
-  подключить эти переходы к серверному жизненному циклу и синхронизации клиентов.
+- **Закрыто (модель):** `getBuildingLevel`, `getMaxBuildingLevel`,
+  `setBuildingLevel` учитывают максимум типа, сброс `deconstructed` и
+  dirty-флаги; тест `level_setter_matches_java_bounds_and_deconstruction`.
+- `TODO(Port) AbstractSchematicProvider::setBuildingLevel`: подключить модель
+  к серверному жизненному циклу и синхронизации клиентов.
 - `requestUpgrade`, `requestRepair`, `requestRemoval`, `onUpgradeComplete`,
   чтение и запись NBT — TODO(Port): сверить и подключить все Java-побочные эффекты.
 - Сверка ограничений: `BuildRequestMessage` делегирует в методы здания;
@@ -107,8 +109,8 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   полной проверки порядка и побочных эффектов.
 
 **`WindowBuildBuilding`**
-- `canBeUpgraded` — TODO(Port) группа 4: UI проверяет максимум и уровень
-  родителя; сервер пока отклоняет запросы к дочерним зданиям.
+- `canBeUpgraded` — TODO(Port) группа 4: UI и сервер проверяют максимум и
+  уровень родителя; требуется проверка остальных переходов и игровая сверка.
 - `addNeededResource`, `updateResourceList` — TODO(Port) группа 4: нет расчёта
   и отображения требуемых предметов.
 - `onOpened`, `onUpdate` — TODO(Port) группа 4: нет обновления строителей,

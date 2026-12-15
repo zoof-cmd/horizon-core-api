@@ -34,6 +34,52 @@ fn text(c: &Compound, key: &str) -> Result<String, String> {
     }
 }
 
+fn upgrade_research_allowed(
+    global: &minecolonies_research::GlobalResearchTree,
+    colony: &Compound,
+    building_type: &str,
+    level: i32,
+) -> Result<(), String> {
+    // BuildingBarracksTower overrides requestUpgrade without the base research check.
+    if building_type == "minecolonies:barrackstower" {
+        return Ok(());
+    }
+    let definition = BuildingRegistry::minecolonies().get(building_type).ok_or("unknown building")?;
+    let block = crate::registry::building_block_id(&definition.block);
+    let (namespace, path) = block.split_once(':').ok_or("invalid building block")?;
+    let effect = format!("{namespace}:effects/{path}");
+    if !global.has_effect(&effect) {
+        return Ok(());
+    }
+    let empty = Compound::new();
+    let saved = match colony.get(&"research".into()) {
+        Some(Tag::Compound(saved)) => saved,
+        None => &empty,
+        _ => return Err("invalid colony research".into()),
+    };
+    let research = crate::research_nbt::load_tree(global, saved)?;
+    let strength = research.effects.strength(&effect);
+    if strength < 1.0 {
+        return Err("building requires research unlock".into());
+    }
+    if strength <= f64::from(level) {
+        return Err("building upgrade requires research".into());
+    }
+    Ok(())
+}
+
+fn upgrade_mode(level: i32, max: i32, parent: Option<(i32, i32)>) -> Option<WorkOrderType> {
+    if level == 0 && parent.is_none_or(|(parent_level, _)| parent_level > 0) {
+        Some(WorkOrderType::Build)
+    } else if level < max && parent.is_none_or(|(parent_level, parent_max)| {
+        level < parent_level || parent_level >= parent_max
+    }) {
+        Some(WorkOrderType::Upgrade)
+    } else {
+        None
+    }
+}
+
 /// Cancel an unclaimed pending building order before considering a new request.
 /// Claimed orders need the builder/request-manager cancellation hooks from group 5.
 fn cancel_pending(
@@ -146,20 +192,60 @@ fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, Stri
     };
     let registry = BuildingRegistry::minecolonies();
     let definition = registry.get(&kind).ok_or("unknown building")?;
+    let parent_at = match source.get(&"parentSchem".into()) {
+        Some(parent) => pos(parent).ok_or("invalid parent")?,
+        None => [0, 0, 0],
+    };
+    let parent = if parent_at == [0, 0, 0] {
+        None
+    } else {
+        buildings.iter().find_map(|entry| match entry {
+            Tag::Compound(entry) if entry.get(&"location".into()).and_then(pos) == Some(parent_at) => Some(entry),
+            _ => None,
+        })
+    };
+    let parent_levels = parent.map(|parent| -> Result<_, String> {
+        let parent_kind = text(parent, "type")?;
+        let parent_max = registry.get(&parent_kind).ok_or("unknown parent building")?.max_level;
+        let Some(Tag::Int(parent_level)) = parent.get(&"schematicLevel".into()) else {
+            return Err("invalid parent level".into());
+        };
+        Ok((*parent_level, parent_max))
+    }).transpose()?;
     let order_type = match mode {
-        0 if level == 0 => WorkOrderType::Build,
-        0 if level < definition.max_level => WorkOrderType::Upgrade,
+        0 if kind == "minecolonies:barrackstower" => {
+            let Some(Tag::Compound(saved_pos)) = source.get(&"pos".into()) else {
+                return Err("barracks tower has no barracks".into());
+            };
+            let coord = |key: &str| match saved_pos.get(&key.into()) {
+                Some(Tag::Int(n)) => Some(*n), _ => None,
+            };
+            let barracks = [coord("X").ok_or("invalid barracks position")?,
+                coord("Y").ok_or("invalid barracks position")?, coord("Z").ok_or("invalid barracks position")?];
+            let barracks_level = buildings.iter().find_map(|entry| match entry {
+                Tag::Compound(entry) if entry.get(&"location".into()).and_then(pos) == Some(barracks) => {
+                    match entry.get(&"schematicLevel".into()) { Some(Tag::Int(n)) => Some(*n), _ => None }
+                }
+                _ => None,
+            }).ok_or("barracks missing")?;
+            if level >= definition.max_level || level >= barracks_level {
+                return Err("barracks tower cannot upgrade".into());
+            }
+            if level == 0 { WorkOrderType::Build } else { WorkOrderType::Upgrade }
+        }
+        0 => upgrade_mode(level, definition.max_level, parent_levels)
+            .ok_or("building cannot upgrade")?,
         1 if level > 0 => WorkOrderType::Repair,
-        2 if level > 0 => WorkOrderType::Remove,
+        2 if kind == "minecolonies:barrackstower" => return Err("barracks tower cannot be deconstructed".into()),
+        2 if matches!(source.get(&"deconstructed".into()), Some(Tag::Byte(n)) if *n != 0) =>
+            return Err("picking up a deconstructed building is not supported yet".into()),
+        2 => WorkOrderType::Remove,
         _ => return Err("invalid request for building level".into()),
     };
-    if let Some(parent) = source.get(&"parentSchem".into()) {
-        if pos(parent).ok_or("invalid parent")? != [0, 0, 0] {
-            return Err("child-building requests are not supported yet".into());
-        }
-    }
     let mut building = Building::new(&kind, at, &pack, &path);
     building.level = level;
+    building.parent = parent_at;
+    building.custom_name = text(source, "customName").unwrap_or_default();
     building.rotation = match source.get(&"rotation".into()) {
         Some(Tag::Int(n)) => *n,
         None => 0,
@@ -171,6 +257,12 @@ fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, Stri
         _ => return Err("invalid mirror".into()),
     };
     let mut manager = BuildingManager::default();
+    if let Some(parent) = parent {
+        let parent_kind = text(parent, "type")?;
+        let mut parent_building = Building::new(&parent_kind, parent_at, "", "");
+        parent_building.custom_name = text(parent, "customName").unwrap_or_default();
+        manager.buildings.insert(parent_at, parent_building);
+    }
     manager.buildings.insert(at, building.clone());
     let mut order = WorkOrder::for_building(order_type, &building, &manager);
     let mut updated = colony.clone();
@@ -345,6 +437,27 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                 }
                 return Ok(());
             }
+            if m.mode == 0 {
+                let Some(Tag::Compound(building_manager)) = colony.get(&"buildingManager".into()) else {
+                    return Err("missing building manager".into());
+                };
+                let Some(Tag::List(buildings)) = building_manager.get(&"buildings".into()) else {
+                    return Err("invalid buildings".into());
+                };
+                let building = buildings.iter().find_map(|entry| match entry {
+                    Tag::Compound(building) if building.get(&"location".into()).and_then(pos) == Some(at) => Some(building),
+                    _ => None,
+                }).ok_or("building missing")?;
+                let level = match building.get(&"schematicLevel".into()) {
+                    Some(Tag::Int(level)) => *level,
+                    _ => return Err("invalid building level".into()),
+                };
+                let building_type = text(building, "type")?;
+                if building_type != "minecolonies:barrackstower" {
+                    let global = crate::research_data::research().ok_or("research data not loaded")?;
+                    upgrade_research_allowed(&global, colony, &building_type, level)?;
+                }
+            }
             let (mut updated, path) = prepare(colony, at, m.mode)?;
             select_builder(&mut updated, at, unpack(m.builder))?;
             let Tag::Compound(building_manager) = colony
@@ -384,6 +497,93 @@ pub(crate) fn register(r: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn upgrade_mode_obeys_parent_maximum_like_java() {
+        assert_eq!(upgrade_mode(0, 5, None), Some(WorkOrderType::Build));
+        assert_eq!(upgrade_mode(0, 5, Some((1, 5))), Some(WorkOrderType::Build));
+        assert_eq!(upgrade_mode(0, 5, Some((0, 5))), None);
+        assert_eq!(upgrade_mode(2, 5, Some((2, 5))), None);
+        assert_eq!(upgrade_mode(4, 5, Some((5, 5))), Some(WorkOrderType::Upgrade));
+        assert_eq!(upgrade_mode(5, 5, None), None);
+    }
+
+    #[test]
+    fn child_request_uses_parent_level_and_preserves_parent_name() {
+        let mut parent = Building::new("minecolonies:townhall", [4, 64, 4], "Oak", "townhall1.blueprint");
+        parent.level = 2;
+        parent.custom_name = "Town".into();
+        let mut child = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
+        child.level = 1;
+        child.parent = parent.pos;
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound(crate::build_tool_orders::as_compound(child.to_json()).unwrap()),
+                Tag::Compound(crate::build_tool_orders::as_compound(parent.to_json()).unwrap()),
+            ])),
+        ].into()))].into();
+        let (updated, path) = prepare(&colony, child.pos, 0).unwrap();
+        assert_eq!(path, "baker2.blueprint");
+        let Some(Tag::Compound(work)) = updated.get(&"work".into()) else { panic!() };
+        let Some(Tag::List(orders)) = work.get(&"workOrders".into()) else { panic!() };
+        let Tag::Compound(order) = &orders[0] else { panic!() };
+        let decoded = crate::work_order_nbt::read(order, &|_| None).unwrap();
+        assert!(matches!(decoded.kind, WorkOrderKind::Building { custom_parent_name, .. } if custom_parent_name == "Town"));
+        let mut blocked = parent.clone();
+        blocked.level = 1;
+        let blocked_colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound(crate::build_tool_orders::as_compound(child.to_json()).unwrap()),
+                Tag::Compound(crate::build_tool_orders::as_compound(blocked.to_json()).unwrap()),
+            ])),
+        ].into()))].into();
+        assert!(prepare(&blocked_colony, child.pos, 0).is_err());
+    }
+
+    #[test]
+    fn tower_uses_barracks_level_and_cannot_be_deconstructed() {
+        let tower = Building::new("minecolonies:barrackstower", [1, 64, 2], "Oak", "barrackstower1.blueprint");
+        let mut barracks = Building::new("minecolonies:barracks", [4, 64, 4], "Oak", "barracks1.blueprint");
+        barracks.level = 1;
+        let mut tower_data = crate::build_tool_orders::as_compound(tower.to_json()).unwrap();
+        tower_data.insert("pos".into(), Tag::Compound([
+            ("X".into(), Tag::Int(4)), ("Y".into(), Tag::Int(64)), ("Z".into(), Tag::Int(4)),
+        ].into()));
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound(tower_data),
+                Tag::Compound(crate::build_tool_orders::as_compound(barracks.to_json()).unwrap()),
+            ])),
+        ].into()))].into();
+        assert!(prepare(&colony, tower.pos, 0).is_ok());
+        assert!(prepare(&colony, tower.pos, 2).is_err());
+    }
+
+    #[test]
+    fn upgrade_research_requires_unlock_and_next_level_only_for_registered_effects() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:effects/blockhutbaker".into(), serde_json::json!({"effect":true,"levels":[1.0,2.0]}));
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        files.insert("minecolonies:civil/baker".into(), serde_json::json!({
+            "branch":"minecolonies:civil", "researchLevel":1,
+            "effects":[{"id":"minecolonies:effects/blockhutbaker","level":2}]
+        }));
+        let global = minecolonies_research::GlobalResearchTree::from_json(&files);
+        let colony = Compound::new();
+        assert!(upgrade_research_allowed(&global, &colony, "minecolonies:baker", 0).is_err());
+        assert!(upgrade_research_allowed(&global, &colony, "minecolonies:builder", 4).is_ok());
+        let research = minecolonies_research::LocalResearch {
+            id: "minecolonies:civil/baker".into(), branch: "minecolonies:civil".into(),
+            depth: 1, progress: 1, state: minecolonies_research::ResearchState::Finished,
+        };
+        let unlocked: Compound = [("research".into(), Tag::Compound([
+            ("researchTree".into(), Tag::List(vec![
+                Tag::Compound(crate::research_nbt::write_record(&research, None).unwrap())
+            ])),
+        ].into()))].into();
+        assert!(upgrade_research_allowed(&global, &unlocked, "minecolonies:baker", 1).is_ok());
+        assert!(upgrade_research_allowed(&global, &unlocked, "minecolonies:baker", 2).is_err());
+    }
+
     #[test]
     fn selected_builder_is_validated_and_saved_on_new_order() {
         let target = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
