@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **9 перенесено, кроме окна**, **266 частично**,
+Журнал охватывает 316 объявлений: **32 перенесено**, **6 перенесено, кроме TODO(Library)**, **3 перенесено, кроме окна и TODO(Library)**, **10 перенесено, кроме окна**, **265 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 53 записей `TODO(Port)` и 14 записей `TODO(Library)`;
+Явные пометки есть у 54 записей `TODO(Port)` и 14 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -192,7 +192,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:meat_ravioli` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 7, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
 | `minecolonies:mint_jelly` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 7, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
 | `minecolonies:mint_tea` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 7, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
-| `minecolonies:polenta` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
+| `minecolonies:polenta` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 6, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
 | `minecolonies:potato_soup` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:veggie_ravioli` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
 | `minecolonies:yogurt` | частично | Еда: 6, модификатор 0.1, tier 1; перенесены насыщение и длительность. Не перенесены tier и подсказки MineColonies. |
