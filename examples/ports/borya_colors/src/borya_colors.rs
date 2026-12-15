@@ -264,6 +264,7 @@ fn tick(host: &mut dyn ServerHost) {
                 tag.remove(&PENDING.into());
                 if BORYA.set(host, Holder::Entity(id), tag).is_ok() {
                     state.revealed = true;
+                    eprintln!("borya_colors: dye_revealed entity={id} color={}", state.color);
                     // TODO(port): original reveal sound.
                 }
             }

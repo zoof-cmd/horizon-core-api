@@ -16,6 +16,7 @@ impl Hooks for BoryaColors {
         companions::manager::register();
         companions::social_engine::register(registrar);
         packets::register(registrar).expect("borya_colors payload registration");
+        eprintln!("borya_colors: loaded");
     }
 
     fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
