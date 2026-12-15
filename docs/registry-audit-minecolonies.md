@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **32 перенесено**, **14 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **212 частично**,
+Журнал охватывает 316 объявлений: **46 перенесено**, **14 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **198 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 96 записей `TODO(Port)` и 22 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -270,20 +270,20 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:raw_noodle` | перенесено | `new Item(new Item.Properties())`: стандартный предмет, шаблон stick. |
 | `minecolonies:soysauce` | перенесено | `new Item(new Item.Properties())`: стандартный предмет, шаблон stick. |
 
-| `minecolonies:blockhutalchemist` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutarchery` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutbaker` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutbarracks` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutbarrackstower` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutbeekeeper` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutblacksmith` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutbuilder` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutchickenherder` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutcitizen` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutcombatacademy` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutcomposter` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutconcretemixer` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutcook` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
+| `minecolonies:blockhutalchemist` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutarchery` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutbaker` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutbarracks` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutbarrackstower` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutbeekeeper` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutblacksmith` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutbuilder` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutchickenherder` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutcitizen` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutcombatacademy` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutcomposter` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutconcretemixer` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutcook` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
 | `minecolonies:blockhutcowboy` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
 | `minecolonies:blockhutcrusher` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
 | `minecolonies:blockhutdeliveryman` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
