@@ -7,15 +7,16 @@
 Статусы методов ядра запросов: [`group5-request-methods.md`](group5-request-methods.md);
 генератор — `tools/group5_request_methods.py`.
 
-NBT профессий: у 20/22 регистраций дополнительно проверены общие поля: `baker`, `sawmill`,
+NBT профессий: у 22/22 регистраций дополнительно проверены общие поля: `baker`, `sawmill`,
 `blacksmith`, `stonesmeltery`, `stonemason`, `crusher`, `sifter`,
 `concretemixer`, `glassblower`, `dyer`, `fletcher`, `mechanic`, `planter`,
-`farmer`, `undertaker`, `alchemist`, `chef`, `cookassistant`, `lumberjack`, `enchanter`:
+`farmer`, `undertaker`, `alchemist`, `chef`, `cookassistant`, `lumberjack`, `enchanter`,
+`netherworker`, `deliveryman`:
 адаптер `CrafterJobNbt` читает и записывает
 унаследованные поля счётчиков, токен store и вторичные результаты с сохранением
 остального NBT; отдельные round-trip тесты. Адаптер подключён к созданию и
 повторному назначению этих профессий, но общей записи модели жителя ещё нет.
-специальные поля lumberjack и enchanter пока сохраняются непрозрачно, без
+специальные поля lumberjack, enchanter и netherworker пока сохраняются непрозрачно, без
 типизированной обработки. Старые записи без токена требуют выделения store в
 контексте колонии. AI профессий не переносился.
 

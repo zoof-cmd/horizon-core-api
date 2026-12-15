@@ -199,8 +199,10 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32, r
         "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer" |
         "JobGlassblower" | "JobDyer" | "JobFletcher" | "JobMechanic" |
         "JobPlanter" | "JobFarmer" | "JobUndertaker" | "JobAlchemist" |
-        "JobChef" | "JobLumberjack" | "JobEnchanter") {
+        "JobChef" | "JobLumberjack" | "JobEnchanter" | "JobNetherWorker") {
         job = super::job_registry::CrafterJobNbt::read(&job)?.write()?;
+    } else if job_entry.java_class == "JobDeliveryman" {
+        job = super::job_registry::DeliveryJobNbt::read(&job)?.write()?;
     }
     citizens[citizen].insert("job".into(), Tag::Compound(job));
     crate::colony_manager::ColonyManager::set_citizens(&mut next, citizens);

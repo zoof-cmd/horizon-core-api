@@ -151,7 +151,7 @@ impl CrafterJobNbt {
             "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer" |
             "JobGlassblower" | "JobDyer" | "JobFletcher" | "JobMechanic" |
             "JobPlanter" | "JobFarmer" | "JobUndertaker" | "JobAlchemist" |
-            "JobChef" | "JobLumberjack" | "JobEnchanter") {
+            "JobChef" | "JobLumberjack" | "JobEnchanter" | "JobNetherWorker") {
             return None;
         }
         // Java allocates a new store on legacy input without a token; the adapter
@@ -187,6 +187,39 @@ impl CrafterJobNbt {
         job.insert("craftCounter".into(), Tag::Int(self.craft_counter));
         job.insert("secondaryOutputs".into(), Tag::List(
             self.secondary_outputs.iter().cloned().map(Tag::Compound).collect()));
+        Some(job)
+    }
+}
+
+/// Java deliveryman job's datastore token and legacy read-only counter.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct DeliveryJobNbt {
+    original: mod_api::Compound,
+    pub store_token: mod_api::Compound,
+    pub legacy_ongoing: i32,
+}
+
+impl DeliveryJobNbt {
+    pub(crate) fn read(job: &mod_api::Compound) -> Option<Self> {
+        use mod_api::Tag;
+        if !matches!(job.get(&"type".into()), Some(Tag::String(value)) if value.to_string().ok()?.as_str() == "minecolonies:deliveryman") {
+            return None;
+        }
+        let Tag::Compound(token) = job.get(&"DataStoreToken".into())? else { return None };
+        crate::request_nbt::read_token(token)?;
+        let legacy_ongoing = match job.get(&"ongoingDeliveries".into()) {
+            None => 0, Some(Tag::Int(value)) => *value, _ => return None,
+        };
+        Some(Self { original: job.clone(), store_token: token.clone(), legacy_ongoing })
+    }
+
+    pub(crate) fn write(&self) -> Option<mod_api::Compound> {
+        use mod_api::Tag;
+        crate::request_nbt::read_token(&self.store_token)?;
+        let mut job = self.original.clone();
+        job.insert("DataStoreToken".into(), Tag::Compound(self.store_token.clone()));
+        // Java reads this legacy counter but does not serialize it.
+        job.remove(&"ongoingDeliveries".into());
         Some(job)
     }
 }
@@ -257,6 +290,11 @@ mod tests {
         if id == "minecolonies:enchanter" {
             input.insert("waitingticks".into(), Tag::Int(0));
         }
+        if id == "minecolonies:netherworker" {
+            input.insert("craftedResults".into(), Tag::List(vec![]));
+            input.insert("processedResults".into(), Tag::List(vec![]));
+            input.insert("inNether".into(), Tag::Byte(0));
+        }
         let mut loaded = CrafterJobNbt::read(&input).unwrap();
         assert_eq!(loaded.write(), Some(input.clone()));
         loaded.progress = 11;
@@ -298,4 +336,32 @@ mod tests {
     #[test] fn cookassistant_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:cookassistant"); }
     #[test] fn lumberjack_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:lumberjack"); }
     #[test] fn enchanter_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:enchanter"); }
+    #[test] fn netherworker_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:netherworker"); }
+
+    #[test]
+    fn deliveryman_job_nbt_roundtrip_and_legacy_counter() {
+        use mod_api::{Compound, Tag};
+        let token: Compound = [
+            ("NType".into(), Tag::Short(0)),
+            ("Data".into(), Tag::Compound([
+                ("Id_MSB".into(), Tag::Long(-1)), ("Id_LSB".into(), Tag::Long(42)),
+            ].into())),
+        ].into();
+        let mut job: Compound = [
+            ("type".into(), Tag::String("minecolonies:deliveryman".into())),
+            ("DataStoreToken".into(), Tag::Compound(token.clone())),
+            ("future".into(), Tag::Long(9)),
+        ].into();
+        let loaded = DeliveryJobNbt::read(&job).unwrap();
+        assert_eq!(loaded.legacy_ongoing, 0);
+        assert_eq!(loaded.write(), Some(job.clone()));
+        assert_eq!(get("minecolonies:deliveryman").unwrap().store_kind(), Some(crate::request_nbt::JobStoreKind::Delivery));
+        job.insert("ongoingDeliveries".into(), Tag::Int(3));
+        let loaded = DeliveryJobNbt::read(&job).unwrap();
+        assert_eq!(loaded.legacy_ongoing, 3);
+        let saved = loaded.write().unwrap();
+        assert!(!saved.contains_key(&"ongoingDeliveries".into()));
+        assert_eq!(saved.get(&"future".into()), Some(&Tag::Long(9)));
+        assert_eq!(DeliveryJobNbt::read(&saved).unwrap().store_token, token);
+    }
 }
