@@ -1,5 +1,5 @@
 //! Selected-item name from `ItemAdventureToken::getName`.
-use mod_api::{ClientHost, HighlightTipEvent, ItemPart, Registrar, Tag, Text};
+use mod_api::{ClientHost, HighlightTipEvent, ItemPart, ItemTooltipEvent, Registrar, Tag, Text};
 
 fn entity_tag(stack: &mod_api::ItemStack) -> Option<String> {
     let components = stack.components()?.as_nbt();
@@ -25,16 +25,32 @@ fn entity_description(id: &str, exists: impl FnOnce(&str) -> bool) -> String {
 
 struct TokenName;
 
+fn name(host: &dyn ClientHost, stack: &mod_api::ItemStack) -> Option<Text> {
+    let id = entity_tag(stack)?;
+    let entity = entity_description(&id, |id| host.entity_type_exists(id));
+    Some(Text::translate(
+        "com.minecolonies.coremod.item.adventure.token.name.gui",
+        vec![Text::translate(entity, vec![])],
+    ))
+}
+
 #[mod_api::horizon_part]
 impl ItemPart for TokenName {
     fn highlight_tip(&self, host: &dyn ClientHost, event: &mut HighlightTipEvent<'_>) {
-        let Some(id) = entity_tag(event.stack) else { return };
-        let entity = entity_description(&id, |id| host.entity_type_exists(id));
-        *event.name = Text::translate(
-            "com.minecolonies.coremod.item.adventure.token.name.gui",
-            vec![Text::translate(entity, vec![])],
-        );
+        if let Some(text) = name(host, event.stack) {
+            *event.name = text;
+        }
     }
+}
+
+pub(crate) fn item_tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
+    let Ok(id) = mod_api::Identifier::parse("minecolonies:adventure_token") else { return };
+    if host.item_key(&id) != Some(event.stack.item()) || !event.display.name_visible(event.creative) {
+        return;
+    }
+    let (Some(mut text), Some((original, _))) = (name(host, event.stack), event.lines.first_mut()) else { return };
+    text.style = original.style.clone();
+    *original = text;
 }
 
 pub(super) fn register(registrar: &mut dyn Registrar) {

@@ -1,7 +1,7 @@
 mod tooltips;
 mod gates;
 mod goggles;
-mod adventure_token;
+pub(crate) mod adventure_token;
 pub(crate) mod bread;
 
 pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {

@@ -103,6 +103,9 @@ impl mod_api::Hooks for MineColonies {
     fn living_entity_use_item_finish(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
         items::bread::finish(host, event);
     }
+    fn item_tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
+        items::adventure_token::item_tooltip(host, event);
+    }
     fn entity_place(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityPlaceEvent) -> mod_api::Flow {
         permissions::place(host, event)
     }
