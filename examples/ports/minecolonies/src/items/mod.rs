@@ -4,11 +4,16 @@ mod hut;
 mod gates;
 mod goggles;
 mod crop;
+mod armor;
 pub(crate) mod adventure_token;
 pub(crate) mod bread;
 
 pub(crate) fn configure_crop(block: &mut mod_api::Block) {
     crop::configure(block);
+}
+
+pub(crate) fn configure_armor(item: &mut mod_api::Item, id: &str) {
+    armor::configure(item, id);
 }
 
 pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {

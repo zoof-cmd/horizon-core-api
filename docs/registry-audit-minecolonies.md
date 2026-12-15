@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **86 перенесено**, **29 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **128 частично**,
+Журнал охватывает 316 объявлений: **99 перенесено**, **29 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **115 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 109 записей `TODO(Port)` и 52 записей `TODO(Library)`;
 23 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -420,19 +420,19 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:scroll_guard_help` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
 | `minecolonies:scroll_highlight` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
 
-| `minecolonies:pirate_hat` | частично | `MineColoniesArmorMaterial`: durability 363, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_top` | частично | `MineColoniesArmorMaterial`: durability 528, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_leggins` | частично | `MineColoniesArmorMaterial`: durability 495, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_boots` | частично | `MineColoniesArmorMaterial`: durability 429, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_cap` | частично | `MineColoniesArmorMaterial`: durability 165, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_chest` | частично | `MineColoniesArmorMaterial`: durability 240, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_legs` | частично | `MineColoniesArmorMaterial`: durability 225, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:pirate_shoes` | частично | `MineColoniesArmorMaterial`: durability 195, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:plate_armor_helmet` | частично | `MineColoniesArmorMaterial`: durability 407, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:plate_armor_chest` | частично | `MineColoniesArmorMaterial`: durability 592, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:plate_armor_legs` | частично | `MineColoniesArmorMaterial`: durability 555, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:plate_armor_boots` | частично | `MineColoniesArmorMaterial`: durability 481, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
-| `minecolonies:santa_hat` | частично | `MineColoniesArmorMaterial`: durability 5500, stack 1; прочность и материал ремонта перенесены; параметры брони и звук экипировки требуют переноса. |
+| `minecolonies:pirate_hat` | перенесено | Прочность 363, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_top` | перенесено | Прочность 528, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_leggins` | перенесено | Прочность 495, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_boots` | перенесено | Прочность 429, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_cap` | перенесено | Прочность 165, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_chest` | перенесено | Прочность 240, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_legs` | перенесено | Прочность 225, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:pirate_shoes` | перенесено | Прочность 195, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:plate_armor_helmet` | перенесено | Прочность 407, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:plate_armor_chest` | перенесено | Прочность 592, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:plate_armor_legs` | перенесено | Прочность 555, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:plate_armor_boots` | перенесено | Прочность 481, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
+| `minecolonies:santa_hat` | перенесено | Прочность 5500, stack 1; материал, броня, отсутствие ремонта, зачарование и экипировка в `items/armor.rs`. |
 
 | `minecolonies:barrel_block` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:blockconstructiontape` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
@@ -479,7 +479,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:assistanthammer_iron` | частично | durability 400, stack 1; TODO(Port): событие использования молотка и радиус 2 (`ItemAssistantHammer::useOn`, `use`). |
 | `minecolonies:banner_rally_guards` | частично | stack 1, durability 0. TODO(Port): события `ItemBannerRallyGuards::useOn` и `use`. |
 | `minecolonies:bread_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
-| `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта; `items/goggles.rs::Goggles::tooltip`: строка lore. TODO(Port): экипировка и строка состояния `ItemBuildGoggles::appendHoverText` от `ColonyBlueprintRenderer::willRenderBlueprints`. |
+| `minecolonies:build_goggles` | частично | stack 1, durability 22, rarity UNCOMMON, без ремонта; экипировка в `items/armor.rs`, строка lore в `items/goggles.rs`. TODO(Port): строка состояния `ItemBuildGoggles::appendHoverText` от `ColonyBlueprintRenderer::willRenderBlueprints`. |
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
 | `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; скрытие tier в `WindowCitizenInventory`. |

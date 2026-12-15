@@ -736,6 +736,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
 pub(crate) fn items(event: &mut mod_api::ItemsEvent<'_>) {
     for &(id, template) in ITEMS {
         let mut item = mod_api::Item::new(id, template);
+        crate::items::configure_armor(&mut item, id);
         if matches!(
             id,
             "minecolonies:chorus_bread"
