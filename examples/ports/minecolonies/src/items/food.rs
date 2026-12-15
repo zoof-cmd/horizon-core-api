@@ -14,6 +14,7 @@ const FOODS: &[(&str, u8)] = &[
     ("minecolonies:veggie_ravioli", 1),
     ("minecolonies:yogurt", 1),
     ("minecolonies:manchet_bread", 1),
+    ("minecolonies:squash_soup", 1),
 ];
 
 pub(crate) fn tier(item: &str) -> Option<u8> {
@@ -63,6 +64,7 @@ mod tests {
         assert_eq!(tier("minecolonies:veggie_ravioli"), Some(1));
         assert_eq!(tier("minecolonies:yogurt"), Some(1));
         assert_eq!(tier("minecolonies:manchet_bread"), Some(1));
+        assert_eq!(tier("minecolonies:squash_soup"), Some(1));
         assert_eq!(tier("minecolonies:golden_bread"), Some(1));
         assert_eq!(tier("minecolonies:sugary_bread"), Some(1));
         assert_eq!(tier("minecolonies:milky_bread"), Some(1));
