@@ -48,6 +48,7 @@
   `miner_order_with_existing_id_replaces_entry_without_reordering`.
 - `WorkOrder::load_blueprint_with` моделирует повторную загрузку из
   `Minecolonies Original` и сохраняет выбранный fallback только при успехе.
-  `TODO(Port) WorkOrderMiner::loadBlueprint`: подключить эту модель к
-  асинхронному игровому загрузчику и сохранению заказа; кэширование
-  blueprint и игровой AI шахтёра пока отсутствуют.
+  `work_order_nbt::load_miner_blueprint` связывает серверный загрузчик с
+  сохранением изменённого pack, не заменяя другие поля заказа.
+  `TODO(Port) WorkOrderMiner::loadBlueprint`: вызвать эту точку из AI шахтёра;
+  Java async-загрузка и кэширование blueprint пока отсутствуют.

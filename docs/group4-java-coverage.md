@@ -70,7 +70,7 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 | `requestRepair` / `requestRemoval` | частично: создаются заказы допустимых типов; pickup и каскад дочерних зданий не завершены |
 | `onUpgradeComplete` | частично: `isBuilt`, очередь claims, удаление ленты по известным углам; вызов из AI и callbacks отсутствуют |
 | NBT `prestige` | перенесено в модель с нулевым значением по умолчанию; остальные поля и модули — частично |
-| Fallback шахтёра | частично: модель пробует `Minecolonies Original` и меняет pack при успехе; загрузчик/сохранение не подключены |
+| Fallback шахтёра | частично: модель пробует `Minecolonies Original`; серверный мост загружает blueprint и сохраняет pack, но не вызывается AI, нет async и кэша |
 | Строительная лента | частично: заказ здания, collision-based solid и удаление по известным углам; декорации, связи соседей и точный legacySolid отсутствуют |
 
 **`AbstractBuilding` / `AbstractSchematicProvider`**

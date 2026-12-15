@@ -72,12 +72,86 @@ pub(crate) fn write(order: &WorkOrder) -> Result<Compound, String> {
     crate::build_tool_orders::as_compound(order.to_json())
 }
 
+fn load_blueprint_with<T, E: std::fmt::Display>(
+    nbt: &mut Compound,
+    load: impl FnMut(&str, &str) -> Result<T, E>,
+) -> Result<T, String> {
+    let mut order = read(nbt, &|_| None)?;
+    let blueprint = order.load_blueprint_with(load).map_err(|error| error.to_string())?;
+    nbt.insert("structurePack".into(), Tag::String(order.pack.as_str().into()));
+    Ok(blueprint)
+}
+
+/// Load a saved miner order from the active colony and persist a successful
+/// fallback pack without replacing any other saved order fields.
+/// The miner AI must call this at the Java blueprint-loading transition.
+pub(crate) fn load_miner_blueprint(
+    host: &mut dyn mod_api::ServerHost,
+    colony_id: i32,
+    order_id: i32,
+) -> Result<structurize::structurize_blueprint::Blueprint, String> {
+    if colony_id <= 0 || order_id <= 0 {
+        return Err("invalid colony or order id".into());
+    }
+    let mut manager = crate::colony_manager::read_level(host).map_err(|e| format!("{e:?}"))?;
+    let mut matches = manager.colonies.iter_mut().filter(|colony| {
+        matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id)
+    });
+    let colony = matches.next().ok_or("colony missing")?;
+    if matches.next().is_some() { return Err("duplicate colony id".into()); }
+    let Some(Tag::Compound(work)) = colony.get_mut(&"work".into()) else {
+        return Err("invalid work manager".into());
+    };
+    let Some(Tag::List(orders)) = work.get_mut(&"workOrders".into()) else {
+        return Err("invalid work orders".into());
+    };
+    let mut selected = None;
+    for (index, entry) in orders.iter().enumerate() {
+        let Tag::Compound(order) = entry else { return Err("invalid work order".into()) };
+        if matches!(order.get(&"id".into()), Some(Tag::Int(id)) if *id == order_id)
+            && selected.replace(index).is_some()
+        {
+            return Err("duplicate work order id".into());
+        }
+    }
+    let Tag::Compound(order) = &mut orders[selected.ok_or("work order missing")?] else {
+        unreachable!()
+    };
+    if !matches!(order.get(&"type".into()), Some(Tag::String(kind)) if kind.to_string_lossy() == "miner") {
+        return Err("work order is not a miner order".into());
+    }
+    let before = order.get(&"structurePack".into()).cloned();
+    let blueprint = load_blueprint_with(order, |pack, path| {
+        structurize::build_tool::load_blueprint(host, pack, path)
+    })?;
+    if order.get(&"structurePack".into()) != before.as_ref() {
+        crate::colony_manager::write_level(host, manager).map_err(|e| format!("{e:?}"))?;
+    }
+    Ok(blueprint)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use minecolonies_colony::buildings::{Building, BuildingManager};
     use minecolonies_colony::workorders::WorkOrderType;
     use mod_api::Tag;
+
+    #[test]
+    fn miner_loading_persists_fallback_only_after_success_and_preserves_extensions() {
+        let miner = WorkOrder::miner("Custom", "miner/shaft.blueprint", "shaft", 0,
+            [1, 32, 2], false, [1, 64, 2]);
+        let mut nbt = write(&miner).unwrap();
+        nbt.insert("extension".into(), Tag::Long(123));
+        let original = nbt.clone();
+        assert!(load_blueprint_with::<(), _>(&mut nbt, |_, _| Err("missing")).is_err());
+        assert_eq!(nbt, original);
+        assert_eq!(load_blueprint_with(&mut nbt, |pack, _| {
+            if pack == "Minecolonies Original" { Ok(42) } else { Err("missing") }
+        }), Ok(42));
+        assert_eq!(nbt.get(&"structurePack".into()), Some(&Tag::String("Minecolonies Original".into())));
+        assert_eq!(nbt.get(&"extension".into()), Some(&Tag::Long(123)));
+    }
 
     #[test]
     fn java_building_order_modes_keep_int_and_byte_tag_types() {

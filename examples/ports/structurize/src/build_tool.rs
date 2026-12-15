@@ -40,6 +40,19 @@ pub fn blueprint_exists(pack: &str, path: &str) -> bool {
     crate::packs::snapshot().is_some_and(|packs| packs.blueprint_data(pack, path).is_some())
 }
 
+/// Load and migrate a blueprint from the current server resource snapshot.
+pub fn load_blueprint(
+    host: &mut dyn mod_api::ServerHost,
+    pack: &str,
+    path: &str,
+) -> Result<structurize_blueprint::Blueprint, String> {
+    let mut blueprint = crate::packs::snapshot()
+        .and_then(|packs| packs.blueprint(pack, path))
+        .ok_or("blueprint not found")?;
+    crate::migration::upgrade(host, &mut blueprint)?;
+    Ok(blueprint)
+}
+
 /// Load and orient a server-owned blueprint and return its inclusive world corners.
 pub fn blueprint_corners(
     host: &mut dyn mod_api::ServerHost,
