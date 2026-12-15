@@ -1,5 +1,6 @@
 //! Pawbound Companions addon for the mcfriend port.
 mod borya_colors;
+mod client;
 mod companions;
 mod packets;
 
@@ -16,6 +17,8 @@ impl Hooks for BoryaColors {
         companions::manager::register();
         companions::social_engine::register(registrar);
         packets::register(registrar).expect("borya_colors payload registration");
+        client::naming::register();
+        client::dialogue_hud::register();
         eprintln!("borya_colors: loaded");
     }
 
