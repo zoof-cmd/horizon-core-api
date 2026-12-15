@@ -1,11 +1,26 @@
 //! Registration-only first stage of the mcfriend port.
 mod borya;
+mod client_face;
+mod client_skills;
+mod client_wheel;
+mod combat;
+mod commands;
 mod entities;
 mod events;
+mod home;
+mod item_behavior;
 mod items;
+mod meter;
+mod mine;
+mod movement;
+mod nodes;
 mod packets;
+mod skills;
 mod sounds;
 mod state;
+mod talk;
+mod tasks;
+mod wood;
 
 use mod_api::{Hooks, ItemsEvent, Registrar, RegistrationContext};
 
@@ -19,8 +34,16 @@ impl Hooks for McFriend {
         borya::register(registrar);
         events::register();
         items::register_tab(registrar);
+        item_behavior::register(registrar);
+        commands::register();
+        talk::register(registrar);
+        skills::register(registrar);
+        client_wheel::register_client(registrar).expect("mcfriend wheel registration");
+        client_skills::register_client(registrar).expect("mcfriend skills screen registration");
+        client_face::register_client(registrar).expect("mcfriend face registration");
         packets::register(registrar).expect("mcfriend payload registration");
         sounds::prepare();
+        println!("mcfriend: loaded");
     }
 
     fn items(&self, _: &RegistrationContext, event: &mut ItemsEvent<'_>) {

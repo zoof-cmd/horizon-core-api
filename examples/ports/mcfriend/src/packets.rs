@@ -37,11 +37,27 @@ fn decode(buf: &mut FriendlyByteBuf) -> Result<Vec<u8>, ByteBufError> {
     Ok(buf.read_bytes(buf.remaining())?.to_vec())
 }
 const RAW: StreamCodec<Vec<u8>> = StreamCodec::new(encode, decode);
+static WHEEL_PICK: std::sync::OnceLock<mod_api::ToServer<Vec<u8>>> = std::sync::OnceLock::new();
+static WHEEL_ASK: std::sync::OnceLock<mod_api::ToServer<Vec<u8>>> = std::sync::OnceLock::new();
+
+pub fn ask_wheel(host: &mut dyn mod_api::ClientHost) -> Result<(), String> {
+    let token = WHEEL_ASK.get().ok_or("wheel_ask not installed")?;
+    ClientPlayNetworking::send(host, token, &i64::MIN.to_be_bytes().to_vec())
+        .map_err(|e| format!("{e:?}"))?;
+    Ok(())
+}
+
+pub fn send_wheel_pick(host: &mut dyn mod_api::ClientHost, data: Vec<u8>) -> Result<(), String> {
+    let token = WHEEL_PICK.get().ok_or("wheel_pick not installed")?;
+    ClientPlayNetworking::send(host, token, &data).map_err(|e| format!("{e:?}"))?;
+    Ok(())
+}
 
 pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     let mut registry = PayloadTypeRegistry::default();
     let mut marks = None;
     let mut zones = None;
+    let mut wheel_show = None;
     for id in S2C {
         let ty = PayloadType::new(id);
         let endpoint = registry.play_s2c().register(ty, RAW)?;
@@ -49,21 +65,62 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
             marks = Some(std::sync::Arc::new(endpoint));
         } else if id == "mcfriend:home_zones" {
             zones = Some(std::sync::Arc::new(endpoint));
+        } else if id == "mcfriend:wheel_show" {
+            wheel_show = Some(std::sync::Arc::new(endpoint));
         }
-        ClientPlayNetworking::register_global_receiver(&mut registry, ty, |_data, _cx| {
-            // TODO: implement client handlers in the relevant feature groups.
+        ClientPlayNetworking::register_global_receiver(&mut registry, ty, move |data, cx| {
+            if id == "mcfriend:wheel_show" {
+                let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
+                crate::client_wheel::on_wheel_show(host, &data)?;
+            }
             Ok(())
         })?;
     }
     let marks = marks.ok_or("missing placed_marks")?;
     let zones = zones.ok_or("missing home_zones")?;
+    let wheel_show = wheel_show.ok_or("missing wheel_show")?;
+    let mut wheel_pick = None;
+    let mut wheel_ask = None;
     for id in C2S {
         let ty = PayloadType::new(id);
-        registry.play_c2s().register(ty, RAW)?;
+        let endpoint = registry.play_c2s().register(ty, RAW)?;
+        if id == "mcfriend:wheel_pick" {
+            wheel_pick = Some(endpoint);
+        } else if id == "mcfriend:wheel_ask" {
+            wheel_ask = Some(endpoint);
+        }
         let marks = marks.clone();
         let zones = zones.clone();
+        let wheel_show = wheel_show.clone();
         ServerPlayNetworking::register_global_receiver(&mut registry, ty, move |data, cx| {
             match id {
+                "mcfriend:wheel_ask" => {
+                    if data.len() != 8 {
+                        return Err("wheel_ask must contain one long".into());
+                    }
+                    let player = cx.player().map_err(|e| format!("{e:?}"))?;
+                    let follow = {
+                        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+                        let Some(borya) = crate::borya::nearby_owned(host, player) else {
+                            return Ok(());
+                        };
+                        crate::borya::follows(host, borya)
+                    };
+                    let frame = wheel_response(follow)?;
+                    wheel_show
+                        .token()?
+                        .reply(cx, &frame)
+                        .map_err(|e| format!("{e:?}"))?;
+                }
+                "mcfriend:wheel_pick" => {
+                    let (choice, bed) = read_wheel_pick(data)?;
+                    if bed != i64::MIN {
+                        return Err("unsupported wheel bed".into());
+                    }
+                    let player = cx.player().map_err(|e| format!("{e:?}"))?;
+                    let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+                    handle_wheel_pick(host, player, &choice)?;
+                }
                 "mcfriend:world_loaded" => {
                     if !data.is_empty() {
                         return Err("world_loaded must be empty".into());
@@ -115,7 +172,72 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
             Ok(())
         })?;
     }
-    registry.install(registrar, "mcfriend-registration-1")
+    registry.install(registrar, "mcfriend-registration-1")?;
+    let token = wheel_pick.ok_or("missing wheel_pick")?.token()?.clone();
+    let ask_token = wheel_ask.ok_or("missing wheel_ask")?.token()?.clone();
+    WHEEL_PICK
+        .set(token)
+        .map_err(|_| "wheel_pick already installed".to_string())?;
+    WHEEL_ASK
+        .set(ask_token)
+        .map_err(|_| "wheel_ask already installed".to_string())?;
+    Ok(())
+}
+
+fn wheel_response(follow: bool) -> Result<Vec<u8>, String> {
+    let (id, label) = if follow {
+        ("не_ходи", "Можешь не ходить за мной")
+    } else {
+        ("иди", "Иди за мной")
+    };
+    let mut buf = FriendlyByteBuf::bounded(4096);
+    buf.write_utf("Что попросить у Бори?", 32767)
+        .map_err(|e| format!("{e:?}"))?;
+    buf.write_var_int(2);
+    buf.write_utf(id, 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_utf(label, 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_bytes(&[1]);
+    buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("дерево", 32767)
+        .map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("Добудь дерева", 32767)
+        .map_err(|e| format!("{e:?}"))?;
+    buf.write_bytes(&[1]);
+    buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("Попросить…", 32767)
+        .map_err(|e| format!("{e:?}"))?;
+    buf.write_bytes(&i64::MIN.to_be_bytes());
+    buf.finish().map_err(|e| format!("{e:?}"))
+}
+
+pub(crate) fn handle_wheel_pick(
+    host: &mut dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    choice: &str,
+) -> Result<(), String> {
+    let borya = crate::borya::nearby_owned(host, player).ok_or("Боря не найден")?;
+    match (choice, crate::borya::follows(host, borya)) {
+        ("иди", false) => crate::borya::set_follow(host, borya, true),
+        ("не_ходи", true) => crate::borya::set_follow(host, borya, false),
+        ("дерево", _) => crate::wood::request_wood(host, player, borya),
+        _ => Err("wheel choice unavailable".into()),
+    }
+}
+
+fn read_wheel_pick(data: Vec<u8>) -> Result<(String, i64), String> {
+    let mut buf = FriendlyByteBuf::from_bytes(data);
+    let id = buf.read_utf(64).map_err(|e| format!("{e:?}"))?;
+    let bed = i64::from_be_bytes(
+        buf.read_bytes(8)
+            .map_err(|e| format!("{e:?}"))?
+            .try_into()
+            .map_err(|_| "invalid bed")?,
+    );
+    if buf.remaining() != 0 {
+        return Err("wheel_pick trailing data".into());
+    }
+    Ok((id, bed))
 }
 
 #[cfg(test)]
@@ -141,5 +263,25 @@ mod tests {
         );
         assert!(RAW.encode_frame(&vec![0; 4097]).is_err());
         assert!(RAW.decode_frame(vec![0; 4097]).is_err());
+    }
+
+    #[test]
+    fn wheel_options_and_untrusted_picks_are_checked() {
+        let show = crate::client_wheel::decode_show(&wheel_response(true).unwrap()).unwrap();
+        assert_eq!(show.answers[0].id, "не_ходи");
+        assert_eq!(show.answers[1].id, "дерево");
+        assert_eq!(show.answers[1].folder, "Попросить…");
+        assert!(!show.answers[1].disabled);
+        assert_eq!(show.bed, i64::MIN);
+        let show = crate::client_wheel::decode_show(&wheel_response(false).unwrap()).unwrap();
+        assert_eq!(show.answers[0].id, "иди");
+        let bytes = crate::client_wheel::encode_pick("иди", i64::MIN);
+        assert_eq!(
+            read_wheel_pick(bytes.clone()).unwrap(),
+            ("иди".into(), i64::MIN)
+        );
+        let mut invalid = bytes;
+        invalid.push(0);
+        assert!(read_wheel_pick(invalid).is_err());
     }
 }

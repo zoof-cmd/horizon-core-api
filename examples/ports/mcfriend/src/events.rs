@@ -20,6 +20,7 @@ static PLACEMENTS: Mutex<Vec<(String, [i32; 3], mod_api::BlockState)>> = Mutex::
 
 pub fn register() {
     ServerLifecycleEvents::SERVER_STARTED.register(|host| {
+        crate::wood::reset_runners();
         TICK.store(0, Ordering::Relaxed);
         PLACING.store(0, Ordering::Relaxed);
         LOADED.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -41,7 +42,6 @@ pub fn register() {
         if tick % 20 == 0 {
             future::bed_sync(host);
         }
-        future::talk_tick(host);
         future::watch_tools(host);
     });
     ServerPlayConnectionEvents::DISCONNECT.register(|_, uuid, _| {
@@ -124,6 +124,17 @@ pub fn level_tick(host: &mut dyn ServerHost, level: mod_api::LevelRef) {
         return;
     }
     commit_placements(host);
+    // As in nearby_owned, only loaded companions of present players are ticked.
+    for player in host.players().server_players() {
+        if player.entity().level(host) != Some(level) {
+            continue;
+        }
+        if let Some(entity) = crate::borya::nearby_owned(host, player) {
+            if let Some(uuid) = entity.uuid(host) {
+                crate::wood::tick_borya(host, entity, uuid);
+            }
+        }
+    }
     if (TICK.load(Ordering::Relaxed) + 1) % 20 == 0 {
         presence_tick(host);
     }
@@ -142,6 +153,7 @@ pub fn entity_tick(host: &mut dyn ServerHost, event: &mod_api::EntityTickPostEve
     if !crate::borya::marked(host, entity) {
         return;
     }
+    crate::skills::BoryaProgress::borya_exists(host);
     let Some(pos) = entity.position(host) else {
         return;
     };
@@ -161,6 +173,7 @@ pub fn entity_tick(host: &mut dyn ServerHost, event: &mod_api::EntityTickPostEve
 }
 
 pub fn player_destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestroyedBlockEvent) {
+    crate::wood::observe_player_chop(host, event);
     if let Ok(mut placed) = state::read(host, state::PLACED) {
         if state::mark(&mut placed, event.pos, false) {
             if let Err(error) = state::write(host, state::PLACED, placed) {
@@ -258,8 +271,6 @@ mod future {
         // TODO(group home/client): BoryaBedSync.тик needs bed state and the S2C endpoint.
     }
     pub fn hostile_tick(_: &mut dyn ServerHost) {}
-    pub fn talk_tick(_: &mut dyn ServerHost) { /* TODO(group talk): Talk.tick */
-    }
     pub fn watch_tools(_: &mut dyn ServerHost) { /* TODO(group items): Wand.watchTools */
     }
     pub fn bed_use(

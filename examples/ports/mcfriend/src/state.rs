@@ -36,6 +36,7 @@ pub const APPEARED: &str = "mcfriend:appeared";
 pub const PLACED: &str = "mcfriend:placed";
 pub const PRESENCE: &str = "mcfriend:presence";
 pub const OWN_LOADING: &str = "mcfriend:own_loading";
+pub const CHOPS: &str = "mcfriend:chops";
 
 pub fn remember_chunk(data: &mut State, uuid: u128, x: i32, z: i32) -> bool {
     let id = format!(

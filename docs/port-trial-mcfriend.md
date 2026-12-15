@@ -244,7 +244,7 @@
 | `home/BoryaBeds` | Payload: список кроватей Бори для синхронизации клиенту | PayloadTypeRegistry, PacketByteBuf, CustomPacketPayload | mod/src/fabric/networking.rs | partial | нет PayloadTypeRegistry parity; нет clientbound registry sync |
 | `home/HomeEvents` | События дома: обустройство, почти дом, стал домом, трекинг зон | Diary, BoryaEntity, HomeGuess, Zones, BlockPos | mod/src/entity_data.rs; mod/src/saved.rs | partial | снимки SavedData вместо живого состояния; нет EntityData callbacks; нет Diary/advancement hooks |
 | `home/HomeGuess` | Оценка зон дома: BFS по клеткам, веса материалов, природность, обжитость | BlockPos, BlockState, Material, Biome, ChunkCache | mod/src/worldgen.rs; mod/src/world/mod.rs | partial | нет BiomeModifications API; нет ChunkCache для simulated reads; нет custom scoring |
-| `home/HomeMemory` | Память Бори о доме: дом, ждёт, игрок, ночи, проверка каждые 200 тиков | BoryaEntity, HomeGuess, ServerLevel, ServerPlayerEntity | mod/src/entity_data.rs; mod/src/entity_events.rs | partial | нет EntityData persistence; нет ServerPlayerEvents; нет PlayerAdvancements |
+| `home/HomeMemory` | Память Бори о доме: дом, ждёт, игрок, ночи, проверка каждые 200 тиков | BoryaEntity, HomeGuess, ServerLevel, ServerPlayerEntity | examples/ports/mcfriend/src/home.rs | partial | Подтверждение, ночи и NBT-codec; кандидат и игровой тик не подключены |
 | `home/HomeZones` | Payload: зоны дома (полигоны, вероятность, улики, признаки, ступень Бори) | PayloadTypeRegistry, PacketByteBuf, CustomPacketPayload | mod/src/fabric/networking.rs | partial | нет PayloadTypeRegistry parity; нет complex geometry serialization |
 | `home/NightSkip` | Пропуск ночи если все Бори спят/идут спать, уведомления игрокам | ServerLevel, ServerPlayerEntity, SleepStatus, Text | mod/src/entity_events.rs | partial | нет EntitySleepEvents.START_SLEEPING; нет CanPlayerSleepEvent; нет SleepStatus API |
 | `home/Placed` | PersistentState: отметки поставленных блоков, саженцы, сброс, чанки | PersistentState, ChunkPos, BlockPos, BlockState | mod/src/saved.rs; mod/src/world/mod.rs | partial | снимки SavedData вместо живого состояния; нет ChunkWatcher; нет BlockChangeEvent |
@@ -323,9 +323,9 @@
 | `move/Flood` | Уровни воды/течения вокруг точки: BFS по чанкам, toll за воду | ChunkAccess, FluidState, Section | mod/src/fluids.rs; mod/src/worldgen.rs | partial | нет FluidState API; нет FlowingFluid hooks; нет Forge FluidInteractionRegistry |
 | `move/Hazard` | Интерфейс опасности: body(feet), toll(feet, walkCost) | — | mod/src/mob_ai.rs | none | нет обобщённого Hazard API в Horizon |
 | `move/Heat` | Тепловая карта: источники жара (лава, огонь, магма), распространение, toll | ChunkAccess, FluidState, BlockState, Section | mod/src/fluids.rs; mod/src/worldgen.rs | partial | нет FluidState API; нет custom heat propagation |
-| `move/Move` | Record: шаг пути (from, to, cost, kind, breaks) | BlockPos, Enum | mod/src/mob_ai.rs | none | нет PathNode/PathPoint API |
+| `move/Move` | Record: шаг пути (from, to, cost, kind, breaks) | BlockPos, Enum | examples/ports/mcfriend/src/movement.rs | partial | Модель шага есть; генерация и выполнение отсутствуют |
 | `move/Moves` | Генерация возможных ходов: 직진, диагонали, паркур, лезание, мост, колонны | BlockState, VoxelShape, BlockPos, Direction | mod/src/mob_ai.rs; mod/src/world/mod.rs | partial | нет MoveControl/Navigation API; нет VoxelShape collision hooks |
-| `move/Route` | Record: список Move, reached, visited, exhausted, clipped | Move, List | mod/src/mob_ai.rs | none | нет Path API |
+| `move/Route` | Record: список Move, reached, visited, exhausted, clipped | Move, List | examples/ports/mcfriend/src/movement.rs | partial | Есть splice, позиции, стоимость и why; Router не перенесён |
 | `move/Router` | A* поиск сウォчером, sticky nodes, banned leaps, carved/placed/drained | PriorityQueue, Map, Set, Heuristic | mod/src/mob_ai.rs | partial | нет Pathfinder API; нет custom node expansion |
 | `move/Snapshot` | Снимок мира для оффлайн pathfinding: чанки, секции, неизвестные блоки | LevelAccessor, ChunkAccess, Section | mod/src/worldgen.rs | none | нет LevelReader для simulated worlds; нет ChunkAccess API |
 | `move/Surface` | Поиск выхода на поверхность: небо, сухой столбец, async far search | LevelHeightAccessor, ChunkCache, CompletableFuture | mod/src/worldgen.rs | none | нет LevelHeightAccessor; нет async world access |
@@ -343,8 +343,8 @@
 | `nodes/Question` | Функциональный интерфейс вопроса: ask(Run) -> String | Run | mod/src/pure/goal.rs | none | нет decision tree API |
 | `nodes/Rules` | Предикаты правил: лишнее, еда, съедобная, отрава, инструмент, что-нибудь | ItemStack, FoodComponent, Tool, TagKey | mod/src/items.rs; mod/src/components.rs | partial | нет DataComponent API; нет TagKey registry; нет ItemStack component access |
 | `nodes/Run` | Контекст выполнения ноды: who, level, chest, player, lookAt, gift, giver | BoryaEntity, ServerLevel, BlockPos, PlayerEntity, ItemStack | mod/src/entity_types.rs; mod/src/entity_data.rs | none | нет Run/Context API для behavior trees |
-| `nodes/Step` | Record: running + outcome, константы RUNNING/DONE, done(outcome) | Boolean, String | mod/src/pure/goal.rs | none | нет Step/Status API |
-| `nodes/Tree` | Builder для деревьев решений: sheets, nodes, arrows, validation, Task | Task, Map, List, Builder pattern | mod/src/pure/goal.rs | none | нет Behavior Tree / Decision Tree API |
+| `nodes/Step` | Record: running + outcome, константы RUNNING/DONE, done(outcome) | Boolean, String | examples/ports/mcfriend/src/nodes.rs | partial | Представлен результат шага; исполнитель TreeTask отсутствует |
+| `nodes/Tree` | Builder для деревьев решений: sheets, nodes, arrows, validation, Task | Task, Map, List, Builder pattern | examples/ports/mcfriend/src/nodes.rs | partial | Частичная валидация и TreeTask; Builder и игровые Action не подключены |
 | `nodes/TreeTask` | Task реализация: выполнение дерева, стек вызовов, walk, claims, begin, tick, done | Task, Run, Tree, Deque, Gaze | mod/src/pure/goal.rs; mod/src/mob_ai.rs | none | нет Task/Goal API; нет behavior tree executor |
 | `nodes/Words` | Фабрика вопросов/действий: meter, belt, flag, mark, counter, bag, chest, talk, eat, give | Meter, Diary, Box, Book, TalkAction, ItemStack, BoryaEntity | mod/src/entity_data.rs; mod/src/pure/inventory.rs; mod/src/mob_ai.rs | partial | нет Meter/Attachment API; нет Diary/Advancement; нет Dialogue system |
 
@@ -438,10 +438,10 @@
 | `task/Breach` | Прорыв: ломает блоки на пути | ServerWorld, BlockPos, BlockState, ToolItem | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Bunker` | Бункер: строит защиту, стены, вход | ServerWorld, BlockPos, BlockState, StructureTemplate | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Burrow` | Выкапывает проход к цели: руда, завалы | ServerWorld, BlockPos, BlockState, PathNavigation | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/Enemies` | Трекер врагов: видимость, звук, цели, группы, приметы | MobEntity, LivingEntity, ServerWorld.getEntitiesByClass, Entity.distanceTo, Brain, MemoryModuleType | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
+| `task/Enemies` | Трекер врагов: видимость, звук, цели, группы, приметы | MobEntity, LivingEntity, ServerWorld.getEntitiesByClass, Entity.distanceTo, Brain, MemoryModuleType | examples/ports/mcfriend/src/combat.rs | partial | Только память зрения/слуха и выбор ближайшего видимого; к игре не подключено |
 | `task/Faint` | Обморок: лежит, восстанавливает силы | Entity, LivingEntity, Health, DamageSource | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Fallen` | Упал: проверка урона, лечение | Entity, LivingEntity, Health, DamageSource | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/Fear` | Страх перед мобами (пчёл): убегает, пятится, смотрит | MobEntity, LivingEntity, ServerWorld.getEntitiesByClass, Entity.distanceTo, BlockPos, Vec3d, PathNavigation | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
+| `task/Fear` | Страх перед мобами (пчёл): убегает, пятится, смотрит | MobEntity, LivingEntity, ServerWorld.getEntitiesByClass, Entity.distanceTo, BlockPos, Vec3d, PathNavigation | mod/src/mob_ai.rs | none | Игровая задача не реализована |
 | `task/Fight` | Бой с мобами: ближний/дальний бой, щит, прыжки, уклонение | MobEntity, LivingEntity, PlayerEntity, ServerWorld, ItemStack, DamageSource, EnchantmentHelper, ProjectileEntity | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Foe` | Враг: обнаружение, оценка угрозы, реакция | MobEntity, LivingEntity, Brain, Threat, MemoryModuleType | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Follow` | Идёт за игроком: навигация, тоннели, столбы, плавание | PlayerEntity, ServerWorld, BlockPos, Vec3d, PathNavigation, BlockState, FluidState | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
@@ -459,15 +459,15 @@
 | `task/Sleep` | Сон: поиск кровати, уступка, навес от дождя, пробуждение | ServerWorld, BlockPos, BlockState (BedBlock), PlayerEntity, ServerPlayerEntity.sleep, VillagerProfession | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Spots` | Поиск мест: рядом, на земле, у игрока | ServerWorld, BlockPos, BlockState, PathNavigation | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Survey` | Осмотр: поиск угроз, интересных объектов | ServerWorld, MobEntity, Entity.distanceTo | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/Task` | Базовый интерфейс задачи: claims/begin/tick/end/done | Entity, LivingEntity, MobEntity, ServerWorld, BlockPos, ItemStack, Vec3d | mod/src/pure/goal.rs | partial | Логика зависит от контекста задач и игровой сущности; проверить при переносе |
-| `task/Tasks` | Планировщик задач: приоритеты, прерывание, логирование | Entity, LivingEntity, ServerWorld, Logger | mod/src/pure/goal.rs | partial | Логика зависит от контекста задач и игровой сущности; проверить при переносе |
+| `task/Task` | Базовый интерфейс задачи: claims/begin/tick/end/done | Entity, LivingEntity, MobEntity, ServerWorld, BlockPos, ItemStack, Vec3d | examples/ports/mcfriend/src/tasks.rs | partial | doing/откуда и связь с Java-контекстом ещё не перенесены |
+| `task/Tasks` | Планировщик задач: приоритеты, прерывание, логирование | Entity, LivingEntity, ServerWorld, Logger | examples/ports/mcfriend/src/tasks.rs | partial | Пока зарегистрирован только адаптер Follow; уведомления bubble и остальные условия блокировки TODO |
 | `task/Teleport` | Телепорт: энд-перлы, команды | ServerPlayerEntity, EnderPearlEntity, CommandSource | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Tell` | Рассказывает: фразы в чат | PlayerEntity, ChatMessage, Text | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/Threat` | Анализ угроз: цели мобов, нейтральные, память мозга | MobEntity, Brain, MemoryModuleType (AttackTarget, WalkTarget) | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
+| `task/Threat` | Анализ угроз: цели мобов, нейтральные, память мозга | MobEntity, Brain, MemoryModuleType (AttackTarget, WalkTarget) | mod/src/mob_ai.rs | none | Анализ угроз не реализован |
 | `task/TiredTalk` | Говорит об усталости: фразы | PlayerEntity, ChatMessage, Tiredness (custom) | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Watched` | Отслеживание взгляда: кто на ком смотрит | Entity, PlayerEntity, MobEntity | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Water` | Вода: плавание, дыхание, выход на сушу | Entity, FluidState, WaterBreathing | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/Wood` | Добыча дерева: рубка, столбы, верстак, крафт топора, доставка | ServerWorld, BlockPos, BlockState (LogBlock), ItemStack, PlayerEntity.getInventory, Container, RecipeManager | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
+| `task/Wood` | Добыча дерева: рубка, столбы, верстак, крафт топора, доставка | ServerWorld, BlockPos, BlockState (LogBlock), ItemStack, PlayerEntity.getInventory, Container, RecipeManager | examples/ports/mcfriend/src/wood.rs | partial | Проверка дерева и наблюдение рубки игроком; задача и разрушение блоков не подключены |
 | `task/Блоки` | Работа с блоками: копание, размещение, проверки | ServerWorld, BlockPos, BlockState, ItemStack (BlockItem), ToolItem | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Броски` | Броски: энд-перлы, снежки, яйца | Entity, ProjectileEntity (EnderPearl, Snowball), PlayerEntity | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Вернуть` | Возврат предметов игроку: навигация, вручение | PlayerEntity, ItemStack, PathNavigation | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
@@ -493,7 +493,7 @@
 | `task/ЗапасБлоков` | Учёт строительных блоков: выбор, размещение, потребности | ItemStack, BlockItem, PlayerEntity.getInventory, BlockState | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/ЗапасДерева` | Учёт запасов дерева: бревна, палки, верстаки, потребности | ItemStack, PlayerEntity.getInventory, Container, RecipeManager | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/ЗапасЖелеза` | Учёт железных ресурсов: руда, слитки, инструменты, броня | ItemStack, ToolItem, ArmorItem, EnchantmentHelper, RecipeManager | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/ЗлойВШахте` | Злой в шахте: обнаружение мобов, бой | MobEntity, LivingEntity, Enemies, Threat, Brain | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
+| `task/ЗлойВШахте` | Злой в шахте: обнаружение мобов, бой | MobEntity, LivingEntity, Enemies, Threat, Brain | mod/src/mob_ai.rs | none | Поиск и бой в шахте не реализованы |
 | `task/ИграетСКристаллами` | Игра с кристаллами энда: размещение, взрыв | ServerWorld, BlockPos, BlockState (EndCrystal), EntityType, Explosion | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/ИзРощиДомой` | Из рощи домой: навигация через лес | Entity, ServerWorld, PathNavigation | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Инвентарь` | Управление инвентарём: сортировка, выбор слотов | PlayerEntity.getInventory, ItemStack, Container | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
@@ -539,7 +539,7 @@
 | `task/СаженцыВСундук` | Складывание саженцев в сундук: навигация, сортировка | ServerWorld, BlockPos, BlockEntity (ChestBlockEntity), Container, ItemStack | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/СамВШахту` | Инициатива идти в шахту: проверки, фразы | ServerWorld, PlayerEntity, ChatMessage | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/СамПросится` | Сам просится: инициатива просьб | PlayerEntity, ChatMessage | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/СвояШахта` | Управление шахтой: вход, этажи, кирка, жилы | ServerWorld, BlockPos, BlockState, ItemStack | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
+| `task/СвояШахта` | Управление шахтой: вход, этажи, кирка, жилы | ServerWorld, BlockPos, BlockState, ItemStack | examples/ports/mcfriend/src/mine.rs | partial | Только учёт ступеней, пола и своих клеток; к игровому миру не подключено |
 | `task/Следит` | Следит за игроком/мобом: взгляд, ротация головы | PlayerEntity, MobEntity, Entity, LookControl | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Снаряжение` | Управление экипировкой: меч, лук, щит, кирка, броня | PlayerEntity, ItemStack, EquipmentSlot, EnchantmentHelper | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Теснота` | Детекция тесноты: низкие потолки, сталактиты, завалы | ServerWorld, BlockPos, BlockState, VoxelShape | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
@@ -570,12 +570,12 @@
 
 | Класс | Что делает | Java API | Модуль | Статус | Чего не хватает |
 |---|---|---|---|---|---|
-| `wood/Axes` | Ступень и ранг топора по материалу и скорости добычи плюс зачарования | ItemStack.getItem instanceof AxeItem/TierItem, Tiers, ItemStack.getDestroySpeed, EnchantmentHelper | mod/src/items.rs; mod/src/enchantments.rs | partial | чтение уровня тира инструмента не описано (items::ToolMaterial — декларация, не вывод правил материала); enchantment level без модификаторов других модов |
-| `wood/Chops` | Мировая память срубленных деревьев: загрузка с уровнем, отметка сломанного бревна | ServerWorldEvents.LOAD, PlayerBlockBreakEvents.AFTER, SavedData, NbtCompound, LongOpenHashSet | mod/src/fabric/lifecycle.rs; mod/src/saved.rs | partial | ServerWorldEvents.LOAD — только серверные уровни с key и host; PlayerBlockBreakEvents.AFTER — stub |
-| `wood/Request` | DTO заказа на дерево: шаги, брёвна, сундук, флаги, сериализация в NBT | NbtCompound, LongArrayList/LongOpenHashSet (fastutil), Vec3, BlockPos | mod/src/entity_nbt.rs | partial | NBT-codec parity отсутствует; fastutil-структуры как хранилище не описаны |
+| `wood/Axes` | Ступень и ранг топора по материалу и скорости добычи плюс зачарования | ItemStack.getItem instanceof AxeItem/TierItem, Tiers, ItemStack.getDestroySpeed, EnchantmentHelper | examples/ports/mcfriend/src/wood.rs | partial | Ранжирование и лимиты; извлечение материала, скорости и инвентаря отсутствует |
+| `wood/Chops` | Мировая память срубленных деревьев: загрузка с уровнем, отметка сломанного бревна | ServerWorldEvents.LOAD, PlayerBlockBreakEvents.AFTER, SavedData, NbtCompound, LongOpenHashSet | examples/ports/mcfriend/src/wood.rs; src/events.rs | partial | Успешная рубка игрока в overworld записывается; другие измерения и использование историй задачами не подключены |
+| `wood/Request` | DTO заказа на дерево: шаги, брёвна, сундук, флаги, сериализация в NBT | NbtCompound, LongArrayList/LongOpenHashSet (fastutil), Vec3, BlockPos | examples/ports/mcfriend/src/wood.rs | partial | Сохранение сырого compound и проверка шага; полное состояние и действия не подключены |
 | `wood/Trees` | Разбор дерева: находит брёвна, живую листву, улей и размер | Level.getBlockState, BlockState.isIn(ItemTags.LOGS), LeavesBlock, Heightmap, ServerLevel | mod/src/world/mod.rs | partial | block-tag query и property read (getValue) не описаны в матрице; взаимодействие со structure и home вне Core APIdebug/ActionLog.java |
 
-Счёт: **full: 14**, **partial: 320**, **none: 61**; всего **395**.
+Счёт: **full: 14**, **partial: 324**, **none: 57**; всего **395**.
 
 ### Проверка task/*
 
@@ -644,8 +644,8 @@
 ### Группа 1 — регистрация
 
 * `ModItems` 1.0.0 → девять `Item` в `examples/ports/mcfriend/src/items.rs`, максимальный стек 1; callback добавляет их в существующую `minecraft:tools_and_utilities` в порядке оригинала. Собственного creative tab в `ModItems` нет. Поведение и модели ещё не перенесены.
-* `ModEntities` → объявления ID `friend`, `walker`, `borya`, размеры 0,6 × 1,8 через `EntityType::builder`, а также отдельные строки атрибутов через `FabricDefaultAttributeRegistry` и `EntityAttributeModificationEvent`. Явные значения: здоровье 20; скорость friend 0,25, walker/borya 0,27738461538461534; шаг walker/borya 0,6; mining efficiency и block break speed добавлены со значениями по умолчанию.
-* `PayloadTypeRegistry` → 5 C2S и 16 S2C ID из 1.0.0, включая пять каналов, зарегистрированных отдельно в `ОкноБориСервер` и пропущенных первоначальной инвентаризацией; библиотека требует обработчик для каждого направления до `install`. Серверные и клиентские обработчики пока ничего не делают. Кадры ограничены 4096 байтами; подключение использует отдельную версию `mcfriend-registration-1`.
+* `ModEntities` → объявления ID `friend`, `walker`, `borya`, размеры 0,6 × 1,8 через `EntityType::builder`, без строк атрибутов для неживых Misc-типов. Для живого тела-кошки выставляются: здоровье 20; скорость friend 0,25, walker/borya 0,27738461538461534; шаг walker/borya 0,6; mining efficiency и block break speed добавлены со значениями по умолчанию.
+* `PayloadTypeRegistry` → 5 C2S и 16 S2C ID из 1.0.0. Работают `world_loaded`, `placed_ask`, а также ограниченное колесо `wheel_ask`/`wheel_show`/`wheel_pick` для включения и выключения следования; остальные обработчики остаются частичными или пустыми. Кадры ограничены 4096 байтами; SDK использует версию `mcfriend-registration-1`.
 * `Sounds.register()` → 11 дескрипторов `calm1`–`calm6`, `mad1`–`mad5`. Остальные категории в 1.0.0 объявлены с количеством 0.
 
 Это проверка деклараций, а не свидетельство игровой совместимости.
@@ -660,19 +660,30 @@
 
 ### Группа 4 — события и состояние
 
-* `ServerTickEvents` сбрасывает счётчик установки в начале тика; в конце вызывает каркасы синхронизации кроватей, диалогов и `Wand.watchTools`. `level_tick_post` запускает каркас враждебного спавна и каждые 20 тиков обновляет Presence соответствующего уровня.
+* `ServerTickEvents` сбрасывает счётчик установки в начале тика; `talk::register` отдельно подписывает один обработчик разговоров в конце тика. В конце тика также остаются каркасы синхронизации кроватей и `Wand.watchTools`; `level_tick_post` обновляет Presence и вызывает каркас враждебного спавна.
 * `Placed` и `Presence` сохраняются через `mod/src/saved.rs` как снимки `mcfriend:placed` и `mcfriend:presence`. Ячейки сгруппированы по чанкам в `cells`; Presence хранит UUID, `cells`, биты float `seconds`, `ticks`, с полураспадом 120000 и очисткой каждые 1200 тиков. Точка входа `Появление` теперь тоже использует `saved.rs`, сохраняя прежний ключ `mcfriend:appeared`.
 * JOIN сбрасывает готовность клиента и запускает существующее появление; DISCONNECT забывает готовность и кэш кроватей. `МирЗагружен` принимает только пустой frame и отмечает игрока. `PlacedAsk` читает VarInt, ограничивает радиус 8–64 и возвращает `PlacedMarks`; размер ограничен 511 координатами из-за 4096-байтного SDK frame. `HomeZones` пока отвечает пустым списком.
 * Два `UseBlockCallback` зарегистрированы отдельно в порядке оригинала. Успешное разрушение печи отслеживается через SDK `player_destroyed_block` (а не stub `PlayerBlockBreakEvents::AFTER`) с UUID и временем, сроком 200 тиков. Debug `ChiselTest`, `TickMeter`, `SpeedTest`, `JumpTest` не подключены.
+* `wood/Chops` частично перенесён в `wood::ChopHistory`: до 40 записей и пяти пород на игрока, граница серии 600 тиков. Разрушение бревна игроком рядом с живой листвой записывается в сохранение уровня; поиск и рубка Борей пока не используют эту историю.
+* `HomeMemory.save/load` представлен codec'ом в `home.rs`: геометрия дома, ступень, вероятность, владелец и счётчики ночей; новые данные Бори инициализируются через него. Сам поиск дома и применение этих данных пока не подключены.
+* `Enemies` → `combat::Enemies`: память наблюдений, задержка реакции и выбор ближайшего видимого кандидата. `СвояШахта.учесть` → `mine::MineTrail`: позиции ступеней, пола и трёх клеток прохода. Оба компонента изолированы от игрового цикла.
 
 ## Обходы
+
+* Выбор `дерево` в WheelPick создаёт заказ, сразу ища дерево в радиусе 10 блоков от Бори; оригинал сначала проверяет условия, инструмент и затем ищет дерево в задаче. Проверка защиты консервативно отказывает возле любых отмеченных блоков игрока и внутри любых построек генерации; ульи ищутся по тегу. TODO(Fork): отмечать выращенные игроком деревья: сейчас признак выращивания недоступен, поэтому разрешение владельца на них не запрашивается. При неизвестной информации о загруженности, постройке или улье дерево не выбирается.
+* Рубка выбранного и записанного в `Дрова.treeLogs` дерева исполняется на серверном тике только для загруженного Бори рядом с подключённым владельцем. Временный путь использует Navigation кошки, проверку расстояния вместо луча и ломает блоки снизу по сохранённому списку; дроп остаётся на земле, износ инструмента и зачарование Efficiency пока не применяются. TODO(Fork): точное перемещение и проверка видимости, подбор дропа и износ. Таймер сбрасывается при выгрузке; сам заказ сохраняется. `mcfriend_wood_chopped` печатается в лог по окончании дерева, если Боря срубил хотя бы одно бревно.
+* `tools/mcfriend-test.sh` включает в **тестовой копии пакета** команду `mcfriend test_wood`; она вызывает тот же серверный обработчик `дерево`, что и WheelPick. В обычном пакете команда не регистрируется. Тест проверяет маркер в логе, исчезновение всех трёх брёвен и сохранность контрольного дерева.
+
+* При будущей рубке `level_destroy_block` можно вызвать с `drop=true`; SDK
+  не принимает `breaker`, поэтому источник `GameEvent` и `THIS_ENTITY` в
+  контексте лута отличаются от оригинала. Сам вызов рубки ещё не подключён.
 
 ### Группа 1 — ограничения и расхождения
 
 * Исходник 1.0.0 `item/ModItems.java` регистрирует ровно девять ID, включая `wand`: классы `item/КиркаХозяйки.java` и `item/Чары.java` — вспомогательные, а не зарегистрированные предметы. Кириллических item ID у оригинала нет; не следует выдумывать два новых ID. SDK `crates/horizon-core/src/identifier.rs` допускает только ASCII в идентификаторе, поэтому кириллические ID невалидны. Предыдущий TSV ошибочно включил эти классы в реестр.
-* SDK на пине через `GeneralEntityCategory` допускает только `Misc`: объявления сущностей — **неживые placeholders**, не `CREATURE` и не наследники `Mob`. Их не использовать для игрового сохранения. `EntityTypeBuilder` фиксирует tracking 5 вместо 10 у `borya`. TODO(Fork): `crates/horizon-mod-api/src/parts/entity_types.rs::declare_general_entity`, расширить регистрацию живых типов и корректных tracking/category. Код SDK `hooks/general_entity_tick.rs` описывает только general entities. Строки атрибутов начинаются с `minecraft:zombie`, поэтому остальные унаследованные defaults могут расходиться с `MobEntity.createMobAttributes()`; они не превращают placeholder в моба.
+* SDK на пине через `GeneralEntityCategory` допускает только `Misc`: объявления сущностей — **неживые placeholders**, не `CREATURE` и не наследники `Mob`. Их не использовать для игрового сохранения. `EntityTypeBuilder` фиксирует tracking 5 вместо 10 у `borya`. TODO(Fork): `crates/horizon-mod-api/src/parts/entity_types.rs::declare_general_entity`, расширить регистрацию живых типов и корректных tracking/category. Код SDK `hooks/general_entity_tick.rs` описывает только general entities. Движок игнорирует строки атрибутов для неживых Misc-типов, поэтому они больше не регистрируются; поддерживаемые значения выставляются живой кошке при появлении. Атрибуты добычи и все наследованные значения исходного моба не перенесены.
 * `SoundEvent` в библиотеке — только именованный дескриптор, а не реестровая запись; `assets/mcfriend/sounds.json` и аудиофайлы отложены до этапа данных. Пин SDK `hooks/sound_events.rs` описывает воспроизведение, не регистрацию звуков; подтверждённый доступный путь — ресурсы по имени.
-* Payload codec сейчас передаёт непрозрачные ограниченные байты: это **не** Fabric wire format и не реализация исходных `PacketCodec`. SDK `Vec<u8>` имеет собственную оболочку. До следующей группы нельзя отправлять исходные игровые данные; потребуются типизированные поля, строгая валидация и новая версия протокола. Возвращённые endpoint пока не сохраняются, поэтому отправка не реализована.
+* Payload codec передаёт ограниченные сырые байты внутри SDK `Vec<u8>` envelope, поэтому канал не совместим напрямую с Fabric. Отправка и приём колеса подключены, но сервер разрешает только следование владельцу; другие команды и выбор кровати не реализованы.
 * Шаблон `minecraft:stick` — временная основа для всех девяти предметов; дальнейшие группы обязаны заменить неподходящие компоненты и добавить поведение/ресурсы. До переноса данных проверка вида и функциональности невозможна.
 
 ### Группа 2 — тело `minecraft:cat`
@@ -687,14 +698,65 @@
 ### Группа 4 — ограничения
 
 * `Placed`: SDK `entity_place` запускается до записи, поэтому сохраняется кандидат игрока, а отметка фиксируется на `level_tick_post`, только если состояние на месте совпадает. Это приближение не охватывает второй блок кровати/двери, промежуточные изменения в том же тике, рост деревьев, жидкости и неигровые изменения, отслеживавшиеся миксинами оригинала. TODO(Fork): `crates/horizon-mod-vocab/src/hooks/entity_place.rs::entity_place` — границы успешного `BlockItem.useOn` и полный список фактических изменений; `hooks/block_changed.rs::block_changed` имеет только read-only host.
-* `OwnLoading` записывает последний чанк помеченной кошки через `saved.rs` в `borya`, но пробуждение и удержание чанков не реализованы: нужен тикет с радиусом и TTL; удаление записи при окончательном удалении Бори ещё не перенесено. `HomeMemory` в 1.0.0 является полем сущности и сохраняется в её NBT, а не отдельным world PersistentState; её логика и данные дома остаются группе home/task. Не следует складывать все дома в одно состояние уровня.
-* Сон/освобождение кровати и `ДелаетВещи.щелчок` пока возвращают PASS; bed sync, hostile tick, talk и Wand — явные заглушки для своих групп. В Presence использована оценка ночи по времени суток, не проверенная на измерениях с нестандартным циклом. Серверный тиковый host и `saved.rs` работают с текущим измерением; межмировые случаи требуют игровой проверки.
-* Серверные payload выполняются в SDK-envelope и не совместимы напрямую с Fabric. Кадр `PlacedMarks` может содержать не более 511 точек вместо 16384 оригинала; home-зоны ещё не вычисляются. Запрос с неверным форматом отклоняется. Клиентские обработчики остаются заглушками.
+* `OwnLoading` записывает последний чанк помеченной кошки через `saved.rs`, но пробуждение и удержание чанков не реализованы. `HomeMemory` хранится в NBT сущности: codec представлен, но определение дома и игровые действия ещё не подключены. Ledger `Chops` пока фиксирует только события overworld; оригинал складывает события других измерений в сохранение overworld.
+* Сон/освобождение кровати и `ДелаетВещи.щелчок` возвращают PASS; bed sync, hostile tick и Wand пока заглушки. Тик разговоров подключён отдельно, но реплики и игровые действия остаются неполными. Presence использует оценку ночи по времени суток; межмировые случаи требуют игровой проверки.
+* Серверные payload выполняются в SDK-envelope и не совместимы напрямую с Fabric. Кадр `PlacedMarks` ограничен 511 точками; home-зоны ещё не вычисляются. Клиентский `wheel_show` подключён, но дерево навыков и лицо не синхронизируются и не работают в полном объёме.
 
 ## Ручная проверка
 
-Ещё не выполнялась. Проверить создание и сохранение Бори после перезапуска, навигацию и препятствия, добычу/стройку/драку, вход/выход, события use/break, передачу payload, колесо и экраны, анимацию и звук, работу на выделенном сервере и совместимость ресурсов 26.3.
+Игровой прогон выполняется пользователем на ноутбуке; его результаты ещё не получены. Проверить создание и сохранение Бори после перезапуска, навигацию и препятствия, добычу/стройку/драку, вход/выход, события use/break, передачу payload, колесо и экраны, анимацию и звук.
 
 ## Итог
 
-Инвентаризация предварительная; реализации и игровые тесты не проводились. Главные ограничения: живые custom mob и модель (**Fork**, с адаптером Library), hooks для поведения мира/ванильных мобов и подтверждённый AFTER break (**Fork**), перенос полной логики task и facade AI/мир/инвентарь (**Library**, для отсутствующих низкоуровневых операций — **Fork**).
+Порт частичный: следование и часть серверной/клиентской инфраструктуры подключены; рубка, сон, драка и шахта в игровом цикле ещё не реализованы. В декомпиляции 1.0.0 каталог `build/` отсутствует, поэтому отдельный перенос `build/*` пропущен; это не означает, что `place/*` уже перенесён.
+
+### Группа 5a: ядро задач
+
+`tasks.rs` переносит выбор по убыванию rank, удержание против rank < 60, завершение и пропуск только что завершённой задачи, прерывание, 600 тиков паузы при возвращённой ошибке. Первый адаптер Follow подключён к помеченной кошке через `Goal`; полный исходный Follow не перенесён. Недостающие задачи и `ordered`/`fleeing`/`выбирается`, уведомления bubble и восстановление после Rust panic остаются TODO; обработка `Result` не эквивалентна Java RuntimeException. Тесты ядра запускаются отдельно через `rustc --test`.
+
+### Группа 5a: wood
+
+`wood.rs`: перенесены части `Axes`, модель `Trees`, история `Chops` и контейнер `Request`. WheelPick создаёт заказ для ближайшего безопасного дерева; серверный исполнитель обрабатывает шаги `ИДТИ` и `РУБИТЬ`. Ограничения исполнителя перечислены в разделе «Обходы».
+
+### Группа 5a: движение
+
+`movement.rs` переносит структуры `Move`, все виды шагов и `Route` (объединение, позиции, стоимость и причины остановки), но маршрутизатор `Router`, `Moves`, прыжки, лестницы, проверка препятствий и выполнение ломания/установки не реализованы. Каркас Follow по-прежнему обращается к SDK `FollowOwnerGoal`, не к этим маршрутам. TODO(Fork): достоверные collision snapshots, управление путём и защита от вытеснения желаний vanilla AI; TODO(Library): интерфейс проверяемого ломания блоков с сохранением Placed и дропов.
+
+### Группа 5a: дом
+
+`home.rs` частично переносит подтверждение дома двумя наблюдениями и подсчёт последовательных ночей из `HomeMemory`. Вычисление кандидатов `HomeGuess`, сохранение полного NBT, связь с attachment Бори, кровати, реакции игрока и игровые события пока не подключены. Эта модель сама по себе не является реализацией пакета `home/*`; игровые функции остаются TODO.
+
+### Группа 5a: nodes
+
+`nodes.rs`: виды узлов, Step, статическая проверка и исполнитель TreeTask: entry/walk, стек вызовов, предел 256 шагов, повторный запуск action и stop. Builder с диагностикой дубликатов, игровые Action/Question и конкретные деревья не реализованы и к планировщику не подключены.
+
+### Группа 5a: тики планировщика
+
+SDK Goal помеченной кошки теперь активен и вызывает планировщик каждый тик, включая периоды без движения; обычные кошки отфильтрованы по attachment. Пока единственная задача — адаптер FollowOwnerGoal, поэтому это не полный реестр задач и не исходный Router. Goal удерживает MOVE/LOOK для Бори; вытеснение и прочие vanilla цели требуют игровой проверки.
+<!-- Integration checkpoint: server modules are registered, but registration is
+not equivalent to gameplay parity. Talk text/buttons, most item actions, meter
+attachment/ticks, and task-specific skill calls are still unimplemented. The
+conversation tick has exactly one END_SERVER_TICK listener in talk::register.
+CI must verify the combined SDK build; isolated rustc checks use API shims. -->
+<!-- Client checkpoint: wheel/skills screens, face module, key mappings and
+wheel_show receiver are registered. WheelAsk/WheelPick currently support only
+follow/stop for the nearby marked owner's cat; bed targeting and all other
+wheel actions are unimplemented. Skill synchronization/purchases, face rendering
+and the original visual effects remain incomplete. The assets' faces.json is empty. -->
+<!-- Wood WIP: player log breaks with nearby non-persistent leaves are now
+recorded in a bounded persistent Chops ledger in the overworld. The original
+also records breaks in other dimensions in the overworld ledger; that case is
+not yet wired. This is observation only: Wood tasks, navigation, safe breaking,
+drop collection, skill awards and speech are not yet implemented. -->
+<!-- Home WIP: HomeMemory now reads and writes original home geometry, stage,
+owner and night fields; new Borya state uses this serializer. HomeGuess,
+bed assignment, sleeping and actual return-home navigation remain unconnected. -->
+<!-- Combat WIP: combat.rs has the Enemies sight/hearing memory and nearest
+visible-target selection. It is not connected to game entities: Fear, Threat,
+Foe, hostile spawning, attacks, fleeing and skill awards remain unimplemented. -->
+<!-- Mine WIP: mine.rs tracks СвояШахта staircase feet, floor and owned
+three-block spaces. It is not connected to a task, world, persistence or
+skill system; digging and ЗлойВШахте are not implemented. -->
+<!-- Build package check: /root/work/incoming/borya-dec/net/donila/friend/build
+does not exist in the supplied 1.0.0 decompilation. Per request, blueprint
+build/* is skipped; existing place/* classes are not thereby implemented. -->

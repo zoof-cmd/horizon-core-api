@@ -6,19 +6,21 @@
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/harness.sh"
 HCA_TEST_NAME="mcfriend" HCA_DEFAULT_TEST_DIR="/tmp/hca-mcfriend" HCA_MOD_DIR="examples/ports/mcfriend"
+hca_prepare_mod() {
+    # Only the temporary package has this command; it calls WheelPick's handler.
+    sed -i 's/const TEST_COMMANDS: bool = false;/const TEST_COMMANDS: bool = true;/' "$1/src/commands.rs"
+}
 hca_setup "${1:-}"
 
 hca_build
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" wait 30 >/dev/null
 
-# src/lib.rs prints nothing on load and the port registers no command, so a
-# log marker only exists if the engine itself names the mod. Loading is proven
-# for real by the registered items and entity types checked further below.
-if grep -Fq 'mcfriend' "$t/ctl.log" 2>/dev/null; then
-    echo "PASS: mod id mentioned in the game log: $(grep -Fm1 'mcfriend' "$t/ctl.log")"
-else
-    echo 'DIAG: src/lib.rs prints no load marker, so the log has no mcfriend line; loading is checked indirectly by give and summon below'
+grep -Fq 'mcfriend: loaded' "$t/ctl.log" 2>/dev/null ||
+    fail 'не найден явный маркер загрузки mcfriend: loaded'
+echo 'PASS: explicit mcfriend: loaded marker'
+if grep -Eiq 'mod entity attributes of mcfriend:.*ignored' "$t/ctl.log"; then
+    fail 'движок проигнорировал атрибуты mcfriend'
 fi
 
 # --- Borya on first join (src/borya.rs::on_join) ---------------------------
@@ -48,11 +50,56 @@ else
     echo "DIAG: cat body has no Боря custom name, and the mcfriend:borya attachment is not queryable by command: $cat_name"
 fi
 echo 'DIAG: the mcfriend:borya attachment is a saved attachment (Audience::TrackingClients), not a scoreboard tag; only CustomName and Owner are visible through commands, so the marker itself is not asserted'
+"$ctl" command 'execute at @p run tag @e[type=minecraft:cat,distance=..16,sort=nearest,limit=1] add mcfriend_test_borya' >/dev/null
 
 # --- Items: nine port items plus the vanilla stick they are declared from --
 "$ctl" command 'fill 158 149 160 178 149 168 minecraft:stone' >/dev/null
+"$ctl" command 'tp @e[tag=mcfriend_test_borya,limit=1] 161.5 150 164.5' >/dev/null
+"$ctl" command 'summon minecraft:cat 161.5 150 162.5 {NoAI:1b,Tags:["mcfriend_follow_control"]}' >/dev/null
 "$ctl" command 'tp @p 167.5 150 164.5' >/dev/null
-"$ctl" wait 5 >/dev/null
+"$ctl" wait 100 >/dev/null
+"$ctl" command 'execute positioned 161.5 150 162.5 if entity @e[tag=mcfriend_follow_control,distance=..1] run say mcfriend_follow_control_still' >/dev/null
+hca_wait_message mcfriend_follow_control_still 5 || fail 'неподвижный ванильный контроль сдвинулся'
+echo 'PASS: vanilla NoAI control stayed at its position'
+"$ctl" command 'execute positioned 161.5 150 164.5 unless entity @e[tag=mcfriend_test_borya,distance=..1] run say mcfriend_follow_moved' >/dev/null
+hca_wait_message mcfriend_follow_moved 5 || fail 'помеченная кошка не сдвинулась после перемещения игрока'
+echo 'PASS: Borya moved after the player teleported'
+"$ctl" command 'execute positioned 167.5 150 164.5 if entity @e[tag=mcfriend_test_borya,distance=..4] run say mcfriend_follow_reached' >/dev/null
+hca_wait_message mcfriend_follow_reached 5 || fail 'Боря сдвинулся, но не приблизился к игроку'
+echo 'PASS: Borya approached the owner (vanilla NoAI control remained still)'
+
+# No order has been issued: an unrelated natural-looking trunk must remain.
+"$ctl" command 'setblock 175 150 162 minecraft:oak_log' >/dev/null
+"$ctl" wait 100 >/dev/null
+"$ctl" command 'execute if block 175 150 162 minecraft:oak_log run say mcfriend_unordered_wood_intact' >/dev/null
+hca_wait_message mcfriend_unordered_wood_intact 5 || fail 'бревно без заказа было сломано'
+echo 'PASS: unordered wood remained intact'
+
+if [[ "${HCA_CHECK_WOOD:-1}" == 1 ]]; then
+    "$ctl" command 'tp @e[tag=mcfriend_test_borya,limit=1] 164.5 150 164.5' >/dev/null
+    "$ctl" command 'tp @p 165.5 150 164.5' >/dev/null
+    "$ctl" command 'fill 169 152 161 171 153 163 minecraft:oak_leaves[persistent=false]' >/dev/null
+    "$ctl" command 'fill 170 150 162 170 152 162 minecraft:oak_log' >/dev/null
+    "$ctl" command 'fill 209 152 161 211 153 163 minecraft:oak_leaves[persistent=false]' >/dev/null
+    "$ctl" command 'fill 210 150 162 210 152 162 minecraft:oak_log' >/dev/null
+    order="$("$ctl" command 'execute as @p at @s run mcfriend test_wood' 2>&1)" ||
+        fail "не удалось выдать заказ: $order"
+    grep -Fq mcfriend_test_wood_requested <<<"$order" ||
+        fail "заказ не принят: $order"
+    for ((i=0; i<240; i++)); do
+        grep -Fq mcfriend_wood_chopped "$t/ctl.log" 2>/dev/null && break
+        sleep 0.25
+    done
+    grep -Fq mcfriend_wood_chopped "$t/ctl.log" 2>/dev/null ||
+        fail 'маркер завершения рубки не появился за 60 секунд'
+    "$ctl" command 'execute if block 210 150 162 minecraft:oak_log if block 210 151 162 minecraft:oak_log if block 210 152 162 minecraft:oak_log run say mcfriend_wood_control_intact' >/dev/null
+    hca_wait_message mcfriend_wood_control_intact 5 || fail 'контрольное бревно отсутствует'
+    "$ctl" command 'execute unless block 170 150 162 minecraft:oak_log unless block 170 151 162 minecraft:oak_log unless block 170 152 162 minecraft:oak_log run say mcfriend_test_logs_gone' >/dev/null
+    hca_wait_message mcfriend_test_logs_gone 5 || fail 'Боря не срубил все брёвна'
+    echo 'PASS: Borya chopped the requested tree'
+else
+    echo 'DIAG: wood test disabled with HCA_CHECK_WOOD=0'
+fi
 
 check_item() {
     local id="$1" out give_out
@@ -108,6 +155,9 @@ echo 'PASS: control entity minecraft:cat exists after summon'
 # (src/entities.rs TODO(Fork)), so no health or AI behaviour is asserted; this
 # line only records what the client sees once all of them are spawned.
 "$ctl" wait 10 >/dev/null
+if grep -Eiq 'mod entity attributes of mcfriend:.*ignored' "$t/ctl.log"; then
+    fail 'двигатель проигнорировал атрибуты mcfriend'
+fi
 count="$("$ctl" entities 16 2>/dev/null | jq -r '(.entities // []) | length' 2>/dev/null || true)"
 echo "DIAG: client entity list within 16 blocks: ${count:-unavailable}"
 
