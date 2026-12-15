@@ -119,6 +119,7 @@ fn listen() {
     // NeoForge layer.
     // The library runs the Fabric listeners first, so by now both counts include this tick.
     NeoForge::EVENT_BUS.add_listener::<ServerTickEvent::Post>(|e| {
+        template_cat_demo::server_tick(&mut *e.host);
         template_cat_demo::report_goal(&mut *e.host);
         living_render_demo::report(&mut *e.host);
         boss_demo::tick(&mut *e.host);
@@ -158,10 +159,12 @@ impl Hooks for Consumer {
     }
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         event.commands.push(mod_api::Command::new("hca_boss"));
+        event.commands.push(mod_api::Command::new("hca_wake"));
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        boss_demo::run(host, event)
+        if template_cat_demo::wake(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        else { boss_demo::run(host, event) }
     }
     fn blocks(&self, _: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
         registry_demo::blocks(event);

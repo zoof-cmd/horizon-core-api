@@ -17,9 +17,19 @@ cleanup_both() {
 trap 'cleanup_both $?' EXIT
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" command 'fill 160 149 158 176 149 172 minecraft:stone' >/dev/null
+"$ctl" command 'setblock 170 150 165 minecraft:red_bed[facing=east,part=foot]' >/dev/null
+"$ctl" command 'setblock 171 150 165 minecraft:red_bed[facing=east,part=head]' >/dev/null
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
 "$ctl" command 'summon hca_consumer:probe_cat 169.5 150 165.5 {NoAI:1b,Tags:["hca_sleep_target"]}' >/dev/null
 "$ctl" command 'summon minecraft:cat 169.5 150 166.5 {NoAI:1b,Tags:["hca_sleep_control"]}' >/dev/null
+hca_wait_message 'hca_sleep_server: started=Some(true) sleeping=Some(true) pos=Some([171, 150, 165])' 20 || fail 'server did not start real sleep'
+target_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]')"
+echo "DIAG: sleeping target: $target_data"
+for field in 'SleepingX: 171' 'SleepingY: 150' 'SleepingZ: 165'; do
+    grep -Fq "$field" <<< "$target_data" || fail "missing $field: $target_data"
+done
+control_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_control,limit=1]')"
+if grep -Fq 'SleepingX' <<< "$control_data"; then fail "vanilla control is sleeping: $control_data"; fi
 port=$((20000 + $$ % 30000))
 "$ctl" lan open "$port" commands >/dev/null
 (cd "$guest_home" && HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" launch --offscreen --no-pause --resources "$launcher/resources/$version" >/dev/null)
@@ -36,5 +46,24 @@ echo "DIAG: guest template cats: $(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$
 echo "DIAG: guest messages: $(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" messages 200 2>&1 || true)"
 echo "DIAG: server watch log: $(grep -F 'hca_sleep_diag:' "$t/ctl.log" 2>/dev/null || true)"
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" hca_wait_message 'hca_sleep: client pose=sleeping' 20 || fail 'guest renderer did not see sleeping pose'
-echo 'PASS: guest renderer saw sleeping pose; vanilla cat remains server-side control'
-echo 'Note: pinned horizon-ctl entities does not expose pose; visually verify the vanilla cat remains standing.'
+"$ctl" command 'save-all' >/dev/null
+HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" quit >/dev/null
+"$ctl" quit >/dev/null
+for ((i=0; i<60; i++)); do
+    pgrep -f -- "$built/horizon-client" >/dev/null || break
+    sleep 1
+done
+if pgrep -f -- "$built/horizon-client" >/dev/null; then fail 'game did not exit'; fi
+hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
+hca_wait_message 'hca_sleep_server: started=None sleeping=Some(true) pos=Some([171, 150, 165])' 20 || fail 'sleep state did not survive reload'
+target_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]')"
+for field in 'SleepingX: 171' 'SleepingY: 150' 'SleepingZ: 165'; do
+    grep -Fq "$field" <<< "$target_data" || fail "missing $field after reload: $target_data"
+done
+control_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_control,limit=1]')"
+if grep -Fq 'SleepingX' <<< "$control_data"; then fail "vanilla control slept after reload: $control_data"; fi
+"$ctl" command 'hca_wake' >/dev/null
+hca_wait_message 'hca_sleep_server: wake=Some(true)' 20 || fail 'stop_sleeping failed'
+target_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]')"
+if grep -Fq 'SleepingX' <<< "$target_data"; then fail "sleep position remains after wake: $target_data"; fi
+echo 'PASS: server sleep, guest pose, saved sleep, wake and vanilla control'

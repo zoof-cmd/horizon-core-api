@@ -1,10 +1,22 @@
 //! Per-viewer visual override only; this does not put a mob in a bed.
-use mod_api::{EntityRef, EntityViewData, EntityViewError, PlayerRef, Pose, ServerHost};
+use mod_api::{EntityRef, EntityViewData, EntityViewError, LivingRef, PlayerRef, Pose, ServerHost};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 // EntityRef includes the world epoch; UUID also guards against id reuse.
 static SLEEPERS: LazyLock<Mutex<HashMap<EntityRef, u128>>> = LazyLock::new(Default::default);
+
+/// Start authoritative sleep at `bed_pos`. False means the SDK refused the
+/// entity or position; see `ServerHost::living_start_sleeping` for its rules.
+pub fn start_sleeping(host: &mut dyn ServerHost, living: LivingRef, bed_pos: [i32; 3]) -> bool {
+    living.start_sleeping(host, bed_pos)
+}
+
+/// Wake an authoritative sleeper. False means it was not sleeping or the
+/// SDK cannot operate on this entity.
+pub fn stop_sleeping(host: &mut dyn ServerHost, living: LivingRef) -> bool {
+    living.stop_sleeping(host)
+}
 
 fn view(pose: Pose) -> EntityViewData {
     let mut data = EntityViewData::new();

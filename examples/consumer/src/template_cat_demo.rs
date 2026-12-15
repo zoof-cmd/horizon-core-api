@@ -1,13 +1,16 @@
 //! A content-defined cat with its own type, attributes, goal and renderer.
 use horizon_core_api::{entity_types::EntityTypeBuilder, mob_ai::{EntityPart, Goal, GoalContext, GoalFlags, GoalRegistrar}};
 use mod_api::{BlockEntityDrawContext, CubeFace, EntityRenderState, EntityRenderer, Registrar};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 static SLEEP_SEEN: AtomicBool = AtomicBool::new(false);
 static REPORTED: AtomicBool = AtomicBool::new(false);
 static GOAL_STAGES: AtomicU64 = AtomicU64::new(0);
 static GOAL_REPORTED: AtomicU64 = AtomicU64::new(0);
 static RENDER_STAGES: AtomicU64 = AtomicU64::new(0);
 static RENDER_REPORTED: AtomicU64 = AtomicU64::new(0);
+static SLEEP_TARGET: AtomicU32 = AtomicU32::new(0);
+static SLEEP_CURRENT: AtomicU32 = AtomicU32::new(0);
+static SLEEP_PENDING: AtomicBool = AtomicBool::new(false);
 
 pub fn register(r: &mut dyn Registrar) {
     EntityTypeBuilder::template("hca_consumer:probe_cat", "minecraft:cat")
@@ -27,20 +30,37 @@ pub fn report_goal(host: &mut dyn mod_api::ServerHost) {
     }
 }
 pub fn listen() {
-    horizon_core_api::entity_events::ENTITY_LOAD.register(|host, _, id, kind| {
-        if kind == "hca_consumer:probe_cat" {
-            if let Some(entity) = host.entity(id) {
-                let result = horizon_core_api::sleep_visual::set_sleeping_visual(host, entity, true);
-                let summary = match result {
-                    Ok(results) => format!("{:?}", results.into_iter().map(|(p, r)| (p.uuid(), r)).collect::<Vec<_>>()),
-                    Err(error) => format!("error={error:?}"),
-                };
-                let _ = host.messages().broadcast(mod_api::Text::literal(format!("hca_sleep_diag: load entity={id} watches={summary}")));
-            } else {
-                let _ = host.messages().broadcast(mod_api::Text::literal(format!("hca_sleep_diag: load entity={id} unresolved")));
-            }
-        }
+    use horizon_core_api::forge::event::entity::EntityJoinLevelEvent;
+    horizon_core_api::forge::NeoForge::EVENT_BUS.add_listener::<EntityJoinLevelEvent>(|event| {
+        if event.kind != "hca_consumer:probe_cat" { return; }
+        let Some(entity) = event.host.entity(event.entity) else { return };
+        if !entity.tags(&*event.host).is_some_and(|tags| tags.iter().any(|tag| tag == "hca_sleep_target")) { return; }
+        SLEEP_TARGET.store(event.entity, Relaxed);
+        SLEEP_CURRENT.store(event.entity, Relaxed);
+        SLEEP_PENDING.store(!event.loaded_from_disk, Relaxed);
     });
+}
+pub fn wake(host: &mut dyn mod_api::ServerHost, event: &mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+    if event.command.literals.first().map(String::as_str) != Some("hca_wake") { return mod_api::Flow::Continue; }
+    let id = SLEEP_CURRENT.load(Relaxed);
+    let result = host.entity(id).and_then(|entity| host.living(entity))
+        .map(|living| horizon_core_api::sleep_visual::stop_sleeping(host, living));
+    let _ = host.messages().broadcast(mod_api::Text::literal(format!("hca_sleep_server: wake={result:?}")));
+    mod_api::Flow::Cancel
+}
+pub fn server_tick(host: &mut dyn mod_api::ServerHost) {
+    let id = SLEEP_TARGET.swap(0, Relaxed);
+    if id == 0 { return; }
+    let Some(entity) = host.entity(id) else { return };
+    let Some(living) = host.living(entity) else { return };
+    let started = if SLEEP_PENDING.swap(false, Relaxed) {
+        Some(horizon_core_api::sleep_visual::start_sleeping(host, living, [171, 150, 165]))
+    } else { None };
+    let sleeping = living.is_sleeping(host);
+    let pos = living.sleeping_pos(host);
+    let _ = host.messages().broadcast(mod_api::Text::literal(format!(
+        "hca_sleep_server: started={started:?} sleeping={sleeping:?} pos={pos:?}"
+    )));
 }
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     let stages = RENDER_STAGES.load(Relaxed);

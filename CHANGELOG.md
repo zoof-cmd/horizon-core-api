@@ -9,6 +9,11 @@ All notable changes to this project are documented here. This file follows
 ### Changed
 
 - Pin the test build to Horizon fork `1a20499` and align the prebuilt dependency graph.
+- Entity interaction callbacks now expose the SDK clicker where available; `Fail` denies the click.
+
+### Added
+
+- `sleep_visual::start_sleeping` and `stop_sleeping` use the engine's authoritative mob sleep.
 
 ## [0.1.0] - 2026-12-13
 

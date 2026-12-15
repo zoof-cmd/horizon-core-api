@@ -142,6 +142,7 @@ Every row corresponds to one `SUPPORT` entry in `mod/src/pure/support.rs`. `part
 | `forge::RenderLivingEvent::Pre` | `mod/src/forge/render.rs` | partial | Per-instance state and cancellation; cancellation also removes name, shadow and leash. |
 | `entity_types::EntityTypeBuilder::template / fabric::FabricDefaultAttributeRegistry` | `mod/src/entity_types.rs` | partial | Generate living template content at build time; category, dimensions, behaviour and saves are inherited. |
 | `sleep_visual::set_sleeping_visual` | `mod/src/sleep_visual.rs` | partial | Client pose only for connected viewers; server sleep, beds and persistence are unchanged. |
+| `sleep_visual::{start_sleeping,stop_sleeping}` | `mod/src/sleep_visual.rs` | partial | Authoritative SDK sleep and wake for supported living entities; bed state, synchronization and persistence follow the engine. |
 | `fabric::DataComponentType / forge::DataComponentType` | `mod/src/components.rs` | partial | NBT-backed component descriptors only; stack access sees the explicit patch, not the effective default. Registration takes names in the component-types hook; codec/network behavior is the SDK's NBT contract, not Java codec parity. |
 | `forge::event::RegisterEvent` | `mod/src/components.rs` | partial | Legacy game-bus event covers component types. Use forge::RegisterEvent<T> on the mod bus for typed owner-forwarded phases. |
 | `fabric::Event::register(phase, ..)` | `mod/src/pure/event.rs` | stub | No event phases: listeners run in registration order; there is no addPhaseOrdering. |

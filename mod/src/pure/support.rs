@@ -719,7 +719,12 @@ pub const SUPPORT: &[SupportEntry] = &[
     SupportEntry {
         api: "sleep_visual::set_sleeping_visual", support: Support::Partial,
         behaviour: "Overrides pose for connected viewers and future trackers only; no server sleep, bed occupancy or persistence.",
-        unblocked_by: "A living_start_sleeping / living_stop_sleeping engine operation for all mobs.",
+        unblocked_by: "The integrated owner's local window has no connection for per-viewer overrides.",
+    },
+    SupportEntry {
+        api: "sleep_visual::{start_sleeping,stop_sleeping}", support: Support::Partial,
+        behaviour: "Authoritative SDK sleep and wake for supported living entities; actual bed, pose, synchronization and save behavior follow the engine.",
+        unblocked_by: "The SDK refuses fake players, armor stands, the dragon and certain cross-level guests.",
     },
     SupportEntry {
         api: "fabric::DataComponentType / forge::DataComponentType", support: Support::Partial,
