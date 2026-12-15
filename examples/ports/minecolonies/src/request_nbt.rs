@@ -770,31 +770,11 @@ pub(crate) fn cancel_building_requests(colony: &mut Compound, pos: [i32; 3]) -> 
     Ok(changed)
 }
 
-/// Destroy-path cleanup for stores whose provider has no live resolvers. If
-/// resolver reassignment is required, refuse the whole in-memory transaction.
-pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> Result<bool, &'static str> {
-    let mut next = colony.clone();
-    let Some(Tag::Compound(buildings)) = next.get(&"buildingManager".into()) else { return Err("invalid building manager") };
-    let Some(Tag::List(building_entries)) = buildings.get(&"buildings".into()) else { return Err("invalid building list") };
-    let building = building_entries.iter().find_map(|entry| {
-        let Tag::Compound(building) = entry else { return None };
-        let Some(Tag::Compound(location)) = building.get(&"location".into()) else { return None };
-        let xyz = ["x", "y", "z"].map(|key| match location.get(&key.into()) {
-            Some(Tag::Int(value)) => Some(*value), _ => None,
-        });
-        (xyz == [Some(pos[0]), Some(pos[1]), Some(pos[2])]).then_some(building)
-    }).ok_or("building missing")?;
-    let store_id = match building.get(&"DataStoreToken".into()) {
-        None => return Ok(false),
-        Some(Tag::Compound(token)) => token_value(token).ok_or("invalid building token")?,
-        _ => return Err("invalid building token"),
-    };
-    let Some(Tag::Compound(requester)) = building.get(&"Requestor".into()) else { return Err("building requester missing") };
-    let requester = factory_data(requester, 14, ".BuildingBasedRequester").ok_or("invalid building requester")?;
-    let requester = token_value(compound_field(requester, "Id")?).ok_or("invalid building requester token")?;
-    let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
-    let mut manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
-    if manager.requester_referenced(requester)? { return Err("building requester has outstanding requests"); }
+impl RequestNbt {
+/// ProviderHandler.removeProvider for providers without assigned requests.
+/// TODO(Port) group 5: reassign active requests using live resolver callbacks.
+fn remove_provider(&mut self, requester: u128) -> Result<(), &'static str> {
+    let mut manager = self.clone();
     let resolvers = manager.provider_resolvers(requester)?;
     if !resolvers.is_empty() {
         let assignments_id = manager.token("RequestResolverAssignmentsStoreId").ok_or("invalid assignments token")?;
@@ -861,6 +841,36 @@ pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> 
         if token_value(compound_field(value, "Token")?).ok_or("invalid provider token")? != requester { kept.push(entry.clone()); }
     }
     *entries = kept;
+    *self = manager;
+    Ok(())
+}
+}
+
+/// Destroy-path cleanup. Active requests require live resolver reassignment.
+pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> Result<bool, &'static str> {
+    let mut next = colony.clone();
+    let Some(Tag::Compound(buildings)) = next.get(&"buildingManager".into()) else { return Err("invalid building manager") };
+    let Some(Tag::List(building_entries)) = buildings.get(&"buildings".into()) else { return Err("invalid building list") };
+    let building = building_entries.iter().find_map(|entry| {
+        let Tag::Compound(building) = entry else { return None };
+        let Some(Tag::Compound(location)) = building.get(&"location".into()) else { return None };
+        let xyz = ["x", "y", "z"].map(|key| match location.get(&key.into()) {
+            Some(Tag::Int(value)) => Some(*value), _ => None,
+        });
+        (xyz == [Some(pos[0]), Some(pos[1]), Some(pos[2])]).then_some(building)
+    }).ok_or("building missing")?;
+    let store_id = match building.get(&"DataStoreToken".into()) {
+        None => return Ok(false),
+        Some(Tag::Compound(token)) => token_value(token).ok_or("invalid building token")?,
+        _ => return Err("invalid building token"),
+    };
+    let Some(Tag::Compound(requester)) = building.get(&"Requestor".into()) else { return Err("building requester missing") };
+    let requester = factory_data(requester, 14, ".BuildingBasedRequester").ok_or("invalid building requester")?;
+    let requester = token_value(compound_field(requester, "Id")?).ok_or("invalid building requester token")?;
+    let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
+    let mut manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    if manager.requester_referenced(requester)? { return Err("building requester has outstanding requests"); }
+    manager.remove_provider(requester)?;
     let Some(Tag::Compound(stores)) = manager.original.get_mut(&"DataStores".into()) else { return Err("invalid store manager") };
     let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").ok_or("invalid store manager")?;
     let Some(Tag::List(entries)) = stores.get_mut(&"List".into()) else { return Err("invalid store list") };
@@ -1313,6 +1323,16 @@ mod tests {
         stores.push(entry(11, factory(36, [("List".into(), Tag::List(vec![Tag::Compound([
             ("Token".into(), Tag::Compound(Compound::default())), ("List".into(), Tag::List(vec![token(88)])),
         ].into())]))].into())));
+        let Some(Tag::Compound(saved)) = populated.get(&"requestManager".into()) else { panic!() };
+        let mut live = RequestNbt::read(saved).unwrap();
+        let assignment = live.store_mut(assignments).unwrap();
+        let assignment = factory_data_mut(assignment, 35, ".StandardRequestResolverRequestAssignmentDataStore").unwrap();
+        assignment.insert("List".into(), Tag::List(vec![Tag::Compound([
+            ("Token".into(), token(88)), ("List".into(), Tag::List(vec![token(request_id)])),
+        ].into())]));
+        let before = live.write();
+        assert_eq!(live.remove_provider(requester), Err("building provider needs resolver reassignment"));
+        assert_eq!(live.write(), before);
         assert_eq!(remove_building_provider(&mut populated, [1, 2, 3]), Ok(true));
         let Some(Tag::Compound(saved)) = populated.get(&"requestManager".into()) else { panic!() };
         let manager = RequestNbt::read(saved).unwrap();
