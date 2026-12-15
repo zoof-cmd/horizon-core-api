@@ -60,10 +60,17 @@ struct CatGoals;
 impl EntityPart for CatGoals {
     fn register_goals(&self, goals: &mut GoalRegistrar<'_>) {
         GOAL_STAGES.fetch_or(2, Relaxed);
-        goals.add_goal(0, WalkToProbe);
+        goals.add_goal(0, WalkToProbe { retry_in: 0, moving: false });
     }
 }
-struct WalkToProbe;
+struct WalkToProbe { retry_in: u8, moving: bool }
+impl WalkToProbe {
+    fn try_path(&mut self, cx: &mut GoalContext<'_>) {
+        self.moving = cx.move_to([175.5, 150.0, 165.5], 1.0);
+        GOAL_STAGES.fetch_or(if self.moving { 16 } else { 32 }, Relaxed);
+        self.retry_in = 10;
+    }
+}
 impl Goal for WalkToProbe {
     fn name(&self) -> &'static str { "hca_probe_walk" }
     fn flags(&self) -> GoalFlags { GoalFlags::MOVE }
@@ -73,8 +80,14 @@ impl Goal for WalkToProbe {
     }
     fn start(&mut self, cx: &mut GoalContext<'_>) {
         GOAL_STAGES.fetch_or(8, Relaxed);
-        let accepted = cx.move_to([172.5, 150.0, 165.5], 1.0);
-        GOAL_STAGES.fetch_or(if accepted { 16 } else { 32 }, Relaxed);
+        self.try_path(cx);
+    }
+    fn requires_update_every_tick(&self) -> bool { true }
+    fn tick(&mut self, cx: &mut GoalContext<'_>) {
+        if !self.moving {
+            self.retry_in = self.retry_in.saturating_sub(1);
+            if self.retry_in == 0 { self.try_path(cx); }
+        }
     }
 }
 
