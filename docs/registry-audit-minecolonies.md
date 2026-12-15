@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **102 перенесено**, **31 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **58 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **32 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **57 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
 75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -420,7 +420,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 | `minecolonies:scroll_tp` | перенесено, кроме TODO(Library) | Привязка, проверки, телепортация, неудачный исход, частицы и порядок поиска точки. TODO(Library) `horizon-mod-vocab/src/host/mod_state.rs::attachment_query`: другая размерность; `horizon-mod-vocab/src/host/levels.rs::level_send_particles`: распределение частиц; `structurize/src/resource_rules.rs::ResourceRules::is_weak_solid`: опора в неудачном исходе приближённая. |
 | `minecolonies:scroll_area_tp` | перенесено, кроме TODO(Library) | Привязка, проверки, групповой телепорт, неудачный исход, частицы и порядок поиска точки. TODO(Library) `horizon-mod-vocab/src/host/mod_state.rs::attachment_query`: другая размерность; `horizon-mod-vocab/src/host/levels.rs::level_send_particles`: распределение частиц. |
-| `minecolonies:scroll_buff` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; применение эффекта не перенесено. |
+| `minecolonies:scroll_buff` | перенесено, кроме TODO(Library) | Stack 16, подсказка и использование; регенерация игрока и жителей, шанс неудачи со слепотой, звук и расход. TODO(Library) `horizon-mod-vocab/src/host/levels.rs::level_send_particles`: распределение частиц отличается от Java. |
 | `minecolonies:scroll_guard_help` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; привязка к колонии и призыв стражи не перенесены. |
 | `minecolonies:scroll_highlight` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; применение эффекта не перенесено. |
 

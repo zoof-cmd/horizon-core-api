@@ -1,6 +1,8 @@
 //! Shared scroll use timing, animation and hover text.
 use mod_api::{ClientHost, Compound, HostBlockStates, ItemPart, RandomSource, Registrar, Tag, Text, TooltipEvent};
 
+static HEART: std::sync::OnceLock<mod_api::ParticleKey> = std::sync::OnceLock::new();
+
 const SCROLLS: &[(&str, bool, bool)] = &[
     ("scroll_tp", true, true),
     ("scroll_area_tp", true, false),
@@ -41,11 +43,17 @@ fn bind_data(data: &mut Compound, id: i32, dimension: &str, name: &str, pos: [i3
     ].into()));
 }
 
+fn buff_failure(roll: i32) -> bool { roll == 0 }
+
 /// Shared Java finish checks for the two teleport scrolls.
 pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
     let mod_api::HostSide::Server(host) = host else { return };
     if event.entity.is_some() { return; }
     let item = |name| mod_api::Identifier::parse(name).ok().and_then(|id| host.item_key(&id));
+    if item("minecolonies:scroll_buff") == Some(event.stack.item()) {
+        finish_buff(host, event);
+        return;
+    }
     let area = item("minecolonies:scroll_area_tp") == Some(event.stack.item());
     if !area && item("minecolonies:scroll_tp") != Some(event.stack.item()) { return; }
     let Some(player) = host.players().acting_player() else { return };
@@ -169,6 +177,49 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
     } else {
         Some(event.stack.clone())
     };
+}
+
+fn finish_buff(host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+    let Some(player) = host.players().acting_player() else { return };
+    let Some(level) = player.entity().level(host) else { return };
+    let Some(roll) = level.with_random(host, |random| random.next_int_bound(8).ok()).flatten() else { return };
+    if buff_failure(roll) {
+        if let Some(number) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() {
+            let mut text = Text::translate(format!("minecolonies.scroll.failed{}", number + 1), vec![]);
+            text.style.color = Some("gold".into());
+            let _ = player.action_bar(host, text);
+        }
+        if let (Some(living), Some(effect)) = (host.living(player.entity()), host.effect_key("minecraft:blindness")) {
+            living.add_effect(host, &mod_api::ActiveEffect::new(effect, 200, 0, false, true, true));
+        }
+        player.play_sound(host, "minecraft:item.totem.use", mod_api::SoundSource::Players, 0.64, 1.0);
+    } else {
+        let Some([min, max]) = player.entity().bounding_box(host) else { return };
+        let citizens = level.entities_in(host, [min[0]-15.0,min[1]-2.0,min[2]-15.0],
+            [max[0]+15.0,max[1]+2.0,max[2]+15.0]).unwrap_or_default();
+        let mut targets: Vec<_> = citizens.into_iter()
+            .filter(|entity| entity.kind(host).is_some_and(|kind| kind.id(host) == "minecolonies:citizen"))
+            .collect();
+        targets.push(player.entity());
+        if let Some(effect) = host.effect_key("minecraft:regeneration") {
+            for entity in targets {
+                if let Some(living) = host.living(entity) {
+                    living.add_effect(host, &mod_api::ActiveEffect::new(effect, 1200, 0, false, true, true));
+                    if let (Some(particle), Some([x, y, z])) = (HEART.get(), entity.position(host)) {
+                        // TODO(Library) horizon-mod-vocab/src/host/levels.rs::level_send_particles:
+                        // Java's client packet samples uniform positions and Gaussian velocities.
+                        let _ = level.send_particles(host, &mod_api::ParticleOptions::simple(*particle), None,
+                            [x, y + 1.9, z], [0.6, 0.9, 0.6], 0.02, 5);
+                    }
+                }
+            }
+        }
+        player.play_sound(host, "minecraft:entity.player.levelup", mod_api::SoundSource::Players, 3.2, 1.0);
+    }
+    let mut stack = event.stack.clone();
+    *event.result = if stack.count() <= 1 { None }
+        else if stack.set_count(stack.count() - 1).is_ok() { Some(stack) }
+        else { Some(event.stack.clone()) };
 }
 
 fn colony_name(stack: &mod_api::ItemStack, cached: bool) -> Option<String> {
@@ -330,6 +381,7 @@ impl ItemPart for Scroll {
 }
 
 pub(super) fn register(registrar: &mut dyn Registrar) {
+    let _ = HEART.set(registrar.particle_key("minecraft:heart"));
     for &(id, colony, cached) in SCROLLS {
         let key = registrar.item_key(&format!("minecolonies:{id}"));
         let particle = match id {
@@ -344,6 +396,10 @@ pub(super) fn register(registrar: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn buff_fails_only_on_zero_of_eight_outcomes() {
+        assert_eq!((0..8).filter(|&roll| buff_failure(roll)).collect::<Vec<_>>(), vec![0]);
+    }
     #[test]
     fn binding_writes_java_coordinates_without_removing_other_data() {
         let mut tags: Compound = [("other".into(), Tag::Int(9))].into();
