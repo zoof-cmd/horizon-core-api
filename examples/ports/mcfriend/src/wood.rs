@@ -354,6 +354,41 @@ pub fn rank(material: Option<AxeMaterial>, vanilla_speed: f64, efficiency: f64) 
     }) + speed
 }
 
+/// Breaking.ticks for a non-air, non-liquid block. The caller resolves the
+/// held tool's speed, efficiency enchantment, haste and correct-tool status.
+pub fn break_ticks(
+    hardness: f64,
+    tool_speed: f64,
+    efficiency: f64,
+    haste: f64,
+    on_ground: bool,
+    correct_tool: bool,
+) -> f64 {
+    if hardness < 0.0 {
+        return 1_000_000.0;
+    }
+    if hardness == 0.0 {
+        return 0.0;
+    }
+    let mut speed = tool_speed;
+    if speed > 1.0 {
+        speed += efficiency;
+    }
+    speed *= haste;
+    if !on_ground {
+        speed /= 5.0;
+    }
+    if speed <= 0.0 {
+        return 1_000_000.0;
+    }
+    let per_hardness = if correct_tool { 30.0 } else { 100.0 } / speed;
+    if per_hardness >= 1_000_000.0 {
+        1_000_000.0
+    } else {
+        hardness * per_hardness
+    }
+}
+
 /// Record the player's tree felling so a later Wood task can offer help.
 /// TODO: the original stores one ledger in the overworld even for other dimensions.
 pub fn observe_player_chop(
@@ -584,6 +619,14 @@ impl Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn breaking_time_matches_original_tool_and_ground_rules() {
+        assert_eq!(break_ticks(2.0, 1.0, 5.0, 1.0, true, true), 60.0);
+        assert_eq!(break_ticks(2.0, 2.0, 3.0, 1.0, true, true), 12.0);
+        assert_eq!(break_ticks(2.0, 2.0, 3.0, 1.0, false, true), 60.0);
+        assert_eq!(break_ticks(2.0, 1.0, 0.0, 1.0, true, false), 200.0);
+        assert_eq!(break_ticks(-1.0, 1.0, 0.0, 1.0, true, true), 1_000_000.0);
+    }
     #[test]
     fn request_remembers_tree_and_progress_across_save() {
         let mut request = Request::new(u128::MAX - 7, crate::state::pack([-12, 70, 25]));
