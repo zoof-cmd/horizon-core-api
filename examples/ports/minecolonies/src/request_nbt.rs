@@ -133,6 +133,8 @@ impl TypedRequestRecord {
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("BurnableRequest") => Some(13),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ItemTagRequest") => Some(7),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("PickupRequest") => Some(9),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ItemStackRequest") => Some(5),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("FoodRequest") => Some(11),
             _ => None,
         };
         let integer = |key: &str| match requested.get(&key.into()) {
@@ -160,6 +162,36 @@ impl TypedRequestRecord {
                 let Tag::Int(priority) = priority.get(&"Value".into())? else { return None };
                 Some(Requestable::Pickup { priority: *priority })
             })(),
+            Some(5) => (|| {
+                let stack = compound_field(requested, "Stack").ok()?;
+                let Tag::String(id) = stack.get(&"id".into())? else { return None };
+                // Nontrivial item metadata and damage matching need a richer ItemKey.
+                if stack.contains_key(&"tag".into()) || stack.contains_key(&"components".into())
+                    || matches!(requested.get(&"MatchMeta".into()), Some(Tag::Byte(v)) if *v != 0) { return None; }
+                let flag = |key: &str, default: bool| match requested.get(&key.into()) {
+                    Some(Tag::Byte(value)) => Some(*value != 0), None => Some(default), _ => None,
+                };
+                let count = integer("Count").or_else(|| integer("size"))?;
+                let min_count = if integer("Count").is_some() { integer("MinCount")? } else { count };
+                Some(Requestable::Stack {
+                    item: ItemKey::new(&id.to_string_lossy()),
+                    match_nbt: flag("MatchNBT", false)?, building_ok: flag("BuildingRes", true)?,
+                    count: u32::try_from(count).ok()?, min_count: u32::try_from(min_count).ok()?, minimum: false,
+                })
+            })(),
+            Some(11) => (|| {
+                let exclusion = match requested.get(&"Exclusion".into()) {
+                    None => Vec::new(),
+                    Some(Tag::List(items)) => items.iter().map(|entry| {
+                        let Tag::Compound(stack) = entry else { return None };
+                        if stack.contains_key(&"tag".into()) || stack.contains_key(&"components".into()) { return None; }
+                        let Tag::String(id) = stack.get(&"id".into())? else { return None };
+                        Some(ItemKey::new(&id.to_string_lossy()))
+                    }).collect::<Option<Vec<_>>>()?,
+                    _ => return None,
+                };
+                Some(Requestable::Food { count: u32::try_from(integer("Count")?).ok()?, exclude: exclusion, min_nutrition: integer("MinNutrition")? })
+            })(),
             _ => None,
         };
         Some(Self { record, requested: typed })
@@ -170,6 +202,7 @@ impl TypedRequestRecord {
         if let Some(request) = &self.requested {
             let original_type = Self::read(&wrapper)?.requested?;
             if std::mem::discriminant(&original_type) != std::mem::discriminant(request) { return None; }
+            if &original_type == request { return Some(wrapper); }
             let Tag::Compound(data) = wrapper.get_mut(&"Data".into())? else { return None };
             let Tag::Compound(requested) = data.get_mut(&"Requested".into())? else { return None };
             match request {
@@ -194,6 +227,22 @@ impl TypedRequestRecord {
                     let Tag::Compound(wrapper) = requested.get_mut(&"Priority".into())? else { return None };
                     let value = factory_data_mut(wrapper, 30, ".Integer")?;
                     value.insert("Value".into(), Tag::Int(*priority));
+                }
+                Requestable::Stack { item, match_nbt, count, min_count, building_ok, minimum } => {
+                    if *minimum || item.nbt.is_some() { return None; }
+                    let Tag::Compound(stack) = requested.get_mut(&"Stack".into())? else { return None };
+                    stack.insert("id".into(), Tag::String(item.id.as_str().into()));
+                    requested.insert("MatchNBT".into(), Tag::Byte(i8::from(*match_nbt)));
+                    requested.insert("BuildingRes".into(), Tag::Byte(i8::from(*building_ok)));
+                    requested.insert("Count".into(), Tag::Int(i32::try_from(*count).ok()?));
+                    requested.insert("MinCount".into(), Tag::Int(i32::try_from(*min_count).ok()?));
+                }
+                Requestable::Food { count, exclude, min_nutrition } => {
+                    let Requestable::Food { exclude: original, .. } = original_type else { return None };
+                    // Do not discard opaque item-stack fields when editing the exclusion list.
+                    if *exclude != original { return None; }
+                    requested.insert("Count".into(), Tag::Int(i32::try_from(*count).ok()?));
+                    requested.insert("MinNutrition".into(), Tag::Int(*min_nutrition));
                 }
                 _ => return None,
             }
@@ -1138,6 +1187,43 @@ mod tests {
         let payload = compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap();
         assert!(payload.contains_key(&"day".into()));
         assert!(payload.contains_key(&"qty".into()));
+    }
+
+    #[test]
+    fn stack_request_roundtrip_and_metadata_fallback() {
+        let input = typed_request_fixture(5, [
+            ("Stack".into(), Tag::Compound([("id".into(), Tag::String("minecraft:stone".into())), ("Count".into(), Tag::Byte(1))].into())),
+            ("Count".into(), Tag::Int(16)), ("MinCount".into(), Tag::Int(4)),
+            ("MatchNBT".into(), Tag::Byte(0)),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.write(), Some(input.clone()));
+        let Some(Requestable::Stack { count, .. }) = &mut record.requested else { panic!() };
+        *count = 20;
+        assert_eq!(TypedRequestRecord::read(&record.write().unwrap()).unwrap().requested, record.requested);
+        let mut tagged = input;
+        let Tag::Compound(data) = tagged.get_mut(&"Data".into()).unwrap() else { panic!() };
+        let Tag::Compound(req) = data.get_mut(&"Requested".into()).unwrap() else { panic!() };
+        let Tag::Compound(stack) = req.get_mut(&"Stack".into()).unwrap() else { panic!() };
+        stack.insert("tag".into(), Tag::Compound(Compound::new()));
+        let opaque = TypedRequestRecord::read(&tagged).unwrap();
+        assert_eq!(opaque.requested, None);
+        assert_eq!(opaque.write(), Some(tagged));
+    }
+
+    #[test]
+    fn food_request_roundtrip_preserves_exclusion_stacks() {
+        let input = typed_request_fixture(11, [
+            ("Count".into(), Tag::Int(3)), ("MinNutrition".into(), Tag::Int(4)),
+            ("Exclusion".into(), Tag::List(vec![Tag::Compound([
+                ("id".into(), Tag::String("minecraft:apple".into())), ("Count".into(), Tag::Byte(1))
+            ].into())])),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.write(), Some(input));
+        let Some(Requestable::Food { count, .. }) = &mut record.requested else { panic!() };
+        *count = 6;
+        assert_eq!(TypedRequestRecord::read(&record.write().unwrap()).unwrap().requested, record.requested);
     }
 
     #[test]
