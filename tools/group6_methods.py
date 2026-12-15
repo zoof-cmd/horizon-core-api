@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from group5_methods import methods
+from group6_review_research import REVIEWED as RESEARCH_REVIEWED
 
 TREES = (
     "api/colony/requestsystem", "core/colony/requestsystem",
@@ -36,6 +37,7 @@ STATUS = {
     ("InteractionResponse", "fromBytesOverride"): ("частично", "quest_dialogue.rs: InteractionResponse; порядок полей"),
     ("QuestObjectiveEventHandler", "on"): ("частично", "quest_runtime.rs: block_destroyed/mob_died/QuestPlacement; не все события подключены"),
 }
+STATUS.update(RESEARCH_REVIEWED)
 
 
 def inventory(root):
@@ -56,6 +58,7 @@ def render(root):
         "квестов, инициализаторов и перечисленные сетевые/событийные классы.", "",
         "**Не проверено** не означает отсутствие переноса: совпадение имён не доказывает",
         "совместимость. `частично` указывает на проверенный фрагмент, не на полную Java-паритетность.",
+        "Пути Rust в основаниях относительны `examples/ports/minecolonies/src/`.",
         "Перегрузки с одинаковым именем объединены; вложенные классы и конструкторы не перечисляются.", "",
         "| Java-файл | Метод | Статус | Основание / ограничение |",
         "|---|---|---|---|",
@@ -67,7 +70,7 @@ def render(root):
             status, evidence = STATUS.get((path.stem, method), ("не проверено", "требуется сверка реализации"))
             counts[status] += 1
             lines.append(f"| `{relative}` | `{method}` | {status} | {evidence} |")
-    lines += ["", f"Итого: {sum(counts.values())}; частично подтверждено: {counts['частично']}; не проверено: {counts['не проверено']}.", ""]
+    lines += ["", f"Итого: {sum(counts.values())}; сверено: {sum(counts.values()) - counts['не проверено']}; не проверено: {counts['не проверено']}.", ""]
     return "\n".join(lines)
 
 

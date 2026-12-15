@@ -605,6 +605,20 @@ impl GlobalResearchTree {
         self.branches.get(branch)?.get(id)
     }
 
+    /// `GlobalResearchTree.getPrimaryResearch`: root ids in Java resource-id order.
+    pub fn primary_research(&self, branch: &str) -> Vec<&str> {
+        let mut ids: Vec<_> = self.branches.get(branch).into_iter().flat_map(|researches| researches.values())
+            .filter(|research| research.parent.is_none())
+            .map(|research| research.id.as_str())
+            .collect();
+        ids.sort_by(|a, b| {
+            let (a_namespace, a_path) = split_rl(a);
+            let (b_namespace, b_path) = split_rl(b);
+            a_path.cmp(b_path).then_with(|| a_namespace.cmp(b_namespace))
+        });
+        ids
+    }
+
     /// Finds a research in any branch.
     pub fn find(&self, id: &str) -> Option<&Research> {
         self.branches.values().find_map(|b| b.get(id))
@@ -734,4 +748,24 @@ pub fn effect_index(tree: &GlobalResearchTree) -> HashMap<&str, Vec<&Research>> 
         }
     }
     m
+}
+
+#[cfg(test)]
+mod primary_tests {
+    use super::*;
+    #[test]
+    fn primary_research_is_sorted_and_excludes_children() {
+        let mut files = ResearchJson::new();
+        files.insert("test:branch".into(), serde_json::json!({"branch-name":"test"}));
+        for id in ["z", "a"] {
+            files.insert(format!("test:{id}"), serde_json::json!({"branch":"test:branch","researchLevel":1}));
+        }
+        files.insert("other:b".into(), serde_json::json!({"branch":"test:branch","researchLevel":1}));
+        files.insert("test:child".into(), serde_json::json!({
+            "branch":"test:branch", "researchLevel":2, "parentResearch":"test:a"
+        }));
+        let tree = GlobalResearchTree::from_json(&files);
+        assert_eq!(tree.primary_research("test:branch"), vec!["test:a", "other:b", "test:z"]);
+        assert!(tree.primary_research("test:absent").is_empty());
+    }
 }

@@ -3,9 +3,14 @@ import unittest
 from pathlib import Path
 
 import group6_methods
+from group6_review_research import REVIEWED as RESEARCH_REVIEWED
 
 
 class Group6MethodsTest(unittest.TestCase):
+    def test_research_review_is_preserved_by_renderer(self):
+        self.assertEqual(len(RESEARCH_REVIEWED), 104)
+        self.assertEqual(group6_methods.STATUS[("GlobalResearchTree", "getPrimaryResearch")][0], "перенесено")
+
     def test_unknown_method_is_not_claimed_as_ported(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

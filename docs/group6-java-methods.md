@@ -5,6 +5,7 @@
 
 **Не проверено** не означает отсутствие переноса: совпадение имён не доказывает
 совместимость. `частично` указывает на проверенный фрагмент, не на полную Java-паритетность.
+Пути Rust в основаниях относительны `examples/ports/minecolonies/src/`.
 Перегрузки с одинаковым именем объединены; вложенные классы и конструкторы не перечисляются.
 
 | Java-файл | Метод | Статус | Основание / ограничение |
@@ -1551,109 +1552,109 @@
 | `core/recipes/PlantIngredient.java` | `getInstance` | не проверено | требуется сверка реализации |
 | `core/recipes/PlantIngredient.java` | `getSerializer` | не проверено | требуется сверка реализации |
 | `core/recipes/PlantIngredient.java` | `toJson` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `addChild` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `addCost` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `addEffect` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `addRequirement` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `canDisplay` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `canResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getBranch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getChildren` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getCostList` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getDepth` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getEffects` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getId` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getName` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getParent` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getResearchRequirements` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getSortOrder` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `getSubtitle` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `hasEnoughResources` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `hasOnlyChild` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `hasResearchedChild` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `isAutostart` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `isHidden` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `isImmutable` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `isInstant` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearch.java` | `startResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getBaseTime` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getHidden` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getHoursTime` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getName` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getSortOrder` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getSubtitle` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `getType` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchBranch.java` | `writeToNBT` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `getEffect` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `getId` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `getName` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `getRegistryEntry` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `getSubtitle` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `overrides` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchEffect.java` | `writeToNBT` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchFactory.java` | `deserialize` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchFactory.java` | `getFactoryInputType` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchFactory.java` | `getFactoryOutputType` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchFactory.java` | `getNewInstance` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchFactory.java` | `getSerializationId` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchFactory.java` | `serialize` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `addBranchData` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `addResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getAutostartResearches` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getBranchData` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getBranches` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getEffectsForResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getPrimaryResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getResearchForEffect` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `getResearchResetCosts` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `handleGlobalResearchTreeMessage` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `hasResearch` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `hasResearchEffect` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `isResearchRequirementsFulfilled` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `reset` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `sendGlobalResearchTreePackets` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTree.java` | `serializeNetworkData` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTreeMessage.java` | `fromBytes` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTreeMessage.java` | `getExecutionSide` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTreeMessage.java` | `onExecute` | не проверено | требуется сверка реализации |
-| `core/research/GlobalResearchTreeMessage.java` | `toBytes` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `getBranch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `getDepth` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `getId` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `getProgress` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `getState` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `research` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `setProgress` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearch.java` | `setState` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchFactory.java` | `deserialize` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchFactory.java` | `getFactoryInputType` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchFactory.java` | `getFactoryOutputType` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchFactory.java` | `getNewInstance` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchFactory.java` | `getSerializationId` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchFactory.java` | `serialize` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `addResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `attemptBeginResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `attemptResetResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `branchFinishedHighestLevel` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `finishResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `getCompletedList` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `getResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `getResearchInProgress` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `hasCompletedResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `isComplete` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `readFromNBT` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `removeResearch` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `resetEffects` | не проверено | требуется сверка реализации |
-| `core/research/LocalResearchTree.java` | `writeToNBT` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectCategory.java` | `get` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectCategory.java` | `getDisplay` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectCategory.java` | `getId` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectCategory.java` | `getMaxLevel` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectCategory.java` | `getName` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectCategory.java` | `getSubtitle` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectManager.java` | `applyEffect` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectManager.java` | `getEffectStrength` | не проверено | требуется сверка реализации |
-| `core/research/ResearchEffectManager.java` | `removeAllEffects` | не проверено | требуется сверка реализации |
+| `core/research/GlobalResearch.java` | `addChild` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::calc_tree; построение при reload, нет публичной мутации |
+| `core/research/GlobalResearch.java` | `addCost` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches; заполнение при reload, нет публичной мутации |
+| `core/research/GlobalResearch.java` | `addEffect` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches; заполнение при reload, нет публичной мутации |
+| `core/research/GlobalResearch.java` | `addRequirement` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches; заполнение при reload, нет публичной мутации |
+| `core/research/GlobalResearch.java` | `canDisplay` | частично | minecolonies-research/src/local.rs::ColonyResearch::can_research; отдельный UI canDisplay не подключён |
+| `core/research/GlobalResearch.java` | `canResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::can_research; отдельный UI canDisplay не подключён |
+| `core/research/GlobalResearch.java` | `getBranch` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getChildren` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getCostList` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getDepth` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getEffects` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getId` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getName` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches → строки Research; TranslatableContents не создаётся |
+| `core/research/GlobalResearch.java` | `getParent` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getResearchRequirements` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getSortOrder` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `getSubtitle` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches → строки Research; TranslatableContents не создаётся |
+| `core/research/GlobalResearch.java` | `hasEnoughResources` | частично | research_payment.rs::plan; не учитывает инвентарь университета |
+| `core/research/GlobalResearch.java` | `hasOnlyChild` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `hasResearchedChild` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::has_researched_child |
+| `core/research/GlobalResearch.java` | `isAutostart` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `isHidden` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `isImmutable` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `isInstant` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches/calc_tree → поля Research; прямой доступ вместо Java API |
+| `core/research/GlobalResearch.java` | `startResearch` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::start_free |
+| `core/research/GlobalResearchBranch.java` | `getBaseTime` | частично | minecolonies-research/src/global.rs::Branch::base_time; Rust u32 вместо Java signed int |
+| `core/research/GlobalResearchBranch.java` | `getHidden` | частично | minecolonies-research/src/global.rs::Branch::from_json → поля Branch; публичный доступ вместо Java методов |
+| `core/research/GlobalResearchBranch.java` | `getHoursTime` | частично | minecolonies-research/src/global.rs::Branch::hours; использует u32 base_time |
+| `core/research/GlobalResearchBranch.java` | `getName` | частично | minecolonies-research/src/global.rs::Branch::from_json → поля Branch; публичный доступ вместо Java методов |
+| `core/research/GlobalResearchBranch.java` | `getSortOrder` | частично | minecolonies-research/src/global.rs::Branch::from_json → поля Branch; публичный доступ вместо Java методов |
+| `core/research/GlobalResearchBranch.java` | `getSubtitle` | частично | minecolonies-research/src/global.rs::Branch::from_json → поля Branch; публичный доступ вместо Java методов |
+| `core/research/GlobalResearchBranch.java` | `getType` | частично | minecolonies-research/src/global.rs::Branch::from_json → поля Branch; публичный доступ вместо Java методов |
+| `core/research/GlobalResearchBranch.java` | `writeToNBT` | TODO(Port) группа 6 | minecolonies-research/src/global.rs::Branch::from_json; NBT глобального дерева и отправка не подключены |
+| `core/research/GlobalResearchEffect.java` | `getEffect` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches → ResearchEffect; текстовые аргументы Java не строятся |
+| `core/research/GlobalResearchEffect.java` | `getId` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches → ResearchEffect; текстовые аргументы Java не строятся |
+| `core/research/GlobalResearchEffect.java` | `getName` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches → ResearchEffect; текстовые аргументы Java не строятся |
+| `core/research/GlobalResearchEffect.java` | `getRegistryEntry` | не нужно | minecolonies-research/src/global.rs::ResearchEffect; конкретный Rust-тип заменяет Forge registry entry |
+| `core/research/GlobalResearchEffect.java` | `getSubtitle` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches → ResearchEffect; текстовые аргументы Java не строятся |
+| `core/research/GlobalResearchEffect.java` | `overrides` | перенесено | minecolonies-research/src/global.rs::ResearchEffect::overrides |
+| `core/research/GlobalResearchEffect.java` | `writeToNBT` | TODO(Port) группа 6 | minecolonies-research/src/global.rs::ResearchEffect; сериализация глобальных эффектов для сети отсутствует |
+| `core/research/GlobalResearchFactory.java` | `deserialize` | TODO(Port) группа 6 | minecolonies-research/src/global.rs::Research; Java NBT/packet GlobalResearchFactory не подключена |
+| `core/research/GlobalResearchFactory.java` | `getFactoryInputType` | не нужно | minecolonies-research/src/global.rs::Research; статические Rust-типы вместо Java TypeToken |
+| `core/research/GlobalResearchFactory.java` | `getFactoryOutputType` | не нужно | minecolonies-research/src/global.rs::Research; статические Rust-типы вместо Java TypeToken |
+| `core/research/GlobalResearchFactory.java` | `getNewInstance` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::parse_researches; создаётся из JSON, не через фабрику |
+| `core/research/GlobalResearchFactory.java` | `getSerializationId` | TODO(Port) группа 6 | minecolonies-research/src/global.rs::Research; Java NBT/packet GlobalResearchFactory не подключена |
+| `core/research/GlobalResearchFactory.java` | `serialize` | TODO(Port) группа 6 | minecolonies-research/src/global.rs::Research; Java NBT/packet GlobalResearchFactory не подключена |
+| `core/research/GlobalResearchTree.java` | `addBranchData` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::from_json/calc_tree; полный reload snapshot вместо инкрементальной регистрации |
+| `core/research/GlobalResearchTree.java` | `addResearch` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::from_json/calc_tree; полный reload snapshot вместо инкрементальной регистрации |
+| `core/research/GlobalResearchTree.java` | `getAutostartResearches` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::from_json → autostart; хранятся ID |
+| `core/research/GlobalResearchTree.java` | `getBranchData` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::branch/base_time; отсутствующая ветка по branch() возвращает None |
+| `core/research/GlobalResearchTree.java` | `getBranches` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::sorted_branches; порядок сортируется, Java возвращает ключи |
+| `core/research/GlobalResearchTree.java` | `getEffectsForResearch` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::find → Research.effects; отдельного Java метода нет |
+| `core/research/GlobalResearchTree.java` | `getPrimaryResearch` | перенесено | minecolonies-research/src/global.rs::GlobalResearchTree::primary_research |
+| `core/research/GlobalResearchTree.java` | `getResearch` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::research/find; неизвестная ветка безопасно возвращает None |
+| `core/research/GlobalResearchTree.java` | `getResearchForEffect` | частично | minecolonies-research/src/global.rs::effect_index; строится по запросу, а не поддерживается при регистрации |
+| `core/research/GlobalResearchTree.java` | `getResearchResetCosts` | TODO(Port) группа 6 | research_messages.rs::start; сброс и его конфиг-стоимость не подключены |
+| `core/research/GlobalResearchTree.java` | `handleGlobalResearchTreeMessage` | TODO(Port) группа 6 | research_data.rs::Loader::prepare; глобальный сетевой снимок не реализован |
+| `core/research/GlobalResearchTree.java` | `hasResearch` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::has_research/research; два Java overload представлены отдельно |
+| `core/research/GlobalResearchTree.java` | `hasResearchEffect` | перенесено | minecolonies-research/src/global.rs::GlobalResearchTree::has_effect |
+| `core/research/GlobalResearchTree.java` | `isResearchRequirementsFulfilled` | частично | minecolonies-research/src/local.rs::ColonyResearch::requirement_met/try_start; проверка только поддержанных типов |
+| `core/research/GlobalResearchTree.java` | `reset` | частично | minecolonies-research/src/global.rs::GlobalResearchTree::from_json/calc_tree; полный reload snapshot вместо инкрементальной регистрации |
+| `core/research/GlobalResearchTree.java` | `sendGlobalResearchTreePackets` | TODO(Port) группа 6 | research_data.rs::Loader::prepare; глобальный сетевой снимок не реализован |
+| `core/research/GlobalResearchTree.java` | `serializeNetworkData` | TODO(Port) группа 6 | research_data.rs::Loader::prepare; глобальный сетевой снимок не реализован |
+| `core/research/GlobalResearchTreeMessage.java` | `fromBytes` | TODO(Port) группа 6 | research_view.rs::register; синхронизируется локальное дерево, не глобальное |
+| `core/research/GlobalResearchTreeMessage.java` | `getExecutionSide` | TODO(Port) группа 6 | research_view.rs::register; синхронизируется локальное дерево, не глобальное |
+| `core/research/GlobalResearchTreeMessage.java` | `onExecute` | TODO(Port) группа 6 | research_view.rs::register; синхронизируется локальное дерево, не глобальное |
+| `core/research/GlobalResearchTreeMessage.java` | `toBytes` | TODO(Port) группа 6 | research_view.rs::register; синхронизируется локальное дерево, не глобальное |
+| `core/research/LocalResearch.java` | `getBranch` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearch.java` | `getDepth` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearch.java` | `getId` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearch.java` | `getProgress` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearch.java` | `getState` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearch.java` | `research` | частично | minecolonies-research/src/local.rs::ColonyResearch::research; событие завершения для квестов не передаётся |
+| `core/research/LocalResearch.java` | `setProgress` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearch.java` | `setState` | частично | minecolonies-research/src/local.rs::LocalResearch → публичные поля; Rust u32 вместо Java int |
+| `core/research/LocalResearchFactory.java` | `deserialize` | частично | research_nbt.rs::write_record/read_record; NBT реализован, packet overload не реализован |
+| `core/research/LocalResearchFactory.java` | `getFactoryInputType` | не нужно | minecolonies-research/src/local.rs::LocalResearch; статические Rust-типы вместо Java TypeToken |
+| `core/research/LocalResearchFactory.java` | `getFactoryOutputType` | не нужно | minecolonies-research/src/local.rs::LocalResearch; статические Rust-типы вместо Java TypeToken |
+| `core/research/LocalResearchFactory.java` | `getNewInstance` | частично | minecolonies-research/src/local.rs::ColonyResearch::start_free; Rust создаёт запись непосредственно |
+| `core/research/LocalResearchFactory.java` | `getSerializationId` | перенесено | research_nbt.rs::write_record → NType 29 |
+| `core/research/LocalResearchFactory.java` | `serialize` | частично | research_nbt.rs::write_record/read_record; NBT реализован, packet overload не реализован |
+| `core/research/LocalResearchTree.java` | `addResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::add; Java-событие квеста при завершении не отправляется |
+| `core/research/LocalResearchTree.java` | `attemptBeginResearch` | частично | research_messages.rs::start/register; оплата университета, звуки и creative config отсутствуют |
+| `core/research/LocalResearchTree.java` | `attemptResetResearch` | TODO(Port) группа 6 | minecolonies-research/src/local.rs::ColonyResearch::reset; игровой reset с оплатой не подключён |
+| `core/research/LocalResearchTree.java` | `branchFinishedHighestLevel` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::branch_finished_highest_level |
+| `core/research/LocalResearchTree.java` | `finishResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::finish; событие QuestObjectiveEventHandler отсутствует |
+| `core/research/LocalResearchTree.java` | `getCompletedList` | частично | minecolonies-research/src/local.rs::ColonyResearch::completed; возвращает итератор ID, не Java copy |
+| `core/research/LocalResearchTree.java` | `getResearch` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::get |
+| `core/research/LocalResearchTree.java` | `getResearchInProgress` | частично | minecolonies-research/src/local.rs::ColonyResearch::in_progress; стабильный порядок вместо HashMap |
+| `core/research/LocalResearchTree.java` | `hasCompletedResearch` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::has_completed |
+| `core/research/LocalResearchTree.java` | `isComplete` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::is_complete |
+| `core/research/LocalResearchTree.java` | `readFromNBT` | частично | research_nbt.rs::load_tree; миграция старых namespace и квестовые уведомления отсутствуют |
+| `core/research/LocalResearchTree.java` | `removeResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::reset/remove; как игровой путь не подключён |
+| `core/research/LocalResearchTree.java` | `resetEffects` | частично | minecolonies-research/src/local.rs::ColonyResearch::recompute_effects; игровой reset не подключён |
+| `core/research/LocalResearchTree.java` | `writeToNBT` | частично | research_nbt.rs::save_tree; неизвестные записи не удаляются без миграции |
+| `core/research/ResearchEffectCategory.java` | `get` | перенесено | minecolonies-research/src/global.rs::EffectCategory::get |
+| `core/research/ResearchEffectCategory.java` | `getDisplay` | перенесено | minecolonies-research/src/global.rs::EffectCategory::display |
+| `core/research/ResearchEffectCategory.java` | `getId` | частично | minecolonies-research/src/global.rs::parse_effect_categories → поля EffectCategory; вместо Java getters |
+| `core/research/ResearchEffectCategory.java` | `getMaxLevel` | перенесено | minecolonies-research/src/global.rs::EffectCategory::max_level |
+| `core/research/ResearchEffectCategory.java` | `getName` | частично | minecolonies-research/src/global.rs::parse_effect_categories → поля EffectCategory; вместо Java getters |
+| `core/research/ResearchEffectCategory.java` | `getSubtitle` | частично | minecolonies-research/src/global.rs::parse_effect_categories → поля EffectCategory; вместо Java getters |
+| `core/research/ResearchEffectManager.java` | `applyEffect` | перенесено | minecolonies-research/src/local.rs::EffectManager::apply |
+| `core/research/ResearchEffectManager.java` | `getEffectStrength` | перенесено | minecolonies-research/src/local.rs::EffectManager::strength |
+| `core/research/ResearchEffectManager.java` | `removeAllEffects` | перенесено | minecolonies-research/src/local.rs::EffectManager::clear |
 
-Итого: 1646; частично подтверждено: 11; не проверено: 1635.
+Итого: 1646; сверено: 115; не проверено: 1531.
