@@ -24,4 +24,19 @@ echo 'PASS: ordinary stone was broken'
 "$ctl" wait 10 >/dev/null
 "$ctl" screen | jq -e '.screen == "playing"' >/dev/null || fail "chest opened: $("$ctl" screen)"
 echo 'PASS: SUCCESS prevented chest opening'
+"$ctl" command 'summon minecraft:pig 169.5 150 164.5 {NoAI:1b,Tags:["hca_vanilla_control"]}' >/dev/null
+"$ctl" wait 10 >/dev/null
+pig="$("$ctl" entities 8 pig | jq -r '[.entities[] | select(.health > 0)][0].id // empty')"
+[[ "$pig" =~ ^[0-9]+$ ]] || fail 'control pig missing'
+"$ctl" interact-entity "$pig" >/dev/null
+"$ctl" wait 10 >/dev/null
+if "$ctl" messages 200 | grep -Fq 'hca_entity_click:'; then fail 'pig triggered sheep listener'; fi
+"$ctl" command 'kill @e[tag=hca_vanilla_control]' >/dev/null
+"$ctl" command 'summon minecraft:sheep 169.5 150 164.5 {NoAI:1b,Tags:["hca_click_target"]}' >/dev/null
+"$ctl" wait 10 >/dev/null
+sheep="$("$ctl" entities 8 sheep | jq -r '[.entities[] | select(.health > 0)][0].id // empty')"
+[[ "$sheep" =~ ^[0-9]+$ ]] || fail 'target sheep missing'
+"$ctl" interact-entity "$sheep" >/dev/null
+hca_wait_message 'hca_entity_click: sheep player=unknown' || fail 'optional player callback did not fire'
+echo 'PASS: sheep callback reports unknown player; pig is unaffected'
 echo "PASS: interaction test ($version)"

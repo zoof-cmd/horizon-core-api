@@ -49,6 +49,11 @@ M — день-два, L — больше.
 | 21 | Конфиги: STARTUP до регистрации, world SERVER config до старта сервера, экран настроек из списка модов | `ModConfigSpec`, `IConfigScreenFactory`, Mod Menu | L |
 | 22 | `living_equipment_change` уже подключён; добавить хоста встроенного сервера и применимые body/saddle игроков со старым и новым стеком. Остальное: пост-фаза ломания блока, решение о сохранении инвентаря в clone, фазы чата и команд, custom enchantment effects | см. `docs/api-gaps.md` | M–L |
 
+### Взаимодействие с сущностями: границы SDK 83fb8bb
+
+- Добавить `player: PlayerRef` в `EntityInteractEvent` на обеих сторонах и передавать именно инициатора из `interact_entity` и клиентского prediction. LAN-гость входит через `as_guest_at` и `use_item`, но `with_player_actor` выставляет только sculk-причину, а `native_acting_player` требует `lan_acting_name`, permission и uuid; клиентский `entity_interaction` вызывается отдельно из prediction. Контракт для всех путей не гарантирован, поэтому библиотека пока сообщает `None`.
+- Исправить `Game::entity_interaction` и `Game::interact_entity`: `InteractionResult::Fail` должен отменять текущий клик и дальнейший цикл рук без swing, а не возвращать `false` как неиспользованное действие.
+
 ### ИИ животных: границы SDK 83fb8bb
 
 - Владельца и приказ сидеть библиотека хранит в persistent attachment. `crates/horizon-mod-vocab/src/host/living.rs`, `LivingBackendMut::living_set_tamed` меняет только флаг и не назначает владельца: для интеграции с ванильными целями, синхронизации состояния/рендера и побочных эффектов приручения нужна операция движка, применяющая настоящий owner/tame/sit.

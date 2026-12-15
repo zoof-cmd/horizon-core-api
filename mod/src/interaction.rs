@@ -66,6 +66,13 @@ impl Event<UseEntityCallbackFn> {
     pub fn register(&self, callback: impl Fn(&mut HostSide, &mut EntityInteractEvent<'_>) -> Option<InteractionResult> + Send + Sync + 'static) {
         self.register_arc(Arc::new(callback));
     }
+
+    /// Register a callback with an optional clicker. The pinned SDK does not
+    /// guarantee its identity on every dispatch path, so this is always None
+    /// on both sides. No nearby-player guess is made.
+    pub fn register_with_player(&self, callback: impl Fn(&mut HostSide, Option<PlayerRef>, &mut EntityInteractEvent<'_>) -> Option<InteractionResult> + Send + Sync + 'static) {
+        self.register(move |host, event| callback(host, None, event));
+    }
 }
 
 /// Server-side start of a block attack; the SDK does not expose Fabric's client phase here.

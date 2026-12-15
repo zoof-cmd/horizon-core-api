@@ -703,8 +703,8 @@ pub const SUPPORT: &[SupportEntry] = &[
     },
     SupportEntry {
         api: "fabric::UseEntityCallback / forge::PlayerInteractEvent::EntityInteract", support: Support::Partial,
-        behaviour: "The SDK entity-interaction path treats FAIL as fall-through; it cannot guarantee Java cancellation semantics. PASS continues listeners.",
-        unblocked_by: "A host interaction hook that stops entity interaction on FAIL.",
+        behaviour: "register_with_player exposes None: the SDK does not guarantee clicker identity. FAIL may fall through; PASS continues listeners.",
+        unblocked_by: "An event player on both sides and a host interaction hook that stops entity interaction on FAIL.",
     },
     SupportEntry {
         api: "fabric::DataComponentType / forge::DataComponentType", support: Support::Partial,
