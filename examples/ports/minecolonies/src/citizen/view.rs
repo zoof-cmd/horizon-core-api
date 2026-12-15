@@ -66,7 +66,7 @@ fn packed(p: [i32; 3]) -> i64 {
         | ((i64::from(p[2]) & 0x3ff_ffff) << 12) | (i64::from(p[1]) & 0xfff)
 }
 
-fn home(colony: &Compound, citizen: i32) -> Option<[i32; 3]> {
+pub(super) fn home(colony: &Compound, citizen: i32) -> Option<[i32; 3]> {
     let Tag::Compound(manager) = colony.get(&"buildingManager".into())? else { return None };
     let Tag::List(buildings) = manager.get(&"buildings".into())? else { return None };
     let registry = minecolonies_colony::buildings::BuildingRegistry::minecolonies();

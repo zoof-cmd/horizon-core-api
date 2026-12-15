@@ -10,33 +10,38 @@ fn decide(done: bool, child: bool, guard: bool, roll: i32) -> Decision {
 }
 
 /// One idle action for a validated linked citizen.
-pub(crate) fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, citizen: &Compound) {
+pub(super) fn eligible(citizen: &Compound) -> bool {
     // Until the higher-priority CitizenAI branches are implemented, restrict
     // movement to an adult, unemployed, awake and fully-fed citizen.
     if matches!(citizen.get(&"child".into()), Some(Tag::Byte(v)) if *v != 0)
         || citizen.contains_key(&"job".into())
-        || matches!(citizen.get(&"asleep".into()), Some(Tag::Byte(v)) if *v != 0) { return; }
+        || matches!(citizen.get(&"asleep".into()), Some(Tag::Byte(v)) if *v != 0) { return false; }
     let saturation = match citizen.get(&"saturation".into()) {
         Some(Tag::Double(bits)) => f64::from_bits(*bits),
-        _ => return,
+        _ => return false,
     };
-    if !saturation.is_finite() || saturation < 60.0 { return; }
+    if !saturation.is_finite() || saturation < 60.0 { return false; }
     // TODO(Port) group 5: disease, mourning, raiding and weather priorities.
     // Do not wander when these NBT sources are present but not interpreted.
     match citizen.get(&"disease".into()) {
         None => {}
         Some(Tag::Compound(disease)) if !disease.contains_key(&"disease_id".into()) => {}
-        _ => return,
+        _ => return false,
     }
     match citizen.get(&"mourning".into()) {
         None | Some(Tag::Byte(0)) => {}
-        _ => return,
+        _ => return false,
     }
     match citizen.get(&"deceased".into()) {
         None => {}
         Some(Tag::List(entries)) if entries.is_empty() => {}
-        _ => return,
+        _ => return false,
     }
+    true
+}
+
+pub(crate) fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, citizen: &Compound) {
+    if !eligible(citizen) { return; }
     let Some(level) = entity.level(host) else { return };
     let Some(day_time) = level.day_time(host) else { return };
     if day_time.rem_euclid(24_000) > 10_000 { return; }

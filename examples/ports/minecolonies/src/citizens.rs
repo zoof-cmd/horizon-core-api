@@ -120,8 +120,7 @@ pub(crate) fn tick_ai(
         runtimes.insert(key.clone(), crate::citizen::ai_runtime::CitizenAi::new());
     }
     if let Some(ai) = runtimes.get_mut(&key) {
-        ai.tick(|task, _| {
-            if task != crate::citizen::ai_runtime::Task::Idle { return None; }
+        ai.tick(|task, _, state| {
             let entity = host.entity(event.entity)?;
             let (colony_id, citizen_id) = quest_identity(host, entity)?;
             let manager = crate::colony_manager::read_level(host).ok()?;
@@ -130,8 +129,18 @@ pub(crate) fn tick_ai(
             let records = crate::colony_manager::ColonyManager::citizens(colony).ok()?;
             let citizen = records.iter().find(|citizen|
                 citizen.get(&"id".into()) == Some(&Tag::Int(citizen_id)))?;
-            crate::citizen::wander::tick(host, entity, citizen);
-            Some(minecolonies_colony::state_machine::CitizenAIState::Idle)
+            match task {
+                crate::citizen::ai_runtime::Task::Decide =>
+                    crate::citizen::sleep::decide(host, entity, colony, citizen, colony_id, citizen_id, state),
+                crate::citizen::ai_runtime::Task::Idle => {
+                    crate::citizen::wander::tick(host, entity, citizen);
+                    Some(minecolonies_colony::state_machine::CitizenAIState::Idle)
+                }
+                crate::citizen::ai_runtime::Task::Sleep => {
+                    crate::citizen::sleep::walk_home(host, entity, colony, citizen_id);
+                    Some(minecolonies_colony::state_machine::CitizenAIState::Sleep)
+                }
+            }
         });
     }
 }
