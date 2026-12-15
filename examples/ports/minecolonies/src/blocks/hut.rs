@@ -14,6 +14,21 @@ pub(super) fn configure(block: &mut Block, graveyard: bool) {
 
 struct Hut;
 
+fn is_hut(id: &str) -> bool {
+    id.strip_prefix("minecolonies:")
+        .is_some_and(|name| crate::items::hut::HUTS.contains(&name)
+            && !matches!(name, "blockpostbox" | "blockstash" | "blockhuttownhall"))
+}
+
+pub(super) fn reject_offhand(host: &dyn mod_api::ClientHost, event: &mod_api::RightClickBlockEvent<'_>) -> bool {
+    if event.click.hand != mod_api::Hand::Off { return false; }
+    host.local_player()
+        .and_then(|player| player.entity().level(host))
+        .and_then(|level| level.block_state(host, event.click.pos))
+        .and_then(|state| host.block_state_string(state))
+        .is_some_and(|state| is_hut(state.split('[').next().unwrap_or_default()))
+}
+
 #[mod_api::horizon_part]
 impl BlockPart for Hut {
     fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
@@ -46,5 +61,14 @@ mod tests {
         assert_eq!(block.default_state.get("facing").map(String::as_str), Some("north"));
         configure(&mut block, true);
         assert_eq!(block.shapes.unwrap().default.unwrap()[0][4], 1.9);
+    }
+
+    #[test]
+    fn offhand_rule_only_applies_to_hut_blocks() {
+        // BlockHutTownHall overrides use and accepts either hand.
+        assert!(!is_hut("minecolonies:blockhuttownhall"));
+        assert!(is_hut("minecolonies:simplequarry"));
+        assert!(!is_hut("minecolonies:blockstash"));
+        assert!(!is_hut("minecraft:barrel"));
     }
 }

@@ -7,6 +7,10 @@ pub(crate) mod barrel_be;
 mod grave;
 mod hut;
 
+pub(crate) fn reject_hut_offhand(host: &dyn mod_api::ClientHost, event: &mod_api::RightClickBlockEvent<'_>) -> bool {
+    hut::reject_offhand(host, event)
+}
+
 pub(crate) fn configure_hut(block: &mut mod_api::Block, graveyard: bool) {
     hut::configure(block, graveyard);
 }

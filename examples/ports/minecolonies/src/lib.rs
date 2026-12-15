@@ -113,7 +113,10 @@ impl mod_api::Hooks for MineColonies {
     fn right_click_block(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
         match host {
             mod_api::HostSide::Client(host) => {
-                if townhall_manage::click(host, event) || build_window::click(host, event) {
+                if blocks::reject_hut_offhand(host, event) {
+                    *event.cancellation_result = mod_api::InteractionResult::Fail;
+                    mod_api::Flow::Cancel
+                } else if townhall_manage::click(host, event) || build_window::click(host, event) {
                     *event.cancellation_result = mod_api::InteractionResult::Success;
                     mod_api::Flow::Cancel
                 } else { mod_api::Flow::Continue }
