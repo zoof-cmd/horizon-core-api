@@ -37,8 +37,8 @@ pub(crate) fn produce_module(
             building,
             &producer.key,
         ))),
-        "SettingsModule" if producer.key == "beekeeper_settings" =>
-            Some(Box::new(settings::SettingsModule::beekeeper(building))),
+        "SettingsModule" => settings::SettingsModule::new(building, &producer.key)
+            .map(|module| Box::new(module) as Box<dyn PersistentBuildingModule>),
         _ => None,
     }
 }

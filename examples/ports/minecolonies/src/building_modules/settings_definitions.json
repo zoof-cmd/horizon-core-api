@@ -1,0 +1,681 @@
+{
+  "craft_settings": [
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    }
+  ],
+  "composter_settings": [
+    {
+      "key": "minecolonies:producedirt",
+      "java_key": "BuildingComposter.PRODUCE_DIRT",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": false
+      }
+    },
+    {
+      "key": "minecolonies:warehousemin",
+      "java_key": "BuildingComposter.MIN",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 16
+      }
+    }
+  ],
+  "farmer_settings": [
+    {
+      "key": "minecolonies:fertilize",
+      "java_key": "BuildingFarmer.FERTILIZE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    }
+  ],
+  "plantation_settings": [
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    }
+  ],
+  "beekeeper_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:beekeeper",
+      "java_key": "BuildingBeekeeper.MODE",
+      "java_class": "BeekeeperCollectionSetting",
+      "factory_id": 54,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.apiary.setting.honeycomb",
+          "com.minecolonies.core.apiary.setting.honey",
+          "com.minecolonies.core.apiary.setting.both"
+        ]
+      }
+    }
+  ],
+  "chickenherder_breeding_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "cowherder_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:milking_amount",
+      "java_key": "BuildingCowboy.MILKING_AMOUNT",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 1
+      }
+    },
+    {
+      "key": "minecolonies:stewing_amount",
+      "java_key": "BuildingCowboy.STEWING_AMOUNT",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 1
+      }
+    },
+    {
+      "key": "minecolonies:milking_days",
+      "java_key": "BuildingCowboy.MILKING_DAYS",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 1
+      }
+    },
+    {
+      "key": "minecolonies:milk_item",
+      "java_key": "BuildingCowboy.MILK_ITEM",
+      "java_class": "StringSetting",
+      "factory_id": 46,
+      "default": {
+        "current": 0,
+        "options": [
+          "item.minecolonies.large_milk_bottle",
+          "item.minecraft.milk_bucket"
+        ]
+      }
+    }
+  ],
+  "stable_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:guardtask",
+      "java_key": "AbstractBuildingGuards.GUARD_TASK",
+      "java_class": "GuardTaskSetting",
+      "factory_id": 52,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.patrol",
+          "com.minecolonies.core.guard.setting.guard",
+          "com.minecolonies.core.guard.setting.follow"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:retreat",
+      "java_key": "AbstractBuildingGuards.RETREAT",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:hiretrainee",
+      "java_key": "AbstractBuildingGuards.HIRE_TRAINEE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:patrolmode",
+      "java_key": "AbstractBuildingGuards.PATROL_MODE",
+      "java_class": "GuardPatrolModeSetting",
+      "factory_id": 51,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.patrol.auto",
+          "com.minecolonies.core.guard.setting.patrol.manual"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:patrolinterval",
+      "java_key": "BuildingStable.PATROL_INTERVAL",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 6
+      }
+    },
+    {
+      "key": "minecolonies:followmode",
+      "java_key": "AbstractBuildingGuards.FOLLOW_MODE",
+      "java_class": "GuardFollowModeSetting",
+      "factory_id": 53,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.follow.tight",
+          "com.minecolonies.core.guard.setting.follow.loose"
+        ]
+      }
+    }
+  ],
+  "rabbitherder_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "sheperd_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:dyeing",
+      "java_key": "BuildingShepherd.DYEING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:shearing",
+      "java_key": "BuildingShepherd.SHEARING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "swineherder_settings": [
+    {
+      "key": "minecolonies:breeding",
+      "java_key": "AbstractBuilding.BREEDING",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "crusher_settings": [
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:crushermode",
+      "java_key": "BuildingCrusher.MODE",
+      "java_class": "RecipeSetting",
+      "factory_id": 59,
+      "default": {
+        "current": 0,
+        "options": [
+          "custom"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:dailylimit",
+      "java_key": "BuildingCrusher.DAILY_LIMIT",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 0
+      }
+    }
+  ],
+  "smelter_settings": [
+    {
+      "key": "minecolonies:warehousemin",
+      "java_key": "BuildingSmeltery.MIN",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": 0
+      }
+    }
+  ],
+  "builder_settings": [
+    {
+      "key": "minecolonies:mode",
+      "java_key": "BuildingBuilder.MODE",
+      "java_class": "StringSetting",
+      "factory_id": 46,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.builder.setting.automatic",
+          "com.minecolonies.core.builder.setting.manual"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:buildmode",
+      "java_key": "BuildingBuilder.BUILDING_MODE",
+      "java_class": "BuilderModeSetting",
+      "factory_id": 56,
+      "default": {
+        "current": 0,
+        "options": [
+          "default",
+          "hilbert",
+          "inwardcircle",
+          "inwardcircleheight1",
+          "inwardcircleheight2",
+          "inwardcircleheight3",
+          "inwardcircleheight4",
+          "random"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:useshears",
+      "java_key": "AbstractBuilding.USE_SHEARS",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": false
+      }
+    },
+    {
+      "key": "minecolonies:fillblock",
+      "java_key": "BuildingMiner.FILL_BLOCK",
+      "java_class": "BlockSetting",
+      "factory_id": 47,
+      "default": {
+        "block": "minecraft:dirt"
+      }
+    }
+  ],
+  "forester_settings": [
+    {
+      "key": "minecolonies:replant",
+      "java_key": "BuildingLumberjack.REPLANT",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:restrict",
+      "java_key": "BuildingLumberjack.RESTRICT",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": false
+      }
+    },
+    {
+      "key": "minecolonies:defoliate",
+      "java_key": "BuildingLumberjack.DEFOLIATE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": false
+      }
+    },
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:dynamictreeharvestsize",
+      "java_key": "BuildingLumberjack.DYNAMIC_TREES_SIZE",
+      "java_class": "DynamicTreesSetting",
+      "factory_id": 57,
+      "default": {
+        "int": 5
+      }
+    },
+    {
+      "key": "minecolonies:useshears",
+      "java_key": "AbstractBuilding.USE_SHEARS",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": false
+      }
+    }
+  ],
+  "miner_settings": [
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:fillblock",
+      "java_key": "BuildingMiner.FILL_BLOCK",
+      "java_class": "BlockSetting",
+      "factory_id": 47,
+      "default": {
+        "block": "minecraft:cobblestone"
+      }
+    },
+    {
+      "key": "minecolonies:maxdepth",
+      "java_key": "BuildingMiner.MAX_DEPTH",
+      "java_class": "IntSetting",
+      "factory_id": 48,
+      "default": {
+        "int": -100
+      }
+    },
+    {
+      "key": "minecolonies:useshears",
+      "java_key": "AbstractBuilding.USE_SHEARS",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": false
+      }
+    }
+  ],
+  "tavern_settings": [
+    {
+      "key": "minecolonies:playmusic",
+      "java_key": "TavernBuildingModule.PLAYMUSIC",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "townhall_settings": [
+    {
+      "key": "minecolonies:kidspawn",
+      "java_key": "BuildingTownHall.MOVE_IN",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:enterleave",
+      "java_key": "BuildingTownHall.ENTER_LEAVE_MESSAGES",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:autohousing",
+      "java_key": "BuildingTownHall.AUTO_HOUSING_MODE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:autohiring",
+      "java_key": "BuildingTownHall.AUTO_HIRING_MODE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:tape",
+      "java_key": "BuildingTownHall.CONSTRUCTION_TAPE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "guard_settings": [
+    {
+      "key": "minecolonies:guardtask",
+      "java_key": "AbstractBuildingGuards.GUARD_TASK",
+      "java_class": "GuardTaskSetting",
+      "factory_id": 52,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.patrol",
+          "com.minecolonies.core.guard.setting.guard",
+          "com.minecolonies.core.guard.setting.follow",
+          "com.minecolonies.core.guard.setting.patrol_mine"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:retreat",
+      "java_key": "AbstractBuildingGuards.RETREAT",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:hiretrainee",
+      "java_key": "AbstractBuildingGuards.HIRE_TRAINEE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:patrolmode",
+      "java_key": "AbstractBuildingGuards.PATROL_MODE",
+      "java_class": "GuardPatrolModeSetting",
+      "factory_id": 51,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.patrol.auto",
+          "com.minecolonies.core.guard.setting.patrol.manual"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:followmode",
+      "java_key": "AbstractBuildingGuards.FOLLOW_MODE",
+      "java_class": "GuardFollowModeSetting",
+      "factory_id": 53,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.follow.tight",
+          "com.minecolonies.core.guard.setting.follow.loose"
+        ]
+      }
+    }
+  ],
+  "gate_guard_settings": [
+    {
+      "key": "minecolonies:guardtask",
+      "java_key": "AbstractBuildingGuards.GUARD_TASK",
+      "java_class": "GuardTaskSetting",
+      "factory_id": 52,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.guard.setting.guard"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:retreat",
+      "java_key": "AbstractBuildingGuards.RETREAT",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    },
+    {
+      "key": "minecolonies:hiretrainee",
+      "java_key": "AbstractBuildingGuards.HIRE_TRAINEE",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ],
+  "netherworker_settings": [
+    {
+      "key": "minecolonies:recipemode",
+      "java_key": "AbstractCraftingBuildingModule.RECIPE_MODE",
+      "java_class": "CrafterRecipeSetting",
+      "factory_id": 55,
+      "default": {
+        "current": 0,
+        "options": [
+          "com.minecolonies.core.crafting.setting.priority",
+          "com.minecolonies.core.crafting.setting.maxstock"
+        ]
+      }
+    },
+    {
+      "key": "minecolonies:closeportal",
+      "java_key": "BuildingNetherWorker.CLOSE_PORTAL",
+      "java_class": "BoolSetting",
+      "factory_id": 43,
+      "default": {
+        "bool": true
+      }
+    }
+  ]
+}

@@ -1,41 +1,102 @@
-//! SettingsModule NBT for the beekeeper producer. Other producers require
-//! their exact Java factory classes and defaults before they can be created.
+//! Java settings factory NBT, using producer definitions extracted from Java.
+use std::sync::OnceLock;
+
 use mod_api::{Compound, Tag};
+use serde_json::Value;
 use super::{ModuleBinding, PersistentBuildingModule};
 
-const MODE: &str = "minecolonies:beekeeper";
-const BREEDING: &str = "minecolonies:breeding";
-const OPTIONS: [&str; 3] = [
-    "com.minecolonies.core.apiary.setting.honeycomb",
-    "com.minecolonies.core.apiary.setting.honey",
-    "com.minecolonies.core.apiary.setting.both",
-];
+const DEFINITIONS: &str = include_str!("settings_definitions.json");
+
+fn definitions() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| serde_json::from_str(DEFINITIONS).expect("valid extracted settings"))
+}
+
+fn is_choice(id: i16) -> bool { matches!(id, 46 | 50..=56) }
+
+fn make_factory(id: i16, def: &Value) -> Option<Compound> {
+    let data: Compound = match id {
+        43 => {
+            let value = i8::from(def.get("bool")?.as_bool()?);
+            [("value".into(), Tag::Byte(value)), ("default".into(), Tag::Byte(value))].into()
+        }
+        48 | 57 => {
+            let value = i32::try_from(def.get("int")?.as_i64()?).ok()?;
+            [("value".into(), Tag::Int(value)), ("default".into(), Tag::Int(value))].into()
+        }
+        47 => {
+            let value = def.get("block")?.as_str()?;
+            [("value".into(), Tag::String(value.into())), ("default".into(), Tag::String(value.into()))].into()
+        }
+        59 => {
+            let module = def.get("options")?.as_array()?.first()?.as_str()?;
+            [("value".into(), Tag::String(module.into()))].into()
+        }
+        id if is_choice(id) => {
+            let index = i32::try_from(def.get("current")?.as_i64()?).ok()?;
+            let options = def.get("options")?.as_array()?.iter().map(|option| {
+                Some(Tag::Compound([("value".into(), Tag::String(option.as_str()?.into()))].into()))
+            }).collect::<Option<Vec<_>>>()?;
+            [("value".into(), Tag::Int(index)), ("settings".into(), Tag::List(options))].into()
+        }
+        _ => return None,
+    };
+    Some([("NType".into(), Tag::Short(id)), ("Data".into(), Tag::Compound(data))].into())
+}
+
+struct Setting {
+    key: String,
+    id: i16,
+    initial: Compound,
+    value: Compound,
+}
 
 pub(super) struct SettingsModule {
     binding: ModuleBinding,
-    breeding: Compound,
-    mode: Compound,
+    settings: Vec<Setting>,
     other: Vec<Tag>,
 }
 
-fn factory(id: i16, data: Compound) -> Compound {
-    [("NType".into(), Tag::Short(id)), ("Data".into(), Tag::Compound(data))].into()
-}
-
-fn options() -> Tag {
-    Tag::List(OPTIONS.iter().map(|s| Tag::Compound([
-        ("value".into(), Tag::String((*s).into())),
-    ].into())).collect())
-}
-
 impl SettingsModule {
-    pub(super) fn beekeeper(building: [i32; 3]) -> Self {
-        Self {
-            binding: ModuleBinding { building, producer_key: "beekeeper_settings".into(), dirty: false },
-            breeding: factory(43, [("value".into(), Tag::Byte(1)), ("default".into(), Tag::Byte(1))].into()),
-            mode: factory(54, [("value".into(), Tag::Int(0)), ("settings".into(), options())].into()),
+    pub(super) fn new(building: [i32; 3], key: &str) -> Option<Self> {
+        // Java reads the builder mode from Structurize's runtime iterator
+        // registry and config. A static extracted default would overwrite it.
+        if key == "builder_settings" { return None; }
+        let settings = definitions().get(key)?.as_array()?.iter().map(|entry| {
+            let key = entry.get("key")?.as_str()?.to_owned();
+            let id = i16::try_from(entry.get("factory_id")?.as_i64()?).ok()?;
+            let value = make_factory(id, entry.get("default")?)?;
+            Some(Setting { key, id, initial: value.clone(), value })
+        }).collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            binding: ModuleBinding { building, producer_key: key.to_owned(), dirty: false },
+            settings,
             other: Vec::new(),
+        })
+    }
+
+    /// Return the serialized Java setting value without altering its type.
+    pub(super) fn value(&self, key: &str) -> Option<&Tag> {
+        let setting = self.settings.iter().find(|setting| setting.key == key)?;
+        let Tag::Compound(data) = setting.value.get(&"Data".into())? else { return None };
+        data.get(&"value".into())
+    }
+
+    /// Java bool toggles and string choices advance with wraparound.
+    pub(super) fn trigger(&mut self, key: &str) -> Result<(), String> {
+        let setting = self.settings.iter_mut().find(|setting| setting.key == key).ok_or("setting missing")?;
+        let Some(Tag::Compound(data)) = setting.value.get_mut(&"Data".into()) else { return Err("invalid setting data".into()) };
+        if setting.id == 43 {
+            let Some(Tag::Byte(value)) = data.get_mut(&"value".into()) else { return Err("invalid bool setting".into()) };
+            *value = i8::from(*value == 0);
+        } else if is_choice(setting.id) {
+            let Some(Tag::List(options)) = data.get(&"settings".into()) else { return Err("invalid options".into()) };
+            let count = i32::try_from(options.len()).map_err(|_| "too many options")?;
+            if count == 0 { return Err("empty options".into()); }
+            let Some(Tag::Int(index)) = data.get_mut(&"value".into()) else { return Err("invalid choice".into()) };
+            *index = index.wrapping_add(1) % count;
         }
+        Ok(())
     }
 }
 
@@ -53,51 +114,48 @@ impl PersistentBuildingModule for SettingsModule {
             None => return Ok(()),
             _ => return Err("invalid settings list".into()),
         };
-        let mut breeding = self.breeding.clone();
-        let mut mode = self.mode.clone();
-        let mut other = Vec::new();
         for entry in list {
             let Tag::Compound(entry) = entry else { return Err("invalid setting entry".into()) };
             let Some(Tag::String(key)) = entry.get(&"key".into()) else { return Err("invalid setting key".into()) };
             let key = key.to_string_lossy();
-            if key != BREEDING && key != MODE { other.push(Tag::Compound(entry.clone())); continue; }
-            let Some(Tag::Compound(value)) = entry.get(&"value".into()) else { return Err("invalid setting factory".into()) };
-            let expected = if key == BREEDING { 43 } else { 54 };
-            if value.get(&"NType".into()) != Some(&Tag::Short(expected)) {
-                other.push(Tag::Compound(entry.clone()));
+            let Some(setting) = self.settings.iter_mut().find(|setting| setting.key == key) else {
+                self.other.push(Tag::Compound(entry.clone()));
+                continue;
+            };
+            let Some(Tag::Compound(saved)) = entry.get(&"value".into()) else { return Err("invalid setting factory".into()) };
+            if saved.get(&"NType".into()) != Some(&Tag::Short(setting.id)) {
+                self.other.push(Tag::Compound(entry.clone()));
                 continue;
             }
-            let Some(Tag::Compound(data)) = value.get(&"Data".into()) else { return Err("invalid setting data".into()) };
-            if key == BREEDING {
-                if !matches!(data.get(&"value".into()), Some(Tag::Byte(_)))
-                    || !matches!(data.get(&"default".into()), Some(Tag::Byte(_))) {
-                    return Err("invalid bool setting".into());
-                }
-                breeding = value.clone();
-            } else {
-                let Some(Tag::Int(index)) = data.get(&"value".into()) else { return Err("invalid choice setting".into()) };
-                if !matches!(data.get(&"settings".into()), Some(Tag::List(_))) {
-                    return Err("invalid choice options".into());
-                }
-                let mut updated = value.clone();
-                let Some(Tag::Compound(updated_data)) = updated.get_mut(&"Data".into()) else { unreachable!() };
-                // StringSetting.updateSetting replaces saved options with current defaults.
-                updated_data.insert("value".into(), Tag::Int((*index).min(OPTIONS.len() as i32 - 1)));
-                updated_data.insert("settings".into(), options());
-                mode = updated;
+            let Some(Tag::Compound(data)) = saved.get(&"Data".into()) else { return Err("invalid setting data".into()) };
+            let valid = match setting.id {
+                43 => matches!(data.get(&"value".into()), Some(Tag::Byte(_))) && matches!(data.get(&"default".into()), Some(Tag::Byte(_))),
+                48 | 57 => matches!(data.get(&"value".into()), Some(Tag::Int(_))) && matches!(data.get(&"default".into()), Some(Tag::Int(_))),
+                47 => matches!(data.get(&"value".into()), Some(Tag::String(_))) && matches!(data.get(&"default".into()), Some(Tag::String(_))),
+                59 => matches!(data.get(&"value".into()), Some(Tag::String(_))),
+                id if is_choice(id) => matches!(data.get(&"value".into()), Some(Tag::Int(_))) && matches!(data.get(&"settings".into()), Some(Tag::List(_))),
+                _ => false,
+            };
+            if !valid { return Err("invalid setting value".into()); }
+            let mut value = saved.clone();
+            if is_choice(setting.id) {
+                let Some(Tag::Compound(default)) = setting.initial.get(&"Data".into()) else { return Err("invalid default".into()) };
+                let Some(Tag::List(options)) = default.get(&"settings".into()) else { return Err("invalid default options".into()) };
+                let Some(Tag::Compound(updated)) = value.get_mut(&"Data".into()) else { return Err("invalid data".into()) };
+                let Some(Tag::Int(index)) = updated.get_mut(&"value".into()) else { return Err("invalid choice".into()) };
+                if *index >= options.len() as i32 { *index = options.len() as i32 - 1; }
+                updated.insert("settings".into(), Tag::List(options.clone()));
             }
+            setting.value = value;
         }
-        self.breeding = breeding;
-        self.mode = mode;
-        self.other = other;
         Ok(())
     }
 
     fn write(&self, target: &mut Compound) -> Result<(), String> {
-        let mut list = vec![
-            Tag::Compound([("key".into(), Tag::String(BREEDING.into())), ("value".into(), Tag::Compound(self.breeding.clone()))].into()),
-            Tag::Compound([("key".into(), Tag::String(MODE.into())), ("value".into(), Tag::Compound(self.mode.clone()))].into()),
-        ];
+        let mut list: Vec<Tag> = self.settings.iter().map(|setting| Tag::Compound([
+            ("key".into(), Tag::String(setting.key.as_str().into())),
+            ("value".into(), Tag::Compound(setting.value.clone())),
+        ].into())).collect();
         list.extend(self.other.iter().cloned());
         target.insert("settingslist".into(), Tag::List(list));
         Ok(())
@@ -107,29 +165,55 @@ impl PersistentBuildingModule for SettingsModule {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::building_modules::{BuildingModules, read_module, write_module};
+    use crate::building_modules::{BuildingModules, read_module};
 
     #[test]
-    fn beekeeper_defaults_use_java_factory_ids_and_roundtrip() {
+    fn every_static_producer_constructs_and_roundtrips() {
+        for (key, _) in definitions().as_object().unwrap() {
+            if key == "builder_settings" { continue; }
+            let module = SettingsModule::new([1, 2, 3], key).unwrap();
+            let mut nbt = Compound::default();
+            module.write(&mut nbt).unwrap();
+            let mut loaded = SettingsModule::new([1, 2, 3], key).unwrap();
+            loaded.read(&nbt).unwrap();
+            let mut result = Compound::default();
+            loaded.write(&mut result).unwrap();
+            assert_eq!(result, nbt, "{key}");
+        }
+    }
+
+    #[test]
+    fn beekeeper_settings_roundtrip_and_trigger() {
         let mut building = Compound::default();
         BuildingModules::new("minecolonies:beekeeper", [1, 2, 3]).unwrap().save(&mut building).unwrap();
-        let mut module = SettingsModule::beekeeper([1, 2, 3]);
+        let mut module = SettingsModule::new([1, 2, 3], "beekeeper_settings").unwrap();
         read_module(&mut module, &building).unwrap();
-        assert_eq!(module.breeding.get(&"NType".into()), Some(&Tag::Short(43)));
-        assert_eq!(module.mode.get(&"NType".into()), Some(&Tag::Short(54)));
-        write_module(&module, &mut building).unwrap();
+        assert_eq!(module.value("minecolonies:breeding"), Some(&Tag::Byte(1)));
+        module.trigger("minecolonies:breeding").unwrap();
+        assert_eq!(module.value("minecolonies:breeding"), Some(&Tag::Byte(0)));
+        module.trigger("minecolonies:beekeeper").unwrap();
+        assert_eq!(module.value("minecolonies:beekeeper"), Some(&Tag::Int(1)));
     }
 
     #[test]
     fn choice_migration_uses_java_default_options_and_clamps_index() {
-        let mut module = SettingsModule::beekeeper([0, 0, 0]);
-        let old = factory(54, [("value".into(), Tag::Int(9)), ("settings".into(), Tag::List(vec![]))].into());
+        let mut module = SettingsModule::new([0, 0, 0], "beekeeper_settings").unwrap();
+        let old: Compound = [
+            ("NType".into(), Tag::Short(54)),
+            ("Data".into(), Tag::Compound([
+                ("value".into(), Tag::Int(9)),
+                ("settings".into(), Tag::List(vec![])),
+            ].into())),
+        ].into();
         let source: Compound = [("settingslist".into(), Tag::List(vec![Tag::Compound([
-            ("key".into(), Tag::String(MODE.into())), ("value".into(), Tag::Compound(old)),
+            ("key".into(), Tag::String("minecolonies:beekeeper".into())),
+            ("value".into(), Tag::Compound(old)),
         ].into())]))].into();
         module.read(&source).unwrap();
-        let Tag::Compound(data) = module.mode.get(&"Data".into()).unwrap() else { panic!() };
-        assert_eq!(data.get(&"value".into()), Some(&Tag::Int(2)));
-        assert_eq!(data.get(&"settings".into()), Some(&options()));
+        assert_eq!(module.value("minecolonies:beekeeper"), Some(&Tag::Int(2)));
+        let setting = module.settings.iter().find(|s| s.key == "minecolonies:beekeeper").unwrap();
+        let Tag::Compound(data) = setting.value.get(&"Data".into()).unwrap() else { panic!() };
+        let Tag::Compound(default) = setting.initial.get(&"Data".into()).unwrap() else { panic!() };
+        assert_eq!(data.get(&"settings".into()), default.get(&"settings".into()));
     }
 }
