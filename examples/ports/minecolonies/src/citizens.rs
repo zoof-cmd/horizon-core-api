@@ -143,6 +143,8 @@ pub(crate) fn tick_ai(
                 }
                 crate::citizen::ai_runtime::Task::Eat =>
                     crate::citizen::eat::tick(host, &manager, colony, citizen, colony_id, citizen_id, progress),
+                // No live WorkerWorld adapter yet: never claim that work ran.
+                crate::citizen::ai_runtime::Task::Work | crate::citizen::ai_runtime::Task::Working => None,
             }
         });
     }
