@@ -208,6 +208,45 @@ fn cardinal(yaw: f32) -> Option<[i32; 2]> {
     }
 }
 
+/// Reuse only an actual recorded descending staircase, never reconstruct one
+/// from a malformed or incomplete entry.
+fn resume_start(mine: &Compound, current: Pos) -> Result<Option<(Pos, [i32; 2])>, String> {
+    if let Some(Tag::Compound(trip)) = mine.get(&"trip".into()) {
+        if MineTrip::load(trip.clone()).active() {
+            return Err("Предыдущий поход ещё не завершён".into());
+        }
+    }
+    let Some(Tag::Long(entry)) = mine.get(&"entry".into()) else {
+        return if mine.contains_key(&"steps".into()) || mine.contains_key(&"trip".into()) {
+            Err("Неполное состояние шахты".into())
+        } else {
+            Ok(None)
+        };
+    };
+    let entrance = crate::state::unpack(*entry);
+    let dx = f64::from(entrance[0]) - f64::from(current[0]);
+    let dz = f64::from(entrance[2]) - f64::from(current[2]);
+    if dx.hypot(dz) > 200.0 {
+        return Err("Вход в шахту слишком далеко".into());
+    }
+    let Some(Tag::LongArray(steps)) = mine.get(&"steps".into()) else {
+        return Err("Нет сохранённых ступеней шахты".into());
+    };
+    if steps.len() < 2 || steps.first().copied() != Some(*entry) {
+        return Err("Недостаточно сохранённых ступеней шахты".into());
+    }
+    let previous = crate::state::unpack(steps[steps.len() - 2]);
+    let last = crate::state::unpack(steps[steps.len() - 1]);
+    let dx = last[0].checked_sub(previous[0]).ok_or("Неверная ступень")?;
+    let dz = last[2].checked_sub(previous[2]).ok_or("Неверная ступень")?;
+    if !matches!([dx, dz], [0, 1] | [0, -1] | [1, 0] | [-1, 0])
+        || last[1].checked_sub(previous[1]) != Some(-1)
+    {
+        return Err("Неподдерживаемая последняя ступень".into());
+    }
+    Ok(Some((last, [dx, dz])))
+}
+
 /// Begin through WheelPick, using the same saved trip envelope as СвояШахта.
 pub fn request(
     host: &mut dyn ServerHost,
@@ -228,11 +267,11 @@ pub fn request(
         return Err("Другой мир".into());
     }
     let now = level.game_time(host).ok_or("Нет времени мира")?;
-    let start = entity
+    let current = entity
         .position(host)
         .ok_or("Нет позиции Бори")?
         .map(|v| v.floor() as i32);
-    let direction = cardinal(
+    let initial_direction = cardinal(
         player
             .entity()
             .rotation(host)
@@ -240,17 +279,19 @@ pub fn request(
     )
     .ok_or("Неверное направление")?;
     let mut root = Compound::new();
+    let mut resume = None;
     if let Some(old) = crate::borya::mine_data(host, entity) {
-        if old.contains_key(&"entry".into()) || old.contains_key(&"trip".into()) {
-            return Err("Продолжение существующей шахты пока не поддерживается".into());
-        }
+        resume = resume_start(&old, current)?;
         root.insert("СвояШахта".into(), Tag::Compound(old));
     }
-    let mut trail = MineTrail::default();
-    if !trail.establish(start) {
-        return Err("Неверный вход".into());
+    let (start, direction) = resume.unwrap_or((current, initial_direction));
+    if resume.is_none() {
+        let mut trail = MineTrail::default();
+        if !trail.establish(start) {
+            return Err("Неверный вход".into());
+        }
+        trail.save(&mut root);
     }
-    trail.save(&mut root);
     let Some(Tag::Compound(mine)) = root.get_mut(&"СвояШахта".into()) else {
         return Err("Нет состояния шахты".into());
     };
@@ -271,7 +312,14 @@ pub fn request(
     mine.insert("hcaStep".into(), Tag::Int(0));
     mine.insert("hcaLayer".into(), Tag::Int(2));
     mine.insert("hcaDug".into(), Tag::Int(0));
-    crate::borya::set_mine_data(host, entity, mine.clone())
+    mine.insert("hcaResume".into(), Tag::Byte(i8::from(resume.is_some())));
+    crate::borya::set_mine_data(host, entity, mine.clone())?;
+    if let Some(uuid) = entity.uuid(host) {
+        if let Some(work) = WORK.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            work.remove(&uuid);
+        }
+    }
+    Ok(())
 }
 
 fn ore_weight(name: &str) -> Option<i32> {
@@ -383,6 +431,33 @@ pub fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, uuid: u128) -
     {
         stop(host, entity, mine, "неверная трасса");
         return false;
+    }
+    if matches!(mine.get(&"hcaResume".into()), Some(Tag::Byte(v)) if *v != 0) {
+        let Some(pos) = entity.position(host) else {
+            return true;
+        };
+        let distance = (0..3)
+            .map(|i| (pos[i] - (f64::from(start[i]) + if i == 1 { 0.0 } else { 0.5 })).powi(2))
+            .sum::<f64>();
+        if distance > 2.25 {
+            if let Some(mob) = host.mob(entity) {
+                let _ = mob.move_to(
+                    host,
+                    [
+                        f64::from(start[0]) + 0.5,
+                        f64::from(start[1]),
+                        f64::from(start[2]) + 0.5,
+                    ],
+                    1.0,
+                );
+            }
+            return true;
+        }
+        mine.insert("hcaResume".into(), Tag::Byte(0));
+        if let Err(error) = crate::borya::set_mine_data(host, entity, mine) {
+            eprintln!("mcfriend: mine save: {error}");
+        }
+        return true;
     }
     let (step, layer) = (*step, *layer);
     let Some(x) = start[0].checked_add(direction[0] * (step + 1)) else {
@@ -561,6 +636,44 @@ pub fn tick(host: &mut dyn ServerHost, entity: mod_api::EntityRef, uuid: u128) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resume_uses_recorded_bottom_and_direction_without_replacing_trail() {
+        let mut trail = MineTrail::default();
+        assert!(trail.establish([2, 50, 3]));
+        assert!(trail.add([3, 49, 3]));
+        assert!(trail.add([4, 48, 3]));
+        let mut root = Compound::new();
+        trail.save(&mut root);
+        let Some(Tag::Compound(mine)) = root.get(&"СвояШахта".into()) else {
+            panic!("no mine")
+        };
+        assert_eq!(
+            resume_start(mine, [2, 50, 3]).unwrap(),
+            Some(([4, 48, 3], [1, 0]))
+        );
+        assert!(resume_start(mine, [500, 50, 3]).is_err());
+        assert_eq!(MineTrail::load(&root).steps(), trail.steps());
+    }
+
+    #[test]
+    fn resume_refuses_incomplete_or_active_mines() {
+        let mut mine = Compound::new();
+        mine.insert("entry".into(), Tag::Long(crate::state::pack([0, 50, 0])));
+        assert!(resume_start(&mine, [0, 50, 0]).is_err());
+        mine.insert(
+            "steps".into(),
+            Tag::LongArray(vec![
+                crate::state::pack([0, 50, 0]),
+                crate::state::pack([0, 49, 1]),
+            ]),
+        );
+        mine.insert(
+            "trip".into(),
+            Tag::Compound(MineTrip::new(1, 0, 8, false, true).save()),
+        );
+        assert!(resume_start(&mine, [0, 50, 0]).is_err());
+    }
 
     #[test]
     fn quota_matches_original_boundaries_and_rounding() {
