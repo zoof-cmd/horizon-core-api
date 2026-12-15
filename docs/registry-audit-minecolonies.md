@@ -169,9 +169,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **74 перенесено**, **14 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **170 частично**,
+Журнал охватывает 316 объявлений: **86 перенесено**, **14 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **158 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 96 записей `TODO(Port)` и 22 записей `TODO(Library)`;
+Явные пометки есть у 94 записей `TODO(Port)` и 22 записей `TODO(Library)`;
 8 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
@@ -312,16 +312,16 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:blockhutshepherd` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
 | `minecolonies:blockhutsifter` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
 | `minecolonies:blockhutsmeltery` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
-| `minecolonies:blockhutstable` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutstonemason` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutstonesmeltery` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutswineherder` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhuttavern` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhuttownhall` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutuniversity` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:blockhutwarehouse` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:mediumquarry` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
-| `minecolonies:simplequarry` (block item) | частично | `ItemBlockHut` и `new Item.Properties()`; предмет блока зарегистрирован, подсказки уровня и колонии не перенесены (`AbstractBlockHut::registerBlockItem`, `ItemBlockHut::appendHoverText`). |
+| `minecolonies:blockhutstable` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutstonemason` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutstonesmeltery` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutswineherder` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhuttavern` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhuttownhall` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutuniversity` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:blockhutwarehouse` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:mediumquarry` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
+| `minecolonies:simplequarry` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. |
 
 | `minecolonies:bell_pepper` (block) | частично | `MinecoloniesCropBlock`: возраст 0–6, hardness 0, CROP, без коллизии, DESTROY; шаблон wheat имеет возраст 0–7, правила роста и форма по возрасту не перенесены. |
 | `minecolonies:butternut_squash` (block) | частично | `MinecoloniesCropBlock`: возраст 0–6, hardness 0, CROP, без коллизии, DESTROY; шаблон wheat имеет возраст 0–7, правила роста и форма по возрасту не перенесены. |
@@ -439,8 +439,8 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:blockminecoloniesgrave` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:blockminecoloniesnamedgrave` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:blockminecoloniesrack` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
-| `minecolonies:blockpostbox` (block item) | частично | `AbstractColonyBlock::registerBlockItem`: ItemBlockHut с обычными Item.Properties (stack 64, без durability/food/rarity/fireResistant/remainder); TODO(Port): события/tooltip колонии. |
-| `minecolonies:blockstash` (block item) | частично | `AbstractColonyBlock::registerBlockItem`: ItemBlockHut с обычными Item.Properties (stack 64, без durability/food/rarity/fireResistant/remainder); TODO(Port): события/tooltip колонии. |
+| `minecolonies:blockpostbox` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. События блока учитываются в отдельной записи блока. |
+| `minecolonies:blockstash` (block item) | перенесено | `ItemBlockHut::appendHoverText`: уровень и колония в `items/hut.rs`; регистрация BlockItem. События блока учитываются в отдельной записи блока. |
 | `minecolonies:blockwaypoint` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:composted_dirt` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
 | `minecolonies:decorationcontroller` (block item) | перенесено | Java BlockItem с обычными Item.Properties: stack 64, без durability/food/rarity/fireResistant/remainder; регистрация предмета блока включена. |
