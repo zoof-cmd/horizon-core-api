@@ -14,6 +14,8 @@
 - `TODO(Library) construction_tape.rs::world_solid`: для Java legacySolid
   используются блоковые collision boxes, а при недоступности — solid render;
   SDK не раскрывает отдельные принудительные solid-флаги блока.
+- `TODO(Port) construction_tape.rs::place`: пересчитывать состояния соседних
+  блоков ленты при постановке и удалении, как `BlockConstructionTape.updateShape`.
 - `TODO(Port) workorders.rs::WorkOrder::for_building`: Java предпочитает флаг
   зеркала из block entity, если она существует; модель использует сохранённый
   флаг здания.
@@ -27,6 +29,8 @@
 - `TODO(Port) workorders.rs::WorkManager::add`: созданное событие пока не
   подключает постановку ленты по границам, сообщение менеджерам и advancement
   `CREATE_BUILD_REQUEST`, которые Java запускает для новой декорации.
+- `TODO(Port) WorkOrderDecoration.onAdded/onRemoved`: подключить постановку и
+  удаление ленты по bounding box при создании и удалении заказа декорации.
 
 ## WorkOrderPlantationField
 
