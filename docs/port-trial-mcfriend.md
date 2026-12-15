@@ -745,6 +745,9 @@ bed assignment, sleeping and actual return-home navigation remain unconnected. -
 <!-- Combat WIP: combat.rs has the Enemies sight/hearing memory and nearest
 visible-target selection. It is not connected to game entities: Fear, Threat,
 Foe, hostile spawning, attacks, fleeing and skill awards remain unimplemented. -->
+<!-- Mine WIP: mine.rs tracks СвояШахта staircase feet, floor and owned
+three-block spaces. It is not connected to a task, world, persistence or
+skill system; digging and ЗлойВШахте are not implemented. -->
 <!-- Build package check: /root/work/incoming/borya-dec/net/donila/friend/build
 does not exist in the supplied 1.0.0 decompilation. Per request, blueprint
 build/* is skipped; existing place/* classes are not thereby implemented. -->

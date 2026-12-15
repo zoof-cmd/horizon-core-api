@@ -11,6 +11,7 @@ mod home;
 mod item_behavior;
 mod items;
 mod meter;
+mod mine;
 mod movement;
 mod nodes;
 mod packets;
