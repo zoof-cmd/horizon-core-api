@@ -21,6 +21,10 @@ static LAST_PROMPT: LazyLock<Mutex<HashMap<u128, i64>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static TICK: AtomicI64 = AtomicI64::new(0);
 
+pub fn tick_count() -> i64 {
+    TICK.load(Ordering::Relaxed)
+}
+
 pub fn register() {
     ServerLifecycleEvents::SERVER_STARTING.register(|_| {
         LIVE.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -395,7 +399,9 @@ pub fn confirm_name(host: &mut dyn ServerHost, player: PlayerRef, value: &str) -
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(player.uuid(), TICK.load(Ordering::Relaxed) + 100);
-    // TODO(port): send Naming(false, "") when the packet subsystem is connected.
+    let _ = super::buddy_packets::send_naming(
+        host, player, super::buddy_packets::NamingPacket { required: false, message: String::new() },
+    );
     let _ = dialogue::say(host, entity.id(), "named", None, Action::Joy, None);
     true
 }
@@ -408,7 +414,9 @@ fn prompt(host: &mut dyn ServerHost, player: PlayerRef, message: &str) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(player.uuid(), TICK.load(Ordering::Relaxed));
-    // TODO(port): send Naming(true, message) when the packet subsystem is connected.
+    let _ = super::buddy_packets::send_naming(
+        host, player, super::buddy_packets::NamingPacket { required: true, message: message.to_owned() },
+    );
     if !message.is_empty() {
         let _ = horizon_core_api::server_ui::send_action_bar(
             host,

@@ -2,7 +2,7 @@
 use horizon_core_api::fabric::{ClientPlayNetworking, PayloadTypeRegistry, ServerPlayNetworking};
 use horizon_core_api::network::{ByteBufError, FriendlyByteBuf, PayloadType, StreamCodec};
 use horizon_core_api::pure::payload::Endpoint;
-use mod_api::{PlayerRef, Registrar, ServerHost, ToClient};
+use mod_api::{ClientHost, PlayerRef, Registrar, ServerHost, ToClient, ToServer};
 use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +40,7 @@ const NAME_CODEC: StreamCodec<NamePacket> = StreamCodec::new(encode_name, decode
 const NAMING_CODEC: StreamCodec<NamingPacket> = StreamCodec::new(encode_naming, decode_naming);
 
 static NAMING_ENDPOINT: OnceLock<Endpoint<NamingPacket, ToClient<Vec<u8>>>> = OnceLock::new();
+static NAME_ENDPOINT: OnceLock<Endpoint<NamePacket, ToServer<Vec<u8>>>> = OnceLock::new();
 static LAST_NAMING: Mutex<Option<NamingPacket>> = Mutex::new(None);
 
 /// Most recent server naming state, for the client screen.
@@ -53,14 +54,20 @@ pub fn send_naming(host: &mut dyn ServerHost, player: PlayerRef, packet: NamingP
     Ok(())
 }
 
+pub fn send_name(host: &mut dyn ClientHost, name: String) -> Result<(), String> {
+    let endpoint = NAME_ENDPOINT.get().ok_or("name endpoint not installed")?;
+    ClientPlayNetworking::send_frame(host, endpoint, &NamePacket { value: name })?;
+    Ok(())
+}
+
 pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     let mut registry = PayloadTypeRegistry::default();
-    registry.play_c2s().register(NAME, NAME_CODEC)?;
+    let name = registry.play_c2s().register(NAME, NAME_CODEC)?;
     let naming = registry.play_s2c().register(NAMING, NAMING_CODEC)?;
     ServerPlayNetworking::register_global_receiver(&mut registry, NAME, |packet, cx| {
         let player = cx.player().map_err(|e| format!("{e:?}"))?;
         let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        crate::companions::manager::confirm_name(host, &player, &packet.value);
+        crate::companions::manager::confirm_name(host, player, &packet.value);
         Ok(())
     })?;
     ClientPlayNetworking::register_global_receiver(&mut registry, NAMING, |packet, _cx| {
@@ -71,6 +78,7 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     })?;
     registry.install(registrar, "1")?;
     NAMING_ENDPOINT.set(naming).map_err(|_| "naming endpoint already installed")?;
+    NAME_ENDPOINT.set(name).map_err(|_| "name endpoint already installed")?;
     Ok(())
 }
 

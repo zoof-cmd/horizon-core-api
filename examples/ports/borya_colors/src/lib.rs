@@ -1,8 +1,7 @@
 //! Pawbound Companions addon for the mcfriend port.
 mod borya_colors;
 mod companions;
-// TODO(port): reconnect packets as their SDK port is completed.
-// mod packets;
+mod packets;
 
 use mod_api::{Hooks, Registrar, RegistrationContext};
 
@@ -16,5 +15,14 @@ impl Hooks for BoryaColors {
         companions::dialogue::register();
         companions::manager::register();
         companions::social_engine::register(registrar);
+        packets::register(registrar).expect("borya_colors payload registration");
+    }
+
+    fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        companions::buddy_commands::register(event);
+    }
+
+    fn run_mod_command(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+        companions::buddy_commands::run(host, event)
     }
 }

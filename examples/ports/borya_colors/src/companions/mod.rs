@@ -6,6 +6,8 @@ mod dialogue_assets;
 pub mod manager;
 pub mod social_engine;
 pub mod social_task;
+pub mod buddy_commands;
+pub mod buddy_packets;
 pub mod names;
 mod normalization;
 pub mod store;
