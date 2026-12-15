@@ -42,6 +42,8 @@ hca_wait_client 30 screen '"screen"[[:space:]]*:[[:space:]]*"mod"' ||
 "$ctl" screenshot "$t/world-map.png" >/dev/null
 [[ -s "$t/world-map.png" ]] || fail 'скриншот карты пуст'
 "$ctl" key esc tap >/dev/null
+hca_wait_client 30 screen '"screen"[[:space:]]*:[[:space:]]*"playing"' ||
+    fail "Escape не закрыл mod-screen: $("$ctl" screen)"
 # Vanilla screen control: the same ctl calls must observe and close an ordinary screen.
 "$ctl" open-inventory >/dev/null
 hca_wait_client 30 screen 'inventory' || fail 'ванильный inventory не открылся'
