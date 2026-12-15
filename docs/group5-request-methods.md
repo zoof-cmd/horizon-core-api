@@ -56,7 +56,7 @@
 | `RequestHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `getRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `getRequestOrNull` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `getRequestsMadeByRequester` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `getRequestsMadeByRequester` | Частично: поиск токенов запросов в Java NBT по полному UUID requester; runtime-объекты не восстановлены |
 | `RequestHandler` | `isAssigned` | Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены |
 | `RequestHandler` | `onChildRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `onRequestCancelled` | Частично: атомарная отмена корневых запросов без детей для player и резолверов с пустыми Java-callbacks; прочие случаи отклоняются |

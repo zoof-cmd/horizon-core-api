@@ -415,20 +415,29 @@ impl RequestNbt {
         Ok(result)
     }
 
-    fn requester_referenced(&self, requester: u128) -> Result<bool, &'static str> {
+    /// `RequestHandler.getRequestsMadeByRequester`, using the requester's full UUID.
+    pub fn requests_by_requester(&self, requester: u128) -> Result<Vec<u128>, &'static str> {
         let identity = self.token("RequestIdentitiesStoreId").ok_or("invalid identities token")?;
         let store = self.store(identity)?.ok_or("identities store missing")?;
         let store = factory_data(store, 32, ".StandardRequestIdentitiesDataStore").ok_or("invalid identities store")?;
+        let mut result = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
         for entry in entries(store)? {
             let Tag::Compound(entry) = entry else { return Err("invalid request entry") };
+            let id = token_value(compound_field(entry, "Token")?).ok_or("invalid request token")?;
+            if !seen.insert(id) { return Err("duplicate request token"); }
             let request = compound_field(entry, "Request")?;
             let data = compound_field(request, "Data")?;
             let owner = compound_field(data, "Requester")?;
             let owner_data = compound_field(owner, "Data")?;
             let owner_id = token_value(compound_field(owner_data, "Id")?).ok_or("invalid requester token")?;
-            if owner_id == requester { return Ok(true); }
+            if owner_id == requester { result.push(id); }
         }
-        Ok(false)
+        Ok(result)
+    }
+
+    fn requester_referenced(&self, requester: u128) -> Result<bool, &'static str> {
+        Ok(!self.requests_by_requester(requester)?.is_empty())
     }
 
     fn provider_resolvers(&self, requester: u128) -> Result<Vec<u128>, &'static str> {
@@ -1092,6 +1101,9 @@ mod tests {
             ]))].into())),
         ].into();
         let mut manager = RequestNbt::read(&original).unwrap();
+        assert_eq!(manager.requests_by_requester(requester), Ok(vec![request_id]));
+        assert_eq!(manager.requests_by_requester((1_u128 << 100) | requester), Ok(vec![]));
+        assert_eq!(manager.write(), original);
         let mut assigned = manager.clone();
         let store = assigned.store_mut(assignments).unwrap();
         let store = factory_data_mut(store, 35, ".StandardRequestResolverRequestAssignmentDataStore").unwrap();
