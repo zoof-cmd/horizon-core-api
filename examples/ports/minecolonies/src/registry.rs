@@ -484,6 +484,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 );
             }
             "minecolonies:blockminecoloniesgrave" => {
+                crate::blocks::configure_grave(&mut block);
                 block.state_properties.insert(
                     "variant".into(),
                     mod_api::BlockStateProperty::Enum {
