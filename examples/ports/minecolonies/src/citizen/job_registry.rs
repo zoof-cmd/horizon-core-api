@@ -150,7 +150,8 @@ impl CrafterJobNbt {
             "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery" |
             "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer" |
             "JobGlassblower" | "JobDyer" | "JobFletcher" | "JobMechanic" |
-            "JobPlanter" | "JobFarmer" | "JobUndertaker" | "JobAlchemist") {
+            "JobPlanter" | "JobFarmer" | "JobUndertaker" | "JobAlchemist" |
+            "JobChef" | "JobLumberjack" | "JobEnchanter") {
             return None;
         }
         // Java allocates a new store on legacy input without a token; the adapter
@@ -238,7 +239,7 @@ mod tests {
                 ("Id_MSB".into(), Tag::Long(-1)), ("Id_LSB".into(), Tag::Long(42)),
             ].into())),
         ].into();
-        let input: Compound = [
+        let mut input: Compound = [
             ("type".into(), Tag::String(id.into())),
             ("DataStoreToken".into(), Tag::Compound(token.clone())),
             ("progress".into(), Tag::Int(2)),
@@ -250,6 +251,12 @@ mod tests {
             ].into())])),
             ("unknown".into(), Tag::Long(9)),
         ].into();
+        if id == "minecolonies:lumberjack" {
+            input.insert("Tree".into(), Tag::Compound(Compound::new()));
+        }
+        if id == "minecolonies:enchanter" {
+            input.insert("waitingticks".into(), Tag::Int(0));
+        }
         let mut loaded = CrafterJobNbt::read(&input).unwrap();
         assert_eq!(loaded.write(), Some(input.clone()));
         loaded.progress = 11;
@@ -287,4 +294,8 @@ mod tests {
     #[test] fn farmer_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:farmer"); }
     #[test] fn undertaker_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:undertaker"); }
     #[test] fn alchemist_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:alchemist"); }
+    #[test] fn chef_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:chef"); }
+    #[test] fn cookassistant_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:cookassistant"); }
+    #[test] fn lumberjack_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:lumberjack"); }
+    #[test] fn enchanter_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:enchanter"); }
 }
