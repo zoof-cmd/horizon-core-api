@@ -59,7 +59,7 @@
 | `RequestHandler` | `getRequestsMadeByRequester` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `isAssigned` | Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены |
 | `RequestHandler` | `onChildRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `onRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `onRequestCancelled` | Частично: атомарная отмена корневых запросов без детей для player и резолверов с пустыми Java-callbacks; прочие случаи отклоняются |
 | `RequestHandler` | `onRequestCancelledDirectly` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `onRequestCompleted` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `onRequestOverruled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
@@ -100,8 +100,8 @@
 | `IRequestResolver` | `getRequestType` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `getSuitabilityMetric` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `isValid` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `IRequestResolver` | `onAssignedRequestBeingCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `IRequestResolver` | `onAssignedRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `IRequestResolver` | `onAssignedRequestBeingCancelled` | Частично: пустые callbacks building, station, warehouse, crafting request и private crafting production при отмене корневого запроса |
+| `IRequestResolver` | `onAssignedRequestCancelled` | Частично: пустые callbacks building, station, warehouse, crafting request и private crafting production; player удаляет запрос из списка |
 | `IRequestResolver` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `onRequestAssigned` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `IRequestResolver` | `resolveRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |

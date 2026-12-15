@@ -452,7 +452,7 @@ impl RequestNbt {
     }
 
     /// Cancel root requests with no children when unassigned or assigned to
-    /// Java's player/warehouse resolvers. Other callbacks need the live graph.
+    /// a resolver whose cancellation callbacks are available here.
     pub fn cancel_supported(
         &mut self, building_store: u128, citizen: i32, requester: u128,
     ) -> Result<Vec<u128>, &'static str> {
@@ -498,8 +498,10 @@ impl RequestNbt {
                 let resolver = compound_field(entry, "Resolver")?;
                 let factory = resolver_factory_id(resolver);
                 let player = Some(id) == player_id && factory == Some(24);
-                let warehouse = matches!(factory, Some(17 | 18));
-                if !player && !warehouse { return Err("assigned request needs resolver cancellation"); }
+                // These Java resolvers have empty before/after cancellation hooks.
+                // Station inherits both hooks from BuildingRequestResolver.
+                let no_op_hooks = matches!(factory, Some(17..=21 | 23 | 58));
+                if !player && !no_op_hooks { return Err("assigned request needs resolver cancellation"); }
             }
             if found != assigned_resolvers { return Err("assigned resolver missing"); }
         }
@@ -1130,6 +1132,19 @@ mod tests {
         resolver.insert("Resolver".into(), factory(17, Compound::default()));
         assert_eq!(warehouse.cancel_supported(building, 7, requester), Ok(vec![request_id]));
         assert_eq!(warehouse.request(request_id).unwrap(), None);
+
+        for factory_id in [19, 20, 21, 23, 58] {
+            let mut candidate = assigned.clone();
+            candidate.original.remove(&"PlayerRequestResolverId".into());
+            let store = candidate.store_mut(resolver_store_id).unwrap();
+            let store = factory_data_mut(store, 33, ".StandardRequestResolversIdentitiesDataStore").unwrap();
+            let Some(Tag::List(resolvers)) = store.get_mut(&"List".into()) else { panic!() };
+            let Tag::Compound(resolver) = &mut resolvers[0] else { panic!() };
+            resolver.insert("Resolver".into(), factory(factory_id, Compound::default()));
+            assert_eq!(candidate.cancel_supported(building, 7, requester), Ok(vec![request_id]), "factory {factory_id}");
+            assert_eq!(candidate.assigned_resolver(request_id), Ok(None));
+            assert_eq!(candidate.request(request_id), Ok(None));
+        }
 
         assert_eq!(assigned.cancel_supported(building, 7, requester), Ok(vec![request_id]));
         assert_eq!(assigned.request(request_id).unwrap(), None);
