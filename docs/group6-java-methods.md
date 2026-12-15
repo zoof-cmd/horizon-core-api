@@ -1364,23 +1364,23 @@
 | `core/datalistener/ResearchListener.java` | `parseResearchEffects` | не проверено | требуется сверка реализации |
 | `core/datalistener/ResearchListener.java` | `parseResearchRequirements` | не проверено | требуется сверка реализации |
 | `core/datalistener/ResearchListener.java` | `parseResearches` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `addKillQuestObjectiveListener` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `addQuestMineObjectiveListener` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `addQuestPlaceObjectiveListener` | не проверено | требуется сверка реализации |
+| `core/event/QuestObjectiveEventHandler.java` | `addKillQuestObjectiveListener` | не нужно | реестр подписок заменён обходом активных квестов в `minecolonies-quests/src/manager.rs::count_event` |
+| `core/event/QuestObjectiveEventHandler.java` | `addQuestMineObjectiveListener` | не нужно | реестр подписок заменён обходом активных квестов в `minecolonies-quests/src/manager.rs::count_event` |
+| `core/event/QuestObjectiveEventHandler.java` | `addQuestPlaceObjectiveListener` | не нужно | реестр подписок заменён обходом активных квестов в `minecolonies-quests/src/manager.rs::count_event` |
 | `core/event/QuestObjectiveEventHandler.java` | `on` | частично | quest_runtime.rs: block_destroyed/mob_died/QuestPlacement; не все события подключены |
-| `core/event/QuestObjectiveEventHandler.java` | `onBuildingUpgradeComplete` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `onResearchComplete` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `removeKillQuestObjectiveListener` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `removeQuestMineObjectiveListener` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `removeQuestPlaceBlockObjectiveListener` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `stopTrackingBuildingLevelUp` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `stopTrackingResearch` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `trackBuildingLevelUp` | не проверено | требуется сверка реализации |
-| `core/event/QuestObjectiveEventHandler.java` | `trackResearch` | не проверено | требуется сверка реализации |
-| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `fromBytes` | не проверено | требуется сверка реализации |
-| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `getExecutionSide` | не проверено | требуется сверка реализации |
-| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `onExecute` | не проверено | требуется сверка реализации |
-| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `toBytes` | не проверено | требуется сверка реализации |
+| `core/event/QuestObjectiveEventHandler.java` | `onBuildingUpgradeComplete` | частично | `quest_runtime.rs::on_building_level_changed`: обработчик есть, подключение завершения строительства TODO(Port) группа 4 |
+| `core/event/QuestObjectiveEventHandler.java` | `onResearchComplete` | частично | `minecolonies-quests/src/manager.rs::on_research_complete`: обработка есть, событие завершения исследования не подключено |
+| `core/event/QuestObjectiveEventHandler.java` | `removeKillQuestObjectiveListener` | не нужно | подписки не хранятся: `minecolonies-quests/src/manager.rs::count_event` проверяет текущие задачи |
+| `core/event/QuestObjectiveEventHandler.java` | `removeQuestMineObjectiveListener` | не нужно | подписки не хранятся: `minecolonies-quests/src/manager.rs::count_event` проверяет текущие задачи |
+| `core/event/QuestObjectiveEventHandler.java` | `removeQuestPlaceBlockObjectiveListener` | не нужно | подписки не хранятся: `minecolonies-quests/src/manager.rs::count_event` проверяет текущие задачи |
+| `core/event/QuestObjectiveEventHandler.java` | `stopTrackingBuildingLevelUp` | не нужно | подписки не хранятся: `minecolonies-quests/src/manager.rs::on_building_upgrade` проверяет текущие задачи |
+| `core/event/QuestObjectiveEventHandler.java` | `stopTrackingResearch` | не нужно | подписки не хранятся: `minecolonies-quests/src/manager.rs::on_research_complete` проверяет текущие задачи |
+| `core/event/QuestObjectiveEventHandler.java` | `trackBuildingLevelUp` | не нужно | реестр подписок заменён обходом квестов в `minecolonies-quests/src/manager.rs::on_building_upgrade` |
+| `core/event/QuestObjectiveEventHandler.java` | `trackResearch` | не нужно | реестр подписок заменён обходом квестов в `minecolonies-quests/src/manager.rs::on_research_complete` |
+| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `fromBytes` | частично | `research_view.rs::ResearchNbt::decode`: декодируется ограниченное подмножество NBT, неизвестные поля отклоняются |
+| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `getExecutionSide` | перенесено | `research_view.rs::register`: регистрация `play_to_client_typed` |
+| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `onExecute` | частично | `research_view.rs::register`: обновляется отдельный кеш, а не представление колонии |
+| `core/network/messages/client/colony/ColonyViewResearchManagerViewMessage.java` | `toBytes` | частично | `research_view.rs::ResearchNbt::encode`: записывается только поддерживаемое подмножество дерева исследований |
 | `core/network/messages/server/colony/InteractionResponse.java` | `fromBytesOverride` | частично | quest_dialogue.rs: InteractionResponse; порядок полей |
 | `core/network/messages/server/colony/InteractionResponse.java` | `onExecute` | частично | quest_dialogue.rs: register; требуется игровая проверка |
 | `core/network/messages/server/colony/InteractionResponse.java` | `toBytesOverride` | частично | quest_dialogue.rs: InteractionResponse; порядок полей |
