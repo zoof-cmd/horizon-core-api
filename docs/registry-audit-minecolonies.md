@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **1 перенесено, кроме TODO(Port) группы 4**, **1 перенесено, кроме TODO(Port) группы 5**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **51 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **7 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **1 перенесено, кроме TODO(Port) группы 4**, **1 перенесено, кроме TODO(Port) группы 5**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **50 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
 75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -486,7 +486,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:build_goggles` | перенесено, кроме TODO(Port) группы 4 | Stack 1, durability 22, rarity UNCOMMON, без ремонта; экипировка и обе строки подсказки. TODO(Port) группа 4: подключить состояние и горячую клавишу `ColonyBlueprintRenderer::willRenderBlueprints`; до этого показывается Java-значение по умолчанию. |
 | `minecolonies:cake_batter` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:chiefsword` | частично | шаблон diamond_sword, durability 1561, stack 1. TODO(Port): `ItemChiefSword::inventoryTick` и `hurtEnemy`. |
-| `minecolonies:chorus_bread` | частично | еда 5/20, alwaysEat, tier 2; `items/tooltips.rs::Hint::tooltip`: подсказки эффекта и tier. TODO(Port): `ItemChorusBread::finishUsingItem` — телепортация на поверхность; скрытие tier в `WindowCitizenInventory`. |
+| `minecolonies:chorus_bread` | перенесено, кроме окна и TODO(Library) | Еда 5/20, alwaysEat, tier 2, подсказки и телепорт на поверхность в Overworld. TODO(Port) группа 4: скрытие tier в `WindowCitizenInventory`; TODO(Library) `structurize/src/resource_rules.rs::ResourceRules::is_weak_solid`: определение опоры приближённое. |
 | `minecolonies:clipboard` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowClipBoard`. |
 | `minecolonies:colonymap` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowColonyMap`. |
 | `minecolonies:compost` | частично | stack 64; TODO(Port): событие `ItemCompost::useOn` (рост культур). |
