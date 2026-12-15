@@ -169,7 +169,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **99 перенесено**, **29 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **63 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **29 перенесено, кроме TODO(Library)**, **6 перенесено, кроме окна и TODO(Library)**, **52 перенесено, кроме окна**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **60 частично**,
 неразобранных строк со статусом `TODO` нет.
 Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
 75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
@@ -178,9 +178,9 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | ID | Статус | Причина |
 | --- | --- | --- |
 | `minecolonies:large_empty_bottle` | частично | `ItemLargeBottle` использует свойства предмета по умолчанию; интерактивное наполнение водой и молоком не перенесено. |
-| `minecolonies:large_milk_bottle` | частично | `craftRemainder` перенесён; поведение `ItemLargeBottle` не перенесено. |
-| `minecolonies:large_soy_milk_bottle` | частично | `craftRemainder` перенесён; поведение `ItemLargeBottle` не перенесено. |
-| `minecolonies:large_water_bottle` | частично | `craftRemainder` перенесён; поведение `ItemLargeBottle` не перенесено. |
+| `minecolonies:large_milk_bottle` | перенесено | `ItemLargeBottle::use` и `interactLivingEntity` для наполненной бутылки оставляют обычное поведение Item; `craftRemainder` перенесён. |
+| `minecolonies:large_soy_milk_bottle` | перенесено | `ItemLargeBottle::use` и `interactLivingEntity` для наполненной бутылки оставляют обычное поведение Item; `craftRemainder` перенесён. |
+| `minecolonies:large_water_bottle` | перенесено | `ItemLargeBottle::use` и `interactLivingEntity` для наполненной бутылки оставляют обычное поведение Item; `craftRemainder` перенесён. |
 
 | `minecolonies:cheddar_cheese` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 6, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
 | `minecolonies:feta_cheese` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 6, модификатор 0.1, tier 1, длительность и подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier в инвентаре жителя; `RestaurantMenuModuleWindow` — изображение ингредиентов рецепта в подсказке. |
@@ -418,11 +418,11 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:sifter_mesh_iron` | перенесено | `ItemSifterMesh`: durability 1500, stack 1, setNoRepair; шаблон stick. |
 | `minecolonies:sifter_mesh_diamond` | перенесено | `ItemSifterMesh`: durability 2000, stack 1, setNoRepair; шаблон stick. |
 
-| `minecolonies:scroll_tp` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
-| `minecolonies:scroll_area_tp` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
-| `minecolonies:scroll_buff` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
-| `minecolonies:scroll_guard_help` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
-| `minecolonies:scroll_highlight` | частично | `new Item.Properties().stacksTo(16)` перенесено; `AbstractItemScroll` и действие свитка (использование, привязка к колонии, проверки разрешений) не перенесены. |
+| `minecolonies:scroll_tp` | частично | Stack 16; подсказка в `items/scrolls.rs`; использование, привязка к колонии и телепортация не перенесены. |
+| `minecolonies:scroll_area_tp` | частично | Stack 16; подсказка в `items/scrolls.rs`; использование, привязка к колонии и телепортация не перенесены. |
+| `minecolonies:scroll_buff` | частично | Stack 16; подсказка в `items/scrolls.rs`; применение эффекта не перенесено. |
+| `minecolonies:scroll_guard_help` | частично | Stack 16; подсказка в `items/scrolls.rs`; использование, привязка к колонии и призыв стражи не перенесены. |
+| `minecolonies:scroll_highlight` | частично | Stack 16; подсказка в `items/scrolls.rs`; применение эффекта не перенесено. |
 
 | `minecolonies:pirate_hat` | перенесено | Прочность 363, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
 | `minecolonies:pirate_top` | перенесено | Прочность 528, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |

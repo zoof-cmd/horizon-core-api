@@ -5,6 +5,7 @@ mod gates;
 mod goggles;
 mod crop;
 mod armor;
+mod scrolls;
 pub(crate) mod adventure_token;
 pub(crate) mod bread;
 
@@ -23,5 +24,6 @@ pub(crate) fn register(registrar: &mut dyn mod_api::Registrar) {
     gates::register(registrar);
     goggles::register(registrar);
     crop::register(registrar);
+    scrolls::register(registrar);
     adventure_token::register(registrar);
 }
