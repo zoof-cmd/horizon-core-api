@@ -34,6 +34,14 @@ fn text(c: &Compound, key: &str) -> Result<String, String> {
     }
 }
 
+fn research_warning(error: &str) -> Option<&'static str> {
+    match error {
+        "building requires research unlock" => Some("com.minecolonies.coremod.research.havetounlock"),
+        "building upgrade requires research" => Some("com.minecolonies.coremod.research.unlocktoupgrade"),
+        _ => None,
+    }
+}
+
 fn upgrade_research_allowed(
     global: &minecolonies_research::GlobalResearchTree,
     colony: &Compound,
@@ -455,7 +463,13 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                 let building_type = text(building, "type")?;
                 if building_type != "minecolonies:barrackstower" {
                     let global = crate::research_data::research().ok_or("research data not loaded")?;
-                    upgrade_research_allowed(&global, colony, &building_type, level)?;
+                    if let Err(error) = upgrade_research_allowed(&global, colony, &building_type, level) {
+                        if let Some(key) = research_warning(&error) {
+                            let _ = player.tell(host, mod_api::Text::translate(key, vec![]));
+                            return Ok(());
+                        }
+                        return Err(error);
+                    }
                 }
             }
             let (mut updated, path) = prepare(colony, at, m.mode)?;
@@ -497,6 +511,15 @@ pub(crate) fn register(r: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn research_denials_use_java_warning_keys() {
+        assert_eq!(research_warning("building requires research unlock"),
+            Some("com.minecolonies.coremod.research.havetounlock"));
+        assert_eq!(research_warning("building upgrade requires research"),
+            Some("com.minecolonies.coremod.research.unlocktoupgrade"));
+        assert_eq!(research_warning("invalid colony research"), None);
+    }
+
     #[test]
     fn upgrade_mode_obeys_parent_maximum_like_java() {
         assert_eq!(upgrade_mode(0, 5, None), Some(WorkOrderType::Build));
