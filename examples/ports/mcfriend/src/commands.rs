@@ -1,16 +1,32 @@
 //! Server-side conversation commands.
 use horizon_core_api::commands::{self, Value, argument, integer, literal, word};
 
+// The isolated game-test package flips this constant in its temporary copy.
+const TEST_COMMANDS: bool = false;
+
 pub fn register() {
     commands::REGISTRATION.register(|dispatcher, _, _| {
         let answer = literal("answer").then(
             argument("line", word()).then(argument("index", integer(-1, i32::MAX)).executes(|_| 1)),
         );
-        if let Err(error) = dispatcher.register(literal("mcfriend").then(answer)) {
+        let mut root = literal("mcfriend").then(answer);
+        if TEST_COMMANDS {
+            root = root.then(literal("test_wood").executes(|_| 1));
+        }
+        if let Err(error) = dispatcher.register(root) {
             eprintln!("mcfriend: command registration: {error:?}");
         }
     });
     commands::server_executor("mcfriend", |host, literals, args| {
+        if TEST_COMMANDS && literals == ["mcfriend", "test_wood"] {
+            let Some(player) = host.players().acting_player() else {
+                return "Команда требует игрока".into();
+            };
+            return match crate::packets::handle_wheel_pick(host, player, "дерево") {
+                Ok(()) => "mcfriend_test_wood_requested".into(),
+                Err(error) => format!("mcfriend_test_wood_error: {error}"),
+            };
+        }
         if literals != ["mcfriend", "answer"] {
             return "Неизвестная команда".into();
         }

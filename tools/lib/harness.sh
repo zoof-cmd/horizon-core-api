@@ -44,6 +44,9 @@ hca_build() {
     for dir in mod "$mod_dir"; do
         if [[ "$dir" == mod ]]; then id=horizon_core_api; else id="$mod_id"; fi
         cp -r "$root/$dir" "$t/pkg/$id"
+        if [[ "$dir" == "$mod_dir" ]] && declare -F hca_prepare_mod >/dev/null; then
+            hca_prepare_mod "$t/pkg/$id"
+        fi
         sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
         (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
     done

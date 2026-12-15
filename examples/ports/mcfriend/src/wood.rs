@@ -306,6 +306,181 @@ pub fn inspect_tree(
     })
 }
 
+struct LiveTreeView<'a> {
+    host: &'a dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    species: String,
+    placed: std::collections::HashSet<i64>,
+}
+
+impl LiveTreeView<'_> {
+    fn block(&self, pos: [i32; 3]) -> Option<(String, mod_api::BlockKey)> {
+        if !self.level.is_loaded(self.host, pos) {
+            return None;
+        }
+        let state = self.level.block_state(self.host, pos)?;
+        let value = self.host.block_state_string(state)?;
+        let name = value.split('[').next()?;
+        let key = self.host.block_key(name)?;
+        Some((value, key))
+    }
+}
+
+impl TreeView for LiveTreeView<'_> {
+    fn cell(&self, pos: [i32; 3]) -> TreeCell {
+        let Some((value, key)) = self.block(pos) else {
+            return TreeCell::Unloaded;
+        };
+        let name = value.split('[').next().unwrap_or("");
+        match self.host.block_in_tag(key, "minecraft:logs") {
+            Some(true) => return TreeCell::Log(if name == self.species { 1 } else { 2 }),
+            None => return TreeCell::Unloaded,
+            _ => {}
+        }
+        if self.host.block_in_tag(key, "minecraft:leaves") == Some(true)
+            && value.split_once('[').is_some_and(|(_, props)| {
+                props
+                    .trim_end_matches(']')
+                    .split(',')
+                    .any(|p| p == "persistent=false")
+            })
+        {
+            return TreeCell::LiveLeaves;
+        }
+        if self.host.block_in_tag(key, "minecraft:saplings") == Some(true) {
+            return TreeCell::Sapling;
+        }
+        if matches!(
+            name,
+            "minecraft:torch"
+                | "minecraft:wall_torch"
+                | "minecraft:soul_torch"
+                | "minecraft:soul_wall_torch"
+        ) {
+            return TreeCell::Torch;
+        }
+        TreeCell::Other
+    }
+    fn placed(&self, pos: [i32; 3]) -> bool {
+        self.placed.contains(&crate::state::pack(pos))
+    }
+    fn grown(&self, _: [i32; 3]) -> bool {
+        // TODO(Fork): track sapling growth in Placed, including non-player growth.
+        false
+    }
+    fn protections_clear(&self, logs: &[[i32; 3]]) -> Option<bool> {
+        let first = *logs.first()?;
+        let (mut min, mut max) = (first, first);
+        for &p in logs {
+            for i in 0..3 {
+                min[i] = min[i].min(p[i]);
+                max[i] = max[i].max(p[i]);
+            }
+            // Conservatively protect an entire generated structure, not only adjacent pieces.
+            if !self.level.structures_at(self.host, p)?.is_empty() {
+                return Some(false);
+            }
+        }
+        for &packed in &self.placed {
+            let p = crate::state::unpack(packed);
+            if (0..3).all(|i| {
+                i64::from(p[i]) >= i64::from(min[i]) - 7 && i64::from(p[i]) <= i64::from(max[i]) + 7
+            }) {
+                return Some(false);
+            }
+        }
+        for x in min[0].checked_sub(6)?..=max[0].checked_add(6)? {
+            for y in min[1].checked_sub(1)?..=max[1].checked_add(4)? {
+                for z in min[2].checked_sub(6)?..=max[2].checked_add(6)? {
+                    let (_, key) = self.block([x, y, z])?;
+                    if self.host.block_in_tag(key, "minecraft:beehives")? {
+                        return Some(false);
+                    }
+                }
+            }
+        }
+        Some(true)
+    }
+}
+
+pub fn request_wood(
+    host: &mut dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    borya: mod_api::EntityRef,
+) -> Result<(), String> {
+    if crate::borya::wood_request(host, borya).is_some_and(|r| r.active()) {
+        return Err("Боря уже занят рубкой".into());
+    }
+    let level = borya.level(host).ok_or("Borya level unavailable")?;
+    if player.entity().level(host) != Some(level) {
+        return Err("different level".into());
+    }
+    let origin = player
+        .entity()
+        .position(host)
+        .ok_or("player position unavailable")?
+        .map(|v| v.floor() as i32);
+    let center = borya
+        .position(host)
+        .ok_or("Borya position unavailable")?
+        .map(|v| v.floor() as i32);
+    let placed = crate::state::read(host, crate::state::PLACED).map_err(|e| format!("{e:?}"))?;
+    let placed: std::collections::HashSet<_> = crate::state::cells(&placed).into_iter().collect();
+    let mut candidates = Vec::new();
+    for dx in -10i32..=10 {
+        for dy in -5i32..=5 {
+            for dz in -10i32..=10 {
+                if dx * dx + dz * dz > 100 {
+                    continue;
+                }
+                let Some(x) = center[0].checked_add(dx) else {
+                    continue;
+                };
+                let Some(y) = center[1].checked_add(dy) else {
+                    continue;
+                };
+                let Some(z) = center[2].checked_add(dz) else {
+                    continue;
+                };
+                candidates.push((dx * dx + dy * dy + dz * dz, [x, y, z]));
+            }
+        }
+    }
+    candidates.sort_unstable();
+    for (_, pos) in candidates {
+        if !level.is_loaded(host, pos) {
+            continue;
+        }
+        let Some(state) = level.block_state(host, pos) else {
+            continue;
+        };
+        let Some(value) = host.block_state_string(state) else {
+            continue;
+        };
+        let name = value.split('[').next().unwrap_or("");
+        let Some(key) = host.block_key(name) else {
+            continue;
+        };
+        if host.block_in_tag(key, "minecraft:logs") != Some(true) {
+            continue;
+        }
+        let view = LiveTreeView {
+            host,
+            level,
+            species: name.to_owned(),
+            placed: placed.clone(),
+        };
+        let Ok(tree) = inspect_tree(&view, pos, false) else {
+            continue;
+        };
+        let mut request = Request::new(player.uuid(), crate::state::pack(origin));
+        request.remember_tree(&tree)?;
+        request.set_species(name);
+        return crate::borya::set_wood_request(host, borya, &request);
+    }
+    Err("Поблизости нет безопасного дерева".into())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AxeMaterial {
     Wood,
@@ -579,6 +754,9 @@ impl<'a> crate::tasks::Task<WoodContext<'a>> for WoodTask {
         let Some((p, state)) = target else {
             cx.request.finish();
             crate::borya::set_wood_request(cx.host, cx.entity, &cx.request)?;
+            if cx.request.chopped() > 0 {
+                println!("mcfriend_wood_chopped");
+            }
             return Ok(());
         };
         if self.target != Some(p) {

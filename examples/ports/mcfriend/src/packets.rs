@@ -119,16 +119,7 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
                     }
                     let player = cx.player().map_err(|e| format!("{e:?}"))?;
                     let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-                    let Some(borya) = crate::borya::nearby_owned(host, player) else {
-                        return Ok(());
-                    };
-                    let follow = crate::borya::follows(host, borya);
-                    let target = match (choice.as_str(), follow) {
-                        ("иди", false) => true,
-                        ("не_ходи", true) => false,
-                        _ => return Err("wheel choice unavailable".into()),
-                    };
-                    crate::borya::set_follow(host, borya, target)?;
+                    handle_wheel_pick(host, player, &choice)?;
                 }
                 "mcfriend:world_loaded" => {
                     if !data.is_empty() {
@@ -202,14 +193,36 @@ fn wheel_response(follow: bool) -> Result<Vec<u8>, String> {
     let mut buf = FriendlyByteBuf::bounded(4096);
     buf.write_utf("Что попросить у Бори?", 32767)
         .map_err(|e| format!("{e:?}"))?;
-    buf.write_var_int(1);
+    buf.write_var_int(2);
     buf.write_utf(id, 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_utf(label, 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_bytes(&[1]);
     buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
     buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("дерево", 32767)
+        .map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("Добудь дерева", 32767)
+        .map_err(|e| format!("{e:?}"))?;
+    buf.write_bytes(&[1]);
+    buf.write_utf("", 32767).map_err(|e| format!("{e:?}"))?;
+    buf.write_utf("Попросить…", 32767)
+        .map_err(|e| format!("{e:?}"))?;
     buf.write_bytes(&i64::MIN.to_be_bytes());
     buf.finish().map_err(|e| format!("{e:?}"))
+}
+
+pub(crate) fn handle_wheel_pick(
+    host: &mut dyn mod_api::ServerHost,
+    player: mod_api::PlayerRef,
+    choice: &str,
+) -> Result<(), String> {
+    let borya = crate::borya::nearby_owned(host, player).ok_or("Боря не найден")?;
+    match (choice, crate::borya::follows(host, borya)) {
+        ("иди", false) => crate::borya::set_follow(host, borya, true),
+        ("не_ходи", true) => crate::borya::set_follow(host, borya, false),
+        ("дерево", _) => crate::wood::request_wood(host, player, borya),
+        _ => Err("wheel choice unavailable".into()),
+    }
 }
 
 fn read_wheel_pick(data: Vec<u8>) -> Result<(String, i64), String> {
@@ -256,6 +269,9 @@ mod tests {
     fn wheel_options_and_untrusted_picks_are_checked() {
         let show = crate::client_wheel::decode_show(&wheel_response(true).unwrap()).unwrap();
         assert_eq!(show.answers[0].id, "не_ходи");
+        assert_eq!(show.answers[1].id, "дерево");
+        assert_eq!(show.answers[1].folder, "Попросить…");
+        assert!(!show.answers[1].disabled);
         assert_eq!(show.bed, i64::MIN);
         let show = crate::client_wheel::decode_show(&wheel_response(false).unwrap()).unwrap();
         assert_eq!(show.answers[0].id, "иди");
