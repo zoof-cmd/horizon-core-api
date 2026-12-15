@@ -121,9 +121,16 @@ impl Meters {
             10.0,
             10.0,
             satiety_per_minute,
-            &[],
+            &[3.0, 5.0, 7.0],
         ));
-        m.add(Meter::new("отношения", 0.0, 10.0, 5.0, 0.0, &[]));
+        m.add(Meter::new(
+            "отношения",
+            0.0,
+            10.0,
+            5.0,
+            0.0,
+            &[1.0, 4.0, 6.0, 8.0],
+        ));
         m.add(Meter::new(
             "желание внимания",
             0.0,
@@ -461,6 +468,17 @@ mod tests {
         let changes = ms.tick();
         assert_eq!(changes.len(), 1);
         assert_eq!((changes[0].from, changes[0].to), (3, 1));
+    }
+
+    #[test]
+    fn original_borya_meter_belts() {
+        let meters = Meters::for_borya(0.0, 0.0, 0.0);
+        assert_eq!(meters.get("сытость").unwrap().edges(), &[3.0, 5.0, 7.0]);
+        assert_eq!(
+            meters.get("отношения").unwrap().edges(),
+            &[1.0, 4.0, 6.0, 8.0]
+        );
+        assert_eq!(meters.level("отношения"), 2);
     }
 
     #[test]
