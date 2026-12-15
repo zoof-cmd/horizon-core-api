@@ -477,6 +477,9 @@ pub struct RequestManager {
     player_resolver: Option<Token>,
     #[serde(default)]
     retrying_resolver: Option<Token>,
+    /// Transient blacklist while provider resolvers are being removed.
+    #[serde(skip)]
+    removing_resolvers: Vec<Token>,
 }
 
 /// `StandardRetryingRequestResolver.MAX_RETRIES` and `RETRY_DELAY` (in request-system ticks).
@@ -672,6 +675,7 @@ impl RequestManager {
             })
             .map(|r| r.id)
             .collect();
+        self.removing_resolvers.extend(gone.iter().copied());
         for rid in &gone {
             for t in self.assignments.get(rid).cloned().unwrap_or_default() {
                 if !self.requests.contains_key(&t) {
@@ -684,7 +688,82 @@ impl RequestManager {
             }
         }
         self.resolvers.retain(|r| !gone.contains(&r.id));
+        self.removing_resolvers.retain(|id| !gone.contains(id));
         self.queues.remove(&pos);
+    }
+
+    /// `RequestHandler.removeRequester`: cancel all requests from a requester.
+    pub fn remove_requester(&mut self, w: &dyn RequestWorld, requester: Requester) {
+        let to_cancel: Vec<Token> = self
+            .requests
+            .values()
+            .filter(|r| r.requester == requester)
+            .map(|r| r.id)
+            .collect();
+        for t in to_cancel {
+            self.on_cancelled(w, t);
+        }
+    }
+
+    /// `RequestHandler.getRequestsMadeByRequester`: all requests by a requester.
+    pub fn requests_by_requester(&self, requester: &Requester) -> Vec<&Request> {
+        self.requests
+            .values()
+            .filter(|r| &r.requester == requester)
+            .collect()
+    }
+
+    /// `ResolverHandler.removeResolver` by token.
+    pub fn remove_resolver(&mut self, token: Token) -> Result<(), &'static str> {
+        let idx = self.resolvers.iter().position(|r| r.id == token)
+            .ok_or("Resolver not found")?;
+        // Check if resolver has assigned requests
+        if let Some(assigned) = self.assignments.get(&token)
+            && !assigned.is_empty()
+        {
+            return Err("Cannot remove a resolver that is still in use. Reassign all registered requests before removing");
+        }
+
+        self.resolvers.remove(idx);
+        Ok(())
+    }
+
+    /// `ResolverHandler.getRequestsAssignedToResolver`.
+    pub fn get_resolver_requests(&self, resolver_token: Token) -> Vec<Token> {
+        self.assignments.get(&resolver_token).cloned().unwrap_or_default()
+    }
+
+    /// `ResolverHandler.removeResolvers` (multiple).
+    pub fn remove_resolvers(&mut self, tokens: &[Token]) -> Result<(), &'static str> {
+        for token in tokens {
+            self.remove_resolver(*token)?;
+        }
+        Ok(())
+    }
+
+    /// `ResolverHandler.isBeingRemoved`: checks temp blacklist during provider removal.
+    pub fn is_being_removed(&self, token: Token) -> bool {
+        self.removing_resolvers.contains(&token)
+    }
+
+    /// `ProviderHandler.getRegisteredResolvers` by provider position.
+    pub fn get_provider_resolvers(&self, pos: BlockPos) -> Vec<Token> {
+        self.resolvers
+            .iter()
+            .filter(|r| r.location == pos
+                && !matches!(r.kind, ResolverKind::Player | ResolverKind::Retrying))
+            .map(|r| r.id)
+            .collect()
+    }
+
+    /// `StandardRequestManager.getPlayerResolver`.
+    pub fn player_resolver(&self) -> Option<Token> {
+        self.player_resolver
+    }
+
+    /// `StandardRequestManager.getRetryingRequestResolver`.
+    pub fn retrying_resolver(&self) -> Option<Token> {
+        self.retrying_resolver
     }
 
     fn resolver(&self, id: Token) -> Option<&Resolver> {
@@ -1453,7 +1532,7 @@ impl RequestManager {
         let mut best_metric = i32::MAX;
         let mut result: Vec<Token> = Vec::new();
         for res in list {
-            if blacklist.contains(&res.id) {
+            if blacklist.contains(&res.id) || self.is_being_removed(res.id) {
                 continue;
             }
             if chosen
@@ -1984,6 +2063,53 @@ mod tests {
             building_ok: true,
             minimum: false,
         }
+    }
+
+    #[test]
+    fn resolver_removal_refuses_active_assignments_and_keeps_other_resolvers() {
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let first = manager.add_resolver(ResolverKind::Building, [1, 0, 0]);
+        let second = manager.add_resolver(ResolverKind::Station, [1, 0, 0]);
+        let request = manager.create(Requester::Building([1, 0, 0]), planks(1));
+        manager.assignments.insert(first, vec![request]);
+        assert_eq!(manager.get_resolver_requests(first), vec![request]);
+        assert!(manager.remove_resolver(first).is_err());
+        assert_eq!(manager.get_provider_resolvers([1, 0, 0]), vec![first, second]);
+        manager.assignments.remove(&first);
+        manager.remove_resolvers(&[first, second]).unwrap();
+        assert!(manager.get_provider_resolvers([1, 0, 0]).is_empty());
+        assert!(manager.remove_resolver(first).is_err());
+        assert!(manager.player_resolver().is_some());
+        assert!(manager.retrying_resolver().is_some());
+    }
+
+    #[test]
+    fn removing_requester_cancels_only_its_requests() {
+        let world = World::default();
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let a = Requester::Building([1, 0, 0]);
+        let b = Requester::Building([2, 0, 0]);
+        let first = manager.create(a, planks(1));
+        let second = manager.create(b, planks(2));
+        assert_eq!(manager.requests_by_requester(&a).len(), 1);
+        manager.remove_requester(&world, a);
+        assert!(manager.get(first).is_none());
+        assert!(manager.get(second).is_some());
+        assert!(manager.requests_by_requester(&a).is_empty());
+    }
+
+    #[test]
+    fn removal_blacklist_is_transient_and_prevents_assignment() {
+        let world = World::default();
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let player = manager.player_resolver().unwrap();
+        let retry = manager.retrying_resolver().unwrap();
+        manager.removing_resolvers.push(retry);
+        let request = manager.create(Requester::Building([1, 0, 0]), planks(1));
+        assert!(manager.is_being_removed(retry));
+        assert_eq!(manager.assign(&world, request, &[]), Some(player));
+        let restored = RequestManager::from_json(&manager.to_json()).unwrap();
+        assert!(!restored.is_being_removed(retry));
     }
 
     fn deliver_all(m: &mut RequestManager, w: &World) {
