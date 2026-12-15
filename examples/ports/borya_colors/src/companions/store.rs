@@ -52,8 +52,13 @@ fn load(compound: &Compound) -> Result<CompanionStore, AttachmentError> {
             let Tag::Compound(row) = row else { continue };
             let Some(owner) = uuid_from_tag(row.get(&"Owner".into())) else { continue };
             let name = match row.get(&"Name".into()) {
-                Some(Tag::String(name)) => name.to_string_lossy(),
+                Some(Tag::String(name)) => name.to_string().unwrap_or_default(),
                 _ => String::new(),
+            };
+            let name = if super::names::valid(&name) {
+                super::names::normalize(&name)
+            } else {
+                String::new()
             };
             let snapshot = match row.get(&"Companion".into()) {
                 Some(Tag::Compound(data)) => data.clone(),

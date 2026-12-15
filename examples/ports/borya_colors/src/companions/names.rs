@@ -1,18 +1,21 @@
 //! Names — NFKC normalization and validation for companion names.
-use unicode_normalization::UnicodeNormalization;
+use super::normalization;
 
 /// Normalize a name: NFKC, strip, collapse spaces, max 96 chars.
 pub fn normalize(name: &str) -> String {
-    if name.is_empty() || name.len() > 96 {
+    if name.encode_utf16().count() > 96 {
         return String::new();
     }
-    let normalized: String = name.nfkc().collect::<String>();
-    let trimmed = normalized.trim();
+    let normalized = normalization::nfkc(name);
+    let trimmed = normalized.trim_matches(|c: char| {
+        (c.is_whitespace() && !matches!(c, '\u{0085}' | '\u{00a0}' | '\u{2007}' | '\u{202f}'))
+            || matches!(c, '\u{001c}'..='\u{001f}')
+    });
     // Collapse multiple spaces into one
     let mut result = String::new();
     let mut prev_space = false;
     for c in trimmed.chars() {
-        if c.is_whitespace() {
+        if c == ' ' {
             if !prev_space {
                 result.push(' ');
                 prev_space = true;
@@ -33,7 +36,7 @@ pub fn valid(value: &str) -> bool {
         return false;
     }
     name.chars()
-        .all(|c| c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '\'')
+        .all(|c| normalization::is_letter_or_digit(c) || c == ' ' || c == '-' || c == '_' || c == '\'')
 }
 
 #[cfg(test)]
@@ -60,5 +63,7 @@ mod tests {
         assert!(!valid(&"a".repeat(25))); // too long
         assert!(!valid("Bo@rya")); // invalid char
         assert!(!valid("")); // empty
+        assert!(valid("Ｂｏｒｙａ"));
+        assert!(!valid("Bo²½"));
     }
 }

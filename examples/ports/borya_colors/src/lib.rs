@@ -1,7 +1,7 @@
 //! Pawbound Companions addon for the mcfriend port.
 mod borya_colors;
-// TODO(port): reconnect companions and packets as their SDK ports are completed.
-// mod companions;
+mod companions;
+// TODO(port): reconnect packets as their SDK port is completed.
 // mod packets;
 
 use mod_api::{Hooks, Registrar, RegistrationContext};
