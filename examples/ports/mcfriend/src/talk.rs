@@ -28,14 +28,11 @@
 //! которые по правилам порта не трогались.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use horizon_core_api::attachments::{
-    self, AttachmentCodec, AttachmentError, AttachmentType, Audience, AttachmentHolder, Holder,
-};
 use horizon_core_api::fabric::ServerTickEvents;
-use mod_api::{Compound, EntityRef, Host, Registrar, ServerHost, Tag, Text};
+use mod_api::{EntityRef, Registrar, ServerHost};
 
 // ---------------------------------------------------------------------------
 // game registry key (class_2960): "namespace:path". В порту ключ — path,
@@ -76,13 +73,13 @@ pub struct Line {
     pub giver: Option<u128>,
     pub until: i64,
     pub answer: Option<String>,
-    pub then: Option<Box<dyn Fn(String) + Send + Sync>>,
+    pub then: Option<Arc<dyn Fn(String) + Send + Sync>>,
 }
 
 #[derive(Clone, Debug)]
 pub struct Reply(pub bool, pub String);
 
-static OPEN: Mutex<HashMap<i64, Line>> = Mutex::new(HashMap::new());
+static OPEN: LazyLock<Mutex<HashMap<i64, Line>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT_ID: AtomicI64 = AtomicI64::new(1);
 
 // ---------------------------------------------------------------------------
@@ -123,7 +120,7 @@ pub fn begin(
     };
 
     let asked = who.id();
-    let player = to.uuid(host).unwrap_or(0);
+    let player = to.uuid(host)?;
 
     let mut line = Line {
         id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
@@ -160,7 +157,9 @@ fn buttons(_line: &Line) -> String {
 
 /// Ответить на разговор (аналог `Talk.answer`).
 pub fn answer(host: &mut dyn ServerHost, id: i64, index: i32, from: &EntityRef) -> Reply {
-    let from_uuid = from.uuid(host).unwrap_or(0);
+    let Some(from_uuid) = from.uuid(host) else {
+        return Reply(false, "не удалось определить игрока".to_owned());
+    };
     let mut open = OPEN.lock().unwrap();
     let line = open.get(&id);
     let line = match line {
@@ -168,7 +167,6 @@ pub fn answer(host: &mut dyn ServerHost, id: i64, index: i32, from: &EntityRef) 
         None => return Reply(false, "этот разговор уже кончился".to_owned()),
     };
     if line.player != from_uuid {
-        drop(line);
         return Reply(false, "спрашивали не тебя".to_owned());
     }
     if index == -1 || (index >= 0 && (index as usize) < line.answers.len()) {
@@ -177,36 +175,32 @@ pub fn answer(host: &mut dyn ServerHost, id: i64, index: i32, from: &EntityRef) 
         } else {
             line.answers[index as usize].clone()
         };
-        let line_id = line.id;
-        drop(line);
-        finish(line_id, &chosen);
+        let line = open.remove(&id);
+        drop(open);
+        complete(line, &chosen);
         Reply(true, chosen)
     } else {
-        drop(line);
         Reply(false, "такого ответа нет".to_owned())
     }
 }
 
 /// Подарок в разговор (аналог `Talk.gift`).
 pub fn gift(host: &mut dyn ServerHost, who: &EntityRef, _from: Option<&EntityRef>, count: i32) {
-    let open = OPEN.lock().unwrap();
-    if open.is_empty() {
-        return;
-    }
+    let giver = _from.and_then(|f| f.uuid(host));
+    let mut open = OPEN.lock().unwrap();
     let asked = who.id();
     let target: Option<i64> = open
         .values()
         .find(|line| line.wants_gift && line.asked == asked)
         .map(|line| line.id);
-    drop(open);
     if let Some(id) = target {
-        let mut open = OPEN.lock().unwrap();
         if let Some(line) = open.get_mut(&id) {
             line.given.count = count;
-            // giver = from uuid — требует host (имеется).
-            line.giver = _from.and_then(|f| f.uuid(host));
-            finish(id, DAL_VESH);
+            line.giver = giver;
         }
+        let line = open.remove(&id);
+        drop(open);
+        complete(line, DAL_VESH);
     }
 }
 
@@ -233,7 +227,7 @@ pub fn tick(host: &mut dyn ServerHost) {
         return;
     }
     let now = server_ticks(host);
-    let mut open = OPEN.lock().unwrap();
+    let open = OPEN.lock().unwrap();
     let expired: Vec<i64> = open
         .values()
         .filter(|line| now > line.until)
@@ -253,17 +247,24 @@ fn server_ticks(host: &mut dyn ServerHost) -> i64 {
 }
 
 fn finish(id: i64, answer: &str) {
-    OPEN.lock().unwrap().remove(&id);
-    settle(id, answer);
+    let line = OPEN.lock().unwrap().remove(&id);
+    complete(line, answer);
 }
 
-fn settle(_id: i64, _answer: &str) {
-    // TODO: лог "Разговор {}: кончился ответом «{}»" + then(answer).
+fn settle(id: i64, answer: &str) {
+    finish(id, answer);
+}
+
+fn complete(line: Option<Line>, answer: &str) {
+    if let Some(callback) = line.and_then(|line| line.then) {
+        callback(answer.to_owned());
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Said: паузы/кулдауны реплик
 
+#[derive(Clone)]
 pub struct Said {
     когда: HashMap<String, i64>,
     бой: i64,
@@ -281,15 +282,15 @@ impl Said {
 
     pub fn срок(вид: &str) -> i64 {
         if BOY.contains(&вид.to_owned()) {
-            if вид == FOE_WARN || вид == FOE_CREEPER {
+            if вид == "foe_warn" || вид == "foe_creeper" {
                 return 200;
-            } else if вид == FOE_NOTICED {
+            } else if вид == "foe_seen" {
                 return 3600;
-            } else if вид == FOE_WOUNDED || вид == FOE_ON_PILLAR {
+            } else if вид == "foe_hurt" || вид == "foe_pillar" {
                 return 1200;
-            } else if вид == FOE_NO_SLEEP {
+            } else if вид == "foe_no_sleep" {
                 return 6000;
-            } else if вид == FOE_ALONG_WAY {
+            } else if вид == "foe_escort_talk" {
                 return 1800;
             } else if !FOE_DANGEROUS.contains(&вид.to_owned())
                 && !FOE_ESCORT.contains(&вид.to_owned())
@@ -312,30 +313,30 @@ impl Said {
             } else {
                 return 20;
             }
-        } else if вид == SHOVEL_NO_SKILL {
+        } else if вид == Lines::SHOVEL_NO_SKILL {
             return 600;
         } else if FOOD.contains(&вид.to_owned()) {
             return 20;
         } else if FIND.contains(&вид.to_owned())
-            || вид == FOOD_YOU_EAT
-            || вид == FOOD_GOLD_INSTEAD
+            || вид == Lines::FOOD_YOU_EAT
+            || вид == Lines::FOOD_GOLD_INSTEAD
         {
             return 20;
-        } else if вид == FOOD_WITHOUT_ASK || вид == FOOD_WITHOUT_ASK_MUCH {
+        } else if вид == Lines::FOOD_WITHOUT_ASK || вид == Lines::FOOD_WITHOUT_ASK_MUCH {
             return 600;
         } else if FLOWERS.contains(&вид.to_owned()) {
             return 20;
         } else if GIFTS.contains(&вид.to_owned()) {
             return 20;
-        } else if вид == MINE_NO_STRENGTH || вид == MINE_TIRED {
+        } else if вид == Lines::MINE_NO_STRENGTH || вид == Lines::MINE_TIRED {
             return 2400;
         } else if MINE.contains(&вид.to_owned()) {
             return 20;
-        } else if вид == ON_FIRE {
+        } else if вид == Lines::ON_FIRE {
             return 200;
         } else if BLOCKS.contains(&вид.to_owned()) {
             return 20;
-        } else if вид == SAPLING_THANKS || вид == SAPLING_MANY {
+        } else if вид == Lines::SAPLING_THANKS || вид == Lines::SAPLING_MANY {
             return 20;
         } else if TOOLS_MADE.contains(&вид.to_owned())
             || STONE_MADE.contains(&вид.to_owned())
@@ -350,93 +351,93 @@ impl Said {
         } else if INVENTORY.contains(&вид.to_owned()) {
             return 20;
         } else if WOOD.contains(&вид.to_owned()) {
-            if вид == WOOD_NIGHT {
+            if вид == "wood_night" {
                 return 6000;
             } else {
                 return 20;
             }
         } else if Lines::rain(вид) {
-            if вид == RAIN_STARTED {
+            if вид == Lines::RAIN_STARTED {
                 return 6000;
-            } else if вид == RAIN_ENDED {
+            } else if вид == Lines::RAIN_ENDED {
                 return 1200;
-            } else if вид == SNOW {
+            } else if вид == Lines::SNOW {
                 return 6000;
             } else {
                 return 2400;
             }
-        } else if вид == STARE {
+        } else if вид == Lines::STARE {
             return 1200;
-        } else if вид == TIRED {
+        } else if вид == Lines::TIRED {
             return 3600;
-        } else if вид == WAIT_NIGHT || вид == TIRED_FOR_YOU {
+        } else if вид == Lines::WAIT_NIGHT || вид == Lines::TIRED_FOR_YOU {
             return 6000;
-        } else if вид == NO_STRENGTH {
+        } else if вид == Lines::NO_STRENGTH {
             return 2400;
-        } else if HIT_SLEEPING
-            || DAL_SDACHI
-            || NE_DOGNAL
-            || OSTATAL
-            || ZAMUROVAN_ZACHEM
-            || ZAMUROVAN_LOMAYU
-            || ZAMUROVAN_UKRYTIE
-            || ZAMUROVAN_PREDUPREJDAJU
-            || ZAMUROVAN_UKHODJU
-            || VODA_STOLKNUL
-            || TSENNOE
-            || DLINYJ_BEG
+        } else if вид == Lines::HIT_SLEEPING
+            || вид == Lines::DAL_SDACHI
+            || вид == Lines::NE_DOGNAL
+            || вид == Lines::OSTATAL
+            || вид == Lines::ZAMUROVAN_ZACHEM
+            || вид == Lines::ZAMUROVAN_LOMAYU
+            || вид == Lines::ZAMUROVAN_UKRYTIE
+            || вид == Lines::ZAMUROVAN_PREDUPREJDAJU
+            || вид == Lines::ZAMUROVAN_UKHODJU
+            || вид == Lines::VODA_STOLKNUL
+            || вид == Lines::TSENNOE
+            || вид == Lines::DLINYJ_BEG
         {
             return 20;
-        } else if NE_POJDU
-            || RAZBUDIL
-            || OTCHUNULSJA
-            || PADAY
-            || KROVAT_ZANYAT
-            || USTUPIL
-            || IDU_ZA_TOBOJ
-            || ZLYUS
-            || ZAMUROVAN_ZLYUS
-            || ZAMUROVAN_DROVA_ZLYUS
-            || DOBYCHA_ZLYUS
-            || DOBYCHA_DROVA_ZLYUS
-            || VODA_ZLYUS
-            || VODA_DROVA_ZLYUS
-            || PECHKA_ZLYUS
-            || PECHKA_DROVA_ZLYUS
-            || NOVAYA_KROVAT
-            || KROVAT_SMENILASJA_V_PUTI
-            || KROVAT_UJE_NE_MOJA
-            || NESU_A_TY_ZOVJOSH
+        } else if вид == Lines::NE_POJDU
+            || вид == Lines::RAZBUDIL
+            || вид == Lines::OTCHUNULSJA
+            || вид == Lines::PADAY
+            || вид == Lines::KROVAT_ZANYAT
+            || вид == Lines::USTUPIL
+            || вид == Lines::IDU_ZA_TOBOJ
+            || вид == Lines::ZLYUS
+            || вид == Lines::ZAMUROVAN_ZLYUS
+            || вид == Lines::ZAMUROVAN_DROVA_ZLYUS
+            || вид == Lines::DOBYCHA_ZLYUS
+            || вид == Lines::DOBYCHA_DROVA_ZLYUS
+            || вид == Lines::VODA_ZLYUS
+            || вид == Lines::VODA_DROVA_ZLYUS
+            || вид == Lines::PECHKA_ZLYUS
+            || вид == Lines::PECHKA_DROVA_ZLYUS
+            || вид == Lines::NOVAYA_KROVAT
+            || вид == Lines::KROVAT_SMENILASJA_V_PUTI
+            || вид == Lines::KROVAT_UJE_NE_MOJA
+            || вид == Lines::NESU_A_TY_ZOVJOSH
         {
             return 600;
-        } else if SPYU_DNEM
-            || NET_KROVATI
-            || NET_DOMA
-            || SPAT_POD_DOZDJEM
-            || KROVAT_SLOMALI
-            || MOKNU
-            || MOKNU_BEZ_SIL
-            || KROVAT_NE_PROJTI
-            || NESU_KROVAT
+        } else if вид == Lines::SPYU_DNEM
+            || вид == Lines::NET_KROVATI
+            || вид == Lines::NET_DOMA
+            || вид == Lines::SPAT_POD_DOZDJEM
+            || вид == Lines::KROVAT_SLOMALI
+            || вид == Lines::MOKNU
+            || вид == Lines::MOKNU_BEZ_SIL
+            || вид == "bed_unreachable"
+            || вид == "bed_carry"
         {
             return 6000;
-        } else if V_VODE_BEZ_SIL {
+        } else if вид == Lines::V_VODE_BEZ_SIL {
             return 1200;
-        } else if BOY_PROSITSJA_NOCHJU || BOY_HOTEL_DRATSJA {
+        } else if вид == Lines::BOY_PROSITSJA_NOCHJU || вид == Lines::BOY_HOTEL_DRATSJA {
             return 6000;
-        } else if SPOKOJNOJ_NOCHI
-            || VSTAL_ZA_TOBOJ
-            || GROZA_DNEM
-            || DVOJNAJA
-            || IDU_SPAT
-            || UTRO
-            || NE_VYSPALSJA
-            || PROMOKL_VO_SNE
+        } else if вид == Lines::SPOKOJNOJ_NOCHI
+            || вид == Lines::VSTAL_ZA_TOBOJ
+            || вид == Lines::GROZA_DNEM
+            || вид == Lines::DVOJNAJA
+            || вид == Lines::IDU_SPAT
+            || вид == Lines::UTRO
+            || вид == Lines::NE_VYSPALSJA
+            || вид == Lines::PROMOKL_VO_SNE
         {
             return 6000;
-        } else if Lines::voda(вид) {
+        } else if Lines::вода(вид) {
             return 6000;
-        } else if Lines::gromkot(вид) {
+        } else if Lines::грохот(вид) {
             return 1200;
         } else if Lines::boitsya(вид) {
             return 1200;
@@ -486,7 +487,7 @@ impl Said {
     }
 }
 
-static SAID: Mutex<HashMap<u32, Said>> = Mutex::new(HashMap::new());
+static SAID: LazyLock<Mutex<HashMap<u32, Said>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn said_for(entity: u32) -> Said {
     SAID.lock().unwrap().get(&entity).cloned().unwrap_or_else(Said::new)
@@ -498,6 +499,7 @@ pub fn said_set(entity: u32, s: Said) {
 // ---------------------------------------------------------------------------
 // Met: встречи, колода, последняя реплика
 
+#[derive(Clone)]
 pub struct Met {
     сколько: HashMap<String, i32>,
     сказано_раз: HashSet<String>,
@@ -558,7 +560,7 @@ impl Met {
     }
 }
 
-static MET: Mutex<HashMap<u32, Met>> = Mutex::new(HashMap::new());
+static MET: LazyLock<Mutex<HashMap<u32, Met>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn met_for(entity: u32) -> Met {
     MET.lock().unwrap().get(&entity).cloned().unwrap_or_else(Met::new)
@@ -668,7 +670,7 @@ impl Phrase {
                 if self.куски[i].look != лицо { break; }
                 тиков += Bubble::висеть(&self.куски[i]);
             }
-            тиков / 20
+            тиков as f32 / 20.0
         } else {
             0.0
         }
@@ -681,7 +683,7 @@ impl Phrase {
                 if self.куски[i].look != лицо { break; }
                 тиков += Bubble::висеть(&self.куски[i]) + self.куски[i].pause;
             }
-            тиков / 20
+            тиков as f32 / 20.0
         } else {
             0.0
         }
@@ -691,7 +693,7 @@ impl Phrase {
         for к in &self.куски {
             тиков += Bubble::висеть(к) + к.pause;
         }
-        тиков / 20
+        тиков as f32 / 20.0
     }
     pub fn тон(mut self, взгляд: Option<&str>, голос: Option<&str>) -> Self {
         let лицо = взгляд.and_then(|v| Lines::взгляд_по_слоку(v));
@@ -763,9 +765,51 @@ struct Part {
     моргнуть: bool,
 }
 
+pub static BOY: LazySet = LazySet::new();
+pub static FOOD: LazySet = LazySet::new();
+pub static FLOWERS: LazySet = LazySet::new();
+pub static GIFTS: LazySet = LazySet::new();
+pub static BLOCKS: LazySet = LazySet::new();
+pub static WOOD: LazySet = LazySet::new();
+pub static INVENTORY: LazySet = LazySet::new();
+pub static MINE: LazySet = LazySet::new();
+pub static FIND: LazySet = LazySet::new();
+pub static TOOLS_MADE: LazySet = LazySet::new();
+pub static STONE_MADE: LazySet = LazySet::new();
+pub static IRON_MADE: LazySet = LazySet::new();
+pub static TOOLS_SELF: LazySet = LazySet::new();
+pub static STONE_SELF: LazySet = LazySet::new();
+pub static IRON_SELF: LazySet = LazySet::new();
+pub static FOE_DANGEROUS: LazySet = LazySet::new();
+pub static FOE_ESCORT: LazySet = LazySet::new();
+pub static FOE_ESCORT_NO: LazySet = LazySet::new();
+pub static FOE_GO: LazySet = LazySet::new();
+pub static FOE_HOME: LazySet = LazySet::new();
+pub static FOE_WRONG: LazySet = LazySet::new();
+pub static FOE_MORNING: LazySet = LazySet::new();
+pub static FOE_WITH_YOU: LazySet = LazySet::new();
+pub static FOE_ESCORT_AGAIN: LazySet = LazySet::new();
+pub static FOE_LEFT: LazySet = LazySet::new();
+pub static FOE_WITH_YOU_AGAIN: LazySet = LazySet::new();
+pub static FOE_FURTHER_ALONE: LazySet = LazySet::new();
+pub static FOE_I_AM_HERE: LazySet = LazySet::new();
+pub static FOE_HE_IS_HERE: LazySet = LazySet::new();
+pub static FOE_NOT_LEAVE: LazySet = LazySet::new();
+pub static FOE_OUT: LazySet = LazySet::new();
+
 pub struct Lines;
 
 impl Lines {
+    fn взгляд_по_слоку(слово: &str) -> Option<i32> {
+        Some(match слово {
+            "удивление" => 6, "прищур" => 3, "испуг" => 5,
+            "обычный" => 0, "сильный прищур" => 7, "вопрос" => 8,
+            "радость" => 9, "не испугался" => 10, "злость" => 11,
+            "грусть" => 12, "обида" => 13, "недовольный" => 14,
+            "настороженный" => 15, "страх" => 16,
+            _ => return None,
+        })
+    }
     pub const СОЛНЦЕ: &str = "sun";
     pub const ЛУНА: &str = "moon";
     pub const МЫСЛЬ: &str = "thought";
@@ -894,37 +938,6 @@ impl Lines {
     pub const RAIN_STARTED: &str = "rain_start";
     pub const RAIN_ENDED: &str = "rain_end";
 
-    pub static BOY: LazySet = LazySet::new();
-    pub static FOOD: LazySet = LazySet::new();
-    pub static FLOWERS: LazySet = LazySet::new();
-    pub static GIFTS: LazySet = LazySet::new();
-    pub static BLOCKS: LazySet = LazySet::new();
-    pub static WOOD: LazySet = LazySet::new();
-    pub static INVENTORY: LazySet = LazySet::new();
-    pub static MINE: LazySet = LazySet::new();
-    pub static FIND: LazySet = LazySet::new();
-    pub static TOOLS_MADE: LazySet = LazySet::new();
-    pub static STONE_MADE: LazySet = LazySet::new();
-    pub static IRON_MADE: LazySet = LazySet::new();
-    pub static TOOLS_SELF: LazySet = LazySet::new();
-    pub static STONE_SELF: LazySet = LazySet::new();
-    pub static IRON_SELF: LazySet = LazySet::new();
-    pub static FOE_DANGEROUS: LazySet = LazySet::new();
-    pub static FOE_ESCORT: LazySet = LazySet::new();
-    pub static FOE_ESCORT_NO: LazySet = LazySet::new();
-    pub static FOE_GO: LazySet = LazySet::new();
-    pub static FOE_HOME: LazySet = LazySet::new();
-    pub static FOE_WRONG: LazySet = LazySet::new();
-    pub static FOE_MORNING: LazySet = LazySet::new();
-    pub static FOE_WITH_YOU: LazySet = LazySet::new();
-    pub static FOE_ESCORT_AGAIN: LazySet = LazySet::new();
-    pub static FOE_LEFT: LazySet = LazySet::new();
-    pub static FOE_WITH_YOU_AGAIN: LazySet = LazySet::new();
-    pub static FOE_FURTHER_ALONE: LazySet = LazySet::new();
-    pub static FOE_I_AM_HERE: LazySet = LazySet::new();
-    pub static FOE_HE_IS_HERE: LazySet = LazySet::new();
-    pub static FOE_NOT_LEAVE: LazySet = LazySet::new();
-    pub static FOE_OUT: LazySet = LazySet::new();
 
     pub const SHOVEL_NO_SKILL: &str = "shovel_too_good";
     pub const SAPLING_THANKS: &str = "gift_sapling";
@@ -1061,7 +1074,7 @@ impl Lines {
         нужно: &HashSet<String>,
     ) -> Phrase {
         let _можно: Vec<Реплика> = Vec::new(); // из PRO.get(вид) — после load()
-        let _ = (можно, встречи, roll, есть, нужно);
+        let _ = (_можно, встречи, roll, есть, нужно);
         // TODO: полная логика про() (фильтрация по условиям, "тебе",
         // première rencontre, колода, случайный выбор, собрать). Заглушка.
         Phrase::new(Vec::new(), Lines::взгляд(вид), Lines::голос(вид).to_owned())
@@ -1185,11 +1198,11 @@ impl Lines {
 // ---------------------------------------------------------------------------
 // наборы строк (LazySet — простая обёртка над Mutex<HashSet> для глобальных констант)
 
-pub struct LazySet(Mutex<HashSet<String>>);
+pub struct LazySet(LazyLock<Mutex<HashSet<String>>>);
 
 impl LazySet {
     pub const fn new() -> Self {
-        LazySet(Mutex::new(HashSet::new()))
+        LazySet(LazyLock::new(|| Mutex::new(HashSet::new())))
     }
     pub fn contains(&self, s: &str) -> bool {
         self.0.lock().unwrap().contains(s)
@@ -1221,6 +1234,7 @@ struct Прозвучала {
     место: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct Bubble {
     кто: u32,
     очередь: VecDeque<Phrase>,
@@ -1295,7 +1309,7 @@ impl Bubble {
     }
 }
 
-static BUBBLES: Mutex<HashMap<u32, Bubble>> = Mutex::new(HashMap::new());
+static BUBBLES: LazyLock<Mutex<HashMap<u32, Bubble>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn bubble_of(кто: u32) -> Bubble {
     BUBBLES.lock().unwrap().get(&кто).cloned().unwrap_or_else(|| Bubble::нового(кто))
