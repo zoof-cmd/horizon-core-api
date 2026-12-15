@@ -1,325 +1,250 @@
-//! BoryaColors — dye interaction and color state for marked Borya cats.
-// TODO(Fork): EntityInteractEvent exposes the target and held stack, but not
-// the interacting player. Ownership checks and name-tag consumption cannot be
-// implemented safely until the event identifies the actor; guessing a nearby
-// player can let another player rename or dye somebody else's companion.
+//! Dye interaction and animation state for the marked mcfriend cat.
 use horizon_core_api::attachments::{
     self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
 };
-use horizon_core_api::fabric::{UseEntityCallback, UseEntityCallbackEvent};
+use horizon_core_api::fabric::{ServerLifecycleEvents, ServerTickEvents, UseEntityCallback};
 use mod_api::{
-    AttachmentHolder, Compound, EntityRef, Host, Item, ItemStack, Registrar, ServerHost, Tag, Text,
+    AttachmentHolder, Compound, EntityInteractEvent, EntityReach, EntityRef, Hand, Host, HostSide,
+    InteractionResult, ItemStack, PlayerRef, Registrar, ServerHost, Tag,
 };
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 
-use crate::companions::{Companion, CompanionManager, Names};
+const COLOR: &str = "borya_colors:color";
+const START: &str = "borya_colors:color_start";
+const PENDING: &str = "borya_colors:pending_color";
+const REVEAL_TICK: i64 = 24;
+const REMARK_TICK: i64 = 38;
+const DURATION: i64 = 52;
 
-/// Attachment key for color state on the Borya attachment (mcfriend:borya).
-/// Stored as extra keys inside the same compound to avoid a second attachment.
-const COLOR_KEY: &str = "borya_colors:color";
-const COLOR_START_KEY: &str = "borya_colors:color_start";
-const PREVIEW_COLOR_KEY: &str = "borya_colors:preview_color";
+fn empty() -> Compound {
+    Compound::new()
+}
+fn copy(value: &Compound) -> Result<Compound, AttachmentError> {
+    Ok(value.clone())
+}
+static BORYA: AttachmentType<Compound> = attachments::saved(
+    "mcfriend",
+    "borya",
+    empty,
+    AttachmentCodec {
+        encode: copy,
+        decode: copy,
+    },
+    false,
+    Audience::TrackingClients,
+);
 
-const REVEAL_TICK: i32 = 24;
-const DURATION: i32 = 52;
+#[derive(Clone, Copy)]
+struct Painting {
+    uuid: u128,
+    start: i64,
+    color: i32,
+    revealed: bool,
+    remarked: bool,
+}
+static PAINTING: LazyLock<Mutex<HashMap<u32, Painting>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub fn register(registrar: &mut dyn Registrar) {
-    // The mcfriend port registers the BORYA attachment on minecraft:cat.
-    // We hook the entity interaction callback for dye/name tag handling.
-    UseEntityCallback::register(on_use_entity);
-    eprintln!("borya_colors: registered UseEntityCallback");
+fn data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
+    host.attachment_query(BORYA.namespace, BORYA.name)
+        .query(&BORYA)
+        .ok()?
+        .get(AttachmentHolder::Entity(entity))
+        .ok()?
 }
 
-fn on_use_entity(
-    host: &mut dyn ServerHost,
-    event: &mut UseEntityCallbackEvent<'_>,
-) -> mod_api::Flow {
-    let player = event.player;
-    let entity = event.entity;
-    let hand = event.hand;
-    let world = host
-        .level(entity.level(host).unwrap_or_default())
-        .ok()
-        .flatten();
-    let is_server = !world.as_ref().map(|l| l.is_client(host)).unwrap_or(true);
-
-    // First check if the entity is a Companion (has mcfriend:borya attachment with owner)
-    if let Ok(Some(buddy)) = host.entity(entity) {
-        if let Ok(Some(compound)) = get_borya_compound(host, buddy.id()) {
-            if let Some(owner_uuid) = compound.get("owner").and_then(Tag::as_long_array) {
-                if owner_uuid.len() == 2 {
-                    let owner = ((owner_uuid[0] as u128) << 64)
-                        | (owner_uuid[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
-                    let player_uuid = player.uuid(host).unwrap_or_default();
-                    if owner != player_uuid {
-                        if is_server {
-                            let entity_name = entity.custom_name(host).unwrap_or_default();
-                            player.send_message(
-                                host,
-                                Text::translate(
-                                    "borya_colors.interaction.other_owner",
-                                    [entity_name],
-                                ),
-                                true,
-                            );
-                        }
-                        return mod_api::Flow::Fail;
-                    }
-
-                    // Check if player has a pending naming
-                    if is_server && CompanionManager::pending(host, player_uuid) {
-                        return mod_api::Flow::Fail;
-                    }
-
-                    // Handle name tag rename
-                    let stack = player.held_item(host, hand);
-                    if stack.is_item(host, Item::by_id("minecraft:name_tag").unwrap_or_default()) {
-                        if let Some(name_tag) = stack.data_component(host, "minecraft:custom_name")
-                        {
-                            if let Tag::String(name) = name_tag {
-                                if is_server {
-                                    if CompanionManager::rename(host, player_uuid, &name) {
-                                        if !player.is_creative(host) {
-                                            stack.set_count(
-                                                host,
-                                                stack.count(host).saturating_sub(1),
-                                            );
-                                        }
-                                    }
-                                }
-                                return mod_api::Flow::Pass;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Check for dye interaction on a ColorState entity (marked cat)
-    if !entity.is_alive(host) {
-        return mod_api::Flow::Continue;
-    }
-
-    let stack = player.held_item(host, hand);
-    let Some(dye_item) = stack.item(host) else {
-        return mod_api::Flow::Continue;
+fn owner(data: &Compound) -> Option<u128> {
+    let Tag::LongArray(parts) = data.get(&"owner".into())? else {
+        return None;
     };
-
-    // Check if the item is a dye
-    if !dye_item.has_tag(host, "minecraft:dyes") {
-        return mod_api::Flow::Continue;
-    }
-
-    if player.is_sneaking(host) || !entity.is_alive(host) {
-        return mod_api::Flow::Fail;
-    }
-
-    if !is_server {
-        return mod_api::Flow::Pass;
-    }
-
-    // Get the dye color
-    let dye_color = match dye_item.dye_color(host) {
-        Some(c) => c as i32,
-        None => return mod_api::Flow::Continue,
+    let [high, low] = parts.as_slice() else {
+        return None;
     };
+    Some(((*high as u64 as u128) << 64) | (*low as u64 as u128))
+}
 
-    // Begin color animation on the entity's attachment
-    if begin_color(host, entity, dye_color) {
-        if !player.is_creative(host) {
-            stack.set_count(host, stack.count(host).saturating_sub(1));
-        }
-        // Play sound
-        if let Some(level) = world {
-            level.play_sound(
-                host,
-                None,
-                entity.position(host),
-                "minecraft:entity.cat.purr",
-                mod_api::SoundCategory::Neutral,
-                0.9,
-                1.15,
-            );
-        }
-        mod_api::Flow::Pass
+fn color(data: &Compound) -> i32 {
+    match data.get(&COLOR.into()) {
+        Some(Tag::Int(value)) if (0..16).contains(value) => *value,
+        _ => -1,
+    }
+}
+
+fn dye(id: &str) -> Option<i32> {
+    const NAMES: [&str; 16] = [
+        "white",
+        "orange",
+        "magenta",
+        "light_blue",
+        "yellow",
+        "lime",
+        "pink",
+        "gray",
+        "light_gray",
+        "cyan",
+        "purple",
+        "blue",
+        "brown",
+        "green",
+        "red",
+        "black",
+    ];
+    let name = id.strip_prefix("minecraft:")?.strip_suffix("_dye")?;
+    NAMES
+        .iter()
+        .position(|candidate| *candidate == name)
+        .map(|value| value as i32)
+}
+
+/// TODO(Fork): crates/horizon-mod-vocab/src/hooks/entity_interact.rs::entity_interact
+/// — добавить player (UUID/entity id). Equal stacks and reach can still be ambiguous.
+fn actor(
+    host: &dyn ServerHost,
+    target: EntityRef,
+    hand: Hand,
+    stack: Option<&ItemStack>,
+) -> Option<PlayerRef> {
+    let mut candidates = host
+        .players()
+        .server_players()
+        .into_iter()
+        .filter(|player| {
+            player.entity().level(host) == target.level(host)
+                && player.within_entity_reach(host, target, EntityReach::Interact) == Some(true)
+                && host
+                    .living(player.entity())
+                    .is_some_and(|living| living.hand_item(host, hand).as_ref() == stack)
+        });
+    let first = candidates.next();
+    if first.is_none() || candidates.next().is_some() {
+        eprintln!("borya_colors: entity interaction actor unavailable or ambiguous");
+        None
     } else {
-        mod_api::Flow::Fail
+        first
     }
 }
 
-fn get_borya_compound(
-    host: &dyn Host,
-    entity: EntityRef,
-) -> Result<Option<Compound>, AttachmentError> {
-    // Query the mcfriend:borya attachment
-    static BORYA_ATTACHMENT: std::sync::OnceLock<AttachmentType<Compound>> =
-        std::sync::OnceLock::new();
-    let attachment = BORYA_ATTACHMENT.get_or_init(|| {
-        attachments::saved(
-            "mcfriend",
-            "borya",
-            || Compound::new(),
-            AttachmentCodec {
-                encode: |v| Ok(v.clone()),
-                decode: |v| Ok(v.clone()),
-            },
-            false,
-            Audience::TrackingClients,
-        )
+pub fn register(_: &mut dyn Registrar) {
+    UseEntityCallback::EVENT.register(interact);
+    ServerTickEvents::END_SERVER_TICK.register(tick);
+    ServerLifecycleEvents::SERVER_STOPPED.register(|_| {
+        PAINTING.lock().unwrap_or_else(|e| e.into_inner()).clear();
     });
-
-    attachment.get_existing(host.attachments(), Holder::Entity(entity.id()))
 }
 
-fn begin_color(host: &mut dyn ServerHost, entity: EntityRef, color: i32) -> bool {
-    let Ok(Some(mut compound)) = get_borya_compound(host, entity) else {
-        return false;
+fn interact(side: &mut HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+    let HostSide::Server(host) = side else {
+        return None;
     };
+    let host = &mut **host;
+    let target = host.entity(u32::try_from(event.entity).ok()?)?;
+    let mut tag = data(host, target)?;
+    let player = actor(host, target, event.hand, event.stack)?;
 
-    let game_time = host
-        .level(entity.level(host).unwrap_or_default())
-        .and_then(|l| l.game_time(host))
-        .unwrap_or(0);
+    if let Some(owner) = owner(&tag) {
+        if owner != player.uuid() {
+            let message = mod_api::Text::translate(
+                "borya_colors.interaction.other_owner",
+                vec![mod_api::Text::literal(
+                    target.name(host).unwrap_or_default(),
+                )],
+            );
+            let _ = horizon_core_api::server_ui::send_action_bar(host, player, message);
+            return Some(InteractionResult::Fail);
+        }
+        // TODO(port): pending naming and named-name-tag handling belong to CompanionManager.
+    }
 
-    compound.insert(COLOR_KEY.into(), Tag::Int(color));
-    compound.insert(COLOR_START_KEY.into(), Tag::Long(game_time));
-    compound.insert(PREVIEW_COLOR_KEY.into(), Tag::Int(-1));
-
-    // Trigger DyeRemarks speech
-    if let Ok(Some(buddy)) = host.entity(entity) {
-        if let Ok(Some(comp)) = get_borya_compound(host, buddy.id()) {
-            if let Some(owner_uuid) = comp.get("owner").and_then(Tag::as_long_array) {
-                if owner_uuid.len() == 2 {
-                    let owner = ((owner_uuid[0] as u128) << 64)
-                        | (owner_uuid[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
-                    if let Some(player) = host.player(owner) {
-                        let previous = comp.get(COLOR_KEY).and_then(Tag::as_int).unwrap_or(-1);
-                        let remark_index = DyeRemarks::speak(host, &player, color, previous);
-                        // Store the remark index to avoid repetition
-                        compound.insert("borya_colors:last_remark".into(), Tag::Int(remark_index));
-                    }
-                }
-            }
+    let stack = event.stack?;
+    let color = dye(&stack.item().id(host))?;
+    if player.entity().is_shift_key_down(host) != Some(false)
+        || host.living(target).and_then(|living| living.alive(host)) != Some(true)
+    {
+        return Some(InteractionResult::Fail);
+    }
+    let level = target.level(host)?;
+    let now = level.game_time(host)?;
+    let uuid = target.known_uuid(host)?;
+    let mut painting = PAINTING.lock().unwrap_or_else(|e| e.into_inner());
+    if painting.contains_key(&target.id()) || color == self::color(&tag) {
+        return Some(InteractionResult::Consume);
+    }
+    tag.insert(START.into(), Tag::Long(now));
+    tag.insert(PENDING.into(), Tag::Int(color));
+    if BORYA.set(host, Holder::Entity(target.id()), tag).is_err() {
+        return None;
+    }
+    if player.is_creative(host) == Some(false) {
+        let living = host.living(player.entity())?;
+        let remaining = stack.clone().shrink(1);
+        if living.set_hand_item(host, event.hand, remaining).ok() != Some(true) {
+            // TODO(Library): atomic attachment + hand-stack transaction.
+            eprintln!("borya_colors: failed to consume dye after starting animation");
         }
     }
-
-    attachment_set(host, entity, compound)
+    painting.insert(
+        target.id(),
+        Painting {
+            uuid,
+            start: now,
+            color,
+            revealed: false,
+            remarked: false,
+        },
+    );
+    // TODO(port): map and play the original dye-start sound.
+    Some(InteractionResult::Consume)
 }
 
-fn attachment_set(host: &mut dyn ServerHost, entity: EntityRef, compound: Compound) -> bool {
-    static BORYA_ATTACHMENT: std::sync::OnceLock<AttachmentType<Compound>> =
-        std::sync::OnceLock::new();
-    let attachment = BORYA_ATTACHMENT.get_or_init(|| {
-        attachments::saved(
-            "mcfriend",
-            "borya",
-            || Compound::new(),
-            AttachmentCodec {
-                encode: |v| Ok(v.clone()),
-                decode: |v| Ok(v.clone()),
-            },
-            false,
-            Audience::TrackingClients,
-        )
-    });
-
-    attachment
-        .set(host, Holder::Entity(entity.id()), compound)
-        .is_ok()
-}
-
-/// ColorState trait implementation — exposed as functions on the attachment compound.
-pub mod color_state {
-    use super::*;
-
-    pub fn get_color(host: &dyn Host, entity: EntityRef) -> i32 {
-        get_borya_compound(host, entity)
-            .ok()
-            .flatten()
-            .and_then(|c| c.get(COLOR_KEY).and_then(Tag::as_int))
-            .unwrap_or(-1)
-    }
-
-    pub fn get_start(host: &dyn Host, entity: EntityRef) -> i64 {
-        get_borya_compound(host, entity)
-            .ok()
-            .flatten()
-            .and_then(|c| c.get(COLOR_START_KEY).and_then(Tag::as_long))
-            .unwrap_or(-1)
-    }
-
-    pub fn set_preview_color(host: &mut dyn ServerHost, entity: EntityRef, color: i32) -> bool {
-        let Ok(Some(mut compound)) = get_borya_compound(host, entity) else {
+fn tick(host: &mut dyn ServerHost) {
+    let mut painting = PAINTING.lock().unwrap_or_else(|e| e.into_inner());
+    painting.retain(|&id, state| {
+        let Some(entity) = host.entity(id) else {
             return false;
         };
-        compound.insert(PREVIEW_COLOR_KEY.into(), Tag::Int(color));
-        attachment_set(host, entity, compound)
-    }
-}
-
-/// DyeRemarks — speech lines when Borya is dyed.
-pub mod dye_remarks {
-    use super::*;
-    use crate::companions::{Action, Dialogue};
-
-    const GENERAL: usize = 8;
-
-    pub fn line(locale: &str, color: i32, index: usize) -> String {
-        if index < GENERAL {
-            Dialogue::entries(locale, "dye_general")
-                .get(index)
-                .cloned()
-                .unwrap_or_default()
-        } else {
-            Dialogue::entries(locale, "dye_color")
-                .get(color as usize)
-                .cloned()
-                .unwrap_or_default()
+        if entity.known_uuid(host) != Some(state.uuid) {
+            return false;
         }
-    }
-
-    pub fn speak(
-        host: &mut dyn ServerHost,
-        owner: &mod_api::Player,
-        color: i32,
-        previous: i32,
-    ) -> usize {
-        use rand::Rng;
-        let mut rng = rand::rng();
-        let choices = 10; // 8 general + 16 color-specific, but we pick from 0..10 for general+color
-
-        let locale = Dialogue::locale(owner);
-        let mut index;
-        loop {
-            index = rng.random_range(0..choices);
-            if previous < 0
-                || (index != previous as usize
-                    && !(index >= GENERAL && previous as usize >= GENERAL))
-            {
-                break;
+        let Some(now) = entity.level(host).and_then(|level| level.game_time(host)) else {
+            return true;
+        };
+        let elapsed = now - state.start;
+        if elapsed >= REVEAL_TICK && !state.revealed {
+            if let Some(mut tag) = data(host, entity) {
+                tag.insert(COLOR.into(), Tag::Int(state.color));
+                tag.remove(&PENDING.into());
+                if BORYA.set(host, Holder::Entity(id), tag).is_ok() {
+                    state.revealed = true;
+                    // TODO(port): original reveal sound.
+                }
             }
         }
+        if elapsed >= REMARK_TICK && !state.remarked {
+            // TODO(port): DyeRemarks::speak after the dialogue subsystem is reconnected.
+            state.remarked = true;
+        }
+        if elapsed >= DURATION {
+            if let Some(mut tag) = data(host, entity) {
+                tag.insert(START.into(), Tag::Long(-1));
+                let _ = BORYA.set(host, Holder::Entity(id), tag);
+            }
+            false
+        } else {
+            true
+        }
+    });
+}
 
-        let text = line(&locale, color, index);
-        let phrase = crate::companions::dialogue::Phrase::new(
-            vec![crate::companions::dialogue::Piece::new(
-                text,
-                Action::of(index as i32).face,
-                "спокойно",
-            )],
-            Action::of(index as i32).face,
-            "спокойно",
-        );
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        // TODO: Send phrase to client via bubble packet when BubbleHud is ported
-        // For now, log it
-        eprintln!(
-            "Borya dye remark: {} (color={}, index={})",
-            text,
-            color,
-            index
-        );
-
-        index
+    #[test]
+    fn vanilla_dye_ids_and_invalid_ids() {
+        assert_eq!(dye("minecraft:white_dye"), Some(0));
+        assert_eq!(dye("minecraft:light_blue_dye"), Some(3));
+        assert_eq!(dye("minecraft:black_dye"), Some(15));
+        assert_eq!(dye("example:black_dye"), None);
     }
 }
