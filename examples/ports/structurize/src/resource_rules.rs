@@ -6,6 +6,7 @@ use structurize_placement::{BlockRules, HeuristicRules, ItemStack};
 
 pub(crate) struct ResourceRules {
     items: HashMap<String, Option<ItemStack>>,
+    blacklisted: HashMap<String, bool>,
     missing: RefCell<Option<String>>,
 }
 
@@ -15,11 +16,15 @@ impl ResourceRules {
         states: impl IntoIterator<Item = BlockState>,
     ) -> Result<Self, String> {
         let mut items = HashMap::new();
+        let mut blacklisted = HashMap::new();
         for state in states {
             if items.contains_key(&state.name) {
                 continue;
             }
             let name = state.name.as_str();
+            let block = host.block_key(name).ok_or_else(|| format!("unknown block {name}"))?;
+            let denied = host.block_in_tag(block, "structurize:blueprint_blacklist")
+                .ok_or_else(|| format!("blueprint blacklist unavailable for {name}"))?;
             let special = match name {
                 "minecraft:water" => Some("minecraft:water_bucket"),
                 "minecraft:lava" => Some("minecraft:lava_bucket"),
@@ -40,9 +45,10 @@ impl ResourceRules {
             } else {
                 crate::block_item_registry::block_item(host, &state)?
             };
+            blacklisted.insert(state.name.clone(), denied);
             items.insert(state.name, item);
         }
-        Ok(Self { items, missing: RefCell::new(None) })
+        Ok(Self { items, blacklisted, missing: RefCell::new(None) })
     }
 
     pub(crate) fn error(&self) -> Option<String> {
@@ -57,7 +63,15 @@ impl BlockRules for ResourceRules {
     fn is_liquid_only(&self, s: &BlockState) -> bool { HeuristicRules.is_liquid_only(s) }
     fn has_fluid(&self, s: &BlockState) -> bool { HeuristicRules.has_fluid(s) }
     fn is_fluid_source(&self, s: &BlockState) -> bool { HeuristicRules.is_fluid_source(s) }
-    fn is_blueprint_blacklisted(&self, s: &BlockState) -> bool { HeuristicRules.is_blueprint_blacklisted(s) }
+    fn is_blueprint_blacklisted(&self, s: &BlockState) -> bool {
+        match self.blacklisted.get(&s.name) {
+            Some(&value) => value,
+            None => {
+                *self.missing.borrow_mut() = Some(format!("blacklist not resolved for {}", s.name));
+                false
+            }
+        }
+    }
     fn is_deco(&self, s: &BlockState) -> bool { HeuristicRules.is_deco(s) }
     fn is_falling(&self, s: &BlockState) -> bool { HeuristicRules.is_falling(s) }
     fn is_container(&self, s: &BlockState) -> bool { HeuristicRules.is_container(s) }
@@ -88,6 +102,7 @@ mod tests {
                 ("test:block".into(), Some(ItemStack::of("test:different_item"))),
                 ("test:no_item".into(), None),
             ]),
+            blacklisted: HashMap::from([("test:block".into(), true)]),
             missing: RefCell::new(None),
         };
         assert_eq!(rules.item_for(&BlockState::new("test:block")), Some(ItemStack::of("test:different_item")));
@@ -95,5 +110,18 @@ mod tests {
         assert!(rules.error().is_none());
         assert_eq!(rules.item_for(&BlockState::new("test:missing")), None);
         assert!(rules.error().unwrap().contains("test:missing"));
+    }
+
+    #[test]
+    fn blacklist_uses_resolved_tag_instead_of_assuming_empty() {
+        let rules = ResourceRules {
+            items: HashMap::new(),
+            blacklisted: HashMap::from([("test:forbidden".into(), true), ("test:allowed".into(), false)]),
+            missing: RefCell::new(None),
+        };
+        assert!(rules.is_blueprint_blacklisted(&BlockState::new("test:forbidden")));
+        assert!(!rules.is_blueprint_blacklisted(&BlockState::new("test:allowed")));
+        assert!(!rules.is_blueprint_blacklisted(&BlockState::new("test:unknown")));
+        assert!(rules.error().unwrap().contains("test:unknown"));
     }
 }
