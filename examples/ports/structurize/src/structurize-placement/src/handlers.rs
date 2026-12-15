@@ -143,11 +143,21 @@ mod required_item_tests {
                 .required_items(&world, &structure, &builder, pos, &head, None)
                 .is_empty()
         );
-        // Structurize's general handler asks BlockUtils for one item even for a double slab.
+        // Building a double slab consumes two slabs.
         let slab = BlockState::new("test:slab").with("type", "double");
         assert_eq!(
             Handler::General.required_items(&world, &structure, &builder, pos, &slab, None),
+            vec![ItemStack::new("test:slab_item", 2)]
+        );
+        let single = slab.with("type", "bottom");
+        assert_eq!(
+            Handler::General.required_items(&world, &structure, &builder, pos, &single, None),
             vec![ItemStack::of("test:slab_item")]
+        );
+        let chest = BlockState::new("test:container").with("type", "double");
+        assert_eq!(
+            Handler::General.required_items(&world, &structure, &builder, pos, &chest, None),
+            vec![ItemStack::of("test:container_item")]
         );
     }
 
@@ -442,7 +452,20 @@ impl Handler {
         te: Option<&Compound>,
     ) -> Vec<ItemStack> {
         let rules = st.rules;
-        let item = |s: &BlockState| rules.item_for(s).into_iter().collect::<Vec<_>>();
+        let item = |s: &BlockState| {
+            rules
+                .item_for(s)
+                .map(|mut stack| {
+                    if (s.name.ends_with("_slab") || s.name.ends_with(":slab"))
+                        && prop(s, "type") == Some("double")
+                    {
+                        stack.count = stack.count.saturating_mul(2);
+                    }
+                    stack
+                })
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
         let te_items = |s: &BlockState| {
             te.map(|t| rules.items_in_block_entity(t, s))
                 .unwrap_or_default()
