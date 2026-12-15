@@ -7,6 +7,7 @@ pub use minecolonies_quests;
 pub use minecolonies_research;
 
 mod registry;
+mod items;
 mod block_entities;
 mod rack;
 mod research_data;
@@ -125,6 +126,7 @@ impl mod_api::Hooks for MineColonies {
         commands::run(host, event)
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        items::register(r);
         research_messages::register(r);
         research_view::register(r);
         quest_runtime::register(r);
