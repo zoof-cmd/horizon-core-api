@@ -1,5 +1,5 @@
 //! Shared scroll use timing, animation and hover text.
-use mod_api::{ClientHost, Compound, ItemPart, Registrar, Tag, Text, TooltipEvent};
+use mod_api::{ClientHost, Compound, ItemPart, RandomSource, Registrar, Tag, Text, TooltipEvent};
 
 const SCROLLS: &[(&str, bool, bool)] = &[
     ("scroll_tp", true, true),
@@ -34,11 +34,9 @@ fn binding(data: &Compound) -> Option<(i32, String)> {
 pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
     let mod_api::HostSide::Server(host) = host else { return };
     if event.entity.is_some() { return; }
-    let tp = ["minecolonies:scroll_tp", "minecolonies:scroll_area_tp"].iter()
-        .filter_map(|name| mod_api::Identifier::parse(name).ok())
-        .filter_map(|id| host.item_key(&id))
-        .any(|key| key == event.stack.item());
-    if !tp { return; }
+    let item = |name| mod_api::Identifier::parse(name).ok().and_then(|id| host.item_key(&id));
+    let area = item("minecolonies:scroll_area_tp") == Some(event.stack.item());
+    if !area && item("minecolonies:scroll_tp") != Some(event.stack.item()) { return; }
     let Some(player) = host.players().acting_player() else { return };
     let missing = || Text::translate("minecolonies.scroll.needcolony", vec![]);
     let Some((id, dimension)) = data(event.stack).as_ref().and_then(binding) else {
@@ -65,8 +63,42 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
     });
     if !permitted {
         let _ = player.tell(host, Text::translate("minecolonies.scroll.nopermission", vec![]));
+        return;
     }
-    // Teleport, failure chance and consumption are not implemented yet.
+    let Some(level) = player.entity().level(host) else { return };
+    let Some(origin) = teleport_origin(colony) else { return };
+    let Some(roll) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() else { return };
+    // The two failure paths differ in Java. Do not consume the item until they are ported.
+    if roll == 0 { return; }
+    let players = if area {
+        let Some([min, max]) = player.entity().bounding_box(host) else { return };
+        level.entities_in(host,
+            [min[0] - 10.0, min[1] - 2.0, min[2] - 10.0],
+            [max[0] + 10.0, max[1] + 2.0, max[2] + 10.0])
+            .unwrap_or_default().into_iter()
+            .filter_map(|entity| entity.known_uuid(host).and_then(|id| host.player(id)))
+            .collect::<Vec<_>>()
+    } else {
+        vec![player]
+    };
+    for target in players {
+        if let Some(pos) = find_teleport_spot(origin, |pos| {
+            [pos, [pos[0], pos[1] + 1, pos[2]]].into_iter().all(|p|
+                level.block_state(host, p)
+                    .and_then(|state| host.block_state_string(state))
+                    .is_some_and(|state| matches!(state.split('[').next(), Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"))))
+        }) {
+            target.entity().teleport_to(host, pos.map(f64::from), None);
+        }
+    }
+    let mut remaining = event.stack.clone();
+    *event.result = if remaining.count() <= 1 {
+        None
+    } else if remaining.set_count(remaining.count() - 1).is_ok() {
+        Some(remaining)
+    } else {
+        Some(event.stack.clone())
+    };
 }
 
 fn colony_name(stack: &mod_api::ItemStack, cached: bool) -> Option<String> {
@@ -101,7 +133,6 @@ fn use_duration(id: &str) -> i32 {
 }
 
 /// Preferred position in `TeleportHelper.colonyTeleport`, before its safe-space search.
-#[allow(dead_code)]
 fn teleport_origin(colony: &Compound) -> Option<[i32; 3]> {
     fn position(value: Option<&Tag>) -> Option<[i32; 3]> {
         let Some(Tag::Compound(pos)) = value else { return None };
@@ -121,6 +152,32 @@ fn teleport_origin(colony: &Compound) -> Option<[i32; 3]> {
         }
     }
     position(colony.get(&"center".into()))
+}
+
+/// The iteration order of `BlockPosUtil.findAround` for the 5/5 teleport search.
+fn find_teleport_spot(start: [i32; 3], mut accepts: impl FnMut([i32; 3]) -> bool) -> Option<[i32; 3]> {
+    if accepts(start) { return Some(start); }
+    for [x, z] in [[0, -1], [1, 0], [0, 1], [-1, 0]] {
+        let pos = [start[0] + x, start[1], start[2] + z];
+        if accepts(pos) { return Some(pos); }
+    }
+    let mut y = 0;
+    let mut offset = 1;
+    for _ in 0..7 {
+        for steps in 1..=5 {
+            let mut pos = [start[0] - steps, start[1] + y, start[2] - steps];
+            for [x, z] in [[1, 0], [0, 1], [-1, 0], [0, -1]] {
+                for _ in 0..=steps {
+                    pos[0] += x;
+                    pos[2] += z;
+                    if accepts(pos) { return Some(pos); }
+                }
+            }
+        }
+        y += offset;
+        offset = if offset > 0 { -offset - 1 } else { 1 - offset };
+    }
+    None
 }
 
 #[mod_api::horizon_part]
@@ -151,6 +208,16 @@ pub(super) fn register(registrar: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn teleport_search_checks_origin_then_horizontal_neighbours() {
+        let mut visited = Vec::new();
+        let found = find_teleport_spot([10, 64, 20], |pos| {
+            visited.push(pos);
+            pos == [11, 64, 20]
+        });
+        assert_eq!(found, Some([11, 64, 20]));
+        assert_eq!(visited, vec![[10, 64, 20], [10, 64, 19], [11, 64, 20]]);
+    }
     #[test]
     fn binding_requires_both_java_tags() {
         let mut tags: Compound = [("colony".into(), Tag::Int(17))].into();
