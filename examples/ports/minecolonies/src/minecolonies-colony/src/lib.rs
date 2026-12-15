@@ -13,4 +13,5 @@ pub mod raids;
 pub mod requests;
 pub mod resources;
 pub mod storage;
+pub mod state_machine;
 pub mod workorders;
