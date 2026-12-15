@@ -99,6 +99,7 @@ mod required_item_tests {
         fn item_for(&self, s: &BlockState) -> Option<ItemStack> {
             match s.name.as_str() {
                 "test:door" => Some(ItemStack::of("test:door_item")),
+                "test:bed" => Some(ItemStack::of("test:bed_item")),
                 "test:slab" => Some(ItemStack::of("test:slab_item")),
                 "test:container" => Some(ItemStack::of("test:container_item")),
                 _ => None,
@@ -134,7 +135,7 @@ mod required_item_tests {
         let bed = BlockState::new("test:bed").with("part", "foot");
         assert_eq!(
             Handler::Bed.required_items(&world, &structure, &builder, pos, &bed, None),
-            vec![ItemStack::of("test:bed")]
+            vec![ItemStack::of("test:bed_item")]
         );
         let head = bed.clone().with("part", "head");
         assert!(
@@ -494,7 +495,7 @@ impl Handler {
             }
             Self::Bed => {
                 if prop(state, "part") == Some("foot") {
-                    vec![ItemStack::of(state.name.clone())]
+                    item(state)
                 } else {
                     Vec::new()
                 }
