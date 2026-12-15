@@ -1,11 +1,16 @@
-//! SocialEngine — social games between two Borya companions (meet, tag, hide, dance).
-use crate::companions::{action::Action, CompanionManager, Dialogue};
-use mod_api::{EntityRef, Level, Player, ServerHost, Vec3};
-use std::collections::{HashMap, HashSet};
-use std::sync::{LazyLock, Mutex};
+//! Social sessions between two marked companions.
+use super::{
+    action::Action,
+    companion::{CompanionExt, companion_data},
+    dialogue, manager,
+};
+use mod_api::{
+    EntityRef, Host, ParticleKey, ParticleOptions, RandomSource, Registrar, ServerHost, Tag,
+};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex, OnceLock};
 
-type Uuid = u128;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Game {
     Meet,
     Tag,
@@ -13,14 +18,14 @@ pub enum Game {
     Dance,
 }
 
-#[derive(Debug)]
+#[derive(Clone)]
 struct Session {
-    a: u32, // Entity ID
-    b: u32, // Entity ID
+    a: u128,
+    b: u128,
     game: Game,
-    start: i64, // Game time
-    center: Vec3,
-    hide: Vec3,
+    start: i64,
+    center: [f64; 3],
+    hide: [f64; 3],
     first_spoke: bool,
     reply_spoke: bool,
     started: bool,
@@ -30,88 +35,124 @@ struct Session {
     last_tag: i64,
 }
 
-static PLAYING: LazyLock<Mutex<HashMap<Uuid, Session>>> =
+// Each session is stored once, keyed by the first owner's UUID.
+static PLAYING: LazyLock<Mutex<HashMap<u128, Session>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static NEXT_GAME: LazyLock<Mutex<HashMap<Uuid, i64>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static NEXT: LazyLock<Mutex<HashMap<u128, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static HEART: OnceLock<ParticleKey> = OnceLock::new();
 
-/// Clear all social state (server stop).
+pub fn register(registrar: &mut dyn Registrar) {
+    let _ = HEART.set(registrar.particle_key("minecraft:heart"));
+}
+
 pub fn clear() {
-    PLAYING.lock().unwrap().clear();
-    NEXT_GAME.lock().unwrap().clear();
+    PLAYING.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    NEXT.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
 
-/// Check if a companion is currently in a social game.
-pub fn active(entity: EntityRef) -> bool {
-    let owner = entity.buddy_owner(entity.host()).unwrap_or_default();
-    let playing = PLAYING.lock().unwrap();
-    owner != Uuid::default()
-        && (CompanionManager::pending(entity.host(), owner) || playing.contains_key(&owner))
+fn session_key(owner: u128) -> Option<u128> {
+    PLAYING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find_map(|(&key, s)| (s.a == owner || s.b == owner).then_some(key))
 }
 
-/// Check if a companion is idle and available for social games.
-pub fn idle(host: &dyn ServerHost, entity: EntityRef) -> bool {
-    if !entity.is_alive(host)
-        || entity.is_sleeping(host)
-        || entity.is_in_lava(host)
-        || entity.is_on_fire(host)
-        || entity.hurt_time(host) > 0
-        || entity.is_ordered_to_sit(host)
-        || entity.is_fleeing(host)
-        || crate::borya_colors::color_state::get_start(host, entity) >= 0
+pub fn active(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
+    let Some(owner) = entity.buddy_owner(host) else {
+        return false;
+    };
+    manager::pending(host, owner) || session_key(owner).is_some()
+}
+
+pub fn idle(host: &dyn Host, entity: EntityRef) -> bool {
+    let Some(living) = host.living(entity) else {
+        return false;
+    };
+    if living.alive(host) != Some(true)
+        || living.is_sleeping(host) != Some(false)
+        || entity.is_in_lava(host) != Some(false)
+        || entity.is_on_fire(host) != Some(false)
     {
         return false;
     }
-    // Check current task rank (TODO: integrate with mcfriend task system)
-    // For now, assume idle if no social game active
-    !active(entity)
+    let painting = companion_data(host, entity)
+        .and_then(|data| match data.get(&"borya_colors:color_start".into()) {
+            Some(Tag::Long(start)) => Some(*start),
+            _ => None,
+        })
+        .unwrap_or(-1);
+    // TODO(port mcfriend): current task rank, ordered sitting, fleeing and hurt time.
+    painting < 0
 }
 
-/// Try to begin a social game between two companions.
-pub fn begin(a: EntityRef, b: EntityRef, requested: Game) -> bool {
-    let host = a.host();
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum()
+}
 
-    if a.id() == b.id()
+fn speaking(host: &dyn Host, entity: EntityRef) -> bool {
+    companion_data(host, entity)
+        .and_then(|data| {
+            let Tag::Compound(tracked) = data.get(&"tracked".into())? else {
+                return None;
+            };
+            let Tag::Compound(says) = tracked.get(&"SAYS".into())? else {
+                return None;
+            };
+            let Tag::String(text) = says.get(&"т".into())? else {
+                return None;
+            };
+            Some(!text.0.is_empty())
+        })
+        .unwrap_or(false)
+}
+
+pub fn begin(host: &mut dyn ServerHost, a: EntityRef, b: EntityRef, requested: Game) -> bool {
+    if a == b
         || a.level(host) != b.level(host)
         || !idle(host, a)
         || !idle(host, b)
-        || active(a)
-        || active(b)
-        || a.distance_to(host, b) > 10.0
-    // TODO: Check bubble speaking state
+        || active(host, a)
+        || active(host, b)
+        || speaking(host, a)
+        || speaking(host, b)
     {
         return false;
     }
-
-    let owner_a = a.buddy_owner(host).unwrap_or_default();
-    let owner_b = b.buddy_owner(host).unwrap_or_default();
-
-    if owner_a == Uuid::default()
-        || owner_b == Uuid::default()
-        || owner_a == owner_b
-        || host.player(owner_a).is_none()
-        || host.player(owner_b).is_none()
-        || !a.can_see(host, b)
-    {
+    let (Some(pa), Some(pb)) = (a.position(host), b.position(host)) else {
         return false;
-    }
-
-    let game = if !a.buddy_friends(host).contains(&owner_b) {
-        Game::Meet
-    } else {
-        requested
     };
-
+    if distance(pa, pb) > 100.0 {
+        return false;
+    }
+    let (Some(oa), Some(ob)) = (a.buddy_owner(host), b.buddy_owner(host)) else {
+        return false;
+    };
+    if oa == ob
+        || host.player(oa).is_none()
+        || host.player(ob).is_none()
+        || host
+            .living(a)
+            .and_then(|living| living.has_line_of_sight(host, b))
+            != Some(true)
+    {
+        return false;
+    }
+    let Some(start) = a.level(host).and_then(|level| level.game_time(host)) else {
+        return false;
+    };
+    let center = std::array::from_fn(|i| (pa[i] + pb[i]) / 2.0);
     let session = Session {
-        a: a.id(),
-        b: b.id(),
-        game,
-        start: host
-            .level(a.level(host).unwrap())
-            .and_then(|l| l.game_time(host))
-            .unwrap_or(0),
-        center: a.position(host).midpoint(b.position(host)),
-        hide: find_spot(host, a, b, 4.0, 2.0),
+        a: oa,
+        b: ob,
+        game: if a.buddy_friends(host).contains(&ob) {
+            requested
+        } else {
+            Game::Meet
+        },
+        start,
+        center,
+        hide: [center[0] + 4.0, center[1], center[2] + 2.0],
         first_spoke: false,
         reply_spoke: false,
         started: false,
@@ -120,497 +161,361 @@ pub fn begin(a: EntityRef, b: EntityRef, requested: Game) -> bool {
         tags: 0,
         last_tag: 0,
     };
-
-    let mut playing = PLAYING.lock().unwrap();
-    playing.insert(owner_a, session);
-    playing.insert(owner_b, session);
-
-    a.stop(host);
-    b.stop(host);
-
+    PLAYING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(oa, session);
+    if let Some(mob) = host.mob(a) {
+        let _ = mob.stop(host);
+    }
+    if let Some(mob) = host.mob(b) {
+        let _ = mob.stop(host);
+    }
     true
 }
 
-/// Server tick — update all active social games.
-pub fn tick(server: &mut dyn ServerHost) {
-    // Check timeouts and validity
-    let mut playing = PLAYING.lock().unwrap();
-    let mut to_remove = Vec::new();
-
-    for (owner, session) in playing.iter() {
-        let Some(a) = server.entity(session.a) else {
-            to_remove.push(*owner);
-            continue;
-        };
-        let Some(b) = server.entity(session.b) else {
-            to_remove.push(*owner);
-            continue;
-        };
-
-        let owner_a = a.buddy_owner(server).unwrap_or_default();
-        let owner_b = b.buddy_owner(server).unwrap_or_default();
-
-        let player_a = server.player(owner_a);
-        let player_b = server.player(owner_b);
-
-        let game_time = server
-            .level(a.level(server).unwrap())
-            .and_then(|l| l.game_time(server))
-            .unwrap_or(0);
-
-        if player_a.is_none()
-            || player_b.is_none()
-            || !idle(server, a)
-            || !idle(server, b)
-            || a.level(server) != b.level(server)
-            || player_a
-                .as_ref()
-                .map(|p| p.distance_to(server, a) > 32.0)
-                .unwrap_or(true)
-            || player_b
-                .as_ref()
-                .map(|p| p.distance_to(server, b) > 32.0)
-                .unwrap_or(true)
-            || game_time - session.start > 440
-        {
-            to_remove.push(*owner);
-        }
-    }
-
-    for owner in to_remove {
-        if let Some(session) = playing.remove(&owner) {
-            cancel_entity(server, session.a);
-            cancel_entity(server, session.b);
-        }
-    }
-
-    // Spontaneous game initiation every 40 ticks
-    if server.game_time() % 40 == 0 {
-        let all: Vec<EntityRef> = CompanionManager::live(server).collect();
-        let mut next_game = NEXT_GAME.lock().unwrap();
-
-        for i in 0..all.len() {
-            let a = all[i];
-            let owner = a.buddy_owner(server).unwrap_or_default();
-            if owner == Uuid::default() || active(a) {
-                continue;
+pub fn cancel(host: &mut dyn ServerHost, entity: EntityRef, now: i64) {
+    let Some(owner) = entity.buddy_owner(host) else {
+        return;
+    };
+    let Some(key) = session_key(owner) else {
+        return;
+    };
+    let Some(session) = PLAYING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&key)
+    else {
+        return;
+    };
+    for owner in [session.a, session.b] {
+        if let Some(entity) = manager::current(host, owner) {
+            let delay = entity
+                .level(host)
+                .and_then(|level| level.with_random(host, |r| r.next_int_bound(500).unwrap_or(0)))
+                .unwrap_or(0);
+            NEXT.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(owner, now + 700 + i64::from(delay));
+            if let Some(mob) = host.mob(entity) {
+                let _ = mob.stop(host);
             }
-            let server_time = server.game_time();
-            if server_time < *next_game.get(&owner).unwrap_or(&0) {
-                continue;
-            }
-
-            for j in (i + 1)..all.len() {
-                let b = all[j];
-                let owner_b = b.buddy_owner(server).unwrap_or_default();
-                if owner_b == Uuid::default()
-                    || server_time < *next_game.get(&owner_b).unwrap_or(&0)
-                {
-                    continue;
-                }
-
-                use rand::Rng;
-                let mut rng = rand::rng();
-                let game = match rng.random_range(0..3) {
-                    0 => Game::Tag,
-                    1 => Game::Hide,
-                    _ => Game::Dance,
-                };
-
-                if begin(a, b, game) {
-                    break;
-                }
-            }
+            let _ = entity.buddy_animate(host, Action::None);
+            // TODO(port mcfriend): clear Borya's custom sitting state.
         }
     }
 }
 
-/// Cancel a social game for a companion.
-pub fn cancel(entity: EntityRef) {
-    let host = entity.host();
-    let owner = entity.buddy_owner(host).unwrap_or_default();
-    let mut playing = PLAYING.lock().unwrap();
-    if let Some(session) = playing.remove(&owner) {
-        for &eid in &[session.a, session.b] {
-            let other_owner = host
-                .entity(eid)
-                .ok()
-                .flatten()
-                .and_then(|e| e.buddy_owner(host))
-                .unwrap_or_default();
-            playing.remove(&other_owner);
-            let mut next = NEXT_GAME.lock().unwrap();
-            if let Some(player) = host.player(other_owner) {
-                next.insert(
-                    other_owner,
-                    player.game_time() + 700 + rand::random::<i64>() % 500,
-                );
-            }
-            if let Some(e) = host.entity(eid) {
-                e.stop(host);
-                e.set_sitting(host, false);
-                e.buddy_animate(host, Action::None);
-            }
-        }
-    }
-}
-
-fn cancel_entity(host: &mut dyn ServerHost, eid: u32) {
-    if let Some(e) = host.entity(eid) {
-        let owner = e.buddy_owner(host).unwrap_or_default();
-        let mut next = NEXT_GAME.lock().unwrap();
-        if let Some(player) = host.player(owner) {
-            next.insert(
-                owner,
-                player.game_time() + 700 + rand::random::<i64>() % 500,
-            );
-        }
-        e.stop(host);
-        e.set_sitting(host, false);
-        e.buddy_animate(host, Action::None);
-    }
-}
-
-/// Per-entity step function called from SocialTask.
-pub fn step(entity: EntityRef) {
-    let host = entity.host();
-    let owner = entity.buddy_owner(host).unwrap_or_default();
-
-    if CompanionManager::pending(host, owner) {
-        entity.stop(host);
-        if let Some(player) = host.player(owner) {
-            entity.look_at(host, player.position(host));
-        }
+fn move_to(host: &mut dyn ServerHost, entity: EntityRef, destination: [f64; 3]) {
+    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else {
+        return;
+    };
+    if distance(pos, destination) > 100.0 {
         return;
     }
+    let from = [pos[0], pos[1] + 0.6, pos[2]];
+    let to = [destination[0], destination[1] + 0.2, destination[2]];
+    if level.line_of_sight(host, from, to) != Some(true) {
+        return;
+    }
+    // TODO(Library): expose the original safe landing predicate; pathfinding is
+    // used as the temporary movement mechanism rather than unchecked teleport.
+    if let Some(mob) = host.mob(entity) {
+        let _ = mob.move_to(host, destination, 1.0);
+    }
+}
 
-    let session = {
-        let playing = PLAYING.lock().unwrap();
-        playing.get(&owner).cloned()
-    };
-
-    if let Some(mut session) = session {
-        let friend_id = if entity.id() == session.a {
-            session.b
-        } else {
-            session.a
+fn step_session(
+    host: &mut dyn ServerHost,
+    session: &mut Session,
+    a: EntityRef,
+    b: EntityRef,
+    now: i64,
+) -> bool {
+    let t = now - session.start;
+    if let (Some(mob), Some(pos)) = (host.mob(a), b.position(host)) {
+        let _ = mob.look_at(host, pos);
+    }
+    if let (Some(mob), Some(pos)) = (host.mob(b), a.position(host)) {
+        let _ = mob.look_at(host, pos);
+    }
+    if !session.first_spoke {
+        session.first_spoke = dialogue::say(
+            host,
+            a.id(),
+            if session.game == Game::Meet {
+                "meet"
+            } else {
+                "invite"
+            },
+            Some(b.id()),
+            Action::Wave,
+            None,
+        );
+    }
+    if !session.first_spoke {
+        return false;
+    }
+    if t >= 70 && !session.reply_spoke {
+        session.reply_spoke = dialogue::say(
+            host,
+            b.id(),
+            if session.game == Game::Meet {
+                "meet_reply"
+            } else {
+                "accept"
+            },
+            Some(a.id()),
+            Action::Bow,
+            None,
+        );
+    }
+    if session.game == Game::Meet && t >= 160 {
+        let _ = a.add_buddy_friend(host, session.b);
+        let _ = b.add_buddy_friend(host, session.a);
+        let _ = dialogue::say(host, a.id(), "friends", Some(b.id()), Action::Joy, None);
+        manager::save(host, a);
+        manager::save(host, b);
+        return true;
+    }
+    if session.game == Game::Meet || t < 120 {
+        return false;
+    }
+    if !session.started {
+        session.started = true;
+        let (event, action) = match session.game {
+            Game::Tag => ("tag_start", Action::Tag),
+            Game::Hide => ("hide_start", Action::Seek),
+            Game::Dance => ("dance_start", Action::Dance),
+            Game::Meet => unreachable!(),
         };
-        let Some(friend) = host.entity(friend_id) else {
-            return;
-        };
-
-        entity.look_at(host, friend.position(host));
-
-        // Blink occasionally
-        if host.game_time() % 50 == 0 {
-            entity.blink(host);
+        let _ = dialogue::say(host, a.id(), event, Some(b.id()), action, None);
+        let _ = b.buddy_animate(host, action);
+    }
+    let play = t - 120;
+    match session.game {
+        Game::Dance => {
+            if play % 150 == 0 {
+                let _ = a.buddy_animate(host, Action::Dance);
+                let _ = b.buddy_animate(host, Action::Dance);
+            }
+            if play % 15 == 0 {
+                if let Some(key) = HEART.get() {
+                    for entity in [a, b] {
+                        if let (Some(level), Some(mut pos)) =
+                            (entity.level(host), entity.position(host))
+                        {
+                            pos[1] += 2.0;
+                            let _ = level.send_particles(
+                                host,
+                                &ParticleOptions::simple(*key),
+                                None,
+                                pos,
+                                [0.1; 3],
+                                0.0,
+                                1,
+                            );
+                        }
+                    }
+                }
+            }
         }
-
-        // Only the first entity (a) drives the game logic
-        if entity.id() != session.a {
-            return;
-        }
-
-        let game_time = host.game_time();
-        let t = game_time - session.start;
-
-        // First interaction
-        if !session.first_spoke {
-            session.first_spoke = Dialogue::say(
-                host,
-                session.a,
-                if session.game == Game::Meet {
-                    "meet"
-                } else {
-                    "invite"
-                },
-                Some(session.b),
-                Action::Wave,
-                None,
-            );
-            update_session(host, &session);
-            return;
-        }
-
-        if session.first_spoke {
-            // Reply from friend
-            if t >= 70 && !session.reply_spoke {
-                session.reply_spoke = Dialogue::say(
+        Game::Tag => {
+            let (runner, seeker) = if session.runner % 2 == 0 {
+                (b, a)
+            } else {
+                (a, b)
+            };
+            if play % 25 == 0 {
+                let angle = play as f64 / 25.0 * 0.9;
+                move_to(
                     host,
-                    session.b,
-                    if session.game == Game::Meet {
-                        "meet_reply"
-                    } else {
-                        "accept"
-                    },
-                    Some(session.a),
-                    Action::Bow,
+                    runner,
+                    [
+                        session.center[0] + angle.cos() * 4.0,
+                        session.center[1],
+                        session.center[2] + angle.sin() * 4.0,
+                    ],
+                );
+                if let Some(pos) = runner.position(host) {
+                    move_to(host, seeker, pos);
+                }
+            }
+            if play - session.last_tag > 55
+                && runner
+                    .position(host)
+                    .zip(seeker.position(host))
+                    .is_some_and(|(a, b)| distance(a, b) < 2.8)
+            {
+                session.runner += 1;
+                session.tags += 1;
+                session.last_tag = play;
+                let _ = dialogue::say(
+                    host,
+                    seeker.id(),
+                    "tag_caught",
+                    Some(runner.id()),
+                    Action::Joy,
                     None,
                 );
-                update_session(host, &session);
+                let _ = runner.buddy_animate(host, Action::Surprise);
             }
-
-            match session.game {
-                Game::Meet => {
-                    if t >= 160 {
-                        // Become friends
-                        if let (Some(a_ent), Some(b_ent)) =
-                            (host.entity(session.a), host.entity(session.b))
-                        {
-                            let owner_a = a_ent.buddy_owner(host).unwrap_or_default();
-                            let owner_b = b_ent.buddy_owner(host).unwrap_or_default();
-                            a_ent.add_buddy_friend(host, owner_b);
-                            b_ent.add_buddy_friend(host, owner_a);
-                            Dialogue::say(
-                                host,
-                                session.a,
-                                "friends",
-                                Some(session.b),
-                                Action::Joy,
-                                None,
-                            );
-                            CompanionManager::save(host, a_ent);
-                            CompanionManager::save(host, b_ent);
-                            finish(host, &session, false);
-                        }
+        }
+        Game::Hide => {
+            if play == 0 {
+                move_to(host, b, session.hide);
+            }
+            if play >= 50 && !session.found {
+                if play % 25 == 0 {
+                    if let Some(pos) = b.position(host) {
+                        move_to(host, a, pos);
                     }
                 }
-                Game::Tag | Game::Hide | Game::Dance => {
-                    if t >= 120 {
-                        if !session.started {
-                            session.started = true;
-                            let (event, action) = match session.game {
-                                Game::Tag => ("tag_start", Action::Tag),
-                                Game::Hide => ("hide_start", Action::Seek),
-                                Game::Dance => ("dance_start", Action::Dance),
-                            };
-                            Dialogue::say(host, session.a, event, Some(session.b), action, None);
-                            friend.buddy_animate(host, action);
-                            update_session(host, &session);
-                        }
-
-                        let play = t - 120;
-
-                        match session.game {
-                            Game::Dance => {
-                                if play % 150 == 0 {
-                                    if let (Some(a_ent), Some(b_ent)) =
-                                        (host.entity(session.a), host.entity(session.b))
-                                    {
-                                        a_ent.buddy_animate(host, Action::Dance);
-                                        b_ent.buddy_animate(host, Action::Dance);
-                                    }
-                                }
-                                if play % 15 == 0 {
-                                    // Spawn particles
-                                    for &eid in &[session.a, session.b] {
-                                        if let Some(e) = host.entity(eid) {
-                                            let pos = e.position(host) + Vec3::new(0.0, 2.0, 0.0);
-                                            host.level(e.level(host).unwrap()).map(|l| {
-                                                l.send_particles(
-                                                    host,
-                                                    "minecraft:happy_villager",
-                                                    pos,
-                                                    1,
-                                                    0.1,
-                                                    0.1,
-                                                    0.1,
-                                                    0.0,
-                                                );
-                                            });
-                                        }
-                                    }
-                                }
-                            }
-                            Game::Tag => {
-                                let runner_id = if session.runner % 2 == 0 {
-                                    session.b
-                                } else {
-                                    session.a
-                                };
-                                let seeker_id = if runner_id == session.a {
-                                    session.b
-                                } else {
-                                    session.a
-                                };
-                                if play % 25 == 0 {
-                                    if let (Some(runner), Some(seeker)) =
-                                        (host.entity(runner_id), host.entity(seeker_id))
-                                    {
-                                        let angle = (play / 25) as f64 * 0.9;
-                                        let spot = find_spot_offset(
-                                            host,
-                                            runner,
-                                            angle.cos() * 4.0,
-                                            angle.sin() * 4.0,
-                                        );
-                                        move_to(host, runner, spot);
-                                        move_to(host, seeker, runner.position(host));
-                                    }
-                                }
-                                if play - session.last_tag > 55 {
-                                    if let (Some(runner), Some(seeker)) =
-                                        (host.entity(runner_id), host.entity(seeker_id))
-                                    {
-                                        if runner.distance_to(host, seeker) < 2.8 {
-                                            session.runner += 1;
-                                            session.tags += 1;
-                                            session.last_tag = play;
-                                            Dialogue::say(
-                                                host,
-                                                seeker_id,
-                                                "tag_caught",
-                                                Some(runner_id),
-                                                Action::Joy,
-                                                None,
-                                            );
-                                            if let Some(runner_ent) = host.entity(runner_id) {
-                                                runner_ent.buddy_animate(host, Action::Surprise);
-                                            }
-                                            update_session(host, &session);
-                                        }
-                                    }
-                                }
-                            }
-                            Game::Hide => {
-                                if play < 50 {
-                                    if play == 0 {
-                                        if let Some(b_ent) = host.entity(session.b) {
-                                            move_to(host, b_ent, session.hide);
-                                        }
-                                    }
-                                    if play == 0 {
-                                        if let Some(a_ent) = host.entity(session.a) {
-                                            a_ent.look_at_timed(host, 3, 2.5);
-                                        }
-                                    }
-                                } else if !session.found {
-                                    if play % 25 == 0 {
-                                        if let (Some(a_ent), Some(b_ent)) =
-                                            (host.entity(session.a), host.entity(session.b))
-                                        {
-                                            move_to(host, a_ent, b_ent.position(host));
-                                        }
-                                    }
-                                    if let (Some(a_ent), Some(b_ent)) =
-                                        (host.entity(session.a), host.entity(session.b))
-                                    {
-                                        if a_ent.distance_to(host, b_ent) < 4.0
-                                            && a_ent.can_see(host, b_ent)
-                                        {
-                                            session.found = true;
-                                            Dialogue::say(
-                                                host,
-                                                session.a,
-                                                "hide_found",
-                                                Some(session.b),
-                                                Action::Joy,
-                                                None,
-                                            );
-                                            b_ent.buddy_animate(host, Action::Shy);
-                                            update_session(host, &session);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if t >= 410 {
-                            finish(host, &session, true);
-                        }
-                    }
+                if a.position(host)
+                    .zip(b.position(host))
+                    .is_some_and(|(a, b)| distance(a, b) < 4.0)
+                    && host
+                        .living(a)
+                        .and_then(|living| living.has_line_of_sight(host, b))
+                        == Some(true)
+                {
+                    session.found = true;
+                    let _ =
+                        dialogue::say(host, a.id(), "hide_found", Some(b.id()), Action::Joy, None);
+                    let _ = b.buddy_animate(host, Action::Shy);
                 }
             }
         }
+        Game::Meet => {}
     }
+    t >= 410
 }
 
-fn update_session(host: &dyn ServerHost, session: &Session) {
-    let mut playing = PLAYING.lock().unwrap();
-    if let Some(s) = playing.get_mut(
-        &host
-            .entity(session.a)
-            .ok()
-            .flatten()
-            .and_then(|e| e.buddy_owner(host))
-            .unwrap_or_default(),
-    ) {
-        *s = session.clone();
-    }
-}
-
-fn finish(host: &mut dyn ServerHost, session: &Session, game: bool) {
-    let a = host.entity(session.a);
-    let b = host.entity(session.b);
-    cancel(host.entity(session.a).unwrap());
-    if game {
-        if let Some(a_ent) = a {
-            Dialogue::say(
-                host,
-                a_ent.id(),
-                "game_end",
-                Some(session.b),
-                Action::Bow,
-                None,
-            );
+pub fn tick(host: &mut dyn ServerHost, tick: i64) {
+    let keys: Vec<_> = PLAYING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .keys()
+        .copied()
+        .collect();
+    for key in keys {
+        let Some(mut session) = PLAYING
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
+        else {
+            continue;
+        };
+        let (Some(a), Some(b)) = (
+            manager::current(host, session.a),
+            manager::current(host, session.b),
+        ) else {
+            PLAYING
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&key);
+            continue;
+        };
+        let (Some(pa), Some(pb)) = (host.player(session.a), host.player(session.b)) else {
+            cancel(host, a, tick);
+            continue;
+        };
+        let Some(now) = a.level(host).and_then(|level| level.game_time(host)) else {
+            continue;
+        };
+        let far = pa
+            .entity()
+            .position(host)
+            .zip(a.position(host))
+            .is_none_or(|(p, e)| distance(p, e) > 1024.0)
+            || pb
+                .entity()
+                .position(host)
+                .zip(b.position(host))
+                .is_none_or(|(p, e)| distance(p, e) > 1024.0);
+        if !idle(host, a)
+            || !idle(host, b)
+            || a.level(host) != b.level(host)
+            || pa.entity().level(host) != a.level(host)
+            || pb.entity().level(host) != b.level(host)
+            || far
+            || now - session.start > 440
+        {
+            cancel(host, a, tick);
+            continue;
         }
-        if let Some(b_ent) = b {
-            b_ent.buddy_animate(host, Action::Laugh);
+        if step_session(host, &mut session, a, b, now) {
+            let game = session.game != Game::Meet;
+            cancel(host, a, tick);
+            if game {
+                let _ = dialogue::say(host, a.id(), "game_end", Some(b.id()), Action::Bow, None);
+                let _ = b.buddy_animate(host, Action::Laugh);
+            } else {
+                let _ = a.buddy_animate(host, Action::Joy);
+                let _ = b.buddy_animate(host, Action::Nod);
+            }
+        } else {
+            PLAYING
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(key, session);
         }
     }
-}
-
-fn find_spot(host: &dyn ServerHost, a: EntityRef, b: EntityRef, x: f64, z: f64) -> Vec3 {
-    let center = a.position(host).midpoint(b.position(host));
-    let target = center + Vec3::new(x, 0.0, z);
-    // Check a few Y offsets
-    for dy in [0, 1, -1] {
-        let p = target + Vec3::new(0.0, dy as f64, 0.0);
-        if safe_spot(host, a, p) {
-            return p;
-        }
-    }
-    a.position(host)
-}
-
-fn find_spot_offset(host: &dyn ServerHost, who: EntityRef, x: f64, z: f64) -> Vec3 {
-    let pos = who.position(host) + Vec3::new(x, 0.0, z);
-    for dy in [0, 1, -1] {
-        let p = pos + Vec3::new(0.0, dy as f64, 0.0);
-        if safe_spot(host, who, p) {
-            return p;
-        }
-    }
-    who.position(host)
-}
-
-fn safe_spot(host: &dyn ServerHost, who: EntityRef, pos: Vec3) -> bool {
-    let level = host.level(who.level(host).unwrap()).ok().flatten();
-    let Some(level) = level else {
-        return false;
-    };
-    let block_pos = pos.floor().as_block_pos();
-    level.is_block_empty(host, block_pos)
-        && level.block_state(host, block_pos.down()).is_solid()
-        && !level.block_state(host, block_pos).is_liquid()
-        && who
-            .collision_box(host)
-            .map(|b| b.offset(pos).is_clear(host))
-            .unwrap_or(false)
-}
-
-fn move_to(host: &mut dyn ServerHost, who: EntityRef, target: Vec3) {
-    let level = host.level(who.level(host).unwrap()).ok().flatten();
-    let Some(level) = level else {
+    if tick % 40 != 0 {
         return;
-    };
-    if safe_spot(host, who, target) && who.position(host).distance_to(target) <= 100.0 {
-        let from = who.position(host) + Vec3::new(0.0, 0.6, 0.0);
-        let to = target + Vec3::new(0.0, 0.2, 0.0);
-        if let Ok(hit) = level.raycast(host, from, to, who) {
-            if hit.is_miss() {
-                who.teleport_to(host, target);
+    }
+    let all = manager::live(host);
+    for (index, &a) in all.iter().enumerate() {
+        let Some(owner) = a.buddy_owner(host) else {
+            continue;
+        };
+        if active(host, a)
+            || NEXT
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&owner)
+                .is_some_and(|&t| tick < t)
+        {
+            continue;
+        }
+        for &b in &all[index + 1..] {
+            let Some(other) = b.buddy_owner(host) else {
+                continue;
+            };
+            if NEXT
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&other)
+                .is_some_and(|&t| tick < t)
+            {
+                continue;
+            }
+            let Some(choice) = a
+                .level(host)
+                .and_then(|level| level.with_random(host, |r| r.next_int_bound(3).ok()))
+                .flatten()
+            else {
+                continue;
+            };
+            let game = match choice {
+                0 => Game::Tag,
+                1 => Game::Hide,
+                _ => Game::Dance,
+            };
+            if begin(host, a, b, game) {
+                break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::distance;
+
+    #[test]
+    fn distances_are_squared_in_all_three_dimensions() {
+        assert_eq!(distance([1.0, 2.0, 3.0], [4.0, 6.0, 3.0]), 25.0);
     }
 }

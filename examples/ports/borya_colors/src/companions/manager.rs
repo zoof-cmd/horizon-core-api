@@ -30,6 +30,7 @@ pub fn register() {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
         TICK.store(0, Ordering::Relaxed);
+        super::social_engine::clear();
     });
     ServerLifecycleEvents::SERVER_STOPPING.register(|host| {
         for entity in live(host) {
@@ -99,7 +100,7 @@ pub fn register() {
     });
     ServerPlayConnectionEvents::DISCONNECT.register(|host, uuid, _| {
         if let Some(entity) = current(host, uuid) {
-            // TODO(port): cancel the social session before removing the companion.
+            super::social_engine::cancel(host, entity, TICK.load(Ordering::Relaxed));
             save(host, entity);
             entity.discard(host);
         }
@@ -461,4 +462,5 @@ fn tick(host: &mut dyn ServerHost) {
         }
         // TODO(port): ambient dialogue and visitor recognition depend on SocialEngine idle state.
     }
+    super::social_engine::tick(host, now);
 }

@@ -15,5 +15,6 @@ impl Hooks for BoryaColors {
         borya_colors::register(registrar);
         companions::dialogue::register();
         companions::manager::register();
+        companions::social_engine::register(registrar);
     }
 }

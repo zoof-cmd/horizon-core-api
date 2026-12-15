@@ -1,39 +1,33 @@
-//! SocialTask — task "играет с друзьями" for mcfriend's task system.
-use crate::companions::{CompanionManager, SocialEngine};
+//! Social task adapter; the base mod's task registry is not yet public.
+use super::social_engine;
 use mod_api::{EntityRef, ServerHost};
 
-/// Task implementation for social games.
-/// In the mcfriend port, this would be registered in the task system.
-/// For now, it's a standalone struct that the SocialEngine uses.
 pub struct SocialTask;
 
 impl SocialTask {
     pub fn name() -> &'static str {
         "играет с друзьями"
     }
-
     pub fn rank() -> i32 {
         12
     }
-
-    pub fn claims(entity: EntityRef) -> bool {
-        SocialEngine::active(entity)
+    pub fn claims(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
+        social_engine::active(host, entity)
     }
-
-    pub fn begin(entity: EntityRef) {
-        entity.stop(entity.host());
+    pub fn begin(host: &mut dyn ServerHost, entity: EntityRef) {
+        if let Some(mob) = host.mob(entity) {
+            let _ = mob.stop(host);
+        }
     }
-
-    pub fn tick(entity: EntityRef) {
-        SocialEngine::step(entity);
+    // TODO(port mcfriend): install this task in the base task registry. Until
+    // then, social_engine::tick advances each session once per server tick.
+    pub fn end(host: &mut dyn ServerHost, entity: EntityRef, tick: i64) {
+        if let Some(mob) = host.mob(entity) {
+            let _ = mob.stop(host);
+        }
+        social_engine::cancel(host, entity, tick);
     }
-
-    pub fn end(entity: EntityRef) {
-        entity.stop(entity.host());
-        SocialEngine::cancel(entity);
-    }
-
-    pub fn done(entity: EntityRef) -> bool {
-        !SocialEngine::active(entity)
+    pub fn done(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
+        !social_engine::active(host, entity)
     }
 }
