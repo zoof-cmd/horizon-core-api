@@ -1,12 +1,21 @@
 //! Game-independent confirmation and night tracking from home/HomeMemory.java.
-//! TODO(group home): compute candidates with HomeGuess, persist the complete
-//! Home compound, and connect bed/sleep behavior to marked cats.
+//! TODO(group home): compute candidates with HomeGuess and connect
+//! bed/sleep behavior to marked cats.
+use mod_api::{Compound, Tag};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Home {
     pub x: f64,
     pub z: f64,
     pub stage: String,
+    pub low: i32,
+    pub high: i32,
+    pub corners_x: Vec<f32>,
+    pub corners_z: Vec<f32>,
+    pub probability: f64,
+    pub sleeping: bool,
+    pub since: i64,
+    pub owner: Option<u128>,
 }
 impl Home {
     pub fn same_place(&self, other: &Self) -> bool {
@@ -27,6 +36,116 @@ pub struct HomeMemory {
     pub day: Option<i64>,
 }
 impl HomeMemory {
+    pub fn save(&self, tag: &mut Compound) {
+        tag.insert("ДомНочей".into(), Tag::Int(self.nights));
+        tag.insert("ДомДругойX".into(), Tag::Double(self.other_x.to_bits()));
+        tag.insert("ДомДругойZ".into(), Tag::Double(self.other_z.to_bits()));
+        tag.insert("ДомДень".into(), Tag::Long(self.day.unwrap_or(-1)));
+        if let Some(home) = &self.home {
+            let mut data = Compound::new();
+            data.insert("x".into(), Tag::Double(home.x.to_bits()));
+            data.insert("z".into(), Tag::Double(home.z.to_bits()));
+            data.insert("низ".into(), Tag::Int(home.low));
+            data.insert("верх".into(), Tag::Int(home.high));
+            data.insert(
+                "углыX".into(),
+                Tag::IntArray(home.corners_x.iter().map(|v| v.to_bits() as i32).collect()),
+            );
+            data.insert(
+                "углыZ".into(),
+                Tag::IntArray(home.corners_z.iter().map(|v| v.to_bits() as i32).collect()),
+            );
+            data.insert("ступень".into(), Tag::String(home.stage.as_str().into()));
+            data.insert(
+                "вероятность".into(),
+                Tag::Double(home.probability.to_bits()),
+            );
+            data.insert("ночует".into(), Tag::Byte(i8::from(home.sleeping)));
+            data.insert("с".into(), Tag::Long(home.since));
+            if let Some(owner) = home.owner {
+                data.insert(
+                    "чей".into(),
+                    Tag::IntArray([96, 64, 32, 0].map(|s| (owner >> s) as i32).to_vec()),
+                );
+            }
+            tag.insert("Дом".into(), Tag::Compound(data));
+        } else {
+            tag.remove(&"Дом".into());
+        }
+    }
+
+    pub fn load(tag: &Compound) -> Self {
+        fn double(tag: &Compound, key: &str) -> f64 {
+            match tag.get(&key.into()) {
+                Some(Tag::Double(v)) => f64::from_bits(*v),
+                _ => 0.0,
+            }
+        }
+        fn int(tag: &Compound, key: &str) -> i32 {
+            match tag.get(&key.into()) {
+                Some(Tag::Int(v)) => *v,
+                _ => 0,
+            }
+        }
+        fn long(tag: &Compound, key: &str, default: i64) -> i64 {
+            match tag.get(&key.into()) {
+                Some(Tag::Long(v)) => *v,
+                _ => default,
+            }
+        }
+        fn corners(tag: &Compound, key: &str) -> Vec<f32> {
+            match tag.get(&key.into()) {
+                Some(Tag::IntArray(values)) => {
+                    values.iter().map(|v| f32::from_bits(*v as u32)).collect()
+                }
+                _ => Vec::new(),
+            }
+        }
+        let home = match tag.get(&"Дом".into()) {
+            Some(Tag::Compound(data)) => {
+                let stage = match data.get(&"ступень".into()) {
+                    Some(Tag::String(s)) => s.to_string().unwrap_or_default(),
+                    _ => String::new(),
+                };
+                let owner = match data.get(&"чей".into()) {
+                    Some(Tag::IntArray(id)) if id.len() == 4 => Some(
+                        id.iter()
+                            .fold(0u128, |value, part| (value << 32) | *part as u32 as u128),
+                    ),
+                    _ => None,
+                };
+                Some(Home {
+                    x: double(data, "x"),
+                    z: double(data, "z"),
+                    stage: if ["ПОСТРОЙКА", "ВРЕМЯНКА", "ПОЧТИ_ДОМ", "ДОМ"]
+                        .contains(&stage.as_str())
+                    {
+                        stage
+                    } else {
+                        "ПОСТРОЙКА".into()
+                    },
+                    low: int(data, "низ"),
+                    high: int(data, "верх"),
+                    corners_x: corners(data, "углыX"),
+                    corners_z: corners(data, "углыZ"),
+                    probability: double(data, "вероятность"),
+                    sleeping: matches!(data.get(&"ночует".into()), Some(Tag::Byte(v)) if *v != 0),
+                    since: long(data, "с", 0),
+                    owner,
+                })
+            }
+            _ => None,
+        };
+        let day = long(tag, "ДомДень", -1);
+        Self {
+            home,
+            pending: None,
+            nights: int(tag, "ДомНочей"),
+            other_x: double(tag, "ДомДругойX"),
+            other_z: double(tag, "ДомДругойZ"),
+            day: (day >= 0).then_some(day),
+        }
+    }
     pub fn assign(&mut self, home: Home) {
         self.home = Some(home);
         self.pending = None;
@@ -103,6 +222,7 @@ mod tests {
             x,
             z: 0.0,
             stage: stage.into(),
+            ..Home::default()
         }
     }
     #[test]
@@ -123,5 +243,38 @@ mod tests {
         assert_eq!(memory.nights, 2);
         memory.day_changed(5, Some((105.0, 0.0)));
         assert_eq!(memory.nights, 0);
+    }
+
+    #[test]
+    fn home_memory_round_trips_full_geometry_and_owner() {
+        let mut memory = HomeMemory::default();
+        let mut house = home(12.5, "ПОСТРОЙКА");
+        house.low = 40;
+        house.high = 70;
+        house.corners_x = vec![1.0, 2.5, -3.0];
+        house.corners_z = vec![3.0, -1.0, 8.0];
+        house.probability = 0.8;
+        house.sleeping = true;
+        house.since = 900;
+        house.owner = Some(0x123456789abcdef);
+        memory.assign(house.clone());
+        memory.nights = 3;
+        memory.other_x = 10.25;
+        memory.other_z = -90.5;
+        memory.day = Some(8);
+        let mut tag = mod_api::Compound::new();
+        memory.save(&mut tag);
+        let restored = HomeMemory::load(&tag);
+        assert_eq!(restored.home, Some(house));
+        assert_eq!(
+            (
+                restored.nights,
+                restored.other_x,
+                restored.other_z,
+                restored.day
+            ),
+            (3, 10.25, -90.5, Some(8))
+        );
+        assert!(restored.pending.is_none());
     }
 }

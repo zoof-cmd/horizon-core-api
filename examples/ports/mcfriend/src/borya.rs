@@ -148,10 +148,7 @@ fn initial_data(owner: u128) -> Compound {
     nbt.insert("НораВход".into(), Tag::LongArray(Vec::new()));
     nbt.insert("ДроваОтказ".into(), Tag::String("".into()));
     // HomeMemory.save stores these in the entity NBT; Дом is absent until known.
-    nbt.insert("ДомНочей".into(), Tag::Int(0));
-    nbt.insert("ДомДругойX".into(), Tag::Double(0f64.to_bits()));
-    nbt.insert("ДомДругойZ".into(), Tag::Double(0f64.to_bits()));
-    nbt.insert("ДомДень".into(), Tag::Long(-1));
+    crate::home::HomeMemory::default().save(&mut nbt);
     nbt.insert("Инвентарь".into(), Tag::Compound(Compound::new()));
     nbt.insert("Выключатели".into(), Tag::Compound(Compound::new()));
     let mut data = Compound::new();

@@ -737,3 +737,6 @@ recorded in a bounded persistent Chops ledger in the overworld. The original
 also records breaks in other dimensions in the overworld ledger; that case is
 not yet wired. This is observation only: Wood tasks, navigation, safe breaking,
 drop collection, skill awards and speech are not yet implemented. -->
+<!-- Home WIP: HomeMemory now reads and writes original home geometry, stage,
+owner and night fields; new Borya state uses this serializer. HomeGuess,
+bed assignment, sleeping and actual return-home navigation remain unconnected. -->
