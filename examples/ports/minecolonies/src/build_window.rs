@@ -278,14 +278,18 @@ pub(crate) fn register(r: &mut dyn Registrar) {
             let pack = string("pack")?;
             let path = resource_path(&string("path")?, if can_upgrade { *level + 1 } else { *level })
                 .ok_or("invalid blueprint path")?;
-            let rotation = match building.get(&"rotation".into()) { Some(Tag::Int(n)) => *n, _ => 0 };
+            let level = player.entity().level(host).ok_or("player level unavailable")?;
+            let rotation = match building.get(&"rotation".into()) {
+                Some(Tag::Int(-1)) | None => crate::build_request::rotation_from_world(host, level, at),
+                Some(Tag::Int(n)) => *n,
+                _ => return Err("invalid building rotation".into()),
+            };
             let mirror = matches!(building.get(&"mirror".into()), Some(Tag::Byte(n)) if *n != 0);
             let message = structurize::build_tool::BuildToolPlacementMessage {
                 kind: 2, handler_id: String::new(), pack: pack.clone(), path: path.clone(),
                 position: m.pos, rotation, mirror: if mirror { 2 } else { 0 },
             };
             let orientation = message.orientation().ok_or("invalid blueprint orientation")?;
-            let level = player.entity().level(host).ok_or("player level unavailable")?;
             sum_resources(structurize::build_tool::blueprint_requirements(host, level, &pack, &path, at, orientation)?)
         })();
         let (resource_ids, resource_counts, resource_error) = match resource_result {

@@ -89,10 +89,13 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 - NBT: модель `Building` читает и пишет `prestige` и использует ноль для старых
   записей без этого поля. `Resolver`, request-system и сериализация модулей
   ещё не сведены с Java; полная NBT-совместимость остаётся открытой.
-- `TODO(Port) AbstractSchematicProvider::getRotation`: Java начинает с
-  `cachedRotation = -1` и вычисляет поворот лениво. Модель пока использует 0;
-  менять значение без переноса ленивого расчёта нельзя: создание заказов и
-  ленты ожидает готовый поворот.
+- `AbstractSchematicProvider::getRotation` — частично: модель начинает с
+  `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
+  создание заказа вычисляет поворот по blueprint и состоянию хижины; окно
+  ресурсов вычисляет его при отсутствии кэша. Остальные вызовы getter,
+  игровой тест и различение Java-классов блоков не покрыты.
+  `TODO(Library) build_request::rotation_from_world`: SDK не раскрывает
+  идентичность `AbstractBlockHut`/`DirectionalBlock`.
 - Сверка ограничений: `BuildRequestMessage` делегирует в методы здания;
   `WindowBuildBuilding.canBeUpgraded` проверяет максимум и уровень родителя.
   `AbstractBuilding.requestUpgrade` дополнительно проверяет силу research

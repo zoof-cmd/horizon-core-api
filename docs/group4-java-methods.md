@@ -140,7 +140,7 @@
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `hasParent()` (стр. 303) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.parent` (сравнение с ZERO) |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `setParent(final BlockPos pos)` (стр. 309) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.parent`; Java проверяет валидность родителя |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getChildren()` (стр. 324) | частично: `examples/ports/minecolonies/src/hut_removal.rs::remove`; обход parentSchem без полного Java isParentValid |
-| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getRotation()` (стр. 333) | частично: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::Building.rotation`; нет lazy вычисления из BE |
+| `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `getRotation()` (стр. 333) | частично: модель кэширует lazy rotation; `build_request.rs::rotation_from_world` вычисляет его из BE и blueprint при запросе. Другие runtime-вызовы и проверка классов блоков не подключены |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `safeUpdateTEDataFromSchematic()` (стр. 345) | TODO(Port) группа 4: обновление blueprint data живого BE отсутствует |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `onColonyTick(final IColony colony)` (стр. 376) | TODO(Port) группа 4: тики schematic provider и prestige не подключены |
 | `minecolonies.core.colony.buildings.AbstractSchematicProvider` | `asyncPrestigeRecalc()` (стр. 408) | TODO(Port) группа 4: асинхронный расчёт prestige по blueprint не подключён |

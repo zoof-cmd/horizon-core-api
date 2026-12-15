@@ -34,6 +34,59 @@ fn text(c: &Compound, key: &str) -> Result<String, String> {
     }
 }
 
+/// Java `BuildingUtils.getRotationFromBlueprint`: compare anchor facing in
+/// the original blueprint with the placed hut, falling back from level 0 to 1.
+pub(crate) fn rotation_from_world(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef, at: [i32; 3]) -> i32 {
+    if !level.is_loaded(host, at) { return -1; }
+    let Some(entity) = host.block_entity(level, at) else { return -1 };
+    let Some(data) = entity.data(host) else { return -1 };
+    let Ok(pack) = text(&data, "pack") else { return -1 };
+    let Ok(path) = text(&data, "path") else { return -1 };
+    let blueprint = structurize::build_tool::load_blueprint(host, &pack, &path)
+        .or_else(|error| {
+            if path.ends_with("0.blueprint") {
+                structurize::build_tool::load_blueprint(host, &pack, &path.replace("0.blueprint", "1.blueprint"))
+            } else { Err(error) }
+        });
+    let Ok(blueprint) = blueprint else { return -1 };
+    let anchor = blueprint.primary_offset();
+    let Ok(x) = u16::try_from(anchor.x) else { return -1 };
+    let Ok(y) = u16::try_from(anchor.y) else { return -1 };
+    let Ok(z) = u16::try_from(anchor.z) else { return -1 };
+    let Some(original) = blueprint.block_at(x, y, z).and_then(|state| state.properties.get("facing")) else { return -1 };
+    let Some(state) = level.block_state(host, at).and_then(|state| host.block_state_string(state)) else { return -1 };
+    let Some(properties) = state.split_once('[').map(|(_, properties)| properties.trim_end_matches(']')) else { return -1 };
+    let Some(facing) = properties.split(',').filter_map(|property| property.split_once('='))
+        .find_map(|(key, value)| (key == "facing").then_some(value)) else { return -1 };
+    // TODO(Library): the SDK does not expose Java's AbstractBlockHut or
+    // DirectionalBlock class identity; this checks horizontal facing instead.
+    crate::build_tool_placement::rotation_from_facing(original, facing).unwrap_or(-1)
+}
+
+fn cache_building_rotation(
+    colony: &mut Compound,
+    at: [i32; 3],
+    calculate: impl FnOnce() -> i32,
+) -> Result<i32, String> {
+    let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { return Err("invalid building manager".into()) };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else { return Err("invalid buildings".into()) };
+    let mut found = buildings.iter_mut().filter_map(|entry| match entry {
+        Tag::Compound(building) if building.get(&"location".into()).and_then(pos) == Some(at) => Some(building),
+        _ => None,
+    });
+    let building = found.next().ok_or("building missing")?;
+    if found.next().is_some() { return Err("duplicate building".into()); }
+    let rotation = match building.get(&"rotation".into()) {
+        Some(Tag::Int(value)) => *value,
+        None => -1,
+        _ => return Err("invalid rotation".into()),
+    };
+    if rotation != -1 { return Ok(rotation); }
+    let rotation = calculate();
+    building.insert("rotation".into(), Tag::Int(rotation));
+    Ok(rotation)
+}
+
 fn research_warning(error: &str) -> Option<&'static str> {
     match error {
         "building requires research unlock" => Some("com.minecolonies.coremod.research.havetounlock"),
@@ -328,7 +381,7 @@ fn prepare(colony: &Compound, at: [i32; 3], mode: i32) -> Result<(Compound, Stri
     building.custom_name = text(source, "customName").unwrap_or_default();
     building.rotation = match source.get(&"rotation".into()) {
         Some(Tag::Int(n)) => *n,
-        None => 0,
+        None => -1,
         _ => return Err("invalid rotation".into()),
     };
     building.mirrored = match source.get(&"mirror".into()) {
@@ -544,7 +597,12 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                     }
                 }
             }
-            let (mut updated, path) = prepare(colony, at, m.mode)?;
+            let mut request_colony = colony.clone();
+            let level = player.entity().level(host);
+            cache_building_rotation(&mut request_colony, at, || {
+                level.map_or(-1, |level| rotation_from_world(host, level, at))
+            })?;
+            let (mut updated, path) = prepare(&request_colony, at, m.mode)?;
             select_builder(&mut updated, at, unpack(m.builder))?;
             let Tag::Compound(building_manager) = colony
                 .get(&"buildingManager".into())
@@ -588,6 +646,19 @@ pub(crate) fn register(r: &mut dyn Registrar) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unresolved_rotation_retries_and_success_is_cached_in_building_nbt() {
+        let building = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
+        let mut colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound(crate::build_tool_orders::as_compound(building.to_json()).unwrap()),
+            ])),
+        ].into()))].into();
+        assert_eq!(cache_building_rotation(&mut colony, building.pos, || -1).unwrap(), -1);
+        assert_eq!(cache_building_rotation(&mut colony, building.pos, || 3).unwrap(), 3);
+        assert_eq!(cache_building_rotation(&mut colony, building.pos, || panic!("cached")).unwrap(), 3);
+    }
+
     #[test]
     fn order_notification_requires_receive_permission_and_owned_chunk() {
         let mut permissions = minecolonies_colony::permissions::Permissions::new();

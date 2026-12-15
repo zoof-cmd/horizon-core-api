@@ -275,7 +275,7 @@ impl Building {
             pack: pack.to_owned(),
             path: path.to_owned(),
             mirrored: false,
-            rotation: 0,
+            rotation: -1,
             corners: None,
             height: 0,
             deconstructed: false,
@@ -293,6 +293,15 @@ impl Building {
     /// `AbstractSchematicProvider.getBuildingLevel`.
     pub fn building_level(&self) -> i32 {
         self.level
+    }
+
+    /// `AbstractSchematicProvider.getRotation`: unresolved (-1) is retried on
+    /// the next call; successful values are cached without marking dirty.
+    pub fn rotation_with(&mut self, calculate: impl FnOnce() -> i32) -> i32 {
+        if self.rotation == -1 {
+            self.rotation = calculate();
+        }
+        self.rotation
     }
 
     /// Concrete building's `getMaxBuildingLevel`, according to its registry entry.
@@ -392,7 +401,7 @@ impl Building {
         b.level = v.get("schematicLevel").and_then(Value::as_i64).unwrap_or(0) as i32;
         b.mirrored = v.get("mirror").and_then(Value::as_bool).unwrap_or(false);
         b.height = v.get("height").and_then(Value::as_i64).unwrap_or(0) as i32;
-        b.rotation = v.get("rotation").and_then(Value::as_i64).unwrap_or(0) as i32;
+        b.rotation = v.get("rotation").and_then(Value::as_i64).unwrap_or(-1) as i32;
         b.deconstructed = v
             .get("deconstructed")
             .or_else(|| v.get("isDeconstructed"))
@@ -588,6 +597,23 @@ impl BuildingManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn schematic_rotation_starts_uncached_and_stays_uncached_when_missing_from_nbt() {
+        let building = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
+        assert_eq!(building.rotation, -1);
+        let mut saved = building.to_json();
+        saved.as_object_mut().unwrap().remove("rotation");
+        assert_eq!(Building::from_json(&saved).unwrap().rotation, -1);
+    }
+
+    #[test]
+    fn schematic_rotation_retries_failure_and_caches_success() {
+        let mut building = Building::new("minecolonies:baker", [1, 64, 2], "Oak", "baker1.blueprint");
+        assert_eq!(building.rotation_with(|| -1), -1);
+        assert_eq!(building.rotation_with(|| 2), 2);
+        assert_eq!(building.rotation_with(|| panic!("cached rotation must not recalculate")), 2);
+    }
 
     #[test]
     fn building_prestige_uses_java_nbt_name_and_defaults() {
