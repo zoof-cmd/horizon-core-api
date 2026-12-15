@@ -1952,6 +1952,7 @@ mod tests {
         ].into();
         let colony: Compound = [
             ("id".into(), Tag::Int(1)),
+            ("citizens".into(), Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(7))].into())])),
             ("requestManager".into(), Tag::Compound(original)),
             ("buildingManager".into(), Tag::Compound([
                 ("buildings".into(), Tag::List(vec![Tag::Compound([
@@ -1978,6 +1979,8 @@ mod tests {
         assert_eq!(manager.request_cache[&1].imported_tokens.uuid(id), Some(uuid));
         assert_eq!(RequestNbt::read(saved).unwrap().building_requests(4, 7).unwrap(), (vec![uuid], vec![]));
         let before = manager.clone();
+        assert!(manager.create_request(1, [0, 0, 0], 8, requested, &mut mod_api::LegacyRandom::new(1)).is_err());
+        assert_eq!(manager, before);
         assert!(manager.create_request(1, [0, 0, 0], 7, Requestable::Opaque, &mut mod_api::LegacyRandom::new(1)).is_err());
         assert_eq!(manager, before);
     }

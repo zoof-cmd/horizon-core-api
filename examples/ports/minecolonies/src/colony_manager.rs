@@ -26,6 +26,11 @@ impl ColonyManager {
             matches!(colony.get(&"id".into()), Some(Tag::Int(id)) if *id == colony_id));
         let colony = colonies.next().ok_or("colony missing")?.clone();
         if colonies.next().is_some() { return Err("duplicate colony id"); }
+        let records = Self::citizens(&colony).map_err(|_| "invalid citizens")?;
+        let mut citizens = records.iter().filter(|record|
+            matches!(record.get(&"id".into()), Some(Tag::Int(id)) if *id == citizen));
+        if citizens.next().is_none() { return Err("citizen missing"); }
+        if citizens.next().is_some() { return Err("duplicate citizen id"); }
         self.update_requests(colony_id, |manager|
             crate::request_nbt::prepare_building_request(manager, &colony, workplace, citizen, request, random))
     }
