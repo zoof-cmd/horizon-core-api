@@ -12,11 +12,12 @@ pub(crate) struct CitizenTimers {
     initial: i32,
     entity_check: i32,
     child: Option<i32>,
+    is_day: bool,
 }
 
 impl Default for CitizenTimers {
     fn default() -> Self {
-        Self { initial: 600, entity_check: 6000, child: None }
+        Self { initial: 600, entity_check: 6000, child: None, is_day: true }
     }
 }
 
@@ -127,6 +128,19 @@ fn migrate_default_legacy(citizens: &mut [Compound], time: i64, colony: i32) -> 
     changed
 }
 
+fn has_close_subscriber(host: &mut dyn ServerHost, level: LevelRef, colony: i32) -> Option<bool> {
+    for player in level.online_players(host)? {
+        let Some(pos) = player.entity().position(host) else { continue };
+        let block = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
+        if !level.is_loaded(host, block) { continue; }
+        let chunk = [block[0].div_euclid(16), block[2].div_euclid(16)];
+        if crate::colony_manager::read_claim(host, chunk).ok()? == Some(colony) {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
 /// Called every server level tick; Java processes settlers on the 500-tick colony pass.
 pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<HashMap<(LevelRef, i32), CitizenTimers>>) {
     if level.dimension().id(host).as_deref() != Some(host.dimension()) { return; }
@@ -151,6 +165,28 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
                 eprintln!("minecolonies: cannot save migrated citizen skills: {error:?}");
                 return;
             }
+        }
+        if let Some(day_time) = level.day_time(host) {
+            let timer = timers.entry((level, id)).or_default();
+            let mut is_day = timer.is_day;
+            if crate::citizen::schedule::nightfall(&mut is_day, day_time) {
+                if has_close_subscriber(host, level, id) == Some(true) {
+                    let mut candidate = manager.colonies[i].clone();
+                    if crate::citizen::happiness_runtime::daily(&mut candidate, time).is_some() {
+                        manager.colonies[i] = candidate;
+                        if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
+                            eprintln!("minecolonies: cannot save daily happiness: {error:?}");
+                            return;
+                        }
+                        let Ok(updated) = crate::colony_manager::ColonyManager::citizens(&manager.colonies[i]) else { continue };
+                        citizens = updated;
+                    } else {
+                        eprintln!("minecolonies: cannot reconstruct daily happiness for colony {id}");
+                        continue;
+                    }
+                }
+            }
+            timer.is_day = is_day;
         }
         let Some(identities) = citizens.iter().map(crate::citizen::identity::Identity::read)
             .collect::<Option<Vec<_>>>() else { continue };
