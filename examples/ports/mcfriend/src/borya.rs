@@ -66,6 +66,21 @@ pub(crate) fn home_memory(host: &dyn Host, entity: EntityRef) -> Option<crate::h
     Some(crate::home::HomeMemory::load(nbt))
 }
 
+pub(crate) fn set_home_memory(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    memory: &crate::home::HomeMemory,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    let Some(Tag::Compound(nbt)) = data.get_mut(&"nbt".into()) else {
+        return Err("Borya NBT unavailable".into());
+    };
+    memory.save(nbt);
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 pub(crate) fn set_bed_memory(
     host: &mut dyn ServerHost,
     entity: EntityRef,

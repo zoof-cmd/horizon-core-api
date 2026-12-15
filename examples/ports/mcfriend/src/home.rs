@@ -157,6 +157,56 @@ fn night(day_time: i64) -> bool {
     (12542..23460).contains(&day_time.rem_euclid(24000))
 }
 
+/// Resolve either half of a loaded bed to its head, without treating a broken
+/// or unloaded other half as a valid bed.
+pub(crate) fn bed_head(
+    host: &dyn Host,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+) -> Option<[i32; 3]> {
+    if !level.is_loaded(host, pos) {
+        return None;
+    }
+    let value = host.block_state_string(level.block_state(host, pos)?)?;
+    let (name, props) = value.split_once('[')?;
+    if host.block_in_tag(host.block_key(name)?, "minecraft:beds") != Some(true) {
+        return None;
+    }
+    let props: Vec<_> = props.trim_end_matches(']').split(',').collect();
+    if props.contains(&"part=head") {
+        return Some(pos);
+    }
+    if !props.contains(&"part=foot") {
+        return None;
+    }
+    let [dx, dz] = if props.contains(&"facing=north") {
+        [0, -1]
+    } else if props.contains(&"facing=south") {
+        [0, 1]
+    } else if props.contains(&"facing=west") {
+        [-1, 0]
+    } else if props.contains(&"facing=east") {
+        [1, 0]
+    } else {
+        return None;
+    };
+    let head = [pos[0].checked_add(dx)?, pos[1], pos[2].checked_add(dz)?];
+    if !level.is_loaded(host, head) {
+        return None;
+    }
+    let other = host.block_state_string(level.block_state(host, head)?)?;
+    let (other_name, other_props) = other.split_once('[')?;
+    if other_name != name
+        || !other_props
+            .trim_end_matches(']')
+            .split(',')
+            .any(|p| p == "part=head")
+    {
+        return None;
+    }
+    Some(head)
+}
+
 /// None means that the block could not be read, not that the bed vanished.
 pub(crate) fn bed_available(
     host: &dyn Host,

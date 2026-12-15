@@ -133,7 +133,7 @@ if [[ "${HCA_CHECK_SLEEP:-1}" == 1 ]]; then
     done
     hca_wait_message mcfriend_test_bed_yielded 1 || fail 'Боря не уступил кровать по клику'
     echo 'PASS: bed interaction woke Borya'
-    echo 'DIAG: назначение через игровое колесо требует ещё не перенесённого HomeGuess; test_bed остаётся подготовкой этого теста'
+    echo 'DIAG: распознавание дома по настоящим поставленным блокам и назначение через колесо этим тестом пока не проверяются; используется test_bed'
     "$ctl" wait 220 >/dev/null
     for ((i=0; i<120; i++)); do
         "$ctl" command 'execute if entity @e[type=minecraft:cat,name="Боря",tag=mcfriend_test_borya,nbt={Sitting:1b},x=172.5,y=150,z=166.5,distance=..2] run say mcfriend_test_sleep_again' >/dev/null

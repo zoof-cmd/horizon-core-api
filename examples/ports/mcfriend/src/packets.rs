@@ -315,51 +315,7 @@ pub(crate) fn resolve_bed(
         return None;
     }
     let level = player.entity().level(host)?;
-    if !level.is_loaded(host, pos) {
-        return None;
-    }
-    let value = host.block_state_string(level.block_state(host, pos)?)?;
-    let (name, props) = value.split_once('[')?;
-    if host.block_in_tag(host.block_key(name)?, "minecraft:beds") != Some(true) {
-        return None;
-    }
-    let parts: Vec<_> = props.trim_end_matches(']').split(',').collect();
-    if parts.contains(&"part=head") {
-        return Some(pos);
-    }
-    if !parts.contains(&"part=foot") {
-        return None;
-    }
-    let delta = if parts.contains(&"facing=north") {
-        [0, 0, -1]
-    } else if parts.contains(&"facing=south") {
-        [0, 0, 1]
-    } else if parts.contains(&"facing=west") {
-        [-1, 0, 0]
-    } else if parts.contains(&"facing=east") {
-        [1, 0, 0]
-    } else {
-        return None;
-    };
-    let head = [
-        pos[0].checked_add(delta[0])?,
-        pos[1],
-        pos[2].checked_add(delta[2])?,
-    ];
-    if !level.is_loaded(host, head) {
-        return None;
-    }
-    let other = host.block_state_string(level.block_state(host, head)?)?;
-    let (other_name, other_props) = other.split_once('[')?;
-    if other_name != name
-        || !other_props
-            .trim_end_matches(']')
-            .split(',')
-            .any(|p| p == "part=head")
-    {
-        return None;
-    }
-    Some(head)
+    crate::home::bed_head(host, level, pos)
 }
 
 fn bed_reason(
