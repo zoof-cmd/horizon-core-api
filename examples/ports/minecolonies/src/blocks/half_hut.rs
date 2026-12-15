@@ -4,7 +4,8 @@ pub(super) fn configure(block: &mut mod_api::Block) {
     let mut shapes = mod_api::BlockShapes {
         properties: vec!["facing".into()],
         values: Default::default(),
-        default: None,
+        // Both Java switches use the west-facing shape in their default branch.
+        default: Some(vec![[0.0, 0.0, 0.0, 0.5, 1.0, 1.0]]),
     };
     for (facing, bounds) in [
         ("north", [0.0, 0.0, 0.0, 1.0, 1.0, 0.5]),
@@ -32,6 +33,7 @@ mod tests {
             assert_eq!(outline.values["south"], vec![[0.0, 0.0, 0.5, 1.0, 1.0, 1.0]]);
             assert_eq!(outline.values["east"], vec![[0.5, 0.0, 0.0, 1.0, 1.0, 1.0]]);
             assert_eq!(outline.values["west"], vec![[0.0, 0.0, 0.0, 0.5, 1.0, 1.0]]);
+            assert_eq!(outline.default, Some(outline.values["west"].clone()));
             assert_eq!(block.collision_shapes, Some(outline));
         }
     }
