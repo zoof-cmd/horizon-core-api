@@ -1528,22 +1528,22 @@
 | `core/quests/sideeffects/WorkerIdleSideEffect.java` | `onCancel` | не проверено | требуется сверка реализации |
 | `core/quests/sideeffects/WorkerIdleSideEffect.java` | `onFinish` | не проверено | требуется сверка реализации |
 | `core/quests/sideeffects/WorkerIdleSideEffect.java` | `onStart` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/BooleanTriggerReturnData.java` | `getContent` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/BooleanTriggerReturnData.java` | `isPositive` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/CitizenQuestTriggerTemplate.java` | `canTriggerQuest` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/CitizenQuestTriggerTemplate.java` | `createStateTrigger` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/CitizenTriggerReturnData.java` | `getContent` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/CitizenTriggerReturnData.java` | `isPositive` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/QuestReputationTriggerTemplate.java` | `canTriggerQuest` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/QuestReputationTriggerTemplate.java` | `createQuestReputationTrigger` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/RandomQuestTriggerTemplate.java` | `canTriggerQuest` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/RandomQuestTriggerTemplate.java` | `createStateTrigger` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/StateQuestTriggerTemplate.java` | `canTriggerQuest` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/StateQuestTriggerTemplate.java` | `createStateTrigger` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/UnlockQuestTriggerTemplate.java` | `canTriggerQuest` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/UnlockQuestTriggerTemplate.java` | `createUnlockTrigger` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/WorldDifficultyTriggerTemplate.java` | `canTriggerQuest` | не проверено | требуется сверка реализации |
-| `core/quests/triggers/WorldDifficultyTriggerTemplate.java` | `createDifficultyTrigger` | не проверено | требуется сверка реализации |
+| `core/quests/triggers/BooleanTriggerReturnData.java` | `getContent` | частично | minecolonies-quests/src/manager.rs::QuestManager::try_triggers; данные хранятся в enum, а не в Java-обёртке |
+| `core/quests/triggers/BooleanTriggerReturnData.java` | `isPositive` | перенесено | minecolonies-quests/src/manager.rs::TriggerResult::positive |
+| `core/quests/triggers/CitizenQuestTriggerTemplate.java` | `canTriggerQuest` | частично | minecolonies-quests/src/manager.rs::QuestManager::eval_trigger; выбор и сериализация жителей зависят от QuestColony |
+| `core/quests/triggers/CitizenQuestTriggerTemplate.java` | `createStateTrigger` | частично | minecolonies-quests/src/template.rs::QuestTemplate::parse; JSON разбирается централизованно вместо Java-фабрики |
+| `core/quests/triggers/CitizenTriggerReturnData.java` | `getContent` | частично | minecolonies-quests/src/manager.rs::QuestManager::try_triggers; данные хранятся в enum, а не в Java-обёртке |
+| `core/quests/triggers/CitizenTriggerReturnData.java` | `isPositive` | перенесено | minecolonies-quests/src/manager.rs::TriggerResult::positive |
+| `core/quests/triggers/QuestReputationTriggerTemplate.java` | `canTriggerQuest` | частично | minecolonies-quests/src/manager.rs::QuestManager::eval_trigger; репутация берётся из Rust-модели колонии |
+| `core/quests/triggers/QuestReputationTriggerTemplate.java` | `createQuestReputationTrigger` | частично | minecolonies-quests/src/template.rs::QuestTemplate::parse; JSON разбирается централизованно вместо Java-фабрики |
+| `core/quests/triggers/RandomQuestTriggerTemplate.java` | `canTriggerQuest` | частично | minecolonies-quests/src/manager.rs::QuestManager::eval_trigger; источник случайности предоставляется QuestColony |
+| `core/quests/triggers/RandomQuestTriggerTemplate.java` | `createStateTrigger` | частично | minecolonies-quests/src/template.rs::QuestTemplate::parse; JSON разбирается централизованно вместо Java-фабрики |
+| `core/quests/triggers/StateQuestTriggerTemplate.java` | `canTriggerQuest` | частично | minecolonies-quests/src/manager.rs::QuestManager::eval_trigger; сопоставляется JSON-представление NBT |
+| `core/quests/triggers/StateQuestTriggerTemplate.java` | `createStateTrigger` | частично | minecolonies-quests/src/template.rs::QuestTemplate::parse; JSON разбирается централизованно вместо Java-фабрики |
+| `core/quests/triggers/UnlockQuestTriggerTemplate.java` | `canTriggerQuest` | частично | minecolonies-quests/src/manager.rs::QuestManager::eval_trigger; отдельная Java-перегрузка без questId не представлена |
+| `core/quests/triggers/UnlockQuestTriggerTemplate.java` | `createUnlockTrigger` | частично | minecolonies-quests/src/template.rs::QuestTemplate::parse; JSON разбирается централизованно вместо Java-фабрики |
+| `core/quests/triggers/WorldDifficultyTriggerTemplate.java` | `canTriggerQuest` | частично | minecolonies-quests/src/manager.rs::QuestManager::eval_trigger; сложность сравнивается строкой |
+| `core/quests/triggers/WorldDifficultyTriggerTemplate.java` | `createDifficultyTrigger` | частично | minecolonies-quests/src/template.rs::QuestTemplate::parse; JSON разбирается централизованно вместо Java-фабрики |
 | `core/recipes/ArchitectsCutterCraftingType.java` | `findRecipes` | не проверено | требуется сверка реализации |
 | `core/recipes/BrewingCraftingType.java` | `findRecipes` | не проверено | требуется сверка реализации |
 | `core/recipes/FoodIngredient.java` | `buildItemLists` | не проверено | требуется сверка реализации |
@@ -1657,4 +1657,4 @@
 | `core/research/ResearchEffectManager.java` | `getEffectStrength` | перенесено | minecolonies-research/src/local.rs::EffectManager::strength |
 | `core/research/ResearchEffectManager.java` | `removeAllEffects` | перенесено | minecolonies-research/src/local.rs::EffectManager::clear |
 
-Итого: 1646; сверено: 115; не проверено: 1531.
+Итого: 1646; сверено: 131; не проверено: 1515.

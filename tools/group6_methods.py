@@ -6,6 +6,7 @@ from pathlib import Path
 
 from group5_methods import methods
 from group6_review_research import REVIEWED as RESEARCH_REVIEWED
+from group6_review_quest_triggers import REVIEWED as QUEST_TRIGGERS_REVIEWED
 
 TREES = (
     "api/colony/requestsystem", "core/colony/requestsystem",
@@ -38,6 +39,7 @@ STATUS = {
     ("QuestObjectiveEventHandler", "on"): ("частично", "quest_runtime.rs: block_destroyed/mob_died/QuestPlacement; не все события подключены"),
 }
 STATUS.update(RESEARCH_REVIEWED)
+STATUS.update(QUEST_TRIGGERS_REVIEWED)
 
 
 def inventory(root):
