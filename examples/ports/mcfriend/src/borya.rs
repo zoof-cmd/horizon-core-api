@@ -116,30 +116,72 @@ impl EntityPart for CatGoals {
         // Construction has no per-instance attachment access; guard every use.
         // TODO(Fork): goal selector removal for this marked entity only.
         if let Some(goal) = FollowOwnerGoal::new(1.0, 4.0, 2.0) {
-            goals.add_goal(0, BoryaFollow(goal));
+            goals.add_goal(
+                0,
+                BoryaFollow {
+                    follow: goal,
+                    tasks: crate::tasks::Scheduler::default(),
+                },
+            );
         }
     }
 }
 
-struct BoryaFollow(FollowOwnerGoal);
+struct BoryaFollow {
+    follow: FollowOwnerGoal,
+    tasks: crate::tasks::Scheduler,
+}
+struct FollowTask<'a>(&'a mut FollowOwnerGoal);
+impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
+    fn name(&self) -> &str {
+        "Follow"
+    }
+    fn rank(&self) -> i32 {
+        10
+    }
+    fn claims(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
+        Ok(self.0.can_use(cx))
+    }
+    fn begin(&mut self, cx: &mut GoalContext<'world>) -> Result<(), String> {
+        self.0.start(cx);
+        Ok(())
+    }
+    fn tick(&mut self, cx: &mut GoalContext<'world>) -> Result<(), String> {
+        self.0.tick(cx);
+        Ok(())
+    }
+    fn end(&mut self, cx: &mut GoalContext<'world>) -> Result<(), String> {
+        self.0.stop(cx);
+        Ok(())
+    }
+    fn done(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
+        Ok(!self.0.can_continue(cx))
+    }
+}
 impl Goal for BoryaFollow {
     fn flags(&self) -> GoalFlags {
-        self.0.flags()
+        self.follow.flags()
     }
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
-        marked(cx.host(), cx.mob().entity()) && self.0.can_use(cx)
+        marked(cx.host(), cx.mob().entity()) && self.follow.can_use(cx)
     }
     fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
-        marked(cx.host(), cx.mob().entity()) && self.0.can_continue(cx)
+        marked(cx.host(), cx.mob().entity()) && self.follow.can_continue(cx)
     }
     fn start(&mut self, cx: &mut GoalContext<'_>) {
-        self.0.start(cx);
+        // Scheduler begins the selected task on its first tick.
     }
     fn tick(&mut self, cx: &mut GoalContext<'_>) {
-        self.0.tick(cx);
+        let mut follow = FollowTask(&mut self.follow);
+        if let Err(error) = self.tasks.tick(&mut [&mut follow], cx, false) {
+            eprintln!("mcfriend: task scheduler: {error}");
+        }
     }
     fn stop(&mut self, cx: &mut GoalContext<'_>) {
-        self.0.stop(cx);
+        let mut follow = FollowTask(&mut self.follow);
+        if let Err(error) = self.tasks.interrupt(&mut [&mut follow], cx) {
+            eprintln!("mcfriend: task interruption: {error}");
+        }
     }
 }
 

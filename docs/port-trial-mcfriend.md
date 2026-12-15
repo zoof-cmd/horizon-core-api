@@ -459,8 +459,8 @@
 | `task/Sleep` | Сон: поиск кровати, уступка, навес от дождя, пробуждение | ServerWorld, BlockPos, BlockState (BedBlock), PlayerEntity, ServerPlayerEntity.sleep, VillagerProfession | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Spots` | Поиск мест: рядом, на земле, у игрока | ServerWorld, BlockPos, BlockState, PathNavigation | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Survey` | Осмотр: поиск угроз, интересных объектов | ServerWorld, MobEntity, Entity.distanceTo | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
-| `task/Task` | Базовый интерфейс задачи: claims/begin/tick/end/done | Entity, LivingEntity, MobEntity, ServerWorld, BlockPos, ItemStack, Vec3d | mod/src/pure/goal.rs | partial | Логика зависит от контекста задач и игровой сущности; проверить при переносе |
-| `task/Tasks` | Планировщик задач: приоритеты, прерывание, логирование | Entity, LivingEntity, ServerWorld, Logger | mod/src/pure/goal.rs | partial | Логика зависит от контекста задач и игровой сущности; проверить при переносе |
+| `task/Task` | Базовый интерфейс задачи: claims/begin/tick/end/done | Entity, LivingEntity, MobEntity, ServerWorld, BlockPos, ItemStack, Vec3d | examples/ports/mcfriend/src/tasks.rs | partial | doing/откуда и связь с Java-контекстом ещё не перенесены |
+| `task/Tasks` | Планировщик задач: приоритеты, прерывание, логирование | Entity, LivingEntity, ServerWorld, Logger | examples/ports/mcfriend/src/tasks.rs | partial | Пока зарегистрирован только адаптер Follow; уведомления bubble и остальные условия блокировки TODO |
 | `task/Teleport` | Телепорт: энд-перлы, команды | ServerPlayerEntity, EnderPearlEntity, CommandSource | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Tell` | Рассказывает: фразы в чат | PlayerEntity, ChatMessage, Text | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
 | `task/Threat` | Анализ угроз: цели мобов, нейтральные, память мозга | MobEntity, Brain, MemoryModuleType (AttackTarget, WalkTarget) | mod/src/mob_ai.rs; mod/src/world/mod.rs; mod/src/world/player.rs | partial | Навигация и world/inventory facade частичные; конкретные операции проверить по исходнику |
@@ -698,3 +698,7 @@
 ## Итог
 
 Инвентаризация предварительная; реализации и игровые тесты не проводились. Главные ограничения: живые custom mob и модель (**Fork**, с адаптером Library), hooks для поведения мира/ванильных мобов и подтверждённый AFTER break (**Fork**), перенос полной логики task и facade AI/мир/инвентарь (**Library**, для отсутствующих низкоуровневых операций — **Fork**).
+
+### Группа 5a: ядро задач
+
+`tasks.rs` переносит выбор по убыванию rank, удержание против rank < 60, завершение и пропуск только что завершённой задачи, прерывание, 600 тиков паузы при возвращённой ошибке. Первый адаптер Follow подключён к помеченной кошке через `Goal`; полный исходный Follow не перенесён. Недостающие задачи и `ordered`/`fleeing`/`выбирается`, уведомления bubble и восстановление после Rust panic остаются TODO; обработка `Result` не эквивалентна Java RuntimeException. Тесты ядра запускаются отдельно через `rustc --test`.
