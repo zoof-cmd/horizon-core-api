@@ -245,6 +245,8 @@ pub struct Building {
     pub built: bool,
     /// Builders and miners: the work order they work on, or 0 (`workorder`).
     pub work_order: i32,
+    /// Runtime dirty flag; not persisted in building NBT.
+    pub dirty: bool,
 }
 
 /// `HiringMode`, saved as its ordinal.
@@ -281,7 +283,18 @@ impl Building {
             hiring_modes: BTreeMap::new(),
             built: false,
             work_order: 0,
+            dirty: false,
         }
+    }
+
+    /// `AbstractSchematicProvider.getBuildingLevel`.
+    pub fn building_level(&self) -> i32 {
+        self.level
+    }
+
+    /// Concrete building's `getMaxBuildingLevel`, according to its registry entry.
+    pub fn max_building_level(&self, reg: &BuildingRegistry) -> Option<i32> {
+        reg.get(&self.type_id).map(|kind| kind.max_level)
     }
 
     /// `getBuildingLevelEquivalent`: the gate house's three levels count as 1, 3 and 5.
@@ -439,9 +452,32 @@ pub enum BuildingError {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BuildingManager {
     pub buildings: BTreeMap<BlockPos, Building>,
+    /// Runtime notification flag set when a building marks itself dirty.
+    pub buildings_dirty: bool,
 }
 
 impl BuildingManager {
+    /// `AbstractSchematicProvider.setBuildingLevel`, including `markDirty`.
+    /// Returns false for Java's no-op when the requested level exceeds the maximum.
+    pub fn set_building_level(
+        &mut self,
+        reg: &BuildingRegistry,
+        pos: BlockPos,
+        level: i32,
+    ) -> Result<bool, BuildingError> {
+        let building = self.buildings.get_mut(&pos).ok_or(BuildingError::NotFound(pos))?;
+        let max = building.max_building_level(reg)
+            .ok_or_else(|| BuildingError::UnknownType(building.type_id.clone()))?;
+        if level > max {
+            return Ok(false);
+        }
+        building.deconstructed = false;
+        building.level = level;
+        building.dirty = true;
+        self.buildings_dirty = true;
+        Ok(true)
+    }
+
     /// A hut was placed: a level-0 building that waits for its first work order.
     pub fn add(
         &mut self,
@@ -547,6 +583,27 @@ impl BuildingManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn level_setter_matches_java_bounds_and_deconstruction() {
+        let registry = BuildingRegistry::minecolonies();
+        let mut manager = BuildingManager::default();
+        let pos = [1, 64, 2];
+        let building = manager.add(registry, "minecolonies:baker", pos, "Oak", "baker1.blueprint").unwrap();
+        building.deconstructed = true;
+        assert_eq!(manager.get(pos).unwrap().building_level(), 0);
+        assert_eq!(manager.get(pos).unwrap().max_building_level(registry), Some(5));
+        assert!(!manager.set_building_level(registry, pos, 6).unwrap());
+        assert!(manager.get(pos).unwrap().deconstructed);
+        assert!(manager.set_building_level(registry, pos, 5).unwrap());
+        assert_eq!(manager.get(pos).unwrap().building_level(), 5);
+        assert!(!manager.get(pos).unwrap().deconstructed);
+        assert!(manager.buildings_dirty);
+        assert!(manager.get(pos).unwrap().dirty);
+        // Java rejects only levels above the maximum, not negative values.
+        assert!(manager.set_building_level(registry, pos, -1).unwrap());
+        assert_eq!(manager.get(pos).unwrap().building_level(), -1);
+    }
 
     #[test]
     fn set_corners_normalizes_each_coordinate() {

@@ -62,6 +62,21 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 и унаследованные методы не включены. Остальные классы таблицы ещё не
 проинвентаризированы на уровне методов.
 
+**`AbstractBuilding` / `AbstractSchematicProvider`**
+- `getBuildingLevel`, `getMaxBuildingLevel`, `setBuildingLevel` — модель
+  учитывает максимум типа, сброс `deconstructed` и dirty-флаги; TODO(Port):
+  подключить эти переходы к серверному жизненному циклу и синхронизации клиентов.
+- `requestUpgrade`, `requestRepair`, `requestRemoval`, `onUpgradeComplete`,
+  чтение и запись NBT — TODO(Port): сверить и подключить все Java-побочные эффекты.
+- Сверка ограничений: `BuildRequestMessage` делегирует в методы здания;
+  `WindowBuildBuilding.canBeUpgraded` проверяет максимум и уровень родителя.
+  `AbstractBuilding.requestUpgrade` дополнительно проверяет силу research
+  effect хижины; общий предел уровнем ратуши в этих путях не найден.
+  В данном Java-дереве `WindowHutUpgrade` и `IBuildingModule.canUpgrade`
+  отсутствуют. `BuildingResearchRequirement` и его alternate-вариант
+  ограничивают запуск исследований по уровням зданий (сумма или одно здание),
+  а не вводят общий предел улучшений; модель `minecolonies-research` это учитывает.
+
 **`AbstractBlockHut`**
 - `onBlockPlacedByBuildTool`, `setup` — TODO(Port) группа 4: установка и creative completion неполны.
 - `isVisible`, `getRequirements`, `areRequirementsMet`, `getDesc`,
