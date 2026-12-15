@@ -25,6 +25,29 @@ struct WindowReply {
     deconstructed: bool,
     builder_names: Vec<String>,
     builder_positions: Vec<i64>,
+    resource_ids: Vec<String>,
+    resource_counts: Vec<i32>,
+    resource_error: String,
+}
+
+fn resource_path(path: &str, level: i32) -> Option<String> {
+    let stem = path.strip_suffix(".blueprint")?;
+    let base = stem.trim_end_matches(|c: char| c.is_ascii_digit());
+    (!base.is_empty()).then(|| format!("{base}{level}.blueprint"))
+}
+
+fn sum_resources(stacks: Vec<structurize::structurize_placement::ItemStack>) -> Result<Vec<structurize::structurize_placement::ItemStack>, String> {
+    let mut result: Vec<structurize::structurize_placement::ItemStack> = Vec::new();
+    for stack in stacks {
+        if let Some(existing) = result.iter_mut().find(|item| item.id == stack.id && item.nbt == stack.nbt && item.components == stack.components) {
+            existing.count = existing.count.checked_add(stack.count).ok_or("resource count overflow")?;
+        } else {
+            if result.len() >= 512 { return Err("too many distinct resources".into()); }
+            result.push(stack);
+        }
+    }
+    result.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(result)
 }
 
 fn available_builders(colony: &mod_api::Compound, at: [i32; 3]) -> Result<Vec<(String, i64)>, String> {
@@ -246,6 +269,38 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let mut builders = vec![("Builder: automatic".to_owned(), 0)];
         builders.extend(available_builders(colony, at)?);
         let (builder_names, builder_positions) = builders.into_iter().unzip();
+        let can_upgrade = *level < definition.max_level && parent_allows_upgrade(*level, parent_levels);
+        let resource_result = (|| -> Result<_, String> {
+            let string = |key: &str| match building.get(&key.into()) {
+                Some(Tag::String(value)) => value.to_string().map_err(|_| format!("invalid {key}")),
+                _ => Err(format!("missing {key}")),
+            };
+            let pack = string("pack")?;
+            let path = resource_path(&string("path")?, if can_upgrade { *level + 1 } else { *level })
+                .ok_or("invalid blueprint path")?;
+            let rotation = match building.get(&"rotation".into()) { Some(Tag::Int(n)) => *n, _ => 0 };
+            let mirror = matches!(building.get(&"mirror".into()), Some(Tag::Byte(n)) if *n != 0);
+            let message = structurize::build_tool::BuildToolPlacementMessage {
+                kind: 2, handler_id: String::new(), pack: pack.clone(), path: path.clone(),
+                position: m.pos, rotation, mirror: if mirror { 2 } else { 0 },
+            };
+            let orientation = message.orientation().ok_or("invalid blueprint orientation")?;
+            let level = player.entity().level(host).ok_or("player level unavailable")?;
+            sum_resources(structurize::build_tool::blueprint_requirements(host, level, &pack, &path, at, orientation)?)
+        })();
+        let (resource_ids, resource_counts, resource_error) = match resource_result {
+            Ok(items) => {
+                let mut ids = Vec::new();
+                let mut counts = Vec::new();
+                for item in items {
+                    let Ok(count) = i32::try_from(item.count) else { return Ok(()) };
+                    ids.push(item.id);
+                    counts.push(count);
+                }
+                (ids, counts, String::new())
+            }
+            Err(error) => (Vec::new(), Vec::new(), error),
+        };
         if let Some(token) = SEND.get() {
             let _ = token.send(
                 host,
@@ -260,6 +315,9 @@ pub(crate) fn register(r: &mut dyn Registrar) {
                     deconstructed,
                     builder_names,
                     builder_positions,
+                    resource_ids,
+                    resource_counts,
+                    resource_error,
                 },
             );
         }
@@ -321,7 +379,19 @@ pub(crate) fn tick(host: &mut dyn mod_api::ClientHost) {
         })
         .is_ok()
         {
-            // TODO(Port) WindowBuildBuilding: populate styles, builder and resource list.
+            let mut rows: Vec<blockui::ListRow> = reply.resource_ids.iter().zip(&reply.resource_counts).map(|(id, count)| {
+                let mut row = blockui::ListRow::default();
+                row.text.insert("resourceName".into(), mod_api::Text::literal(id.clone()));
+                row.text.insert("resourceQuantity".into(), mod_api::Text::literal(count.to_string()));
+                row.items.insert("resourceIcon".into(), id.clone());
+                row
+            }).collect();
+            if !reply.resource_error.is_empty() {
+                let mut row = blockui::ListRow::default();
+                row.text.insert("resourceName".into(), mod_api::Text::literal(format!("Resources unavailable: {}", reply.resource_error)));
+                rows.push(row);
+            }
+            blockui::set_list_rows("resources", rows);
             blockui::set_visible("style", false);
             blockui::set_visible("previousStyle", false);
             blockui::set_visible("nextStyle", false);
@@ -402,6 +472,19 @@ pub(crate) fn clear() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn next_blueprint_level_and_resource_totals() {
+        use structurize::structurize_placement::ItemStack;
+        assert_eq!(resource_path("fundamentals/builder1.blueprint", 2).as_deref(), Some("fundamentals/builder2.blueprint"));
+        assert_eq!(resource_path("../bad", 2), None);
+        let sums = sum_resources(vec![ItemStack::new("minecraft:stone", 2), ItemStack::new("minecraft:stone", 3), ItemStack::of("minecraft:dirt")]).unwrap();
+        assert_eq!(sums, vec![ItemStack::of("minecraft:dirt"), ItemStack::new("minecraft:stone", 5)]);
+        let mut special = ItemStack::of("minecraft:stone");
+        special.components = Some(Default::default());
+        let sums = sum_resources(vec![ItemStack::of("minecraft:stone"), special]).unwrap();
+        assert_eq!(sums.len(), 2);
+        assert!(sum_resources(vec![ItemStack::new("minecraft:stone", u32::MAX), ItemStack::of("minecraft:stone")]).is_err());
+    }
     #[test]
     fn builder_options_only_include_assigned_builders_sorted_by_distance() {
         use minecolonies_colony::buildings::Building;

@@ -293,6 +293,57 @@ fn run_placer(
     )
 }
 
+pub(crate) fn requirements(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    blueprint: &structurize_blueprint::Blueprint,
+    anchor: Pos,
+) -> Result<Vec<structurize_placement::ItemStack>, String> {
+    if blueprint.volume() == 0 || blueprint.volume() > 100_000 {
+        return Err("invalid blueprint volume".into());
+    }
+    if !blueprint.entities.is_empty() {
+        return Err("resource scan does not yet support blueprint entities".into());
+    }
+    let offset = blueprint.primary_offset();
+    let (sx, sy, sz) = blueprint.size();
+    for (center, offset, size) in [(anchor.x, offset.x, sx), (anchor.y, offset.y, sy), (anchor.z, offset.z, sz)] {
+        center.checked_sub(offset)
+            .and_then(|origin| origin.checked_add(i32::from(size) - 1))
+            .ok_or("blueprint position overflow")?;
+    }
+    let mut world = ServerWorld { host, level, error: RefCell::new(None) };
+    let items = requirements_in_world(&mut world, blueprint, anchor)?;
+    if let Some(error) = world.error.into_inner() { return Err(error); }
+    Ok(items)
+}
+
+fn requirements_in_world(
+    world: &mut dyn World,
+    blueprint: &structurize_blueprint::Blueprint,
+    anchor: Pos,
+) -> Result<Vec<structurize_placement::ItemStack>, String> {
+    use structurize_placement::placer::{Iteration, NULL_POS};
+    use structurize_placement::{HeuristicRules, Operation, ResultKind, Structure, StructurePlacer, WorkerBuilder};
+    let rules = HeuristicRules;
+    let structure = Structure::new(blueprint, anchor, &rules);
+    let mut placer = StructurePlacer::new(&structure);
+    let mut builder = WorkerBuilder::default();
+    let iteration = Iteration { up: true, skip: Box::new(|_, _, _, _, _| false) };
+    let mut progress = NULL_POS;
+    let mut items = Vec::new();
+    for _ in 0..=blueprint.volume() {
+        let result = placer.execute_step(world, &structure, &mut builder, progress, Operation::GetResRequirements, &iteration, false);
+        items.extend(result.block.required_items);
+        match result.block.kind {
+            ResultKind::Finished => return Ok(items),
+            ResultKind::LimitReached => progress = result.iterator_pos,
+            other => return Err(format!("resource scan failed: {other:?}")),
+        }
+    }
+    Err("resource scan exceeded blueprint size".into())
+}
+
 /// Convert blueprint NBT to the engine representation without losing numeric types.
 fn to_tag(value: Value) -> Tag {
     match value {
@@ -351,6 +402,21 @@ pub(crate) fn from_compound(value: Compound) -> Option<structurize_blueprint::Co
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resource_scan_sums_blueprint_items_and_skips_existing_blocks() {
+        use structurize_placement::World;
+        let mut blueprint = structurize_blueprint::Blueprint::new(3, 1, 1);
+        blueprint.stored_primary_offset = Some(Pos::new(0, 0, 0));
+        blueprint.set_block(0, 0, 0, BlockState::new("minecraft:stone"));
+        blueprint.set_block(1, 0, 0, BlockState::new("minecraft:stone"));
+        blueprint.set_block(2, 0, 0, BlockState::new("minecraft:oak_slab").with("type", "double"));
+        let mut world = structurize_placement::MemoryWorld::default();
+        let anchor = Pos::new(0, 64, 0);
+        world.set_block(anchor, BlockState::new("minecraft:stone"));
+        let items = requirements_in_world(&mut world, &blueprint, anchor).unwrap();
+        assert!(items.iter().any(|s| s.id == "minecraft:stone" && s.count == 1));
+        assert!(items.iter().any(|s| s.id == "minecraft:oak_slab" && s.count == 2));
+    }
     #[test]
     fn absent_multipiston_preserves_existing_block_and_places_neighbour() {
         use structurize_blueprint::Blueprint;

@@ -40,6 +40,23 @@ pub fn blueprint_exists(pack: &str, path: &str) -> bool {
     crate::packs::snapshot().is_some_and(|packs| packs.blueprint_data(pack, path).is_some())
 }
 
+/// Scan a server-owned blueprint against the current world for build-window resources.
+pub fn blueprint_requirements(
+    host: &mut dyn mod_api::ServerHost,
+    level: mod_api::LevelRef,
+    pack: &str,
+    path: &str,
+    anchor: [i32; 3],
+    orientation: RotationMirror,
+) -> Result<Vec<structurize_placement::ItemStack>, String> {
+    let mut blueprint = crate::packs::snapshot()
+        .and_then(|packs| packs.blueprint(pack, path))
+        .ok_or("blueprint not found")?;
+    crate::migration::upgrade(host, &mut blueprint)?;
+    blueprint.set_rotation_mirror(orientation);
+    crate::placement::requirements(host, level, &blueprint, structurize_blueprint::Pos::new(anchor[0], anchor[1], anchor[2]))
+}
+
 fn within_interaction_range(player: [f64; 3], pos: [i32; 3]) -> bool {
     if player.iter().any(|v| !v.is_finite()) {
         return false;

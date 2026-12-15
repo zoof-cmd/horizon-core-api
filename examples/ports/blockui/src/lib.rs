@@ -5,7 +5,8 @@ pub use blockui;
 pub mod runtime;
 pub use runtime::{
     ClickEvent, WindowError, active_xml, close_xml, input_text, open_xml, open_xml_with_handler,
-    dropdown_selected, set_dropdown_options, set_text, set_text_component, set_visible,
+    dropdown_selected, set_dropdown_options, set_list_data_provider, set_list_rows,
+    set_text, set_text_component, set_visible, ListDataProvider, ListRow,
 };
 
 #[derive(Default)]
@@ -59,6 +60,14 @@ impl mod_api::Hooks for BlockUi {
         event: &mut mod_api::ScreenMouseDraggedPreEvent<'_>,
     ) -> mod_api::Flow {
         runtime::mouse_dragged(host, event)
+    }
+
+    fn screen_mouse_scrolled_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>,
+    ) -> mod_api::Flow {
+        runtime::mouse_scrolled(host, event)
     }
 
     fn screen_key_pressed_pre(

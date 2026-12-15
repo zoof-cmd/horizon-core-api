@@ -804,6 +804,50 @@ fn class_of(kind: &Kind) -> Class {
 }
 
 impl Layout {
+    /// Refresh the rows of a scrolling list using its first XML child as a template.
+    /// Existing rows are reused so callers can retain per-row state.
+    pub fn refresh_list(
+        &mut self,
+        list: NodeId,
+        count: usize,
+        resources: &Resources<'_>,
+    ) -> Result<Vec<NodeId>, Error> {
+        let node = self.nodes.get(list).ok_or_else(|| Error::Value("invalid list".into()))?;
+        if node.class != Class::ScrollingList {
+            return Err(Error::Value("pane is not a scrolling list".into()));
+        }
+        let template = node.template.clone().ok_or_else(|| Error::Value("list has no row template".into()))?;
+        let container = node.container.ok_or_else(|| Error::Value("list has no container".into()))?;
+        let spacing = node.spacing;
+        let mut b = Builder {
+            nodes: self.nodes.clone(),
+            res: resources,
+            lightbox: self.lightbox,
+            pause: self.pause,
+            render_type: self.render_type,
+            depth: 0,
+        };
+        while b.nodes[container].children.len() < count {
+            let before = b.nodes[container].children.len();
+            b.create_from_params(&template, container)?;
+            if b.nodes[container].children.len() == before {
+                return Err(Error::Value("list row template did not create a pane".into()));
+            }
+        }
+        let rows = b.nodes[container].children.clone();
+        let mut y = 0i32;
+        for (index, &row) in rows.iter().enumerate() {
+            b.nodes[row].visible = index < count;
+            if index < count {
+                b.set_position(row, 0, y);
+                y = y.saturating_add(b.nodes[row].height).saturating_add(spacing);
+            }
+        }
+        b.nodes[container].content[1] = if count == 0 { 0 } else { y.saturating_sub(spacing) };
+        self.nodes = b.nodes;
+        Ok(rows.into_iter().take(count).collect())
+    }
+
     /// `findPaneByID`: depth first from the window, children in order (drop-down overlays aren't
     /// in the window until opened).
     pub fn find(&self, id: &str) -> Option<NodeId> {
@@ -864,6 +908,26 @@ impl Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_refresh_creates_and_reuses_template_rows() {
+        let guis = BTreeMap::from([(
+            "test:list".to_owned(),
+            PaneParams::parse(r#"<window><list id="resources" size="200 80" childspacing="2"><box size="100% 20"><text id="name"/></box></list></window>"#).unwrap(),
+        )]);
+        let res = Resources { guis: &guis, texture_size: &|_| None };
+        let mut layout = layout_window("test:list", &res).unwrap();
+        let list = layout.find("resources").unwrap();
+        let rows = layout.refresh_list(list, 3, &res).unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(layout.nodes[rows[1]].y, 22);
+        assert_eq!(layout.nodes[layout.nodes[list].container.unwrap()].content[1], 64);
+        let size = layout.nodes.len();
+        layout.refresh_list(list, 1, &res).unwrap();
+        assert!(!layout.nodes[rows[2]].visible);
+        assert_eq!(layout.refresh_list(list, 3, &res).unwrap(), rows);
+        assert_eq!(layout.nodes.len(), size);
+    }
 
     fn lay(files: &[(&str, &str)]) -> Layout {
         let guis: BTreeMap<String, PaneParams> = files

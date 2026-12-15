@@ -169,6 +169,67 @@ pub fn dropdown_selected(id: &str) -> Option<usize> {
     Some(rt.dropdowns.get(&node)?.selected)
 }
 
+/// Refresh a scrolling list from row-local text values keyed by pane id.
+#[derive(Default)]
+pub struct ListRow {
+    pub text: BTreeMap<String, Text>,
+    pub items: BTreeMap<String, String>,
+}
+
+pub trait ListDataProvider {
+    fn element_count(&self) -> usize;
+    fn update_element(&self, index: usize, row: &mut ListRow);
+}
+
+pub fn set_list_data_provider(id: &str, provider: &dyn ListDataProvider) -> bool {
+    let count = provider.element_count();
+    if count > 4096 { return false; }
+    let rows = (0..count).map(|index| {
+        let mut row = ListRow::default();
+        provider.update_element(index, &mut row);
+        row
+    }).collect();
+    set_list_rows(id, rows)
+}
+
+pub fn set_list_rows(id: &str, rows: Vec<ListRow>) -> bool {
+    if rows.len() > 4096 { return false; }
+    let mut active = write_active();
+    let Some(rt) = active.as_mut() else { return false };
+    let Some(list) = rt.layout.find(id) else { return false };
+    let resources = Resources { guis: &rt.guis, texture_size: &|_| None };
+    let Ok(panes) = rt.layout.refresh_list(list, rows.len(), &resources) else { return false };
+    if let Some(container) = rt.layout.nodes[list].container {
+        rt.layout.nodes[container].y = 0;
+    }
+    for (pane, values) in panes.into_iter().zip(rows) {
+        let mut pending = vec![pane];
+        while let Some(node) = pending.pop() {
+            pending.extend(rt.layout.nodes[node].children.iter().copied());
+            rt.text_overrides.remove(&node);
+            rt.item_overrides.remove(&node);
+        }
+        for (name, text) in values.text {
+            if let Some(node) = find_in_row(&rt.layout, pane, &name) {
+                if matches!(rt.layout.nodes[node].element.as_ref().map(|e| &e.kind), Some(Kind::Text(_) | Kind::Button(_))) {
+                    rt.text_overrides.insert(node, text);
+                }
+            }
+        }
+        for (name, item) in values.items {
+            if let Some(node) = find_in_row(&rt.layout, pane, &name) {
+                rt.item_overrides.insert(node, item);
+            }
+        }
+    }
+    true
+}
+
+fn find_in_row(layout: &Layout, node: NodeId, name: &str) -> Option<NodeId> {
+    if layout.nodes[node].id == name { return Some(node); }
+    layout.nodes[node].children.iter().find_map(|&child| find_in_row(layout, child, name))
+}
+
 /// Returns the current value of an input pane.
 pub fn input_text(id: &str) -> Option<String> {
     let active = read_active();
@@ -194,7 +255,7 @@ fn open(
         },
     )
     .map_err(|e| WindowError::Layout(e.to_string()))?;
-    let runtime = Runtime::new(host, key, layout, handler);
+    let runtime = Runtime::new(host, key, layout, guis, handler);
     if !host.mod_screen_open(MOD_ID) {
         return Err(WindowError::OpenRejected);
     }
@@ -262,8 +323,10 @@ fn texture_size(host: &dyn ClientHost, source: &str) -> Option<[i32; 2]> {
 struct Runtime {
     key: String,
     layout: Layout,
+    guis: BTreeMap<String, PaneParams>,
     textures: BTreeMap<String, [i32; 2]>,
     text_overrides: BTreeMap<NodeId, Text>,
+    item_overrides: BTreeMap<NodeId, String>,
     dropdowns: BTreeMap<NodeId, DropdownState>,
     widgets: Widgets,
     fields: BTreeMap<NodeId, WidgetId>,
@@ -284,6 +347,7 @@ impl Runtime {
         host: &dyn ClientHost,
         key: &str,
         layout: Layout,
+        guis: BTreeMap<String, PaneParams>,
         handler: Option<Arc<dyn Fn(ClickEvent) + Send + Sync>>,
     ) -> Self {
         let mut textures = BTreeMap::new();
@@ -311,8 +375,10 @@ impl Runtime {
         Self {
             key: key.into(),
             layout,
+            guis,
             textures,
             text_overrides: BTreeMap::new(),
+            item_overrides: BTreeMap::new(),
             dropdowns: BTreeMap::new(),
             widgets,
             fields,
@@ -389,6 +455,13 @@ impl Runtime {
                 } => self.border(draw, rect, *line_width, *color as u32),
                 Kind::Text(attrs) => self.text(host, draw, id, attrs, hovered),
                 Kind::Image(image) => self.image(draw, image, rect, None),
+                Kind::ItemIcon { .. } => {
+                    if let Some(key) = self.item_overrides.get(&id)
+                        .and_then(|name| Identifier::parse(name).ok())
+                        .and_then(|item| host.item_key(&item)) {
+                        draw.item(key, [rect[0], rect[1]], rect[2].min(rect[3]));
+                    }
+                }
                 Kind::Button(ButtonKind::Vanilla(attrs)) => {
                     let label = self.text_overrides.get(&id).cloned().unwrap_or_else(|| {
                         let label = attrs.text.as_deref().unwrap_or_default();
@@ -411,8 +484,12 @@ impl Runtime {
                 _ => {}
             }
         }
+        let clip = node.class == blockui::layout::Class::ScrollingList && draw.push_clip(rect).is_ok();
         for child in &node.children {
             self.render_node(host, draw, *child, mouse);
+        }
+        if clip {
+            let _ = draw.pop_clip();
         }
     }
 
@@ -627,6 +704,19 @@ impl Runtime {
         }
         None
     }
+
+    fn scroll_list(&mut self, mouse: [f32; 2], amount: f64) -> bool {
+        if !amount.is_finite() || amount == 0.0 { return false; }
+        let Some(list) = self.layout.nodes.iter().enumerate().rev().find_map(|(id, node)| {
+            (node.class == blockui::layout::Class::ScrollingList && self.layout.is_visible(id) && contains(self.rect(id), mouse)).then_some(id)
+        }) else { return false };
+        let Some(container) = self.layout.nodes[list].container else { return false };
+        let max = (self.layout.nodes[container].content[1] - self.layout.nodes[list].interior_height()).max(0);
+        let offset = -self.layout.nodes[container].y;
+        let next = (offset as f64 - amount * 20.0).round().clamp(0.0, max as f64) as i32;
+        self.layout.nodes[container].y = -next;
+        true
+    }
 }
 
 fn input_widgets(layout: &Layout) -> (Widgets, BTreeMap<NodeId, WidgetId>) {
@@ -761,6 +851,15 @@ pub(crate) fn mouse_dragged(
             .mouse_dragged(host, event.screen.mouse, event.button)
             .handled()
     })
+}
+
+pub(crate) fn mouse_scrolled(host: &dyn ClientHost, event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>) -> Flow {
+    if host.mod_screen() != Some(MOD_ID) { return Flow::Continue; }
+    if write_active().as_mut().is_some_and(|rt| rt.scroll_list(event.screen.mouse, event.scroll[1])) {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
 }
 
 pub(crate) fn key_pressed(host: &dyn ClientHost, event: &mut ScreenKeyPressedPreEvent<'_>) -> Flow {
@@ -902,8 +1001,10 @@ mod tests {
         *write_active() = Some(Runtime {
             key: "test:gui/w.xml".into(),
             layout,
+            guis: BTreeMap::new(),
             textures: BTreeMap::new(),
             text_overrides: BTreeMap::new(),
+            item_overrides: BTreeMap::new(),
             dropdowns: BTreeMap::new(),
             widgets,
             fields,
@@ -933,8 +1034,8 @@ mod tests {
         let layout = layout_window("test:gui/w.xml", &resources).unwrap();
         let (widgets, fields) = input_widgets(&layout);
         let mut rt = Runtime {
-            key: "test:gui/w.xml".into(), layout, textures: BTreeMap::new(),
-            text_overrides: BTreeMap::new(), dropdowns: BTreeMap::new(),
+            key: "test:gui/w.xml".into(), layout, guis: BTreeMap::new(), textures: BTreeMap::new(),
+            text_overrides: BTreeMap::new(), item_overrides: BTreeMap::new(), dropdowns: BTreeMap::new(),
             widgets, fields, handler: None, origin: [0.0; 2], scale: 1.0,
         };
         let id = rt.layout.find("worker").unwrap();
@@ -947,6 +1048,43 @@ mod tests {
         assert_eq!(event.pane, "worker");
         assert_eq!(rt.dropdowns[&id].selected, 1);
         assert!(!rt.dropdowns[&id].open);
+    }
+
+    #[test]
+    fn list_rows_have_independent_named_text_panes() {
+        let xml = r#"<window><list id="resources" size="100 80"><box size="100% 20"><text id="name"/></box></list></window>"#;
+        let guis = BTreeMap::from([("test:gui/w.xml".to_owned(), PaneParams::parse(xml).unwrap())]);
+        let resources = Resources { guis: &guis, texture_size: &|_| None };
+        let mut layout = layout_window("test:gui/w.xml", &resources).unwrap();
+        let list = layout.find("resources").unwrap();
+        let rows = layout.refresh_list(list, 2, &resources).unwrap();
+        let a = find_in_row(&layout, rows[0], "name").unwrap();
+        let b = find_in_row(&layout, rows[1], "name").unwrap();
+        assert_ne!(a, b);
+        assert_eq!(layout.nodes[a].id, "name");
+        assert_eq!(layout.nodes[b].id, "name");
+    }
+
+    #[test]
+    fn list_scrolling_is_clamped_to_content() {
+        let xml = r#"<window><list id="resources" size="100 40"><box size="100% 20"><text id="name"/></box></list></window>"#;
+        let guis = BTreeMap::from([("test:gui/w.xml".to_owned(), PaneParams::parse(xml).unwrap())]);
+        let resources = Resources { guis: &guis, texture_size: &|_| None };
+        let mut layout = layout_window("test:gui/w.xml", &resources).unwrap();
+        let list = layout.find("resources").unwrap();
+        layout.refresh_list(list, 5, &resources).unwrap();
+        let container = layout.nodes[list].container.unwrap();
+        let (widgets, fields) = input_widgets(&layout);
+        let mut rt = Runtime {
+            key: "test:gui/w.xml".into(), layout, guis, textures: BTreeMap::new(),
+            text_overrides: BTreeMap::new(), item_overrides: BTreeMap::new(), dropdowns: BTreeMap::new(),
+            widgets, fields, handler: None, origin: [0.0; 2], scale: 1.0,
+        };
+        let rect = rt.rect(list);
+        assert!(rt.scroll_list([rect[0] + 1.0, rect[1] + 1.0], -100.0));
+        assert_eq!(rt.layout.nodes[container].y, -60);
+        assert!(rt.scroll_list([rect[0] + 1.0, rect[1] + 1.0], 100.0));
+        assert_eq!(rt.layout.nodes[container].y, 0);
     }
 
     #[test]
