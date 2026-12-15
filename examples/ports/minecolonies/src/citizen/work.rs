@@ -197,7 +197,8 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32, r
     if matches!(job_entry.java_class,
         "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery" |
         "JobStonemason" | "JobCrusher" | "JobSifter" | "JobConcreteMixer" |
-        "JobGlassblower" | "JobDyer" | "JobFletcher" | "JobMechanic") {
+        "JobGlassblower" | "JobDyer" | "JobFletcher" | "JobMechanic" |
+        "JobPlanter" | "JobFarmer" | "JobUndertaker" | "JobAlchemist") {
         job = super::job_registry::CrafterJobNbt::read(&job)?.write()?;
     }
     citizens[citizen].insert("job".into(), Tag::Compound(job));

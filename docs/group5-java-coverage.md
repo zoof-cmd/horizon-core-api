@@ -7,9 +7,10 @@
 Статусы методов ядра запросов: [`group5-request-methods.md`](group5-request-methods.md);
 генератор — `tools/group5_request_methods.py`.
 
-NBT профессий: 12/22 дополнительно проверены для `baker`, `sawmill`,
+NBT профессий: 16/22 дополнительно проверены для `baker`, `sawmill`,
 `blacksmith`, `stonesmeltery`, `stonemason`, `crusher`, `sifter`,
-`concretemixer`, `glassblower`, `dyer`, `fletcher`, `mechanic`:
+`concretemixer`, `glassblower`, `dyer`, `fletcher`, `mechanic`, `planter`,
+`farmer`, `undertaker`, `alchemist`:
 адаптер `CrafterJobNbt` читает и записывает
 унаследованные поля счётчиков, токен store и вторичные результаты с сохранением
 остального NBT; отдельные round-trip тесты. Адаптер подключён к созданию и
