@@ -23,7 +23,7 @@
 | `StandardRequestManager` | `getRequestResolverIdentitiesDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `StandardRequestManager` | `getRequestResolverRequestAssignmentDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `StandardRequestManager` | `getRequestableTypeRequestResolverAssignmentDataStore` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `StandardRequestManager` | `getResolverForRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `StandardRequestManager` | `getResolverForRequest` | Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены |
 | `StandardRequestManager` | `getResolverForToken` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `StandardRequestManager` | `getResolverHandler` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `StandardRequestManager` | `getRetryingRequestResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
@@ -57,7 +57,7 @@
 | `RequestHandler` | `getRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `getRequestOrNull` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `getRequestsMadeByRequester` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `RequestHandler` | `isAssigned` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `RequestHandler` | `isAssigned` | Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены |
 | `RequestHandler` | `onChildRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `onRequestCancelled` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `RequestHandler` | `onRequestCancelledDirectly` | TODO(Port): семантика и runtime-интеграция не подтверждены |
@@ -74,8 +74,8 @@
 | `ResolverHandler` | `addRequestToResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `getManager` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `getRequestsAssignedToResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `ResolverHandler` | `getResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `ResolverHandler` | `getResolverForRequest` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `getResolver` | Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены |
+| `ResolverHandler` | `getResolverForRequest` | Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены |
 | `ResolverHandler` | `isBeingRemoved` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `processResolverForRemoval` | TODO(Port): семантика и runtime-интеграция не подтверждены |

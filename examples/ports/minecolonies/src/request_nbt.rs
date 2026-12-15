@@ -327,6 +327,48 @@ impl RequestNbt {
         Ok(result)
     }
 
+    /// `RequestHandler.isAssigned` / `ResolverHandler.getResolverForRequest`.
+    /// Java stores resolver -> requests; reject conflicting reverse mappings
+    /// instead of selecting one by serialization order.
+    pub fn assigned_resolver(&self, request: u128) -> Result<Option<u128>, &'static str> {
+        let id = self.token("RequestResolverAssignmentsStoreId").ok_or("invalid assignments token")?;
+        let store = self.store(id)?.ok_or("assignments store missing")?;
+        let store = factory_data(store, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+            .ok_or("invalid assignments store")?;
+        let mut found = None;
+        for item in entries(store)? {
+            let Tag::Compound(item) = item else { return Err("invalid assignment entry") };
+            let resolver = token_value(compound_field(item, "Token")?).ok_or("invalid resolver token")?;
+            let Some(Tag::List(tokens)) = item.get(&"List".into()) else { return Err("invalid assignments") };
+            for token in tokens {
+                let Tag::Compound(token) = token else { return Err("invalid assigned token") };
+                if token_value(token).ok_or("invalid assigned token")? == request {
+                    if found.is_some() { return Err("duplicate request assignment"); }
+                    found = Some(resolver);
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// `ResolverHandler.getResolver` without deserializing an unsupported
+    /// resolver payload or replacing its factory and extension fields.
+    pub fn resolver(&self, id: u128) -> Result<Option<&Compound>, &'static str> {
+        let identities = self.token("RequestResolverIdentitiesStoreId").ok_or("invalid resolver identities token")?;
+        let store = self.store(identities)?.ok_or("resolver identities missing")?;
+        let store = factory_data(store, 33, ".StandardRequestResolversIdentitiesDataStore")
+            .ok_or("invalid resolver identities")?;
+        let mut found = None;
+        for item in entries(store)? {
+            let Tag::Compound(item) = item else { return Err("invalid resolver entry") };
+            if token_value(compound_field(item, "Token")?).ok_or("invalid resolver token")? == id {
+                if found.is_some() { return Err("duplicate resolver token"); }
+                found = Some(compound_field(item, "Resolver")?);
+            }
+        }
+        Ok(found)
+    }
+
     /// Read open and completed tokens for a building or one of its citizens.
     /// `citizen == -1` denotes requests made by the building itself.
     pub fn building_requests(&self, store_id: u128, citizen: i32) -> Result<(Vec<u128>, Vec<u128>), &'static str> {
@@ -462,6 +504,9 @@ impl RequestNbt {
             if found != assigned_resolvers { return Err("assigned resolver missing"); }
         }
         for id in &targets {
+            if let Some(resolver_id) = self.assigned_resolver(*id)? {
+                self.resolver(resolver_id)?.ok_or("assigned resolver missing")?;
+            }
             let request = self.request(*id)?.ok_or("request missing")?;
             let record = RequestRecord::read(request).ok_or("invalid request")?;
             if record.id != *id || record.parent.is_some() || !record.children.is_empty() {
@@ -820,6 +865,44 @@ mod tests {
             ("Data".into(), Tag::Compound(Compound::default())),
         ].into();
         assert_eq!(resolver_factory_id(&invalid), None);
+    }
+
+    #[test]
+    fn resolves_full_width_assignment_and_refuses_duplicate_assignment() {
+        let request = (1_u128 << 100) | 9;
+        let resolver = (2_u128 << 100) | 9;
+        let assignment = |owner, requests| Tag::Compound([
+            ("Token".into(), token(owner)), ("List".into(), Tag::List(requests)),
+        ].into());
+        let store_entry = |id, value| Tag::Compound([
+            ("Token".into(), token(id)), ("Value".into(), value),
+        ].into());
+        let manager: Compound = [
+            ("RequestResolverAssignmentsStoreId".into(), token(1)),
+            ("RequestResolverIdentitiesStoreId".into(), token(2)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                store_entry(1, factory(35, [("List".into(), Tag::List(vec![
+                    assignment(resolver, vec![token(request)]),
+                ]))].into())),
+                store_entry(2, factory(33, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(resolver)), ("Resolver".into(), factory(24, [
+                        ("future".into(), Tag::Long(44)),
+                    ].into())),
+                ].into())]))].into())),
+            ]))].into())),
+        ].into();
+        let mut loaded = RequestNbt::read(&manager).unwrap();
+        assert_eq!(loaded.assigned_resolver(request), Ok(Some(resolver)));
+        assert_eq!(loaded.assigned_resolver(9), Ok(None));
+        assert_eq!(resolver_factory_id(loaded.resolver(resolver).unwrap().unwrap()), Some(24));
+        assert_eq!(loaded.write(), manager);
+        let store = loaded.store_mut(1).unwrap();
+        let data = factory_data_mut(store, 35, ".StandardRequestResolverRequestAssignmentDataStore").unwrap();
+        let Some(Tag::List(items)) = data.get_mut(&"List".into()) else { panic!() };
+        items.push(assignment(77, vec![token(request)]));
+        let before = loaded.write();
+        assert_eq!(loaded.assigned_resolver(request), Err("duplicate request assignment"));
+        assert_eq!(loaded.write(), before);
     }
 
     #[test]

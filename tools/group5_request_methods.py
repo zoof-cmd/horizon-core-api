@@ -18,8 +18,17 @@ def render(root):
         if len(files) != 1:
             raise ValueError(f"{name}: expected one Java source, found {len(files)}")
         for method in methods(files[0]):
-            status = "Частично: порядок состояний есть в модели; NBT/runtime не проверены" if name == "RequestState" else (
-                "TODO(Port): семантика и runtime-интеграция не подтверждены")
+            if name == "RequestState":
+                status = "Частично: порядок состояний есть в модели; NBT/runtime не проверены"
+            elif (name, method) in {
+                ("RequestHandler", "isAssigned"),
+                ("ResolverHandler", "getResolver"),
+                ("ResolverHandler", "getResolverForRequest"),
+                ("StandardRequestManager", "getResolverForRequest"),
+            }:
+                status = "Частично: поиск в Java NBT с UUID; объектная семантика и runtime не завершены"
+            else:
+                status = "TODO(Port): семантика и runtime-интеграция не подтверждены"
             rows.append(f"| `{name}` | `{method}` | {status} |")
     return "\n".join([
         "# Система запросов: статусы Java-методов",
