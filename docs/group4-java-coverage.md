@@ -89,6 +89,10 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
 - NBT: модель `Building` читает и пишет `prestige` и использует ноль для старых
   записей без этого поля. `Resolver`, request-system и сериализация модулей
   ещё не сведены с Java; полная NBT-совместимость остаётся открытой.
+- `building_modules.rs`: начальная инфраструктура выбирает серверные producer
+  по реестру, читает вложенный тег или legacy-корень и сохраняет чужие теги.
+  Она ещё не подключена к жизненному циклу зданий и конкретным модулям;
+  lifecycle, сеть и dirty здания также остаются TODO(Port).
 - `AbstractSchematicProvider::getRotation` — частично: модель начинает с
   `cachedRotation = -1`, повторяет неудачный расчёт и кэширует успешный;
   создание заказа вычисляет поворот по blueprint и состоянию хижины; окно
