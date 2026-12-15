@@ -31,3 +31,13 @@
   вызывает постановку строительной ленты и сообщение менеджерам, как
   `WorkOrderPlantationField.onAdded`; удаление заказа также не подключено к
   удалению ленты по его bounding box.
+
+## WorkOrderMiner
+
+- Создание, привязка к шахте, назначение, NBT и замена повторного ID
+  проверяются тестами `miner_orders_and_saves` и
+  `miner_order_with_existing_id_replaces_entry_without_reordering`.
+- `TODO(Port) workorders.rs::WorkOrder::miner`: Java `loadBlueprint` при
+  отсутствии выбранного стиля повторяет загрузку из `Minecolonies Original`
+  и сохраняет выбранный fallback; в модели и адаптере заказов этот путь
+  загрузки пока не подключён.
