@@ -1,0 +1,9 @@
+[package]
+name = "borya_colors"
+version = "1.0.0"
+edition = "2024"
+license = "LicenseRef-All-Rights-Reserved"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
