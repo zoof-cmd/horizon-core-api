@@ -618,48 +618,7 @@ impl BlockRules for HeuristicRules {
     }
 
     fn entity_items(&self, e: &Compound) -> Option<Vec<ItemStack>> {
-        let Some(Value::String(id)) = e.get("id") else {
-            return None;
-        };
-        let mut items = Vec::new();
-        match id.as_str() {
-            "minecraft:item_frame"
-            | "minecraft:glow_item_frame"
-            | "minecraft:painting"
-            | "minecraft:armor_stand" => {
-                items.push(ItemStack::of(id.clone()));
-            }
-            "minecraft:minecart"
-            | "minecraft:chest_minecart"
-            | "minecraft:boat"
-            | "minecraft:chest_boat"
-            | "minecraft:leash_knot" => {
-                items.push(ItemStack::of(if id == "minecraft:leash_knot" {
-                    "minecraft:lead"
-                } else {
-                    id.as_str()
-                }));
-            }
-            _ => return None,
-        }
-        // carried items: item frames, armor stands
-        if let Some(Value::Compound(item)) = e.get("Item")
-            && let Some(Value::String(i)) = item.get("id")
-        {
-            items.push(ItemStack::of(i.clone()));
-        }
-        for key in ["ArmorItems", "HandItems"] {
-            if let Some(Value::List(list)) = e.get(key) {
-                for v in list {
-                    if let Value::Compound(c) = v
-                        && let Some(Value::String(i)) = c.get("id")
-                    {
-                        items.push(ItemStack::of(i.clone()));
-                    }
-                }
-            }
-        }
-        Some(items)
+        crate::entity_requirements::entity_items(e)
     }
 
     fn is_mob(&self, e: &Compound) -> bool {

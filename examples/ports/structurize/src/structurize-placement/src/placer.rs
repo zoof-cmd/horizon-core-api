@@ -612,11 +612,12 @@ impl StructurePlacer {
             };
             count += 1;
 
-            if operation != Operation::GetResRequirements
-                && matches!(
-                    block.kind,
-                    ResultKind::MissingItems | ResultKind::Fail | ResultKind::BreakBlock
-                )
+            if block.kind == ResultKind::Fail
+                || (operation != Operation::GetResRequirements
+                    && matches!(
+                        block.kind,
+                        ResultKind::MissingItems | ResultKind::BreakBlock
+                    ))
             {
                 return PhaseResult {
                     iterator_pos: last,
@@ -933,7 +934,10 @@ fn resource_requirements(
             if world.has_entity_at(id, pos) {
                 continue;
             }
-            required.extend(st.rules.entity_items(e).unwrap_or_default());
+            let Some(items) = st.rules.entity_items(e) else {
+                return BlockPlacementResult::new(world_pos, ResultKind::Fail);
+            };
+            required.extend(items);
         }
     }
     if world_matches_blueprint(world, st, b, world_pos, local_state, te) {
@@ -958,5 +962,50 @@ fn resource_requirements(
         world_pos,
         kind: ResultKind::MissingItems,
         required_items: required,
+    }
+}
+
+#[cfg(test)]
+mod resource_tests {
+    use super::*;
+    use crate::{HeuristicRules, MemoryWorld, WorkerBuilder};
+
+    #[test]
+    fn unknown_entity_fails_resource_scan_instead_of_returning_an_empty_list() {
+        let mut blueprint = Blueprint::new(1, 1, 1);
+        blueprint.stored_primary_offset = Some(Pos::new(0, 0, 0));
+        blueprint.entities.push(
+            [
+                ("id".into(), Value::String("example:unknown".into())),
+                (
+                    "Pos".into(),
+                    Value::List(vec![
+                        Value::Double(0.0),
+                        Value::Double(0.0),
+                        Value::Double(0.0),
+                    ]),
+                ),
+            ]
+            .into(),
+        );
+        let rules = HeuristicRules;
+        let structure = Structure::new(&blueprint, Pos::new(0, 0, 0), &rules);
+        let mut placer = StructurePlacer::new(&structure);
+        let mut world = MemoryWorld::default();
+        let mut builder = WorkerBuilder::default();
+        let iteration = Iteration {
+            up: true,
+            skip: Box::new(|_, _, _, _, _| false),
+        };
+        let result = placer.execute_step(
+            &mut world,
+            &structure,
+            &mut builder,
+            NULL_POS,
+            Operation::GetResRequirements,
+            &iteration,
+            true,
+        );
+        assert_eq!(result.block.kind, ResultKind::Fail);
     }
 }

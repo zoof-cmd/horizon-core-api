@@ -7,6 +7,7 @@
 //! - [`colony`]: MineColonies build stages and the worker builder.
 
 pub mod colony;
+mod entity_requirements;
 pub mod handlers;
 pub mod placer;
 pub mod rules;

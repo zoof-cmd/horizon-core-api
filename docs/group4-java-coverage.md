@@ -32,6 +32,12 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 | `minecolonies.core.network.messages.server.colony.building.BuildingSetStyleMessage` | TODO(Port) группа 4: обработчик отсутствует. |
 | `minecolonies.core.network.messages.server.colony.WorkOrderChangeMessage` | TODO(Port) группа 4: смена приоритета и удаление незанятого заказа; отмена строителя и удаление ленты не подключены. |
 
+Для ресурсов сущностей `structurize-placement/src/entity_requirements.rs`
+учитывает Java-поведение ванильных рамок, стоек и вагонеток-контейнеров с
+сохранением NBT предметов. Неизвестный тип останавливает расчёт, а не
+подменяется догадкой; остальные типы и полный набор placement handlers
+ещё требуют переноса и сверки.
+
 `core.blocks.huts.*` — семейство конкретных хижин; общая регистрация блоков
 не равна переносу специфичных Java-условий и хуков каждого класса. Полный
 поклассовый аудит этого семейства остаётся открытым.
