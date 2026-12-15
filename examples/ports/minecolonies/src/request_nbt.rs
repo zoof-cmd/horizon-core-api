@@ -3,6 +3,59 @@
 //! Unknown data stores and factory payloads remain opaque. In particular, UUID
 //! tokens must never be truncated into the pure request model's `u64` ids.
 use mod_api::{Compound, Tag};
+use minecolonies_colony::requests::{ItemInfo, RequestWorld};
+use minecolonies_colony::storage::ItemKey;
+
+/// Read-only view of persisted colony data available to the request model.
+pub(crate) struct ColonyRequestWorld<'a> {
+    colony: &'a Compound,
+}
+
+impl<'a> ColonyRequestWorld<'a> {
+    pub(crate) fn new(colony: &'a Compound) -> Self { Self { colony } }
+
+    fn building(&self, pos: [i32; 3]) -> Option<&Compound> {
+        let manager = compound_field(self.colony, "buildingManager").ok()?;
+        let Tag::List(buildings) = manager.get(&"buildings".into())? else { return None };
+        buildings.iter().find_map(|entry| {
+            let Tag::Compound(building) = entry else { return None };
+            let location = compound_field(building, "location").ok()?;
+            let same = ["x", "y", "z"].iter().zip(pos).all(|(key, value)|
+                location.get(&(*key).into()) == Some(&Tag::Int(value)));
+            same.then_some(building)
+        })
+    }
+}
+
+impl ItemInfo for ColonyRequestWorld<'_> {
+    // TODO(Port) group 5: query live item tags, fuel, food and tool registries.
+    fn in_tag(&self, _: &ItemKey, _: &str) -> bool { false }
+    fn is_fuel(&self, _: &ItemKey) -> bool { false }
+    fn nutrition(&self, _: &ItemKey) -> Option<i32> { None }
+    fn is_cookable(&self, _: &ItemKey) -> bool { false }
+    fn tool_level(&self, _: &ItemKey, _: &str) -> Option<i32> { None }
+}
+
+impl RequestWorld for ColonyRequestWorld<'_> {
+    fn items(&self) -> &dyn ItemInfo { self }
+    // TODO(Port) group 5: inspect loaded building and warehouse inventories.
+    fn building_stacks(&self, _: [i32; 3]) -> Vec<(ItemKey, u32)> { Vec::new() }
+    fn warehouse_stacks(&self, _: [i32; 3]) -> Vec<(ItemKey, u32, [i32; 3])> { Vec::new() }
+    fn is_warehouse(&self, pos: [i32; 3]) -> bool {
+        self.building(pos).and_then(|building| match building.get(&"type".into()) {
+            Some(Tag::String(value)) => Some(value.to_string_lossy() == "minecolonies:warehouse"),
+            _ => None,
+        }).unwrap_or(false)
+    }
+    // TODO(Port) group 5: inspect live courier assignments and loaded chunks.
+    fn has_couriers(&self, _: [i32; 3]) -> bool { false }
+    fn is_loaded(&self, _: [i32; 3]) -> bool { false }
+    fn building_level(&self, pos: [i32; 3]) -> i32 {
+        self.building(pos).and_then(|building| match building.get(&"level".into()) {
+            Some(Tag::Int(value)) => Some(*value), _ => None,
+        }).unwrap_or(0)
+    }
+}
 
 const TOKEN_FIELDS: &[&str] = &[
     "RequestIdentitiesStoreId", "RequestResolverIdentitiesStoreId",
@@ -892,6 +945,26 @@ pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colony_request_world_reads_building_identity_and_level() {
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("location".into(), Tag::Compound([
+                    ("x".into(), Tag::Int(1)), ("y".into(), Tag::Int(2)), ("z".into(), Tag::Int(3)),
+                ].into())),
+                ("type".into(), Tag::String("minecolonies:warehouse".into())),
+                ("level".into(), Tag::Int(4)),
+            ].into())])),
+        ].into()))].into();
+        let world = ColonyRequestWorld::new(&colony);
+        assert!(world.is_warehouse([1, 2, 3]));
+        assert_eq!(world.building_level([1, 2, 3]), 4);
+        assert!(!world.is_warehouse([1, 2, 4]));
+        assert_eq!(world.building_level([1, 2, 4]), 0);
+        assert!(!world.has_couriers([1, 2, 3]));
+        assert!(!world.is_loaded([1, 2, 3]));
+    }
 
     fn token(id: u128) -> Tag {
         Tag::Compound([
