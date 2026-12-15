@@ -54,6 +54,29 @@ fn use_duration(id: &str) -> i32 {
     if id == "scroll_area_tp" { 64 } else { 32 }
 }
 
+/// Preferred position in `TeleportHelper.colonyTeleport`, before its safe-space search.
+#[allow(dead_code)]
+fn teleport_origin(colony: &Compound) -> Option<[i32; 3]> {
+    fn position(value: Option<&Tag>) -> Option<[i32; 3]> {
+        let Some(Tag::Compound(pos)) = value else { return None };
+        match (pos.get(&"x".into()), pos.get(&"y".into()), pos.get(&"z".into())) {
+            (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) => Some([*x, *y, *z]),
+            _ => None,
+        }
+    }
+    if let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) {
+        if let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) {
+            for building in buildings {
+                let Tag::Compound(building) = building else { continue };
+                if matches!(building.get(&"type".into()), Some(Tag::String(id)) if id.to_string_lossy() == "minecolonies:townhall") {
+                    return position(building.get(&"location".into()));
+                }
+            }
+        }
+    }
+    position(colony.get(&"center".into()))
+}
+
 #[mod_api::horizon_part]
 impl ItemPart for Scroll {
     fn use_duration(&self, _: &dyn mod_api::Host, event: &mut mod_api::UseDurationEvent<'_>) {
@@ -96,5 +119,26 @@ mod tests {
         for &(id, _, _) in SCROLLS {
             assert_eq!(use_duration(id), if id == "scroll_area_tp" { 64 } else { 32 });
         }
+    }
+
+    #[test]
+    fn teleport_prefers_town_hall_and_falls_back_to_colony_center() {
+        let pos = |x, y, z| Tag::Compound([
+            ("x".into(), Tag::Int(x)), ("y".into(), Tag::Int(y)), ("z".into(), Tag::Int(z)),
+        ].into());
+        let building: Compound = [
+            ("type".into(), Tag::String("minecolonies:townhall".into())),
+            ("location".into(), pos(-12, 70, 8)),
+        ].into();
+        let manager: Compound = [("buildings".into(), Tag::List(vec![Tag::Compound(building)]))].into();
+        let mut colony: Compound = [
+            ("center".into(), pos(1, 64, 2)),
+            ("buildingManager".into(), Tag::Compound(manager)),
+        ].into();
+        assert_eq!(teleport_origin(&colony), Some([-12, 70, 8]));
+        colony.remove(&"buildingManager".into());
+        assert_eq!(teleport_origin(&colony), Some([1, 64, 2]));
+        colony.remove(&"center".into());
+        assert_eq!(teleport_origin(&colony), None);
     }
 }
