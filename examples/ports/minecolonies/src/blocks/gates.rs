@@ -1,0 +1,113 @@
+//! Multiblock gate interaction from `AbstractBlockGate::toggleGate`.
+use mod_api::{BlockPart, BlockState, BlockUpdateFlags, HostBlockStates, InteractionResult, ServerHost};
+
+type Pos = [i32; 3];
+
+fn offset(pos: Pos, dir: Pos, count: i32) -> Option<Pos> {
+    Some([
+        pos[0].checked_add(dir[0].checked_mul(count)?)?,
+        pos[1].checked_add(dir[1].checked_mul(count)?)?,
+        pos[2].checked_add(dir[2].checked_mul(count)?)?,
+    ])
+}
+
+fn positions(start: Pos, right: Pos, width: i32, height: i32, mut is_gate: impl FnMut(Pos) -> bool) -> Vec<(Pos, bool)> {
+    let down = [0, -1, 0];
+    let left = [-right[0], 0, -right[2]];
+    let up = [0, 1, 0];
+    let mut corner = start;
+    for y in 0..height {
+        let Some(current) = offset(start, down, y) else { return Vec::new() };
+        let Some(below) = offset(current, down, 1) else { return Vec::new() };
+        if !is_gate(below) { corner = current; break; }
+    }
+    for x in 0..width {
+        let Some(next) = offset(corner, left, x + 1) else { return Vec::new() };
+        if !is_gate(next) {
+            let Some(pos) = offset(corner, left, x) else { return Vec::new() };
+            corner = pos;
+            break;
+        }
+    }
+    let mut result = Vec::new();
+    for x in 0..width {
+        let Some(base) = offset(corner, right, x) else { break };
+        if !is_gate(base) { break; }
+        for y in 0..height {
+            let Some(pos) = offset(base, up, y) else { break };
+            if !is_gate(pos) { break; }
+            let top = offset(pos, up, 1).is_none_or(|above| !is_gate(above));
+            result.push((pos, top));
+        }
+    }
+    result
+}
+
+fn interact(host: &mut dyn ServerHost, state: BlockState, click: &mod_api::BlockClick<'_>, width: i32, height: i32) {
+    let Some(level) = host.level(click.dimension.key().id()) else { return };
+    let states = host.block_states();
+    let Ok(Some(facing)) = state.property(&states, "facing") else { return };
+    let right = match facing {
+        "north" => [1, 0, 0], "east" => [0, 0, 1],
+        "south" => [-1, 0, 0], "west" => [0, 0, -1],
+        _ => return,
+    };
+    let Ok(Some(clicked_open)) = state.property(&states, "open") else { return };
+    let sound = if clicked_open == "true" { 1005 } else { 1011 };
+    drop(states);
+    let key = state.block();
+    let cells = positions(click.pos, right, width, height, |pos| {
+        level.block_state(host, pos).is_some_and(|other| other.block() == key)
+    });
+    let Some((corner, _)) = cells.first() else { return };
+    let Some(corner_state) = level.block_state(host, *corner) else { return };
+    let states = host.block_states();
+    let Ok(Some(open)) = corner_state.property(&states, "open") else { return };
+    let opening = open == "false";
+    drop(states);
+    for (pos, top) in cells {
+        let Some(current) = level.block_state(host, pos) else { continue };
+        if current.block() != key { continue; }
+        let states = host.block_states();
+        let value = if top { if opening { "right" } else { "left" } } else if opening { "true" } else { "false" };
+        let Ok(changed) = current.with(&states, if top { "hinge" } else { "open" }, value) else { continue };
+        drop(states);
+        let _ = level.set_block(host, pos, changed, BlockUpdateFlags::CLIENTS);
+    }
+    // TODO(Library): level_level_event cannot exclude the clicking player as Java's levelEvent does.
+    level.level_event(host, sound, click.pos, 0);
+}
+
+struct Gate { height: i32 }
+
+#[mod_api::horizon_part]
+impl BlockPart for Gate {
+    fn use_item_on(&self, host: &mut dyn ServerHost, event: &mut mod_api::UseItemOnEvent<'_>) -> Option<InteractionResult> {
+        interact(host, event.state, event.click, 6, self.height);
+        Some(InteractionResult::Success)
+    }
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut mod_api::UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        interact(host, event.state, event.click, 6, self.height);
+        Some(InteractionResult::Success)
+    }
+}
+
+pub(super) fn register(registrar: &mut dyn mod_api::Registrar) {
+    for (id, height) in [("minecolonies:gate_iron", 8), ("minecolonies:gate_wood", 5)] {
+        let block = registrar.block_key(id);
+        registrar.block_part(block, Gate { height });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn finds_corner_columns_and_distinguishes_tops() {
+        let blocks: HashSet<_> = [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [1, 2, 0]].into();
+        let cells = positions([1, 1, 0], [1, 0, 0], 6, 8, |p| blocks.contains(&p));
+        assert_eq!(cells, vec![([0, 0, 0], false), ([0, 1, 0], true), ([1, 0, 0], false), ([1, 1, 0], false), ([1, 2, 0], true)]);
+    }
+}

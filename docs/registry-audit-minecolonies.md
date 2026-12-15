@@ -171,8 +171,8 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 Журнал охватывает 316 объявлений: **32 перенесено**, **1 перенесено, кроме TODO(Library)**, **283 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 49 записей `TODO(Port)` и 8 записей `TODO(Library)`;
-7 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
+Явные пометки есть у 49 записей `TODO(Port)` и 10 записей `TODO(Library)`;
+9 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
 | ID | Статус | Причина |
@@ -464,8 +464,8 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:decorationcontroller` (block) | частично | WOOD, hardness 5, resistance 1, без коллизии, facing/mirror/waterlogged. TODO(Port): block entity и `BlockDecorationController::use`. |
 | `minecolonies:farmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=false. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
 | `minecolonies:floodedfarmland` (block) | частично | strength 0.6/0.6, GRAVEL, randomTicks, moisture/waterlogged=true. TODO(Port): события `MinecoloniesFarmland::randomTick`, `fallOn`, `updateShape`. |
-| `minecolonies:gate_iron` (block) | частично | WOOD, hardness 10, resistance 50, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
-| `minecolonies:gate_wood` (block) | частично | WOOD, hardness 7, resistance 35, noOcclusion, facing/hinge. TODO(Port): события многоблочных ворот `AbstractBlockGate::use`. |
+| `minecolonies:gate_iron` (block) | частично | WOOD, hardness 10, resistance 50, noOcclusion, facing/hinge; `blocks/gates.rs::interact` переключает многоблочные ворота. TODO(Library): `host/levels.rs::level_level_event` не исключает нажавшего игрока. TODO(Port): размещение, разрушение, redstone и формы `AbstractBlockGate`. |
+| `minecolonies:gate_wood` (block) | частично | WOOD, hardness 7, resistance 35, noOcclusion, facing/hinge; `blocks/gates.rs::interact` переключает многоблочные ворота. TODO(Library): `host/levels.rs::level_level_event` не исключает нажавшего игрока. TODO(Port): размещение, разрушение, redstone и формы `AbstractBlockGate`. |
 | `minecolonies:colony_banner` (block item) | частично | BannerItem stack 16; TODO(Library): `crates/horizon-mod-package/src/content.rs::check_block` не принимает wall_block для флагов. TODO(Port): `ItemColonyFlagBanner::useOn`. |
 | `minecolonies:colonysign` (block item) | частично | BlockItem stack 64. TODO(Port): `ItemColonySign::canPlace` и `useOn`. |
 | `minecolonies:gate_iron` (block item) | перенесено | `ItemGate` использует обычные Item.Properties; `items/gates.rs::GateHint::tooltip`: подсказка размеров 6×8 и площади 48. |
