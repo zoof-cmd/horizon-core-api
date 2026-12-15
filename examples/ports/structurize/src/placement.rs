@@ -328,9 +328,21 @@ pub(crate) fn requirements(
             .and_then(|origin| origin.checked_add(i32::from(size) - 1))
             .ok_or("blueprint position overflow")?;
     }
+    let mut states = blueprint.palette.clone();
+    states.push(BlockState::new("minecraft:dirt"));
+    for tile in &blueprint.tile_entities {
+        if let Some(Value::Compound(replacement)) = tile.get("replacement")
+            && let Some(Value::Compound(block)) = replacement.get("b")
+            && let Some(Value::String(name)) = block.get("Name")
+        {
+            states.push(BlockState::new(name));
+        }
+    }
+    let rules = crate::resource_rules::ResourceRules::load(host, states)?;
     let mut world = ServerWorld { host, level, error: RefCell::new(None) };
-    let items = requirements_in_world(&mut world, blueprint, anchor)?;
+    let items = requirements_in_world(&mut world, blueprint, anchor, &rules)?;
     if let Some(error) = world.error.into_inner() { return Err(error); }
+    if let Some(error) = rules.error() { return Err(error); }
     Ok(items)
 }
 
@@ -338,11 +350,11 @@ fn requirements_in_world(
     world: &mut dyn World,
     blueprint: &structurize_blueprint::Blueprint,
     anchor: Pos,
+    rules: &dyn structurize_placement::BlockRules,
 ) -> Result<Vec<structurize_placement::ItemStack>, String> {
     use structurize_placement::placer::{Iteration, NULL_POS};
-    use structurize_placement::{HeuristicRules, Operation, ResultKind, Structure, StructurePlacer, WorkerBuilder};
-    let rules = HeuristicRules;
-    let structure = Structure::new(blueprint, anchor, &rules);
+    use structurize_placement::{Operation, ResultKind, Structure, StructurePlacer, WorkerBuilder};
+    let structure = Structure::new(blueprint, anchor, rules);
     let mut placer = StructurePlacer::new(&structure);
     let mut builder = WorkerBuilder::default();
     let iteration = Iteration { up: true, skip: Box::new(|_, _, _, _, _| false) };
@@ -434,7 +446,7 @@ mod tests {
         let mut world = structurize_placement::MemoryWorld::default();
         let anchor = Pos::new(0, 64, 0);
         world.set_block(anchor, BlockState::new("minecraft:stone"));
-        let items = requirements_in_world(&mut world, &blueprint, anchor).unwrap();
+        let items = requirements_in_world(&mut world, &blueprint, anchor, &structurize_placement::HeuristicRules).unwrap();
         assert!(items.iter().any(|s| s.id == "minecraft:stone" && s.count == 1));
         assert!(items.iter().any(|s| s.id == "minecraft:oak_slab" && s.count == 2));
     }

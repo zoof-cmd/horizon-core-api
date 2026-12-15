@@ -13,6 +13,7 @@ mod migration;
 mod packs;
 mod placement;
 mod registry;
+mod resource_rules;
 
 #[derive(Default)]
 struct Structurize;
