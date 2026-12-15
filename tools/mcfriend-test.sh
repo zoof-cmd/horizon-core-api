@@ -60,6 +60,16 @@ echo 'PASS: vanilla NoAI control stayed at its position'
 "$ctl" command 'execute positioned 161.5 150 164.5 unless entity @e[tag=mcfriend_test_borya,distance=..1] run say mcfriend_follow_moved' >/dev/null
 hca_wait_message mcfriend_follow_moved 5 || fail 'помеченная кошка не сдвинулась после перемещения игрока'
 echo 'PASS: Borya moved after the player teleported'
+"$ctl" command 'execute positioned 167.5 150 164.5 if entity @e[tag=mcfriend_test_borya,distance=..4] run say mcfriend_follow_reached' >/dev/null
+hca_wait_message mcfriend_follow_reached 5 || fail 'Боря сдвинулся, но не приблизился к игроку'
+echo 'PASS: Borya approached the owner (vanilla NoAI control remained still)'
+
+# No order has been issued: an unrelated natural-looking trunk must remain.
+"$ctl" command 'setblock 175 150 162 minecraft:oak_log' >/dev/null
+"$ctl" wait 100 >/dev/null
+"$ctl" command 'execute if block 175 150 162 minecraft:oak_log run say mcfriend_unordered_wood_intact' >/dev/null
+hca_wait_message mcfriend_unordered_wood_intact 5 || fail 'бревно без заказа было сломано'
+echo 'PASS: unordered wood remained intact'
 
 # The original Wood task requires an explicit wood request or a player chopping;
 # arbitrary nearby trees do not trigger it. Opt in only after a command/UI can

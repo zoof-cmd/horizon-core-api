@@ -559,6 +559,15 @@ pub fn register_client(registrar: &mut dyn Registrar) -> Result<(), String> {
         horizon_core_api::fabric::ClientTickEvents::END_CLIENT_TICK.register(|host| {
             if CLOSE.swap(false, std::sync::atomic::Ordering::Relaxed) {
                 screens::close(host, SCREEN_ID);
+                if let Some(key) = KEY.get() {
+                    let _ = key.was_pressed(host);
+                }
+                return;
+            }
+            if KEY.get().is_some_and(|key| key.was_pressed(host)) && host.mod_screen().is_none() {
+                if let Err(error) = crate::packets::ask_wheel(host) {
+                    eprintln!("mcfriend: wheel ask: {error}");
+                }
             }
             let pending = PICK.lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Some((show, answer)) = pending {

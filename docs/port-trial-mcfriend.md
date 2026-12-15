@@ -728,6 +728,7 @@ attachment/ticks, and task-specific skill calls are still unimplemented. The
 conversation tick has exactly one END_SERVER_TICK listener in talk::register.
 CI must verify the combined SDK build; isolated rustc checks use API shims. -->
 <!-- Client checkpoint: wheel/skills screens, face module, key mappings and
-wheel_show receiver are registered. wheel_pick can be sent but has no server
-handler; wheel_ask, skill synchronization/purchases, face rendering and the
-original visual effects remain incomplete. The assets' faces.json is empty. -->
+wheel_show receiver are registered. WheelAsk/WheelPick currently support only
+follow/stop for the nearby marked owner's cat; bed targeting and all other
+wheel actions are unimplemented. Skill synchronization/purchases, face rendering
+and the original visual effects remain incomplete. The assets' faces.json is empty. -->

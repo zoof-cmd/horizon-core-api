@@ -41,6 +41,62 @@ pub(crate) fn marked(host: &dyn Host, entity: EntityRef) -> bool {
         .is_some()
 }
 
+fn data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
+    host.attachment_query(BORYA.namespace, BORYA.name)
+        .query(&BORYA)
+        .ok()?
+        .get(AttachmentHolder::Entity(entity))
+        .ok()
+        .flatten()
+}
+
+fn follow_enabled(data: &Compound) -> bool {
+    !matches!(data.get(&"follow".into()), Some(Tag::Byte(0)))
+}
+
+pub(crate) fn nearby_owned(host: &dyn ServerHost, player: mod_api::PlayerRef) -> Option<EntityRef> {
+    let entity = player.entity();
+    let level = entity.level(host)?;
+    let pos = entity.position(host)?;
+    let min = pos.map(|v| v - 128.0);
+    let max = pos.map(|v| v + 128.0);
+    level
+        .entities_in(host, min, max)?
+        .into_iter()
+        .filter_map(|candidate| {
+            let data = data(host, candidate)?;
+            let Tag::LongArray(owner) = data.get(&"owner".into())? else {
+                return None;
+            };
+            if owner.len() != 2
+                || (((owner[0] as u64 as u128) << 64) | owner[1] as u64 as u128) != player.uuid()
+            {
+                return None;
+            }
+            let target = candidate.position(host)?;
+            let distance = (0..3).map(|i| (pos[i] - target[i]).powi(2)).sum::<f64>();
+            (distance <= 128.0 * 128.0).then_some((candidate, distance))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(entity, _)| entity)
+}
+
+pub(crate) fn follows(host: &dyn Host, entity: EntityRef) -> bool {
+    data(host, entity).is_some_and(|data| follow_enabled(&data))
+}
+
+pub(crate) fn set_follow(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut data = data(host, entity).ok_or("Borya attachment unavailable")?;
+    data.insert("follow".into(), Tag::Byte(i8::from(enabled)));
+    BORYA
+        .set(host, Holder::Entity(entity.id()), data)
+        .map_err(|e| format!("{e:?}"))
+}
+
 fn initial_data(owner: u128) -> Compound {
     let mut tracked = Compound::new();
     // FACE and SAYS are NBT compounds in the Java DataTracker.
@@ -140,7 +196,7 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         10
     }
     fn claims(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(self.0.can_use(cx))
+        Ok(follows(cx.host(), cx.mob().entity()) && self.0.can_use(cx))
     }
     fn begin(&mut self, cx: &mut GoalContext<'world>) -> Result<(), String> {
         self.0.start(cx);
@@ -155,7 +211,7 @@ impl<'a, 'world> crate::tasks::Task<GoalContext<'world>> for FollowTask<'a> {
         Ok(())
     }
     fn done(&mut self, cx: &mut GoalContext<'world>) -> Result<bool, String> {
-        Ok(!self.0.can_continue(cx))
+        Ok(!follows(cx.host(), cx.mob().entity()) || !self.0.can_continue(cx))
     }
 }
 impl Goal for BoryaFollow {
@@ -340,5 +396,9 @@ mod tests {
         assert_eq!(tracked.get(&"LIE".into()), Some(&Tag::Int(-1)));
         assert_eq!(tracked.get(&"SHOWS".into()), Some(&Tag::Byte(0)));
         assert_eq!(decode(&encode(&data).unwrap()).unwrap(), data);
+        assert!(follow_enabled(&data));
+        let mut stopped = data;
+        stopped.insert("follow".into(), Tag::Byte(0));
+        assert!(!follow_enabled(&stopped));
     }
 }
