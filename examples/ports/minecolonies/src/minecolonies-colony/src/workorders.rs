@@ -368,9 +368,10 @@ impl WorkOrder {
     }
 
     /// The file name of the blueprint (`getFileName`).
-    pub fn file_name(&self) -> &str {
-        let name = self.path.rsplit('/').next().unwrap_or(&self.path);
-        name.strip_suffix(".blueprint").unwrap_or(name)
+    pub fn file_name(&self) -> String {
+        let separator = if self.path.contains('\\') { '\\' } else { '/' };
+        let name = self.path.trim_end_matches(separator).rsplit(separator).next().unwrap_or("");
+        name.replace(".blueprint", "")
     }
 
     /// `canBuildIgnoringDistance`, for a builder at `builder_pos` of `builder_level`.
@@ -1464,6 +1465,15 @@ mod tests {
         assert_eq!(manager.orders.len(), 2);
         assert_eq!(manager.orders[0].path, "new.blueprint");
         assert_eq!(manager.orders[1].id, 20);
+    }
+
+    #[test]
+    fn decoration_file_name_matches_java_for_windows_paths() {
+        let order = WorkOrder::decoration(
+            WorkOrderType::Build, "P", r"styles\deco.blueprint.copy.blueprint",
+            "deco", [0, 64, 0], 0, false, 0,
+        );
+        assert_eq!(order.file_name(), "deco.copy");
     }
 
     #[test]
