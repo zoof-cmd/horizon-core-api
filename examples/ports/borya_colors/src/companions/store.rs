@@ -74,11 +74,16 @@ fn decode_store(compound: &Compound) -> CompanionStore {
             if let Tag::Compound(row) = item {
                 if let Some(Tag::LongArray(arr)) = row.get("Owner") {
                     if arr.len() == 2 {
-                        let owner = ((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
+                        let owner =
+                            ((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
                         let mut entry = Entry::default();
                         entry.entity = row.get("Entity").and_then(Tag::as_int).map(|v| v as u32);
                         entry.name = row.get("Name").and_then(Tag::as_string).unwrap_or_default();
-                        entry.snapshot = row.get("Companion").and_then(Tag::as_compound).cloned().unwrap_or_default();
+                        entry.snapshot = row
+                            .get("Companion")
+                            .and_then(Tag::as_compound)
+                            .cloned()
+                            .unwrap_or_default();
                         store.entries.insert(owner, entry);
                     }
                 }
@@ -98,7 +103,9 @@ impl CompanionStore {
         // In Horizon, SavedData is an attachment on the overworld level.
         // We need to get the overworld level first.
         if let Some(overworld) = host.level("minecraft:overworld") {
-            if let Ok(Some(store)) = store_attachment().get_existing(host.attachments(), Holder::Level(overworld)) {
+            if let Ok(Some(store)) =
+                store_attachment().get_existing(host.attachments(), Holder::Level(overworld))
+            {
                 return store;
             }
         }
@@ -109,7 +116,9 @@ impl CompanionStore {
     /// Get or create the store for the overworld level (mutable).
     pub fn of_mut(host: &mut dyn ServerHost) -> Self {
         if let Some(overworld) = host.level("minecraft:overworld") {
-            if let Ok(Some(store)) = store_attachment().get_existing(host.attachments(), Holder::Level(overworld)) {
+            if let Ok(Some(store)) =
+                store_attachment().get_existing(host.attachments(), Holder::Level(overworld))
+            {
                 return store;
             }
         }

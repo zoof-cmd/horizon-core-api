@@ -1,5 +1,7 @@
 //! Companion trait — marks an entity as a Borya companion with owner, action, friends.
-use horizon_core_api::attachments::{AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder};
+use horizon_core_api::attachments::{
+    AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
+};
 use horizon_core_api::fabric::AttachmentRegistry;
 use mod_api::{AttachmentHolder, Compound, EntityRef, Host, ServerHost, Tag, Uuid};
 use std::collections::HashSet;
@@ -47,7 +49,9 @@ fn companion_data(host: &dyn Host, entity: EntityRef) -> Option<Compound> {
 /// Set the companion data compound for an entity.
 fn set_companion_data(host: &mut dyn ServerHost, entity: EntityRef, data: Compound) -> bool {
     let attachment = borya_attachment();
-    attachment.set(host, Holder::Entity(entity.id()), data).is_ok()
+    attachment
+        .set(host, Holder::Entity(entity.id()), data)
+        .is_ok()
 }
 
 /// Keys used in the companion compound
@@ -70,7 +74,11 @@ pub trait CompanionExt {
     fn add_buddy_friend(&self, host: &mut dyn ServerHost, friend: Uuid) -> bool;
     fn buddy_players(&self, host: &dyn Host) -> HashSet<Uuid>;
     fn add_buddy_player(&self, host: &mut dyn ServerHost, player: Uuid) -> bool;
-    fn buddy_animate(&self, host: &mut dyn ServerHost, action: crate::companions::action::Action) -> bool;
+    fn buddy_animate(
+        &self,
+        host: &mut dyn ServerHost,
+        action: crate::companions::action::Action,
+    ) -> bool;
 }
 
 impl CompanionExt for EntityRef {
@@ -135,7 +143,10 @@ impl CompanionExt for EntityRef {
                 arr.chunks_exact(2)
                     .filter_map(|chunk| {
                         if chunk.len() == 2 {
-                            Some(((chunk[0] as u128) << 64) | (chunk[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF))
+                            Some(
+                                ((chunk[0] as u128) << 64)
+                                    | (chunk[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF),
+                            )
                         } else {
                             None
                         }
@@ -166,7 +177,10 @@ impl CompanionExt for EntityRef {
                 arr.chunks_exact(2)
                     .filter_map(|chunk| {
                         if chunk.len() == 2 {
-                            Some(((chunk[0] as u128) << 64) | (chunk[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF))
+                            Some(
+                                ((chunk[0] as u128) << 64)
+                                    | (chunk[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF),
+                            )
                         } else {
                             None
                         }
@@ -190,11 +204,18 @@ impl CompanionExt for EntityRef {
         set_companion_data(host, *self, data)
     }
 
-    fn buddy_animate(&self, host: &mut dyn ServerHost, action: crate::companions::action::Action) -> bool {
+    fn buddy_animate(
+        &self,
+        host: &mut dyn ServerHost,
+        action: crate::companions::action::Action,
+    ) -> bool {
         let action_id = action as i32;
-        self.set_buddy_action(host, action_id) &&
-        self.set_buddy_action_start(host, host.level(self.level(host).unwrap_or_default())
-            .and_then(|l| l.game_time(host))
-            .unwrap_or(0))
+        self.set_buddy_action(host, action_id)
+            && self.set_buddy_action_start(
+                host,
+                host.level(self.level(host).unwrap_or_default())
+                    .and_then(|l| l.game_time(host))
+                    .unwrap_or(0),
+            )
     }
 }

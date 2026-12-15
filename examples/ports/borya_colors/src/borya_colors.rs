@@ -32,7 +32,10 @@ fn on_use_entity(
     let player = event.player;
     let entity = event.entity;
     let hand = event.hand;
-    let world = host.level(entity.level(host).unwrap_or_default()).ok().flatten();
+    let world = host
+        .level(entity.level(host).unwrap_or_default())
+        .ok()
+        .flatten();
     let is_server = !world.as_ref().map(|l| l.is_client(host)).unwrap_or(true);
 
     // First check if the entity is a Companion (has mcfriend:borya attachment with owner)
@@ -40,14 +43,18 @@ fn on_use_entity(
         if let Ok(Some(compound)) = get_borya_compound(host, buddy.id()) {
             if let Some(owner_uuid) = compound.get("owner").and_then(Tag::as_long_array) {
                 if owner_uuid.len() == 2 {
-                    let owner = ((owner_uuid[0] as u128) << 64) | (owner_uuid[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
+                    let owner = ((owner_uuid[0] as u128) << 64)
+                        | (owner_uuid[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
                     let player_uuid = player.uuid(host).unwrap_or_default();
                     if owner != player_uuid {
                         if is_server {
                             let entity_name = entity.custom_name(host).unwrap_or_default();
                             player.send_message(
                                 host,
-                                Text::translate("borya_colors.interaction.other_owner", [entity_name]),
+                                Text::translate(
+                                    "borya_colors.interaction.other_owner",
+                                    [entity_name],
+                                ),
                                 true,
                             );
                         }
@@ -62,12 +69,16 @@ fn on_use_entity(
                     // Handle name tag rename
                     let stack = player.held_item(host, hand);
                     if stack.is_item(host, Item::by_id("minecraft:name_tag").unwrap_or_default()) {
-                        if let Some(name_tag) = stack.data_component(host, "minecraft:custom_name") {
+                        if let Some(name_tag) = stack.data_component(host, "minecraft:custom_name")
+                        {
                             if let Tag::String(name) = name_tag {
                                 if is_server {
                                     if CompanionManager::rename(host, player_uuid, &name) {
                                         if !player.is_creative(host) {
-                                            stack.set_count(host, stack.count(host).saturating_sub(1));
+                                            stack.set_count(
+                                                host,
+                                                stack.count(host).saturating_sub(1),
+                                            );
                                         }
                                     }
                                 }
@@ -132,9 +143,13 @@ fn on_use_entity(
     }
 }
 
-fn get_borya_compound(host: &dyn Host, entity: EntityRef) -> Result<Option<Compound>, AttachmentError> {
+fn get_borya_compound(
+    host: &dyn Host,
+    entity: EntityRef,
+) -> Result<Option<Compound>, AttachmentError> {
     // Query the mcfriend:borya attachment
-    static BORYA_ATTACHMENT: std::sync::OnceLock<AttachmentType<Compound>> = std::sync::OnceLock::new();
+    static BORYA_ATTACHMENT: std::sync::OnceLock<AttachmentType<Compound>> =
+        std::sync::OnceLock::new();
     let attachment = BORYA_ATTACHMENT.get_or_init(|| {
         attachments::saved(
             "mcfriend",
@@ -157,7 +172,8 @@ fn begin_color(host: &mut dyn ServerHost, entity: EntityRef, color: i32) -> bool
         return false;
     };
 
-    let game_time = host.level(entity.level(host).unwrap_or_default())
+    let game_time = host
+        .level(entity.level(host).unwrap_or_default())
         .and_then(|l| l.game_time(host))
         .unwrap_or(0);
 
@@ -170,7 +186,8 @@ fn begin_color(host: &mut dyn ServerHost, entity: EntityRef, color: i32) -> bool
         if let Ok(Some(comp)) = get_borya_compound(host, buddy.id()) {
             if let Some(owner_uuid) = comp.get("owner").and_then(Tag::as_long_array) {
                 if owner_uuid.len() == 2 {
-                    let owner = ((owner_uuid[0] as u128) << 64) | (owner_uuid[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
+                    let owner = ((owner_uuid[0] as u128) << 64)
+                        | (owner_uuid[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF);
                     if let Some(player) = host.player(owner) {
                         let previous = comp.get(COLOR_KEY).and_then(Tag::as_int).unwrap_or(-1);
                         let remark_index = DyeRemarks::speak(host, &player, color, previous);
@@ -186,7 +203,8 @@ fn begin_color(host: &mut dyn ServerHost, entity: EntityRef, color: i32) -> bool
 }
 
 fn attachment_set(host: &mut dyn ServerHost, entity: EntityRef, compound: Compound) -> bool {
-    static BORYA_ATTACHMENT: std::sync::OnceLock<AttachmentType<Compound>> = std::sync::OnceLock::new();
+    static BORYA_ATTACHMENT: std::sync::OnceLock<AttachmentType<Compound>> =
+        std::sync::OnceLock::new();
     let attachment = BORYA_ATTACHMENT.get_or_init(|| {
         attachments::saved(
             "mcfriend",
@@ -201,7 +219,9 @@ fn attachment_set(host: &mut dyn ServerHost, entity: EntityRef, compound: Compou
         )
     });
 
-    attachment.set(host, Holder::Entity(entity.id()), compound).is_ok()
+    attachment
+        .set(host, Holder::Entity(entity.id()), compound)
+        .is_ok()
 }
 
 /// ColorState trait implementation — exposed as functions on the attachment compound.
@@ -236,7 +256,7 @@ pub mod color_state {
 /// DyeRemarks — speech lines when Borya is dyed.
 pub mod dye_remarks {
     use super::*;
-    use crate::companions::{Dialogue, Action};
+    use crate::companions::{Action, Dialogue};
 
     const GENERAL: usize = 8;
 
@@ -254,7 +274,12 @@ pub mod dye_remarks {
         }
     }
 
-    pub fn speak(host: &mut dyn ServerHost, owner: &mod_api::Player, color: i32, previous: i32) -> usize {
+    pub fn speak(
+        host: &mut dyn ServerHost,
+        owner: &mod_api::Player,
+        color: i32,
+        previous: i32,
+    ) -> usize {
         use rand::Rng;
         let mut rng = rand::rng();
         let choices = 10; // 8 general + 16 color-specific, but we pick from 0..10 for general+color
@@ -263,21 +288,33 @@ pub mod dye_remarks {
         let mut index;
         loop {
             index = rng.random_range(0..choices);
-            if previous < 0 || (index != previous as usize && !(index >= GENERAL && previous as usize >= GENERAL)) {
+            if previous < 0
+                || (index != previous as usize
+                    && !(index >= GENERAL && previous as usize >= GENERAL))
+            {
                 break;
             }
         }
 
         let text = line(&locale, color, index);
         let phrase = crate::companions::dialogue::Phrase::new(
-            vec![crate::companions::dialogue::Piece::new(text, Action::of(index as i32).face, "спокойно")],
+            vec![crate::companions::dialogue::Piece::new(
+                text,
+                Action::of(index as i32).face,
+                "спокойно",
+            )],
             Action::of(index as i32).face,
             "спокойно",
         );
 
         // TODO: Send phrase to client via bubble packet when BubbleHud is ported
         // For now, log it
-        tracing::info!("Borya dye remark: {} (color={}, index={})", text, color, index);
+        tracing::info!(
+            "Borya dye remark: {} (color={}, index={})",
+            text,
+            color,
+            index
+        );
 
         index
     }

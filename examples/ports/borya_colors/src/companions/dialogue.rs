@@ -31,7 +31,8 @@ impl Phrase {
 }
 
 // In-memory cache of loaded dialogue: locale -> event -> list of lines
-static DIALOGUE_CACHE: OnceLock<Mutex<HashMap<String, HashMap<String, Vec<String>>>>> = OnceLock::new();
+static DIALOGUE_CACHE: OnceLock<Mutex<HashMap<String, HashMap<String, Vec<String>>>>> =
+    OnceLock::new();
 static LOADED: OnceLock<bool> = OnceLock::new();
 
 const FALLBACK_LOCALE: &str = "en_us";
@@ -77,7 +78,11 @@ pub fn load() {
         .map(|m| m.values().map(|v| v.len()).sum())
         .unwrap_or(0);
 
-    info!("borya_colors: Loaded {} dialogue phrases in {} locales", total_phrases, SUPPORTED_LOCALES.len());
+    info!(
+        "borya_colors: Loaded {} dialogue phrases in {} locales",
+        total_phrases,
+        SUPPORTED_LOCALES.len()
+    );
     LOADED.get_or_init(|| true);
 }
 
@@ -152,10 +157,23 @@ pub fn say(
     // TODO: Track last spoken per entity
 
     let template = &choices[index];
-    let entity_name = host.entity(entity_id).ok().flatten().and_then(|e| e.custom_name(host)).unwrap_or_default();
-    let friend_name = friend.and_then(|f| host.entity(f).ok().flatten()).and_then(|e| e.custom_name(host)).unwrap_or_else(|| friend_word(&loc));
-    let player_name = owner_player.custom_name(host).unwrap_or_else(|| friend_word(&loc));
-    let visitor_name = visitor.and_then(|v| host.player(v)).and_then(|p| p.custom_name(host)).unwrap_or_else(|| friend_word(&loc));
+    let entity_name = host
+        .entity(entity_id)
+        .ok()
+        .flatten()
+        .and_then(|e| e.custom_name(host))
+        .unwrap_or_default();
+    let friend_name = friend
+        .and_then(|f| host.entity(f).ok().flatten())
+        .and_then(|e| e.custom_name(host))
+        .unwrap_or_else(|| friend_word(&loc));
+    let player_name = owner_player
+        .custom_name(host)
+        .unwrap_or_else(|| friend_word(&loc));
+    let visitor_name = visitor
+        .and_then(|v| host.player(v))
+        .and_then(|p| p.custom_name(host))
+        .unwrap_or_else(|| friend_word(&loc));
     let color_name = get_color_name(host, entity_id);
 
     let text = template
@@ -180,7 +198,9 @@ pub fn say(
 
 fn get_owner_uuid(host: &dyn Host, entity_id: u32) -> Option<Uuid> {
     // Query the mcfriend:borya attachment for owner
-    static BORYA_ATTACHMENT: OnceLock<horizon_core_api::attachments::AttachmentType<mod_api::Compound>> = OnceLock::new();
+    static BORYA_ATTACHMENT: OnceLock<
+        horizon_core_api::attachments::AttachmentType<mod_api::Compound>,
+    > = OnceLock::new();
     let attachment = BORYA_ATTACHMENT.get_or_init(|| {
         horizon_core_api::attachments::AttachmentRegistry::saved(
             "mcfriend",
@@ -195,28 +215,52 @@ fn get_owner_uuid(host: &dyn Host, entity_id: u32) -> Option<Uuid> {
         )
     });
 
-    if let Ok(Some(compound)) = attachment.get_existing(host.attachments(), horizon_core_api::attachments::Holder::Entity(entity_id)) {
-        compound.get("owner").and_then(mod_api::Tag::as_long_array).and_then(|arr| {
-            if arr.len() == 2 {
-                Some(((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF))
-            } else {
-                None
-            }
-        })
+    if let Ok(Some(compound)) = attachment.get_existing(
+        host.attachments(),
+        horizon_core_api::attachments::Holder::Entity(entity_id),
+    ) {
+        compound
+            .get("owner")
+            .and_then(mod_api::Tag::as_long_array)
+            .and_then(|arr| {
+                if arr.len() == 2 {
+                    Some(((arr[0] as u128) << 64) | (arr[1] as u128 & 0xFFFF_FFFF_FFFF_FFFF))
+                } else {
+                    None
+                }
+            })
     } else {
         None
     }
 }
 
 fn get_color_name(host: &dyn Host, entity_id: u32) -> String {
-    let color = crate::borya_colors::color_state::get_color(host, mod_api::EntityRef::new(entity_id));
+    let color =
+        crate::borya_colors::color_state::get_color(host, mod_api::EntityRef::new(entity_id));
     if color >= 0 {
         // Map dye color index to name
         const DYE_NAMES: &[&str] = &[
-            "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
-            "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black",
+            "white",
+            "orange",
+            "magenta",
+            "light_blue",
+            "yellow",
+            "lime",
+            "pink",
+            "gray",
+            "light_gray",
+            "cyan",
+            "purple",
+            "blue",
+            "brown",
+            "green",
+            "red",
+            "black",
         ];
-        DYE_NAMES.get(color as usize).map(|s| s.replace('_', " ")).unwrap_or("black".to_string())
+        DYE_NAMES
+            .get(color as usize)
+            .map(|s| s.replace('_', " "))
+            .unwrap_or("black".to_string())
     } else {
         "black".to_string()
     }
@@ -230,5 +274,5 @@ fn friend_word(locale: &str) -> String {
     }
 }
 
-use std::sync::OnceLock;
 use horizon_core_api::attachments::AttachmentType;
+use std::sync::OnceLock;

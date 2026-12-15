@@ -1,7 +1,5 @@
 //! BuddyPackets — network packets for naming screen (S2C) and name submission (C2S).
-use horizon_core_api::fabric::{
-    ClientPlayNetworking, PayloadTypeRegistry, ServerPlayNetworking,
-};
+use horizon_core_api::fabric::{ClientPlayNetworking, PayloadTypeRegistry, ServerPlayNetworking};
 use horizon_core_api::network::{ByteBuf, PacketCodec, StreamCodec};
 use mod_api::{Identifier, Packet, Registrar};
 

@@ -1,6 +1,6 @@
 //! OwnerContext — thread-local current owner UUID (for mixin compatibility).
-use std::cell::RefCell;
 use mod_api::Uuid;
+use std::cell::RefCell;
 
 thread_local! {
     static CURRENT_OWNER: RefCell<Option<Uuid>> = const { RefCell::new(None) };

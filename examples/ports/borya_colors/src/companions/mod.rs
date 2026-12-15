@@ -11,23 +11,23 @@ pub mod social_engine;
 pub mod social_task;
 pub mod store;
 
-use crate::companions::manager::CompanionManager;
+use crate::companions::manager;
 use crate::companions::store::CompanionStore;
-use mod_api::{Hooks, Registrar, RegistrationContext, ServerHost};
+use mod_api::Registrar;
 
 /// Register all companion systems.
 pub fn register(registrar: &mut dyn Registrar) {
     // Register the persistent store (SavedData equivalent)
     CompanionStore::register(registrar);
 
+    // Register manager hooks (lifecycle, entity load, player join, tick, etc.)
+    manager::register(registrar);
+
     // Register commands
     buddy_commands::register(registrar);
 
     // Register packets
     buddy_packets::register(registrar);
-
-    // Register server tick for social engine and companion management
-    registrar.hook_tick(CompanionManager::server_tick);
 
     tracing::info!("borya_colors: companions registered");
 }
