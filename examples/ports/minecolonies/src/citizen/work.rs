@@ -33,8 +33,9 @@ fn requests_clear(colony: &Compound, building: &Compound, citizen: i32) -> Optio
 }
 
 fn cleanup_job(colony: &mut Compound, citizen: &Compound) -> Option<()> {
-    // TODO(Port) group 5: route non-message removal paths through the cached
-    // job-request transaction before cleaning up this store.
+    // TODO(Port) group 5: route workplace reassignment (assign), direct remove,
+    // and hut_removal::release_assigned through the cached job-request
+    // transaction before cleaning up this store.
     let job = match citizen.get(&"job".into()) {
         None => return Some(()),
         Some(Tag::Compound(job)) => job,
@@ -192,6 +193,9 @@ pub(crate) fn assign(colony: &mut Compound, pos: [i32; 3], key: &str, id: i32, r
     } else if let Some(store_kind) = job_entry.store_kind() {
         let Some(Tag::Compound(token)) = job.get(&"DataStoreToken".into()) else { return None };
         crate::request_nbt::valid_job_store(&next, token, store_kind)?;
+    }
+    if matches!(job_entry.java_class, "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery") {
+        job = super::job_registry::CrafterJobNbt::read(&job)?.write()?;
     }
     citizens[citizen].insert("job".into(), Tag::Compound(job));
     crate::colony_manager::ColonyManager::set_citizens(&mut next, citizens);

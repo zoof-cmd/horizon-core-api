@@ -129,6 +129,63 @@ pub(crate) fn get(id: &str) -> Option<&'static JobEntry> {
     JOBS.iter().find(|job| job.id == id)
 }
 
+/// Persisted `AbstractJobCrafter` fields for jobs without extra Java NBT.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CrafterJobNbt {
+    original: mod_api::Compound,
+    pub store_token: mod_api::Compound,
+    pub progress: i32,
+    pub max_counter: i32,
+    pub craft_counter: i32,
+    /// Item compounds are retained intact, including components and extension tags.
+    pub secondary_outputs: Vec<mod_api::Compound>,
+}
+
+impl CrafterJobNbt {
+    pub(crate) fn read(job: &mod_api::Compound) -> Option<Self> {
+        use mod_api::Tag;
+        let Tag::String(kind) = job.get(&"type".into())? else { return None };
+        let entry = get(&kind.to_string().ok()?)?;
+        if !matches!(entry.java_class, "JobBaker" | "JobSawmill" | "JobBlacksmith" | "JobStoneSmeltery") {
+            return None;
+        }
+        // Java allocates a new store on legacy input without a token; the adapter
+        // cannot do so without the colony's token source and datastore manager.
+        let Tag::Compound(store_token) = job.get(&"DataStoreToken".into())? else { return None };
+        crate::request_nbt::read_token(store_token)?;
+        let integer = |key: &str| match job.get(&key.into()) {
+            None => Some(0),
+            Some(Tag::Int(value)) => Some(*value),
+            _ => None,
+        };
+        let secondary_outputs = match job.get(&"secondaryOutputs".into()) {
+            None => Vec::new(),
+            Some(Tag::List(values)) => values.iter().map(|value| match value {
+                Tag::Compound(value) => Some(value.clone()), _ => None,
+            }).collect::<Option<Vec<_>>>()?,
+            _ => return None,
+        };
+        Some(Self {
+            original: job.clone(), store_token: store_token.clone(),
+            progress: integer("progress")?, max_counter: integer("maxCounter")?,
+            craft_counter: integer("craftCounter")?, secondary_outputs,
+        })
+    }
+
+    pub(crate) fn write(&self) -> Option<mod_api::Compound> {
+        use mod_api::Tag;
+        crate::request_nbt::read_token(&self.store_token)?;
+        let mut job = self.original.clone();
+        job.insert("DataStoreToken".into(), Tag::Compound(self.store_token.clone()));
+        job.insert("progress".into(), Tag::Int(self.progress));
+        job.insert("maxCounter".into(), Tag::Int(self.max_counter));
+        job.insert("craftCounter".into(), Tag::Int(self.craft_counter));
+        job.insert("secondaryOutputs".into(), Tag::List(
+            self.secondary_outputs.iter().cloned().map(Tag::Compound).collect()));
+        Some(job)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,4 +225,50 @@ mod tests {
         assert_eq!(crafter.get(&"secondaryOutputs".into()), Some(&Tag::List(vec![])));
         assert_eq!(get("minecolonies:baker").unwrap().store_kind(), Some(crate::request_nbt::JobStoreKind::Crafter));
     }
+
+    fn crafter_roundtrip(id: &str) {
+        use mod_api::{Compound, Tag};
+        let token: Compound = [
+            ("NType".into(), Tag::Short(0)),
+            ("Data".into(), Tag::Compound([
+                ("Id_MSB".into(), Tag::Long(-1)), ("Id_LSB".into(), Tag::Long(42)),
+            ].into())),
+        ].into();
+        let input: Compound = [
+            ("type".into(), Tag::String(id.into())),
+            ("DataStoreToken".into(), Tag::Compound(token.clone())),
+            ("progress".into(), Tag::Int(2)),
+            ("maxCounter".into(), Tag::Int(7)),
+            ("craftCounter".into(), Tag::Int(3)),
+            ("secondaryOutputs".into(), Tag::List(vec![Tag::Compound([
+                ("id".into(), Tag::String("minecraft:stick".into())),
+                ("Count".into(), Tag::Byte(2)), ("future".into(), Tag::Long(8)),
+            ].into())])),
+            ("unknown".into(), Tag::Long(9)),
+        ].into();
+        let mut loaded = CrafterJobNbt::read(&input).unwrap();
+        assert_eq!(loaded.write(), Some(input.clone()));
+        loaded.progress = 11;
+        let saved = loaded.write().unwrap();
+        let again = CrafterJobNbt::read(&saved).unwrap();
+        assert_eq!(again.progress, 11);
+        assert_eq!(again.max_counter, 7);
+        assert_eq!(again.craft_counter, 3);
+        assert_eq!(again.store_token, token);
+        assert_eq!(saved.get(&"unknown".into()), Some(&Tag::Long(9)));
+        assert_eq!(again.secondary_outputs, loaded.secondary_outputs);
+        let mut old = input;
+        for key in ["progress", "maxCounter", "craftCounter", "secondaryOutputs"] {
+            old.remove(&key.into());
+        }
+        let defaults = CrafterJobNbt::read(&old).unwrap();
+        assert_eq!((defaults.progress, defaults.max_counter, defaults.craft_counter), (0, 0, 0));
+        assert!(defaults.secondary_outputs.is_empty());
+        assert_eq!(get(id).unwrap().store_kind(), Some(crate::request_nbt::JobStoreKind::Crafter));
+    }
+
+    #[test] fn baker_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:baker"); }
+    #[test] fn sawmill_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:sawmill"); }
+    #[test] fn blacksmith_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:blacksmith"); }
+    #[test] fn stonesmeltery_job_nbt_roundtrip() { crafter_roundtrip("minecolonies:stonesmeltery"); }
 }
