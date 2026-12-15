@@ -3,6 +3,7 @@ mod borya;
 mod client_face;
 mod client_skills;
 mod client_wheel;
+mod combat;
 mod commands;
 mod entities;
 mod events;

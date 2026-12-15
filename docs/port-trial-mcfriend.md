@@ -742,6 +742,9 @@ drop collection, skill awards and speech are not yet implemented. -->
 <!-- Home WIP: HomeMemory now reads and writes original home geometry, stage,
 owner and night fields; new Borya state uses this serializer. HomeGuess,
 bed assignment, sleeping and actual return-home navigation remain unconnected. -->
+<!-- Combat WIP: combat.rs has the Enemies sight/hearing memory and nearest
+visible-target selection. It is not connected to game entities: Fear, Threat,
+Foe, hostile spawning, attacks, fleeing and skill awards remain unimplemented. -->
 <!-- Build package check: /root/work/incoming/borya-dec/net/donila/friend/build
 does not exist in the supplied 1.0.0 decompilation. Per request, blueprint
 build/* is skipped; existing place/* classes are not thereby implemented. -->
