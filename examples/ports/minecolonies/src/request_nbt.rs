@@ -154,6 +154,20 @@ pub(crate) fn load_request_manager(nbt: &Compound, _world: &dyn RequestWorld) ->
             result.assignments.entry(rid).or_default().push(id);
         }
     }
+    if let Some(player) = result.player_resolver() {
+        let uuid = result.imported_tokens.uuid(player).ok_or("missing player UUID")?;
+        let wrapper = source.resolver(uuid)?.ok_or("player resolver missing")?;
+        let data = factory_data(wrapper, 24, ".StandardPlayerRequestResolver").ok_or("invalid player resolver")?;
+        let Some(Tag::List(requests)) = data.get(&"Requests".into()) else { return Err("invalid player requests") };
+        for request in requests {
+            let Tag::Compound(request) = request else { return Err("invalid player request token") };
+            let uuid = token_value(request).ok_or("invalid player request token")?;
+            let id = result.requests.keys().find(|&&id| result.imported_tokens.uuid(id) == Some(uuid))
+                .copied().ok_or("player request missing")?;
+            if result.player_requests.contains(&id) { return Err("duplicate player request"); }
+            result.player_requests.push(id);
+        }
+    }
     Ok(result)
 }
 
@@ -220,7 +234,7 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
     let mut source = RequestNbt::read(&original).ok_or("invalid request manager")?;
     save_cancelled_requests(&mut source, &original_baseline, manager)?;
     let baseline = load_request_manager(&source.write(), &ColonyRequestWorld::new(&empty_colony))?;
-    if manager.queues != baseline.queues || manager.player_requests != baseline.player_requests
+    if manager.queues != baseline.queues
         || manager.crafting_queues != baseline.crafting_queues || manager.retrying != baseline.retrying {
         return Err("resolver changes require Java indexes");
     }
@@ -241,7 +255,7 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
         return Err("cannot remove system resolver");
     }
     for resolver in &manager.resolvers {
-        if matches!(resolver.kind, ResolverKind::Player | ResolverKind::Retrying)
+        if matches!(resolver.kind, ResolverKind::Retrying)
             && manager.assignments.get(&resolver.id) != baseline.assignments.get(&resolver.id) {
             return Err("player and retrying resolver assignments need resolver payload updates");
         }
@@ -359,6 +373,36 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
             if !matches!(value.get(&"List".into()), Some(Tag::List(_))) { return Err("invalid assignments"); }
             value.insert("List".into(), Tag::List(Vec::new()));
             entries.push(Tag::Compound(value));
+        }
+    }
+    if manager.player_requests != baseline.player_requests {
+        let player = manager.player_resolver().ok_or("player resolver missing")?;
+        let uuid = manager.imported_tokens.uuid(player).ok_or("missing player UUID")?;
+        let mut seen = std::collections::BTreeSet::new();
+        for &id in &manager.player_requests {
+            if !manager.requests.contains_key(&id) || manager.resolver_for(id) != Some(player) || !seen.insert(id) {
+                return Err("invalid player request");
+            }
+        }
+        let id = source.token("RequestResolverIdentitiesStoreId").ok_or("invalid resolver identities token")?;
+        let store = source.store_mut(id)?;
+        let store = factory_data_mut(store, 33, ".StandardRequestResolversIdentitiesDataStore")
+            .ok_or("invalid resolver identities")?;
+        let Some(Tag::List(entries)) = store.get_mut(&"List".into()) else { return Err("invalid resolver identities") };
+        let entry = entries.iter_mut().find_map(|entry| match entry {
+            Tag::Compound(entry) if compound_field(entry, "Token").ok().and_then(token_value) == Some(uuid) => Some(entry),
+            _ => None,
+        }).ok_or("player resolver missing")?;
+        let Some(Tag::Compound(wrapper)) = entry.get_mut(&"Resolver".into()) else { return Err("invalid resolver") };
+        let data = factory_data_mut(wrapper, 24, ".StandardPlayerRequestResolver").ok_or("invalid player resolver")?;
+        let Some(Tag::List(values)) = data.get_mut(&"Requests".into()) else { return Err("invalid player requests") };
+        let mut original = std::mem::take(values);
+        for &id in &manager.player_requests {
+            let uuid = manager.imported_tokens.uuid(id).ok_or("missing request UUID")?;
+            let index = original.iter().position(|value| match value {
+                Tag::Compound(value) => token_value(value) == Some(uuid), _ => false,
+            });
+            values.push(index.map(|index| original.remove(index)).unwrap_or_else(|| serialized_token(uuid)));
         }
     }
     if !removed_resolvers.is_empty() {
@@ -1575,6 +1619,31 @@ pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> 
     let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
     let mut manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
     if manager.requester_referenced(requester)? { return Err("building requester has outstanding requests"); }
+    let resolvers = manager.provider_resolvers(requester)?;
+    let assignments_id = manager.token("RequestResolverAssignmentsStoreId").ok_or("invalid assignments token")?;
+    let assignments = manager.store(assignments_id)?.ok_or("assignments store missing")?;
+    let assignments = factory_data(assignments, 35, ".StandardRequestResolverRequestAssignmentDataStore")
+        .ok_or("invalid assignments store")?;
+    let mut has_active = false;
+    for entry in entries(assignments)? {
+        let Tag::Compound(entry) = entry else { return Err("invalid assignment entry") };
+        let id = token_value(compound_field(entry, "Token")?).ok_or("invalid resolver token")?;
+        let Some(Tag::List(requests)) = entry.get(&"List".into()) else { return Err("invalid assignments") };
+        has_active |= resolvers.contains(&id) && !requests.is_empty();
+    }
+    if has_active {
+        let Some(Tag::Int(colony_id)) = next.get(&"id".into()) else { return Err("colony id missing") };
+        let colony_id = *colony_id;
+        let snapshot = next.clone();
+        let world = ColonyRequestWorld::new(&snapshot);
+        let mut colonies = crate::colony_manager::ColonyManager {
+            colonies: vec![next], ..Default::default()
+        };
+        colonies.update_requests(colony_id, |requests| requests.remove_provider(&world, pos))?;
+        next = colonies.colonies.pop().ok_or("colony missing")?;
+        let Some(Tag::Compound(saved)) = next.get(&"requestManager".into()) else { return Err("request manager missing") };
+        manager = RequestNbt::read(saved).ok_or("invalid request manager")?;
+    }
     manager.remove_provider(requester)?;
     let Some(Tag::Compound(stores)) = manager.original.get_mut(&"DataStores".into()) else { return Err("invalid store manager") };
     let stores = factory_data_mut(stores, 40, ".StandardDataStoreManager").ok_or("invalid store manager")?;
@@ -1717,7 +1786,10 @@ mod tests {
         let mut request = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
         let Tag::Compound(data) = request.get_mut(&"Data".into()).unwrap() else { panic!() };
         data.insert("Token".into(), token(request_id));
-        data.insert("Requester".into(), factory(14, [("Id".into(), token(90)), ("Location".into(), loc.clone())].into()));
+        data.insert("Requester".into(), factory(14, [
+            ("Id".into(), token(90)),
+            ("Location".into(), factory(1, [("Pos".into(), Tag::Long(1_i64 << 38))].into())),
+        ].into()));
         data.insert("Deliveries".into(), Tag::List(vec![Tag::Compound([
             ("id".into(), Tag::String("minecraft:stone".into())), ("Count".into(), Tag::Byte(2)),
             ("future".into(), Tag::Int(44)),
@@ -1729,16 +1801,25 @@ mod tests {
             ("RequestResolverAssignmentsStoreId".into(), token(3)),
             ("ProviderAssignmentsStoreId".into(), token(5)),
             ("RequestableTypeAssignmentsStoreId".into(), token(6)),
+            ("PlayerRequestResolverId".into(), token(92)),
             ("future".into(), Tag::LongArray(vec![1, -7])),
             ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
                 entry(1, factory(32, [("List".into(), Tag::List(vec![Tag::Compound([
                     ("Token".into(), token(request_id)), ("Request".into(), Tag::Compound(request)),
                 ].into())]))].into())),
-                entry(2, factory(33, [("List".into(), Tag::List(vec![Tag::Compound([
-                    ("Token".into(), token(resolver_id)), ("Resolver".into(), factory(23, [
-                        ("Token".into(), token(resolver_id)), ("Location".into(), loc),
-                    ].into())),
-                ].into())]))].into())),
+                entry(2, factory(33, [("List".into(), Tag::List(vec![
+                    Tag::Compound([
+                        ("Token".into(), token(resolver_id)), ("Resolver".into(), factory(23, [
+                            ("Token".into(), token(resolver_id)), ("Location".into(), loc.clone()),
+                        ].into())),
+                    ].into()),
+                    Tag::Compound([
+                        ("Token".into(), token(92)), ("Resolver".into(), factory(24, [
+                            ("Token".into(), token(92)), ("Location".into(), loc.clone()),
+                            ("Requests".into(), Tag::List(vec![])),
+                        ].into())),
+                    ].into()),
+                ]))].into())),
                 entry(3, factory(35, [("List".into(), Tag::List(vec![Tag::Compound([
                     ("Token".into(), token(resolver_id)), ("List".into(), Tag::List(vec![token(request_id)])),
                 ].into())]))].into())),
@@ -1761,6 +1842,12 @@ mod tests {
                     ("Token".into(), Tag::Compound(Compound::new())),
                     ("List".into(), Tag::List(vec![token(resolver_id)])),
                 ].into())]))].into())),
+                entry(8, factory(37, [
+                    ("OpenRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CompletedRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CitizenByOpenRequest".into(), Tag::List(vec![])),
+                    ("OpenRequestByRequestableType".into(), Tag::List(vec![])),
+                ].into())),
             ]))].into())),
         ].into();
         let colony = Compound::new();
@@ -1801,9 +1888,34 @@ mod tests {
         removed_provider.remove_resolver(resolver).unwrap();
         let removed_nbt = save_request_manager(&removed_provider).unwrap();
         let reloaded = load_request_manager(&removed_nbt, &world).unwrap();
-        assert!(reloaded.resolvers.is_empty());
+        assert_eq!(reloaded.resolvers.len(), 1);
+        assert_eq!(reloaded.resolvers[0].kind, ResolverKind::Player);
         assert!(reloaded.assignments.is_empty());
         assert!(RequestNbt::read(&removed_nbt).unwrap().provider_resolvers(91).unwrap().is_empty());
+        let mut removing_colony: Compound = [
+            ("id".into(), Tag::Int(1)),
+            ("requestManager".into(), Tag::Compound(original.clone())),
+            ("buildingManager".into(), Tag::Compound([("buildings".into(), Tag::List(vec![
+                Tag::Compound([
+                    ("location".into(), Tag::Compound([
+                        ("x".into(), Tag::Int(0)), ("y".into(), Tag::Int(0)), ("z".into(), Tag::Int(0)),
+                    ].into())),
+                    ("DataStoreToken".into(), token(8)),
+                    ("Requestor".into(), factory(14, [("Id".into(), token(91))].into())),
+                ].into()),
+            ]))].into())),
+        ].into();
+        assert_eq!(remove_building_provider(&mut removing_colony, [0, 0, 0]), Ok(true));
+        let Some(Tag::Compound(saved)) = removing_colony.get(&"requestManager".into()) else { panic!() };
+        let world = ColonyRequestWorld::new(&removing_colony);
+        let reassigned = load_request_manager(saved, &world).unwrap();
+        let request = *reassigned.requests.keys().next().unwrap();
+        let player = reassigned.player_resolver().unwrap();
+        assert_eq!(reassigned.resolver_for(request), Some(player));
+        assert_eq!(reassigned.player_requests, vec![request]);
+        let data = RequestNbt::read(saved).unwrap();
+        assert!(data.store(8).unwrap().is_none());
+        assert!(data.provider_resolvers(91).unwrap().is_empty());
         let request = manager.requests.values_mut().next().unwrap();
         request.state = RequestState::InProgress;
         request.request = Requestable::Burnable { count: 7 };
