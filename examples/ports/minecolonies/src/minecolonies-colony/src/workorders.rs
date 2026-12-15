@@ -1499,3 +1499,26 @@ mod tests {
         );
     }
 }
+    #[test]
+    fn decoration_and_plantation_cover_each_java_order_type() {
+        let pos = [4, 70, -2];
+        for (mode, decoration_target, plantation_target) in [
+            (WorkOrderType::Build, 1, 1),
+            (WorkOrderType::Upgrade, 4, 1),
+            (WorkOrderType::Repair, 3, 1),
+            (WorkOrderType::Remove, 0, 0),
+        ] {
+            let decoration = WorkOrder::decoration(mode, "Oak", "deco3.blueprint", "deco", pos, 1, true, 3);
+            let field = WorkOrder::plantation_field(mode, "Oak", "field1.blueprint", "field", pos, 1, true, 3);
+            assert_eq!(decoration.target_level, decoration_target);
+            assert_eq!(field.target_level, plantation_target);
+            for order in [decoration, field] {
+                let restored = WorkOrder::from_json(&order.to_json(), &|_| None).unwrap();
+                assert_eq!(restored.kind, order.kind);
+                assert_eq!(restored.order_type, mode);
+                assert_eq!(restored.target_level, order.target_level);
+                assert_eq!(restored.location, pos);
+                assert!(restored.mirrored);
+            }
+        }
+    }
