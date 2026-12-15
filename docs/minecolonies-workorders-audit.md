@@ -8,7 +8,12 @@
 - `TODO(Port) workorders.rs::WorkManager::add`: события модели не подключены к
   Java `WorkOrderBuilding.onAdded/onRemoved` целиком. В частности, постановка
   строительной ленты и уведомление об изменении здания не выполняются через
-  обработчик событий. В моде есть отдельная операция удаления ленты.
+  обработчик событий. `construction_tape.rs::place` реализует размещение по
+  известным углам, но пока не подключён к созданию заказа и не пересчитывает
+  связи уже поставленных соседей.
+- `TODO(Library) construction_tape.rs::world_solid`: для Java legacySolid
+  используются блоковые collision boxes, а при недоступности — solid render;
+  SDK не раскрывает отдельные принудительные solid-флаги блока.
 - `TODO(Port) workorders.rs::WorkOrder::for_building`: Java предпочитает флаг
   зеркала из block entity, если она существует; модель использует сохранённый
   флаг здания.

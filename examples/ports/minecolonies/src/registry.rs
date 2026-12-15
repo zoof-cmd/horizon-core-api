@@ -476,12 +476,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 );
             }
             "minecolonies:blockconstructiontape" => {
-                block.state_properties.insert(
-                    "facing".into(),
-                    mod_api::BlockStateProperty::Enum {
-                        values: vec!["east".into(), "north".into(), "south".into(), "west".into()],
-                    },
-                );
+                crate::construction_tape::configure(&mut block);
             }
             "minecolonies:blockminecoloniesgrave" => {
                 crate::blocks::configure_grave(&mut block);
