@@ -63,6 +63,38 @@ pub(crate) fn entity_items(entity: &Compound) -> Option<Vec<ItemStack>> {
             result.push(ItemStack::of(id));
             append_inventory(&mut result, entity, "Items");
         }
+        "minecraft:chest_boat" => {
+            // Boat.Type.byName defaults to OAK for absent or unrecognised legacy types.
+            let item = match entity.get("Type") {
+                Some(Value::String(wood)) => match wood.as_str() {
+                    "spruce" => "minecraft:spruce_chest_boat",
+                    "birch" => "minecraft:birch_chest_boat",
+                    "jungle" => "minecraft:jungle_chest_boat",
+                    "acacia" => "minecraft:acacia_chest_boat",
+                    "dark_oak" => "minecraft:dark_oak_chest_boat",
+                    "mangrove" => "minecraft:mangrove_chest_boat",
+                    "cherry" => "minecraft:cherry_chest_boat",
+                    "bamboo" => "minecraft:bamboo_chest_raft",
+                    _ => "minecraft:oak_chest_boat",
+                },
+                _ => "minecraft:oak_chest_boat",
+            };
+            result.push(ItemStack::of(item));
+            append_inventory(&mut result, entity, "Items");
+        }
+        "minecraft:oak_chest_boat"
+        | "minecraft:spruce_chest_boat"
+        | "minecraft:birch_chest_boat"
+        | "minecraft:jungle_chest_boat"
+        | "minecraft:acacia_chest_boat"
+        | "minecraft:dark_oak_chest_boat"
+        | "minecraft:mangrove_chest_boat"
+        | "minecraft:cherry_chest_boat"
+        | "minecraft:bamboo_chest_raft"
+        | "minecraft:pale_oak_chest_boat" => {
+            result.push(ItemStack::of(id));
+            append_inventory(&mut result, entity, "Items");
+        }
         "minecraft:painting" | "minecraft:minecart" | "minecraft:boat" => {}
         _ => return None,
     }
@@ -107,6 +139,28 @@ mod tests {
         let entity = |id: &str| [("id".into(), Value::String(id.into()))].into();
         assert_eq!(entity_items(&entity("minecraft:painting")), Some(vec![]));
         assert_eq!(entity_items(&entity("example:unknown")), None);
+    }
+
+    #[test]
+    fn chest_boat_requires_its_wood_variant_and_inventory() {
+        let boat: Compound = [
+            ("id".into(), Value::String("minecraft:chest_boat".into())),
+            ("Type".into(), Value::String("spruce".into())),
+            ("Items".into(), Value::List(vec![Value::Compound([
+                ("id".into(), Value::String("minecraft:apple".into())),
+                ("Count".into(), Value::Byte(3)),
+            ].into())])),
+        ].into();
+        assert_eq!(entity_items(&boat), Some(vec![
+            ItemStack::of("minecraft:spruce_chest_boat"),
+            ItemStack::new("minecraft:apple", 3),
+        ]));
+        let mut bamboo = boat.clone();
+        bamboo.insert("Type".into(), Value::String("bamboo".into()));
+        assert_eq!(entity_items(&bamboo).unwrap()[0].id, "minecraft:bamboo_chest_raft");
+        let mut unknown = boat;
+        unknown.insert("Type".into(), Value::String("example_custom".into()));
+        assert_eq!(entity_items(&unknown).unwrap()[0].id, "minecraft:oak_chest_boat");
     }
 
     #[test]
