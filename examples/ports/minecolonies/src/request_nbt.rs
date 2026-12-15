@@ -3,7 +3,7 @@
 //! Unknown data stores and factory payloads remain opaque. In particular, UUID
 //! tokens must never be truncated into the pure request model's `u64` ids.
 use mod_api::{Compound, Tag};
-use minecolonies_colony::requests::{ItemInfo, RequestWorld};
+use minecolonies_colony::requests::{ItemInfo, RequestWorld, Requestable};
 use minecolonies_colony::storage::ItemKey;
 
 /// Read-only view of persisted colony data available to the request model.
@@ -111,6 +111,67 @@ impl RequestRecord {
             || !matches!(data.get(&"Requested".into()), Some(Tag::Compound(_)))
             || !matches!(data.get(&"Deliveries".into()), Some(Tag::List(_))) { return None; }
         Some(Self { id, state, parent, children, original: wrapper.clone() })
+    }
+}
+
+/// A typed request payload together with the original Java envelope.
+/// Unknown factories and payloads that the model cannot represent stay opaque.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TypedRequestRecord {
+    pub record: RequestRecord,
+    pub requested: Option<Requestable>,
+}
+
+impl TypedRequestRecord {
+    pub fn read(wrapper: &Compound) -> Option<Self> {
+        let record = RequestRecord::read(wrapper)?;
+        let data = compound_field(wrapper, "Data").ok()?;
+        let requested = compound_field(data, "Requested").ok()?;
+        let factory = match (wrapper.get(&"NType".into()), wrapper.get(&"Type".into())) {
+            (Some(Tag::Short(id)), _) => Some(*id),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ToolRequest") => Some(10),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("BurnableRequest") => Some(13),
+            _ => None,
+        };
+        let integer = |key: &str| match requested.get(&key.into()) {
+            Some(Tag::Int(n)) => Some(*n), _ => None,
+        };
+        let typed = match factory {
+            Some(10) => (|| {
+                let Tag::String(class) = requested.get(&"Type".into())? else { return None };
+                Some(Requestable::Tool {
+                    class: class.to_string_lossy(),
+                    min_level: integer("MinLevel")?,
+                    max_level: integer("MaxLevel")?,
+                })
+            })(),
+            Some(13) => integer("Count").and_then(|count| u32::try_from(count).ok())
+                .map(|count| Requestable::Burnable { count }),
+            _ => None,
+        };
+        Some(Self { record, requested: typed })
+    }
+
+    pub fn write(&self) -> Option<Compound> {
+        let mut wrapper = self.record.original.clone();
+        if let Some(request) = &self.requested {
+            let original_type = Self::read(&wrapper)?.requested?;
+            if std::mem::discriminant(&original_type) != std::mem::discriminant(request) { return None; }
+            let Tag::Compound(data) = wrapper.get_mut(&"Data".into())? else { return None };
+            let Tag::Compound(requested) = data.get_mut(&"Requested".into())? else { return None };
+            match request {
+                Requestable::Tool { class, min_level, max_level } => {
+                    requested.insert("Type".into(), Tag::String(class.as_str().into()));
+                    requested.insert("MinLevel".into(), Tag::Int(*min_level));
+                    requested.insert("MaxLevel".into(), Tag::Int(*max_level));
+                }
+                Requestable::Burnable { count } => {
+                    requested.insert("Count".into(), Tag::Int(i32::try_from(*count).ok()?));
+                }
+                _ => return None,
+            }
+        }
+        Some(wrapper)
     }
 }
 
@@ -977,6 +1038,56 @@ mod tests {
     }
     fn factory(id: i16, data: Compound) -> Tag {
         Tag::Compound([("NType".into(), Tag::Short(id)), ("Data".into(), Tag::Compound(data))].into())
+    }
+
+    fn typed_request_fixture(id: i16, requested: Compound) -> Compound {
+        let Tag::Compound(result) = factory(id, [
+            ("Token".into(), token(u128::MAX)),
+            ("State".into(), Tag::Int(3)),
+            ("Children".into(), Tag::List(vec![])),
+            ("Requester".into(), Tag::Compound(Compound::new())),
+            ("Requested".into(), Tag::Compound(requested)),
+            ("Deliveries".into(), Tag::List(vec![])),
+            ("future".into(), Tag::Long(123)),
+        ].into()) else { unreachable!() };
+        result
+    }
+
+    #[test]
+    fn tool_request_roundtrip_preserves_extensions_and_updates_model_fields() {
+        let input = typed_request_fixture(10, [
+            ("Type".into(), Tag::String("minecolonies:axe".into())),
+            ("MinLevel".into(), Tag::Int(1)), ("MaxLevel".into(), Tag::Int(3)),
+            ("Result".into(), Tag::Compound([("future".into(), Tag::Long(7))].into())),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.write(), Some(input));
+        record.requested = Some(Requestable::Tool { class: "minecolonies:pickaxe".into(), min_level: 2, max_level: 4 });
+        let saved = record.write().unwrap();
+        assert_eq!(TypedRequestRecord::read(&saved).unwrap().requested, record.requested);
+        let payload = compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap();
+        assert!(payload.contains_key(&"Result".into()));
+    }
+
+    #[test]
+    fn burnable_request_roundtrip_preserves_extensions_and_updates_count() {
+        let input = typed_request_fixture(13, [
+            ("Count".into(), Tag::Int(10)), ("future".into(), Tag::Byte(1)),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.write(), Some(input));
+        record.requested = Some(Requestable::Burnable { count: 5 });
+        let saved = record.write().unwrap();
+        assert_eq!(TypedRequestRecord::read(&saved).unwrap().requested, record.requested);
+        assert_eq!(compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap().get(&"future".into()), Some(&Tag::Byte(1)));
+    }
+
+    #[test]
+    fn unknown_request_roundtrips_opaque_without_interpreting_payload() {
+        let input = typed_request_fixture(300, [("future".into(), Tag::LongArray(vec![1, -2]))].into());
+        let record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.requested, None);
+        assert_eq!(record.write(), Some(input));
     }
 
     #[test]
