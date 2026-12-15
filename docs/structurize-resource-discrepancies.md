@@ -58,7 +58,8 @@
   Java проверяет `canSurvive` с null-world, случайные тики и идентичность
   `Shapes.block()`; API outline с пустым getter не эквивалентно этим вызовам.
 - Распознавание классов блоков пока использует `HeuristicRules`; предметы
-  обычных блоков и теги `structurize:blueprint_blacklist`, `minecraft:dirt` разрешаются через
+  обычных блоков и теги `structurize:blueprint_blacklist`, `minecraft:dirt`,
+  `minecolonies:decoblocks` разрешаются через
   реестр и загруженные теги, наличие жидкости и её источник — через состояние
   жидкости SDK. Для модовых блоков всё ещё
   возможны отличия. NBT предметов учитывается при суммировании, но
