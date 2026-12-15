@@ -1,8 +1,7 @@
 //! Dialogue — loading dialogue lines from assets and speaking via bubble packets.
-use mod_api::{AssetManager, Host, Player, ServerHost, Text};
+use mod_api::{Host, Player, ServerHost, Text};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
-use tracing::{info, warn};
 
 type Uuid = u128;
 #[derive(Debug, Clone)]
@@ -34,41 +33,18 @@ impl Phrase {
 // In-memory cache of loaded dialogue: locale -> event -> list of lines
 static DIALOGUE_CACHE: OnceLock<Mutex<HashMap<String, HashMap<String, Vec<String>>>>> =
     OnceLock::new();
-static LOADED: OnceLock<bool> = OnceLock::new();
 
 const FALLBACK_LOCALE: &str = "en_us";
-const SUPPORTED_LOCALES: &[&str] = &["en_us", "ru_ru", "uk_ua"];
-const DIALOGUE_ROOT: &str = "borya_colors/dialogue/";
-
 /// Load all dialogue JSON files from assets.
-pub fn load() {
-    if LOADED.get_or_init(|| false).clone() {
-        return;
-    }
-
-    let mut loaded = HashMap::new();
-
-    for locale in SUPPORTED_LOCALES {
-        let path = format!("{}{}.json", DIALOGUE_ROOT, locale);
-        match AssetManager::load_text(&path) {
-            Ok(content) => {
-                if let Ok(map) = serde_json::from_str::<HashMap<String, Vec<String>>>(&content) {
-                    loaded.insert(locale.to_string(), map);
-                } else {
-                    warn!("Failed to parse dialogue JSON for locale: {}", locale);
-                }
-            }
-            Err(e) => {
-                warn!("Failed to load dialogue asset {}: {}", path, e);
-            }
+pub fn load(host: &dyn Host) {
+    let dir = horizon_core_api::loader::FabricLoader::get_instance().get_config_dir(host);
+    let loaded = match super::dialogue_assets::load(&dir) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            eprintln!("borya_colors: cannot load dialogue: {error}");
+            return;
         }
-    }
-
-    // Ensure fallback exists
-    if !loaded.contains_key(FALLBACK_LOCALE) {
-        loaded.insert(FALLBACK_LOCALE.to_string(), HashMap::new());
-    }
-
+    };
     let cache = DIALOGUE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     *cache.lock().unwrap() = loaded;
 
@@ -79,12 +55,11 @@ pub fn load() {
         .map(|m| m.values().map(|v| v.len()).sum())
         .unwrap_or(0);
 
-    info!(
+    eprintln!(
         "borya_colors: Loaded {} dialogue phrases in {} locales",
         total_phrases,
-        SUPPORTED_LOCALES.len()
+        cache.lock().unwrap().len()
     );
-    LOADED.get_or_init(|| true);
 }
 
 /// Get the player's locale (lowercase, e.g., "en_us").
@@ -192,7 +167,7 @@ pub fn say(
     );
 
     // TODO: Send bubble packet when BubbleHud is ported
-    tracing::info!("Borya says [{}]: {}", event, phrase.pieces[0].text);
+    eprintln!("Borya says [{}]: {}", event, phrase.pieces[0].text);
 
     true
 }

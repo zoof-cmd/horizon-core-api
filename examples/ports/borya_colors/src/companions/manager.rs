@@ -24,7 +24,7 @@ pub fn register(registrar: &mut dyn Registrar) {
         LAST_PROMPT.lock().unwrap().clear();
         AMBIENT.lock().unwrap().clear();
         SocialEngine::clear();
-        Dialogue::load();
+        Dialogue::load(server);
     });
 
     registrar.hook_server_stopping(|server| {
@@ -122,7 +122,7 @@ pub fn register(registrar: &mut dyn Registrar) {
     // Server tick
     registrar.hook_server_tick(server_tick);
 
-    tracing::debug!("borya_colors: CompanionManager registered");
+    eprintln!("borya_colors: CompanionManager registered");
 }
 
 /// Check if a player has a pending naming.

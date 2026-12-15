@@ -4,6 +4,7 @@ pub mod buddy_commands;
 pub mod buddy_packets;
 pub mod companion;
 pub mod dialogue;
+pub mod dialogue_assets;
 pub mod manager;
 pub mod names;
 pub mod owner_context;
@@ -28,8 +29,5 @@ pub fn register(registrar: &mut dyn Registrar) {
     // Register manager hooks (lifecycle, entity load, player join, tick, etc.)
     manager::register(registrar);
 
-    // Register commands
-    buddy_commands::register(registrar);
-
-    tracing::info!("borya_colors: companions registered");
+    eprintln!("borya_colors: companions registered");
 }

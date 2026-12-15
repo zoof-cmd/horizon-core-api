@@ -15,6 +15,14 @@ impl Hooks for BoryaColors {
         borya_colors::register(registrar);
         companions::register(registrar);
         packets::register(registrar).expect("borya_colors payload registration");
-        tracing::info!("borya_colors: loaded");
+        eprintln!("borya_colors: loaded");
+    }
+
+    fn register_commands(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        companions::buddy_commands::register(event);
+    }
+
+    fn run_mod_command(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+        companions::buddy_commands::run(host, event)
     }
 }

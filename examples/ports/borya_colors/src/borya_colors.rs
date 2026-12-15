@@ -22,7 +22,7 @@ pub fn register(registrar: &mut dyn Registrar) {
     // The mcfriend port registers the BORYA attachment on minecraft:cat.
     // We hook the entity interaction callback for dye/name tag handling.
     UseEntityCallback::register(on_use_entity);
-    tracing::debug!("borya_colors: registered UseEntityCallback");
+    eprintln!("borya_colors: registered UseEntityCallback");
 }
 
 fn on_use_entity(
@@ -309,7 +309,7 @@ pub mod dye_remarks {
 
         // TODO: Send phrase to client via bubble packet when BubbleHud is ported
         // For now, log it
-        tracing::info!(
+        eprintln!(
             "Borya dye remark: {} (color={}, index={})",
             text,
             color,

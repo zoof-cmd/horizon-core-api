@@ -1,74 +1,90 @@
-//! BuddyPackets — network packets for naming screen (S2C) and name submission (C2S).
+//! Naming packets. Types and receivers are installed together per mod.
 use horizon_core_api::fabric::{ClientPlayNetworking, PayloadTypeRegistry, ServerPlayNetworking};
-use horizon_core_api::network::{ByteBuf, PacketCodec, StreamCodec};
-use mod_api::{Identifier, Packet, Registrar};
+use horizon_core_api::network::{ByteBufError, FriendlyByteBuf, PayloadType, StreamCodec};
+use horizon_core_api::pure::payload::Endpoint;
+use mod_api::{PlayerRef, Registrar, ServerHost, ToClient};
+use std::sync::{Mutex, OnceLock};
 
-const NAMESPACE: &str = "borya_colors";
-
-/// C2S: Player submits a name from the naming screen.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamePacket {
     pub value: String,
 }
 
-impl Packet for NamePacket {
-    fn id(&self) -> Identifier {
-        Identifier::new(NAMESPACE, "name")
-    }
-}
-
-impl StreamCodec for NamePacket {
-    fn encode(&self, buf: &mut ByteBuf) {
-        buf.write_string_max(96, &self.value);
-    }
-
-    fn decode(buf: &mut ByteBuf) -> Result<Self, horizon_core_api::network::PacketError> {
-        Ok(Self {
-            value: buf.read_string_max(96)?,
-        })
-    }
-}
-
-/// S2C: Server opens/closes the naming screen with a message.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamingPacket {
     pub required: bool,
     pub message: String,
 }
 
-impl Packet for NamingPacket {
-    fn id(&self) -> Identifier {
-        Identifier::new(NAMESPACE, "naming")
-    }
+const NAME: PayloadType<NamePacket> = PayloadType::new("borya_colors:name");
+const NAMING: PayloadType<NamingPacket> = PayloadType::new("borya_colors:naming");
+
+fn encode_name(buf: &mut FriendlyByteBuf, packet: &NamePacket) -> Result<(), ByteBufError> {
+    buf.write_utf(&packet.value, 96)
+}
+fn decode_name(buf: &mut FriendlyByteBuf) -> Result<NamePacket, ByteBufError> {
+    Ok(NamePacket { value: buf.read_utf(96)? })
+}
+fn encode_naming(buf: &mut FriendlyByteBuf, packet: &NamingPacket) -> Result<(), ByteBufError> {
+    buf.write_bytes(&[u8::from(packet.required)]);
+    buf.write_utf(&packet.message, 160)
+}
+fn decode_naming(buf: &mut FriendlyByteBuf) -> Result<NamingPacket, ByteBufError> {
+    Ok(NamingPacket {
+        required: buf.read_bytes(1)?[0] != 0,
+        message: buf.read_utf(160)?,
+    })
 }
 
-impl StreamCodec for NamingPacket {
-    fn encode(&self, buf: &mut ByteBuf) {
-        buf.write_bool(self.required);
-        buf.write_string_max(160, &self.message);
-    }
+const NAME_CODEC: StreamCodec<NamePacket> = StreamCodec::new(encode_name, decode_name);
+const NAMING_CODEC: StreamCodec<NamingPacket> = StreamCodec::new(encode_naming, decode_naming);
 
-    fn decode(buf: &mut ByteBuf) -> Result<Self, horizon_core_api::network::PacketError> {
-        Ok(Self {
-            required: buf.read_bool()?,
-            message: buf.read_string_max(160)?,
-        })
-    }
+static NAMING_ENDPOINT: OnceLock<Endpoint<NamingPacket, ToClient<Vec<u8>>>> = OnceLock::new();
+static LAST_NAMING: Mutex<Option<NamingPacket>> = Mutex::new(None);
+
+/// Most recent server naming state, for the client screen.
+pub fn take_naming() -> Option<NamingPacket> {
+    LAST_NAMING.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
-pub fn register(registrar: &mut dyn Registrar) {
-    // Register packet codecs
-    PayloadTypeRegistry::play_c2s().register(NamePacket::CODEC);
-    PayloadTypeRegistry::play_s2c().register(NamingPacket::CODEC);
+pub fn send_naming(host: &mut dyn ServerHost, player: PlayerRef, packet: NamingPacket) -> Result<(), String> {
+    let endpoint = NAMING_ENDPOINT.get().ok_or("naming endpoint not installed")?;
+    ServerPlayNetworking::send_frame(host, player, endpoint, &packet)?;
+    Ok(())
+}
 
-    // Register global receiver for C2S name packet
-    ServerPlayNetworking::register_global_receiver(NamePacket::ID, |packet, context| {
-        context.server().execute(move || {
-            if let Some(player) = context.player() {
-                crate::companions::manager::CompanionManager::confirm_name(player, &packet.value);
-            }
-        });
-    });
+pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
+    let mut registry = PayloadTypeRegistry::default();
+    registry.play_c2s().register(NAME, NAME_CODEC)?;
+    let naming = registry.play_s2c().register(NAMING, NAMING_CODEC)?;
+    ServerPlayNetworking::register_global_receiver(&mut registry, NAME, |packet, cx| {
+        let player = cx.player().map_err(|e| format!("{e:?}"))?;
+        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+        crate::companions::manager::confirm_name(host, &player, &packet.value);
+        Ok(())
+    })?;
+    ClientPlayNetworking::register_global_receiver(&mut registry, NAMING, |packet, _cx| {
+        // TODO(Library): connect this state to the client naming screen once
+        // the screen lifecycle is exposed to this port.
+        *LAST_NAMING.lock().unwrap_or_else(|e| e.into_inner()) = Some(packet);
+        Ok(())
+    })?;
+    registry.install(registrar, "1")?;
+    NAMING_ENDPOINT.set(naming).map_err(|_| "naming endpoint already installed")?;
+    Ok(())
+}
 
-    tracing::debug!("borya_colors: BuddyPackets registered");
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packet_roundtrip_and_bounds() {
+        let name = NamePacket { value: "Боря".into() };
+        assert_eq!(NAME_CODEC.decode_frame(NAME_CODEC.encode_frame(&name).unwrap()).unwrap(), name);
+        let naming = NamingPacket { required: true, message: "choose".into() };
+        assert_eq!(NAMING_CODEC.decode_frame(NAMING_CODEC.encode_frame(&naming).unwrap()).unwrap(), naming);
+        let long = NamePacket { value: "x".repeat(97) };
+        assert!(NAME_CODEC.encode_frame(&long).is_err());
+    }
 }
