@@ -113,7 +113,7 @@ pub enum Requestable {
 }
 
 /// Type tokens a resolver can be registered for (`TypeConstants`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ReqType {
     MinimumStack,
     Stack,
@@ -133,6 +133,33 @@ pub enum ReqType {
     PublicCrafting,
     Crafting,
     Requestable,
+}
+
+impl ReqType {
+    /// Requestable superclasses used by ResolverHandler.registerResolver.
+    fn supertypes(self) -> &'static [Self] {
+        use ReqType::*;
+        match self {
+            MinimumStack => &[MinimumStack, Stack, Concrete, Deliverable, Retryable, Requestable],
+            Stack => &[Stack, Concrete, Deliverable, Retryable, Requestable],
+            StackList => &[StackList, Concrete, NonExhaustive, Deliverable, Retryable, Requestable],
+            Tag => &[Tag, Deliverable, Retryable, Requestable],
+            Tool => &[Tool, Deliverable, Retryable, Requestable],
+            Food => &[Food, Deliverable, Retryable, Requestable],
+            Burnable => &[Burnable, Deliverable, Retryable, Requestable],
+            Concrete => &[Concrete, Deliverable, Retryable, Requestable],
+            NonExhaustive => &[NonExhaustive, Deliverable, Retryable, Requestable],
+            Deliverable => &[Deliverable, Retryable, Requestable],
+            Retryable => &[Retryable, Requestable],
+            Delivery => &[Delivery, Deliveryman, Requestable],
+            Pickup => &[Pickup, Deliveryman, Requestable],
+            Deliveryman => &[Deliveryman, Requestable],
+            PrivateCrafting => &[PrivateCrafting, Crafting, Requestable],
+            PublicCrafting => &[PublicCrafting, Crafting, Requestable],
+            Crafting => &[Crafting, Requestable],
+            Requestable => &[Requestable],
+        }
+    }
 }
 
 /// Item facts the request system needs from the game.
@@ -459,6 +486,9 @@ pub struct RequestManager {
     pub requests: BTreeMap<Token, Request>,
     /// Resolvers in registration order.
     pub resolvers: Vec<Resolver>,
+    /// Requestable type (including supertypes) → registered resolver IDs.
+    #[serde(default)]
+    pub type_assignments: BTreeMap<ReqType, Vec<Token>>,
     /// Resolver → requests it took on.
     pub assignments: BTreeMap<Token, Vec<Token>>,
     /// Each warehouse's courier queue (`WarehouseRequestQueueModule`).
@@ -628,6 +658,9 @@ impl RequestManager {
             location,
             job: None,
         });
+        for ty in kind.request_type().supertypes() {
+            self.type_assignments.entry(*ty).or_default().push(id);
+        }
         id
     }
 
@@ -688,6 +721,9 @@ impl RequestManager {
             }
         }
         self.resolvers.retain(|r| !gone.contains(&r.id));
+        for ids in self.type_assignments.values_mut() {
+            ids.retain(|id| !gone.contains(id));
+        }
         self.removing_resolvers.retain(|id| !gone.contains(id));
         self.queues.remove(&pos);
     }
@@ -724,7 +760,12 @@ impl RequestManager {
             return Err("Cannot remove a resolver that is still in use. Reassign all registered requests before removing");
         }
 
-        self.resolvers.remove(idx);
+        let resolver = self.resolvers.remove(idx);
+        for ty in resolver.kind.request_type().supertypes() {
+            if let Some(ids) = self.type_assignments.get_mut(ty) {
+                ids.retain(|id| *id != token);
+            }
+        }
         Ok(())
     }
 
@@ -1514,12 +1555,17 @@ impl RequestManager {
         }
         self.set_state(t, RequestState::Assigning);
         let types = self.requests[&t].request.types();
-        let mut list: Vec<Resolver> = self
-            .resolvers
-            .iter()
-            .filter(|r| types.contains(&r.kind.request_type()))
-            .cloned()
-            .collect();
+        let mut list: Vec<Resolver> = Vec::new();
+        for ty in types {
+            for id in self.type_assignments.get(ty).into_iter().flatten() {
+                if let Some(resolver) = self.resolver(*id)
+                    && types.contains(&resolver.kind.request_type())
+                    && !list.iter().any(|r| r.id == *id)
+                {
+                    list.push(resolver.clone());
+                }
+            }
+        }
         let idx = |r: &Resolver| {
             types
                 .iter()
@@ -1974,7 +2020,16 @@ impl RequestManager {
     }
 
     pub fn from_json(v: &Value) -> Option<Self> {
-        serde_json::from_value(v.clone()).ok()
+        let mut manager: Self = serde_json::from_value(v.clone()).ok()?;
+        // Saves produced before the index existed must remain assignable.
+        if v.get("type_assignments").is_none() {
+            for resolver in &manager.resolvers {
+                for ty in resolver.kind.request_type().supertypes() {
+                    manager.type_assignments.entry(*ty).or_default().push(resolver.id);
+                }
+            }
+        }
+        Some(manager)
     }
 }
 
@@ -2103,6 +2158,22 @@ mod tests {
         assert!(manager.remove_resolver(first).is_err());
         assert!(manager.player_resolver().is_some());
         assert!(manager.retrying_resolver().is_some());
+    }
+
+    #[test]
+    fn resolver_type_index_tracks_supertypes_removal_and_legacy_saves() {
+        let mut manager = RequestManager::new([0, 0, 0]);
+        let delivery = manager.add_resolver(ResolverKind::Delivery, [1, 0, 0]);
+        assert!(manager.type_assignments[&ReqType::Delivery].contains(&delivery));
+        assert!(manager.type_assignments[&ReqType::Deliveryman].contains(&delivery));
+        assert!(manager.type_assignments[&ReqType::Requestable].contains(&delivery));
+        assert!(!manager.type_assignments.get(&ReqType::Deliverable).is_some_and(|v| v.contains(&delivery)));
+        let mut old = manager.to_json();
+        old.as_object_mut().unwrap().remove("type_assignments");
+        let mut loaded = RequestManager::from_json(&old).unwrap();
+        assert!(loaded.type_assignments[&ReqType::Delivery].contains(&delivery));
+        loaded.remove_resolver(delivery).unwrap();
+        assert!(!loaded.type_assignments.values().any(|ids| ids.contains(&delivery)));
     }
 
     #[test]

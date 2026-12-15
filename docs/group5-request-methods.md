@@ -79,11 +79,11 @@
 | `ResolverHandler` | `isBeingRemoved` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `onColonyUpdate` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `processResolverForRemoval` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `ResolverHandler` | `registerResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `registerResolver` | Частично: чистая модель индексирует тип и его суперклассы; Java NBT/runtime не подключены |
 | `ResolverHandler` | `registerResolvers` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `removeRequestFromResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `removeResolver` | TODO(Port): семантика и runtime-интеграция не подтверждены |
-| `ResolverHandler` | `removeResolverInternal` | TODO(Port): семантика и runtime-интеграция не подтверждены |
+| `ResolverHandler` | `removeResolverInternal` | Частично: чистая модель удаляет резолвер из индекса типов; Java NBT/runtime не подключены |
 | `ResolverHandler` | `removeResolverWithAssignedRequests` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `removeResolverWithoutAssignedRequests` | TODO(Port): семантика и runtime-интеграция не подтверждены |
 | `ResolverHandler` | `removeResolvers` | TODO(Port): семантика и runtime-интеграция не подтверждены |
