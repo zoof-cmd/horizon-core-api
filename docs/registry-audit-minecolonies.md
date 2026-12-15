@@ -418,11 +418,11 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:sifter_mesh_iron` | перенесено | `ItemSifterMesh`: durability 1500, stack 1, setNoRepair; шаблон stick. |
 | `minecolonies:sifter_mesh_diamond` | перенесено | `ItemSifterMesh`: durability 2000, stack 1, setNoRepair; шаблон stick. |
 
-| `minecolonies:scroll_tp` | частично | Stack 16; подсказка в `items/scrolls.rs`; использование, привязка к колонии и телепортация не перенесены. |
-| `minecolonies:scroll_area_tp` | частично | Stack 16; подсказка в `items/scrolls.rs`; использование, привязка к колонии и телепортация не перенесены. |
-| `minecolonies:scroll_buff` | частично | Stack 16; подсказка в `items/scrolls.rs`; применение эффекта не перенесено. |
-| `minecolonies:scroll_guard_help` | частично | Stack 16; подсказка в `items/scrolls.rs`; использование, привязка к колонии и призыв стражи не перенесены. |
-| `minecolonies:scroll_highlight` | частично | Stack 16; подсказка в `items/scrolls.rs`; применение эффекта не перенесено. |
+| `minecolonies:scroll_tp` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; привязка к колонии и телепортация не перенесены. |
+| `minecolonies:scroll_area_tp` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; привязка к колонии и телепортация не перенесены. |
+| `minecolonies:scroll_buff` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; применение эффекта не перенесено. |
+| `minecolonies:scroll_guard_help` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; привязка к колонии и призыв стражи не перенесены. |
+| `minecolonies:scroll_highlight` | частично | Stack 16, подсказка, использование 32 тика с анимацией лука; применение эффекта не перенесено. |
 
 | `minecolonies:pirate_hat` | перенесено | Прочность 363, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |
 | `minecolonies:pirate_top` | перенесено | Прочность 528, stack 1; материал, броня, ремонт, зачарование и экипировка в `items/armor.rs`. |

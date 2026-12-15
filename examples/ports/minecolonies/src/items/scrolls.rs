@@ -1,4 +1,4 @@
-//! Hover text shared by the five scroll items.
+//! Shared scroll use timing, animation and hover text.
 use mod_api::{ClientHost, Compound, ItemPart, Registrar, Tag, Text, TooltipEvent};
 
 const SCROLLS: &[(&str, bool, bool)] = &[
@@ -52,6 +52,14 @@ struct Scroll { id: &'static str, colony: bool, cached: bool }
 
 #[mod_api::horizon_part]
 impl ItemPart for Scroll {
+    fn use_duration(&self, _: &dyn mod_api::Host, event: &mut mod_api::UseDurationEvent<'_>) {
+        event.duration = 32;
+    }
+
+    fn use_animation(&self, _: &dyn ClientHost, event: &mut mod_api::UseAnimationEvent<'_>) {
+        *event.animation = mod_api::UseAnimation::Bow;
+    }
+
     fn tooltip(&self, _: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
         event.lines.push((hint(self.id), u32::MAX));
         if self.colony {
