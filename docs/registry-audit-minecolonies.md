@@ -243,7 +243,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:stuffed_pepper` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3, подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:tacos` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3, подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 
-Все 18 моделей яиц ниже содержат обе расцветки из `ForgeSpawnEggItem` и `BlockUI Color`; появление и поведение сущностей остаются неперенесёнными.
+Все 18 яиц ниже: **блокировано: регистрация типов сущностей рейдеров — TODO(Port) группа 7**. Модели содержат обе расцветки из `ForgeSpawnEggItem` и `BlockUI Color`; дополнительно `horizon-client/src/block_entity_item.rs::spawn_egg_type` не распознаёт их ID. Записи остаются частичными.
 
 | `minecolonies:amazonchiefegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_AMAZONCHIEF, цвета green/yellow. Шаблон не реализует появление сущности: `horizon-client/src/block_entity_item.rs::spawn_egg_type`. |
 | `minecolonies:amazonegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_AMAZON, цвета green/white. Шаблон не реализует появление сущности: `horizon-client/src/block_entity_item.rs::spawn_egg_type`. |
