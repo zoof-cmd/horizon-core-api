@@ -37,6 +37,9 @@ pub fn crop_item(
         return Ok(non_air_item(seed));
     }
     if !is_minecolonies_crop(&state.name) {
+        // TODO(Library) block_item_registry.rs::crop_item: BlockUtils.getItem
+        // invokes CropBlock.getCloneItemStack; the SDK exposes a clone-item
+        // hook but no host operation to query that result for a block state.
         static WARNED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
         let mut warned = WARNED
             .get_or_init(Default::default)
