@@ -1,5 +1,8 @@
 //! Registration-only first stage of the mcfriend port.
 mod borya;
+mod client_face;
+mod client_skills;
+mod client_wheel;
 mod commands;
 mod entities;
 mod events;
@@ -33,6 +36,9 @@ impl Hooks for McFriend {
         commands::register();
         talk::register(registrar);
         skills::register(registrar);
+        client_wheel::register_client(registrar).expect("mcfriend wheel registration");
+        client_skills::register_client(registrar).expect("mcfriend skills screen registration");
+        client_face::register_client(registrar).expect("mcfriend face registration");
         packets::register(registrar).expect("mcfriend payload registration");
         sounds::prepare();
         println!("mcfriend: loaded");

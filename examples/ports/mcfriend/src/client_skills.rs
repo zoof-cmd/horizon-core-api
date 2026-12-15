@@ -4,7 +4,7 @@
 //! | Java | Rust | Status |
 //! | net.donila.friend.client.skills.SkillsScreen | src/client_skills.rs::SkillsScreen | partial (дерево, ветки бой/шахта, наведение, замок, ЗОЛОТОЙ_БЛЕСК) |
 //! | SkillsScreen.арт / SkillArt.Картинка | src/client_skills.rs::tex | full (пути assets/mcfriend/textures/gui/skills/**) |
-//! | SkillsScreen.можноОткрыть / клавиша | src/client_skills.rs::can_open | partial (TODO(Library): код клавиши) |
+//! | SkillsScreen.можноОткрыть / клавиша | src/client_skills.rs::can_open | partial |
 //! | SkillsScreen.шахтуЕслиМожно | src/client_skills.rs::open_mine_when_ready | partial (MineScreen — за группой client) |
 //! | SkillsScreen.повышения (SkillUpgrades) | src/client_skills.rs::Upgrade | partial (кнопки без обратной связи с сервером) |
 //! | SkillsScreen.появление (SkillOpening) | src/client_skills.rs::Opening | full (рост 33 px, сглаживание 3 кадра) |
@@ -15,16 +15,17 @@
 //!   (ЗОЛОТОЙ_БЛЕСК) не рисуются, только значки и подписи.
 //! TODO(Library): нет чтения PNG в текстуру и нет маски блеска (пикселиБлеска) —
 //!   блик на золотых узлах не реализован.
-//! TODO(Library): KeyMapping без InputUtil — удержание клавиши навыков не проверяется.
 //! TODO(Fork): engine/src/nodes.rs — координаты узлов боя/шахты (и1..и5) и цепочки.
 //! TODO(Fork): engine/src/screen.rs — открытие MineScreen поверх SkillsScreen.
-//! TODO(Library): ServerPlayNetworking — нет отправки skills_action; прокачка на клиенте не работает.
+//! Прокачка на клиенте не работает: протокол покупки и обработчик сервера ещё не перенесены.
 
-use mod_api::screens::{self, Screen};
+use horizon_core_api::screens::{self, Screen};
 use mod_api::{ClientHost, Flow, Registrar, Text};
 
 pub const KEY_NAME: &str = "key.mcfriend.skills";
 pub const SCREEN_ID: &str = "mcfriend:skills";
+static KEY: std::sync::OnceLock<horizon_core_api::key_mapping::KeyMapping> =
+    std::sync::OnceLock::new();
 
 // Константы раскладки дерева (совпадают с Java SkillsScreen).
 const R1: i32 = 15;
@@ -141,7 +142,10 @@ pub struct Opening {
 
 impl Opening {
     pub fn new(now: u64) -> Self {
-        Self { started: now, grew: 0 }
+        Self {
+            started: now,
+            grew: 0,
+        }
     }
 
     /// Процент раскрытия 0..1 (Java `встали`).
@@ -167,7 +171,11 @@ pub fn node_pos(node: &Node, cx: f32, cy: f32, scale: f32) -> [f32; 2] {
 
 /// Прямоугольник значка с учётом вихляния (Java ВИГЛ_СДВИГ / ВИГЛ_ПОВОРОТ).
 pub fn node_rect(pos: [f32; 2], scale: f32, hover: bool) -> [f32; 4] {
-    let grow = if hover { 1.0 + РОСТ_ЗНАЧКА } else { 1.0 };
+    let grow = if hover {
+        1.0 + РОСТ_ЗНАЧКА
+    } else {
+        1.0
+    };
     let size = C as f32 * 2.0 * scale * grow;
     let shift = if hover { ВИГЛ_СДВИГ } else { 0.0 };
     [pos[0] - size / 2.0 + shift, pos[1] - size / 2.0, size, size]
@@ -220,11 +228,12 @@ impl SkillsScreen {
 
     /// Навести курсор: узел под мышью.
     fn hover_at(&mut self, mouse: [f32; 2], cx: f32, cy: f32, scale: f32) {
-        self.hover = self
-            .tree
-            .nodes
-            .iter()
-            .position(|node| inside(node_rect(node_pos(node, cx, cy, scale), scale, false), mouse));
+        self.hover = self.tree.nodes.iter().position(|node| {
+            inside(
+                node_rect(node_pos(node, cx, cy, scale), scale, false),
+                mouse,
+            )
+        });
     }
 
     /// Пересборка кнопок повышения по узлам дерева.
@@ -252,6 +261,7 @@ fn inside(rect: [f32; 4], point: [f32; 2]) -> bool {
 
 impl Screen for SkillsScreen {
     fn init(&mut self, host: &dyn ClientHost, _event: &mut mod_api::ScreenInitPostEvent<'_>) {
+        self.key_released = false;
         let now = now_ms();
         if self.open_since == 0 {
             self.open_since = now;
@@ -265,9 +275,12 @@ impl Screen for SkillsScreen {
         let _ = host;
     }
 
-    fn render(&mut self, host: &dyn ClientHost, _event: &mut mod_api::ScreenRenderPostEvent<'_>) {
+    fn render(&mut self, host: &dyn ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
+        if can_open(host) {
+            self.key_released = true;
+        }
         let now = now_ms();
-        let (w, h) = screen_size(host);
+        let (w, h) = (event.screen.rect[2], event.screen.rect[3]);
         let (cx, cy) = (w / 2.0, h / 2.0);
         let scale = (w.min(h) / 400.0).clamp(0.75, 1.5);
         let visible = self.opening.progress(now);
@@ -275,7 +288,11 @@ impl Screen for SkillsScreen {
 
         // Заголовок и очки.
         paints.push(Paint::Text {
-            text: format!("{} · {}", self.tree.branch.map(Branch::label).unwrap_or("бой"), self.tree.points),
+            text: format!(
+                "{} · {}",
+                self.tree.branch.map(Branch::label).unwrap_or("бой"),
+                self.tree.points
+            ),
             x: (cx - 60.0) as i32,
             y: (cy - (S as f32 * 2.0) * scale) as i32,
             color: 0xFFFF_FFFF,
@@ -297,7 +314,11 @@ impl Screen for SkillsScreen {
             } else {
                 КНОПКА
             };
-            paints.push(Paint::Texture { path: tex(texture), rect, tint: 0xFFFF_FFFF });
+            paints.push(Paint::Texture {
+                path: tex(texture),
+                rect,
+                tint: 0xFFFF_FFFF,
+            });
             // Значок ветки: cube_* для шахты, slash_* для боя.
             let icon = match self.tree.branch {
                 Some(Branch::Mine) => cube(&node.id),
@@ -311,13 +332,21 @@ impl Screen for SkillsScreen {
                     rect[2] * 0.7,
                     rect[3] * 0.7,
                 ],
-                tint: if node.locked { 0xFF60_6060 } else { 0xFFFF_FFFF },
+                tint: if node.locked {
+                    0xFF60_6060
+                } else {
+                    0xFFFF_FFFF
+                },
             });
             paints.push(Paint::Text {
                 text: format!("{}/{}", node.level, node.max_level),
                 x: (rect[0] + rect[2] / 2.0 - 6.0) as i32,
                 y: (rect[1] + rect[3] + 2.0) as i32,
-                color: if node.locked { 0xFF80_8080 } else { 0xFFFF_FFFF },
+                color: if node.locked {
+                    0xFF80_8080
+                } else {
+                    0xFFFF_FFFF
+                },
             });
         }
 
@@ -342,13 +371,17 @@ impl Screen for SkillsScreen {
                 text: format!("{} · {}", upgrade.node, upgrade.price),
                 x: (cx + 94.0) as i32,
                 y: (y + 6.0) as i32,
-                color: if upgrade.affordable { 0xFFFF_FFFF } else { 0xFF80_8080 },
+                color: if upgrade.affordable {
+                    0xFFFF_FFFF
+                } else {
+                    0xFF80_8080
+                },
             });
             y += 22.0;
         }
 
         let _ = (ЗОЛОТОЙ_БЛЕСК, МУТНЕЕТ_МС, ПОЛЕ);
-        paint(&paints);
+        paint(event.draw, &paints);
     }
 
     fn key_pressed(
@@ -356,25 +389,30 @@ impl Screen for SkillsScreen {
         host: &dyn ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
-        // TODO(Library): кода клавиши в событии нет; закрываем любой клавишей.
-        let _ = (host, event);
-        self.key_released = true;
-        Flow::Cancel
+        let bound = host
+            .all_keybinds()
+            .into_iter()
+            .any(|key| key.owner == "mcfriend" && key.id == "skills" && key.key == event.key);
+        if self.key_released && bound {
+            CLOSE.store(true, std::sync::atomic::Ordering::Relaxed);
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
 
     fn mouse_clicked(
         &mut self,
-        host: &mut dyn ClientHost,
+        host: &dyn ClientHost,
         event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
-        let (w, h) = screen_size(host);
+        let (w, h) = (event.screen.rect[2], event.screen.rect[3]);
         let scale = (w.min(h) / 400.0).clamp(0.75, 1.5);
-        let mouse = mouse_pos(w, h);
+        let mouse = event.screen.mouse;
         self.hover_at(mouse, w / 2.0, h / 2.0, scale);
         if let Some(index) = self.hover {
             let node = self.tree.nodes[index].clone();
-            // TODO(Library): ServerPlayNetworking — навык покупается только сервером;
-            // клиент шлёт skills_action, канала в mod_api нет.
+            // TODO(port): перенести протокол покупки и серверную проверку навыка.
             let _ = (&node, host, event);
             self.refresh_upgrades();
         }
@@ -384,14 +422,43 @@ impl Screen for SkillsScreen {
 
 /// Что рисуем на экране навыков.
 enum Paint {
-    Text { text: String, x: i32, y: i32, color: u32 },
-    Texture { path: String, rect: [f32; 4], tint: u32 },
+    Text {
+        text: String,
+        x: i32,
+        y: i32,
+        color: u32,
+    },
+    Texture {
+        path: String,
+        rect: [f32; 4],
+        tint: u32,
+    },
 }
 
-fn paint(items: &[Paint]) {
-    // TODO(Library): ScreenRenderPostEvent не даёт DrawContext; рисование идёт
-    // через screens::Screen-хост, которого у события нет.
-    let _ = items;
+fn paint(draw: &mut dyn mod_api::DrawContext, items: &[Paint]) {
+    for item in items {
+        match item {
+            Paint::Text { text, x, y, color } => {
+                let _ = draw.gui_paint(&[mod_api::GuiDraw::Text {
+                    text: Text::literal(text),
+                    x: *x,
+                    y: *y,
+                    color: *color,
+                    shadow: true,
+                }]);
+            }
+            Paint::Texture { path, rect, tint } => {
+                if let Some(sprite) = path
+                    .strip_prefix("assets/mcfriend/textures/gui/skills/")
+                    .and_then(|s| s.strip_suffix(".png"))
+                {
+                    if sprite.starts_with("widget/") {
+                        draw.gui_nine_slice(sprite, *rect, *tint);
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Дерево, которое экран показывает сейчас (приходит из src/skills.rs).
@@ -402,26 +469,16 @@ fn current_tree() -> Tree {
 }
 
 fn now_ms() -> u64 {
-    // TODO(Library): Util.getMeasuringTimeMs — аналога в mod_api нет.
-    0
-}
-
-fn screen_size(host: &dyn ClientHost) -> (f32, f32) {
-    // TODO(Library): размер экрана не отдаётся ни событием, ни host.
-    let _ = host;
-    (640.0, 360.0)
-}
-
-fn mouse_pos(w: f32, h: f32) -> [f32; 2] {
-    // TODO(Library): событие клика без координат курсора.
-    [w / 2.0, h / 2.0]
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
 }
 
 /// Java `SkillsScreen.можноОткрыть`: не открывать, пока клавиша удержана.
 pub fn can_open(host: &dyn ClientHost) -> bool {
-    // TODO(Library): KeyMapping::is_pressed требует KeyRegistration, которого нет.
-    let _ = host;
-    true
+    KEY.get().is_some_and(|key| !key.is_pressed(host))
 }
 
 /// Java `SkillsScreen.шахтуСразу`: открыть шахту сразу после появления дерева.
@@ -433,13 +490,32 @@ static MINE_NEXT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 
 /// Регистрация клиентской части: экран навыков.
 pub fn register_client(registrar: &mut dyn Registrar) -> Result<(), String> {
-    let _ = registrar;
+    let mapping = horizon_core_api::key_mapping::KeyMapping::register(
+        registrar,
+        "mcfriend",
+        mod_api::KeyRegistration::new("skills", "key.keyboard.k")
+            .label(KEY_NAME)
+            .category("category.mcfriend"),
+    );
+    KEY.set(mapping)
+        .map_err(|_| "skills key already registered")?;
     if screens::register(SCREEN_ID, SkillsScreen::new()) {
+        horizon_core_api::fabric::ClientTickEvents::END_CLIENT_TICK.register(|host| {
+            if CLOSE.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                screens::close(host, SCREEN_ID);
+                return;
+            }
+            if KEY.get().is_some_and(|key| key.was_pressed(host)) && host.mod_screen().is_none() {
+                screens::open(host, SCREEN_ID);
+            }
+        });
         Ok(())
     } else {
         Err("skills screen already registered".into())
     }
 }
+
+static CLOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Забрать отложенный запрос на шахту (Java `шахтуСразу`).
 pub fn take_mine_request() -> bool {
@@ -457,7 +533,10 @@ mod tests {
 
     #[test]
     fn texture_paths_point_into_assets() {
-        assert_eq!(cube("и1"), "assets/mcfriend/textures/gui/skills/cube_и1.png");
+        assert_eq!(
+            cube("и1"),
+            "assets/mcfriend/textures/gui/skills/cube_и1.png"
+        );
         assert_eq!(slash(2), "assets/mcfriend/textures/gui/skills/slash_2.png");
     }
 

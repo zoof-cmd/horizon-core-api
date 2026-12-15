@@ -37,6 +37,13 @@ fn decode(buf: &mut FriendlyByteBuf) -> Result<Vec<u8>, ByteBufError> {
     Ok(buf.read_bytes(buf.remaining())?.to_vec())
 }
 const RAW: StreamCodec<Vec<u8>> = StreamCodec::new(encode, decode);
+static WHEEL_PICK: std::sync::OnceLock<mod_api::ToServer<Vec<u8>>> = std::sync::OnceLock::new();
+
+pub fn send_wheel_pick(host: &mut dyn mod_api::ClientHost, data: Vec<u8>) -> Result<(), String> {
+    let token = WHEEL_PICK.get().ok_or("wheel_pick not installed")?;
+    ClientPlayNetworking::send(host, token, &data).map_err(|e| format!("{e:?}"))?;
+    Ok(())
+}
 
 pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
     let mut registry = PayloadTypeRegistry::default();
@@ -50,16 +57,23 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
         } else if id == "mcfriend:home_zones" {
             zones = Some(std::sync::Arc::new(endpoint));
         }
-        ClientPlayNetworking::register_global_receiver(&mut registry, ty, |_data, _cx| {
-            // TODO: implement client handlers in the relevant feature groups.
+        ClientPlayNetworking::register_global_receiver(&mut registry, ty, move |data, cx| {
+            if id == "mcfriend:wheel_show" {
+                let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
+                crate::client_wheel::on_wheel_show(host, &data)?;
+            }
             Ok(())
         })?;
     }
     let marks = marks.ok_or("missing placed_marks")?;
     let zones = zones.ok_or("missing home_zones")?;
+    let mut wheel_pick = None;
     for id in C2S {
         let ty = PayloadType::new(id);
-        registry.play_c2s().register(ty, RAW)?;
+        let endpoint = registry.play_c2s().register(ty, RAW)?;
+        if id == "mcfriend:wheel_pick" {
+            wheel_pick = Some(endpoint);
+        }
         let marks = marks.clone();
         let zones = zones.clone();
         ServerPlayNetworking::register_global_receiver(&mut registry, ty, move |data, cx| {
@@ -115,7 +129,12 @@ pub fn register(registrar: &mut dyn Registrar) -> Result<(), String> {
             Ok(())
         })?;
     }
-    registry.install(registrar, "mcfriend-registration-1")
+    registry.install(registrar, "mcfriend-registration-1")?;
+    let token = wheel_pick.ok_or("missing wheel_pick")?.token()?.clone();
+    WHEEL_PICK
+        .set(token)
+        .map_err(|_| "wheel_pick already installed".to_string())?;
+    Ok(())
 }
 
 #[cfg(test)]

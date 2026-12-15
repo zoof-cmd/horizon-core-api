@@ -727,3 +727,7 @@ not equivalent to gameplay parity. Talk text/buttons, most item actions, meter
 attachment/ticks, and task-specific skill calls are still unimplemented. The
 conversation tick has exactly one END_SERVER_TICK listener in talk::register.
 CI must verify the combined SDK build; isolated rustc checks use API shims. -->
+<!-- Client checkpoint: wheel/skills screens, face module, key mappings and
+wheel_show receiver are registered. wheel_pick can be sent but has no server
+handler; wheel_ask, skill synchronization/purchases, face rendering and the
+original visual effects remain incomplete. The assets' faces.json is empty. -->

@@ -2,7 +2,7 @@
 //!
 //! Java → Rust (таблица соответствия):
 //! | Java | Rust | Status |
-//! | net.donila.friend.face.Eyes | src/client_face.rs::Face | full (состояние, мигание, сонные веки, взгляд) |
+//! | net.donila.friend.face.Eyes | src/client_face.rs::Face | partial (нет игровой интеграции) |
 //! | Eyes.Face (enum выражений) | src/client_face.rs::Face::named | partial (набор имён берётся из faces.json, в Java — enum) |
 //! | Eyes.Кукла | src/client_face.rs::Doll | full (сглаживание взгляда, хвост из 12 замеров) |
 //! | Eyes.хвост / хвостЗа / вздрогнул* | src/client_face.rs::Gaze | full (хвост, вес 0.2, вздрагивание) |
@@ -16,7 +16,7 @@
 //!   поля FACE (Compound), сейчас читается только локальное состояние.
 //! TODO(Library): Screen/Entity-события не дают позицию головы и углы (yaw/pitch) —
 //!   расчёт «смотрит на игрока» и наклон вниз (НАКЛОН_ВНИЗ) не перенесён.
-//! TODO(Library): нет JSON-парсера — faces.json читается как заготовка, см. FaceModel::parse.
+//! Формат faces.json и интеграция с рендером ещё требуют сверки с оригиналом.
 
 use mod_api::{ClientHost, Registrar};
 
@@ -92,7 +92,13 @@ pub struct Doll {
 
 impl Doll {
     pub fn new() -> Self {
-        Self { look: Gaze::default(), tail: [Gaze::default(); ХВОСТ_ДЛИНА], tail_len: 0, axis: 0, head: Gaze::default() }
+        Self {
+            look: Gaze::default(),
+            tail: [Gaze::default(); ХВОСТ_ДЛИНА],
+            tail_len: 0,
+            axis: 0,
+            head: Gaze::default(),
+        }
     }
 
     /// Добавляет замер в хвост и возвращает сглаженный взгляд.
@@ -159,7 +165,7 @@ impl Face {
 
     /// Наклон головы от усталости: 12° → 18°, не больше (Java УСТАЛ_ГОЛОВА/ПРЕДЕЛ).
     pub fn tired_tilt(tiredness: f32) -> f32 {
-        let k = ((tiredness - УСТАЛ_ГОЛОВА / УСТАЛ_ПРЕДЕЛ).max(0.0)).clamp(0.0, 1.0);
+        let k = tiredness.clamp(0.0, 1.0);
         УСТАЛ_ГОЛОВА + (УСТАЛ_ПРЕДЕЛ - УСТАЛ_ГОЛОВА) * k
     }
 }
@@ -204,7 +210,13 @@ pub struct FaceModel {
 
 impl Default for FaceModel {
     fn default() -> Self {
-        Self { name: "calm".into(), veil: 0.0, blink_ms: 220, brow: 0.0, talk: 0.0 }
+        Self {
+            name: "calm".into(),
+            veil: 0.0,
+            blink_ms: 220,
+            brow: 0.0,
+            talk: 0.0,
+        }
     }
 }
 
@@ -214,23 +226,41 @@ impl FaceModel {
     }
 
     /// Разбор faces.json. Формат: {"faces": {"<имя>": {"veil":…, "blink":…, "brow":…}}}
-    /// TODO(Library): JSON-парсера в mod_api нет; разбор через простой поиск ключей.
     pub fn parse(json: &str) -> Vec<FaceModel> {
-        let mut out = Vec::new();
-        for (name, object) in top_objects(json) {
-            let mut model = FaceModel { name, ..FaceModel::default() };
-            if let Some(value) = number_in(&object, "veil") {
-                model.veil = value as f32;
-            }
-            if let Some(value) = number_in(&object, "blink") {
-                model.blink_ms = value as u64;
-            }
-            if let Some(value) = number_in(&object, "brow") {
-                model.brow = value as f32;
-            }
-            out.push(model);
-        }
-        out
+        use horizon_core_api::json::{self, Value};
+        let Ok(Value::Object(root)) = json::parse(json) else {
+            return Vec::new();
+        };
+        let Some(Value::Object(faces)) = root
+            .into_iter()
+            .find_map(|(key, value)| (key == "faces").then_some(value))
+        else {
+            return Vec::new();
+        };
+        faces
+            .into_iter()
+            .filter_map(|(name, value)| {
+                let Value::Object(fields) = value else {
+                    return None;
+                };
+                let mut model = FaceModel {
+                    name,
+                    ..FaceModel::default()
+                };
+                for (key, value) in fields {
+                    if let Value::Number(value) = value {
+                        match key.as_str() {
+                            "veil" => model.veil = value as f32,
+                            "blink" if value >= 0.0 => model.blink_ms = value as u64,
+                            "brow" => model.brow = value as f32,
+                            "talk" => model.talk = value as f32,
+                            _ => {}
+                        }
+                    }
+                }
+                Some(model)
+            })
+            .collect()
     }
 
     /// Модель по имени; неизвестное лицо — нейтральное.
@@ -241,55 +271,6 @@ impl FaceModel {
             .cloned()
             .unwrap_or_default()
     }
-}
-
-fn top_objects(json: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    let mut depth = 0;
-    let mut current: Option<(String, usize)> = None;
-    let bytes: Vec<char> = json.chars().collect();
-    for (i, ch) in bytes.iter().enumerate() {
-        match ch {
-            '{' => {
-                depth += 1;
-                if depth == 2 {
-                    let key = key_before(&bytes, i);
-                    current = Some((key, i));
-                }
-            }
-            '}' => {
-                if let Some((key, start)) = current.take() {
-                    let body: String = bytes[start..=i].iter().collect();
-                    out.push((key, body));
-                }
-                depth = (depth - 1).max(0);
-            }
-            _ => {}
-        }
-    }
-    out
-}
-
-fn key_before(bytes: &[char], mut index: usize) -> String {
-    while index > 0 && !bytes[index - 1].is_ascii_alphanumeric() && bytes[index - 1] != '_' {
-        index -= 1;
-    }
-    let end = index;
-    while index > 0 && (bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == '_') {
-        index -= 1;
-    }
-    bytes[index..end].iter().collect()
-}
-
-fn number_in(body: &str, key: &str) -> Option<f64> {
-    let at = body.find(&format!("\"{key}\""))?;
-    let rest = &body[at + key.len() + 2..];
-    let digits: String = rest
-        .trim_start_matches([':', ' '])
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
-        .collect();
-    digits.parse().ok()
 }
 
 /// Полное состояние лица: выражение, мигание, взгляд.
@@ -335,7 +316,11 @@ impl FaceState {
 
     /// Итоговое опускание век: выражение + усталость + сонные веки.
     pub fn eyelids(&self, now: u64) -> f32 {
-        let sleepy = if now < self.sleepy_until { СОННЫЕ_ВЕКИ } else { 0.0 };
+        let sleepy = if now < self.sleepy_until {
+            СОННЫЕ_ВЕКИ
+        } else {
+            0.0
+        };
         let tired = Face::veil(self.tiredness);
         let blink = self.blink.map(|b| b.closed(now) * 90.0).unwrap_or(0.0);
         (self.model.veil + sleepy + tired + blink).min(145.0)
@@ -408,6 +393,10 @@ mod tests {
         let angry = models.iter().find(|m| m.name == "angry").unwrap();
         assert_eq!(angry.veil, 12.0);
         assert_eq!(angry.brow, -3.0);
+        assert!(FaceModel::parse("{not json}").is_empty());
+        let models = FaceModel::parse(r#"{"faces":{"\u043b\u0438\u0446\u043e":{"veil":1e1}}}"#);
+        assert_eq!(models[0].name, "лицо");
+        assert_eq!(models[0].veil, 10.0);
     }
 
     #[test]
