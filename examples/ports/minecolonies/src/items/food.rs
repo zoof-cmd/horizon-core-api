@@ -2,6 +2,7 @@
 const FOODS: &[(&str, u8)] = &[
     ("minecolonies:cheddar_cheese", 1),
     ("minecolonies:feta_cheese", 1),
+    ("minecolonies:tofu", 1),
 ];
 
 pub(crate) fn tier(item: &str) -> Option<u8> {
@@ -38,6 +39,7 @@ mod tests {
     fn cheeses_have_java_tier_and_tooltip_hook() {
         assert_eq!(tier("minecolonies:cheddar_cheese"), Some(1));
         assert_eq!(tier("minecolonies:feta_cheese"), Some(1));
+        assert_eq!(tier("minecolonies:tofu"), Some(1));
         assert_eq!(tier("minecraft:bread"), None);
         assert!(Food(1).item_subscribed().iter().any(|hook| matches!(hook, Some(mod_api::HookId::Tooltip))));
     }
