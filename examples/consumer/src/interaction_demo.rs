@@ -7,7 +7,7 @@ pub fn register() {
         if event.kind == "minecraft:sheep" {
             match host {
                 HostSide::Server(host) => {
-                    let name = player.and_then(|p| host.player_name(p)).unwrap_or_else(|| "unknown".into());
+                    let name = player.and_then(|p| p.name(&**host)).unwrap_or_else(|| "unknown".into());
                     let uuid = player.map(|p| p.uuid().to_string()).unwrap_or_else(|| "unknown".into());
                     let _ = host.messages().broadcast(Text::literal(format!("hca_entity_click: sheep player={name} uuid={uuid}")));
                 }
