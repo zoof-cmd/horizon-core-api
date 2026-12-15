@@ -161,6 +161,7 @@ pub fn entity_tick(host: &mut dyn ServerHost, event: &mod_api::EntityTickPostEve
 }
 
 pub fn player_destroyed(host: &mut dyn ServerHost, event: &mod_api::PlayerDestroyedBlockEvent) {
+    crate::wood::observe_player_chop(host, event);
     if let Ok(mut placed) = state::read(host, state::PLACED) {
         if state::mark(&mut placed, event.pos, false) {
             if let Err(error) = state::write(host, state::PLACED, placed) {

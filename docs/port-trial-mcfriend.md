@@ -732,3 +732,8 @@ wheel_show receiver are registered. WheelAsk/WheelPick currently support only
 follow/stop for the nearby marked owner's cat; bed targeting and all other
 wheel actions are unimplemented. Skill synchronization/purchases, face rendering
 and the original visual effects remain incomplete. The assets' faces.json is empty. -->
+<!-- Wood WIP: player log breaks with nearby non-persistent leaves are now
+recorded in a bounded persistent Chops ledger in the overworld. The original
+also records breaks in other dimensions in the overworld ledger; that case is
+not yet wired. This is observation only: Wood tasks, navigation, safe breaking,
+drop collection, skill awards and speech are not yet implemented. -->

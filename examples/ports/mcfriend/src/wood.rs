@@ -1,5 +1,190 @@
 //! Pure parts of wood/Axes and the persistent wood/Request envelope.
 use mod_api::{Compound, Tag};
+use std::collections::{HashMap, VecDeque};
+
+/// Chops.java tracks the player's recent tree breaks, not Borya's break delay.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chop {
+    pub when: i64,
+    pub pos: [i32; 3],
+    pub species: String,
+    pub axe: i32,
+}
+
+#[derive(Default)]
+pub struct ChopHistory {
+    entries: HashMap<u128, VecDeque<Chop>>,
+    species: HashMap<u128, VecDeque<String>>,
+    series: HashMap<u128, i64>,
+}
+impl ChopHistory {
+    pub fn record(&mut self, player: u128, chop: Chop) {
+        let entries = self.entries.entry(player).or_default();
+        if entries
+            .front()
+            .is_none_or(|last| chop.when.saturating_sub(last.when) > 600)
+        {
+            self.series.insert(player, chop.when);
+        }
+        let species = self.species.entry(player).or_default();
+        if species.front() != Some(&chop.species) {
+            species.retain(|name| name != &chop.species);
+            species.push_front(chop.species.clone());
+            species.truncate(5);
+        }
+        entries.push_front(chop);
+        entries.truncate(40);
+    }
+
+    pub fn last(&self, player: u128) -> Option<&Chop> {
+        self.entries.get(&player)?.front()
+    }
+    pub fn entries(&self, player: u128) -> Vec<&Chop> {
+        self.entries
+            .get(&player)
+            .map_or_else(Vec::new, |items| items.iter().collect())
+    }
+    pub fn species(&self, player: u128) -> Vec<&str> {
+        self.species
+            .get(&player)
+            .map_or_else(Vec::new, |items| items.iter().map(String::as_str).collect())
+    }
+    pub fn series(&self, player: u128) -> Option<i64> {
+        self.series.get(&player).copied()
+    }
+    pub fn forget(&mut self, player: u128) {
+        self.entries.remove(&player);
+        self.series.remove(&player);
+    }
+
+    pub fn load(tag: &Compound) -> Self {
+        let mut history = Self::default();
+        let Some(Tag::List(players)) = tag.get(&"players".into()) else {
+            return history;
+        };
+        for player in players {
+            let Tag::Compound(player) = player else {
+                continue;
+            };
+            let Some(Tag::IntArray(id)) = player.get(&"id".into()) else {
+                continue;
+            };
+            if id.len() != 4 {
+                continue;
+            }
+            let uuid = id
+                .iter()
+                .fold(0u128, |uuid, part| (uuid << 32) | *part as u32 as u128);
+            if let Some(Tag::Long(series)) = player.get(&"series".into()) {
+                history.series.insert(uuid, *series);
+            }
+            if let Some(Tag::List(values)) = player.get(&"species".into()) {
+                let names = values
+                    .iter()
+                    .filter_map(|value| match value {
+                        Tag::String(name) => name.to_string().ok(),
+                        _ => None,
+                    })
+                    .take(5)
+                    .collect();
+                history.species.insert(uuid, names);
+            }
+            if let Some(Tag::List(values)) = player.get(&"entries".into()) {
+                let entries = values
+                    .iter()
+                    .filter_map(|value| {
+                        let Tag::Compound(value) = value else {
+                            return None;
+                        };
+                        let (
+                            Some(Tag::Long(when)),
+                            Some(Tag::IntArray(pos)),
+                            Some(Tag::String(species)),
+                            Some(Tag::Int(axe)),
+                        ) = (
+                            value.get(&"when".into()),
+                            value.get(&"pos".into()),
+                            value.get(&"species".into()),
+                            value.get(&"axe".into()),
+                        )
+                        else {
+                            return None;
+                        };
+                        if pos.len() != 3 {
+                            return None;
+                        }
+                        Some(Chop {
+                            when: *when,
+                            pos: [pos[0], pos[1], pos[2]],
+                            species: species.to_string().ok()?,
+                            axe: *axe,
+                        })
+                    })
+                    .take(40)
+                    .collect();
+                history.entries.insert(uuid, entries);
+            }
+        }
+        history
+    }
+
+    pub fn save(&self) -> Compound {
+        let mut players = Vec::new();
+        let ids: std::collections::BTreeSet<_> = self
+            .entries
+            .keys()
+            .chain(self.series.keys())
+            .chain(self.species.keys())
+            .copied()
+            .collect();
+        for id in ids {
+            let mut player = Compound::new();
+            player.insert(
+                "id".into(),
+                Tag::IntArray([96, 64, 32, 0].map(|shift| (id >> shift) as i32).to_vec()),
+            );
+            if let Some(series) = self.series.get(&id) {
+                player.insert("series".into(), Tag::Long(*series));
+            }
+            if let Some(species) = self.species.get(&id) {
+                player.insert(
+                    "species".into(),
+                    Tag::List(
+                        species
+                            .iter()
+                            .map(|name| Tag::String(name.as_str().into()))
+                            .collect(),
+                    ),
+                );
+            }
+            if let Some(entries) = self.entries.get(&id) {
+                player.insert(
+                    "entries".into(),
+                    Tag::List(
+                        entries
+                            .iter()
+                            .map(|entry| {
+                                let mut tag = Compound::new();
+                                tag.insert("when".into(), Tag::Long(entry.when));
+                                tag.insert("pos".into(), Tag::IntArray(entry.pos.to_vec()));
+                                tag.insert(
+                                    "species".into(),
+                                    Tag::String(entry.species.as_str().into()),
+                                );
+                                tag.insert("axe".into(), Tag::Int(entry.axe));
+                                Tag::Compound(tag)
+                            })
+                            .collect(),
+                    ),
+                );
+            }
+            players.push(Tag::Compound(player));
+        }
+        let mut tag = Compound::new();
+        tag.insert("players".into(), Tag::List(players));
+        tag
+    }
+}
 
 /// Reads must refuse unloaded positions instead of treating them as air.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,6 +352,108 @@ pub fn rank(material: Option<AxeMaterial>, vanilla_speed: f64, efficiency: f64) 
     }) + speed
 }
 
+/// Record the player's tree felling so a later Wood task can offer help.
+/// TODO: the original stores one ledger in the overworld even for other dimensions.
+pub fn observe_player_chop(
+    host: &mut dyn mod_api::ServerHost,
+    event: &mod_api::PlayerDestroyedBlockEvent,
+) {
+    if host.dimension() != "minecraft:overworld" {
+        return;
+    }
+    let Some(state) = host.block_state_string(event.state) else {
+        return;
+    };
+    let species = state.split('[').next().unwrap_or("");
+    let Some(block) = host.block_key(species) else {
+        return;
+    };
+    if host.block_in_tag(block, "minecraft:logs") != Some(true) {
+        return;
+    }
+    let Some(level) = host.level(host.dimension()) else {
+        return;
+    };
+    let mut live_leaves = false;
+    'search: for dx in -2i32..=2 {
+        for dy in -1i32..=3 {
+            for dz in -2i32..=2 {
+                let (Some(x), Some(y), Some(z)) = (
+                    event.pos[0].checked_add(dx),
+                    event.pos[1].checked_add(dy),
+                    event.pos[2].checked_add(dz),
+                ) else {
+                    continue;
+                };
+                let Some(block) = level.block_state(host, [x, y, z]) else {
+                    continue;
+                };
+                let Some(value) = host.block_state_string(block) else {
+                    continue;
+                };
+                let Some((name, properties)) = value.split_once('[') else {
+                    continue;
+                };
+                if !properties
+                    .trim_end_matches(']')
+                    .split(',')
+                    .any(|p| p == "persistent=false")
+                {
+                    continue;
+                }
+                let Some(key) = host.block_key(name) else {
+                    continue;
+                };
+                if host.block_in_tag(key, "minecraft:leaves") == Some(true) {
+                    live_leaves = true;
+                    break 'search;
+                }
+            }
+        }
+    }
+    if !live_leaves {
+        return;
+    }
+    let Some(player) = host.players().acting_player() else {
+        return;
+    };
+    let Some(now) = level.game_time(host) else {
+        return;
+    };
+    let axe = host
+        .living(player.entity())
+        .and_then(|living| living.hand_item(host, mod_api::Hand::Main))
+        .map(|item| match item.item().id(host).as_str() {
+            "minecraft:wooden_axe" => 1,
+            "minecraft:stone_axe" | "minecraft:golden_axe" => 2,
+            "minecraft:iron_axe" => 3,
+            "minecraft:diamond_axe" => 4,
+            "minecraft:netherite_axe" => 5,
+            _ => 0,
+        })
+        .unwrap_or(0);
+    let Ok(state) = crate::state::read(host, crate::state::CHOPS) else {
+        return;
+    };
+    let mut history = ChopHistory::load(&state.0);
+    history.record(
+        player.uuid(),
+        Chop {
+            when: now,
+            pos: event.pos,
+            species: species.to_owned(),
+            axe,
+        },
+    );
+    if let Err(error) = crate::state::write(
+        host,
+        crate::state::CHOPS,
+        crate::state::State(history.save()),
+    ) {
+        eprintln!("mcfriend: chop history save: {error:?}");
+    }
+}
+
 const STEPS: [&str; 14] = [
     "ТОПОР",
     "ИСКАТЬ",
@@ -229,6 +516,43 @@ impl Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn chop_history_keeps_recent_species_and_streaks() {
+        let mut history = ChopHistory::default();
+        for index in 0..45 {
+            history.record(
+                7,
+                Chop {
+                    when: index * 20,
+                    pos: [index as i32, 64, 0],
+                    species: format!("log{}", index % 7),
+                    axe: 1,
+                },
+            );
+        }
+        assert_eq!(history.last(7).unwrap().when, 880);
+        assert_eq!(history.entries(7).len(), 40);
+        assert_eq!(history.species(7).len(), 5);
+        assert_eq!(history.series(7), Some(0));
+        let history = ChopHistory::load(&history.save());
+        assert_eq!(history.entries(7).len(), 40);
+        assert_eq!(history.last(7).unwrap().when, 880);
+        assert_eq!(history.species(7).len(), 5);
+        let mut history = history;
+        history.record(
+            7,
+            Chop {
+                when: 1481,
+                pos: [0, 64, 0],
+                species: "oak".into(),
+                axe: 0,
+            },
+        );
+        assert_eq!(history.series(7), Some(1481));
+        history.forget(7);
+        assert!(history.last(7).is_none());
+        assert_eq!(history.species(7)[0], "oak");
+    }
     struct View {
         placed: bool,
         safety: Option<bool>,
