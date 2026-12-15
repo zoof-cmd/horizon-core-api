@@ -3,7 +3,9 @@ use horizon_core_api::attachments::{
     self, AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
 };
 use horizon_core_api::fabric::AttachmentRegistry;
-use mod_api::{AttachmentHolder, Compound, Host, Level, ServerHost, Tag, Uuid};
+use mod_api::{AttachmentHolder, Compound, Host, Level, ServerHost, Tag};
+
+type Uuid = u128;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 

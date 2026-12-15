@@ -25,7 +25,7 @@ impl Action {
         match self {
             Action::Intro | Action::Shy => 8,
             Action::Seek => 3,
-            Action::Tag => 6,
+            Action::Surprise => 6,
             Action::Dance => 9,
             Action::Curious => 15,
             _ => 9,
@@ -73,6 +73,21 @@ impl Action {
             14 => Action::Curious,
             _ => Action::None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Action;
+
+    #[test]
+    fn original_face_ids_and_durations() {
+        assert_eq!(Action::Tag.face(), 9);
+        assert_eq!(Action::Surprise.face(), 6);
+        assert_eq!(Action::Intro.face(), 8);
+        assert_eq!(Action::Seek.face(), 3);
+        assert_eq!(Action::Curious.face(), 15);
+        assert_eq!(Action::Dance.ticks(), 180);
     }
 }
 

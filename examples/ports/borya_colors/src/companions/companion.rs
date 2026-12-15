@@ -3,10 +3,11 @@ use horizon_core_api::attachments::{
     AttachmentCodec, AttachmentError, AttachmentType, Audience, Holder,
 };
 use horizon_core_api::fabric::AttachmentRegistry;
-use mod_api::{AttachmentHolder, Compound, EntityRef, Host, ServerHost, Tag, Uuid};
+use mod_api::{AttachmentHolder, Compound, EntityRef, Host, ServerHost, Tag};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
+type Uuid = u128;
 // The companion data is stored inside the mcfriend:borya attachment compound
 // under specific keys. We use the same attachment as mcfriend.
 

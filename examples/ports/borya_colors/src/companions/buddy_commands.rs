@@ -1,8 +1,10 @@
 //! BuddyCommands — `/buddy name|recall|play|reload` command registration.
 use crate::companions::{
-    action::Action, social_engine::SocialEngine, CompanionManager, Dialogue, Names,
+    action::Action, CompanionManager, Dialogue, Names, SocialEngine,
 };
-use mod_api::{CommandDispatcher, CommandSource, Registrar, ServerHost, Text, Uuid};
+use mod_api::{CommandDispatcher, CommandSource, Registrar, ServerHost, Text};
+
+type Uuid = u128;
 
 pub fn register(registrar: &mut dyn Registrar) {
     registrar.register_command(|dispatcher: &mut CommandDispatcher| {

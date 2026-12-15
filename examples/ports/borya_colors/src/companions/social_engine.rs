@@ -1,9 +1,10 @@
 //! SocialEngine — social games between two Borya companions (meet, tag, hide, dance).
 use crate::companions::{action::Action, CompanionManager, Dialogue};
-use mod_api::{EntityRef, Level, Player, ServerHost, Uuid, Vec3};
+use mod_api::{EntityRef, Level, Player, ServerHost, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
+type Uuid = u128;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Game {
     Meet,

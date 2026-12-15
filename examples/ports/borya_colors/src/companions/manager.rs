@@ -3,11 +3,12 @@ use crate::companions::{
     action::Action, companion::CompanionExt, CompanionStore, Dialogue, Names, SocialEngine,
 };
 use mod_api::{
-    EntityRef, Host, Item, Level, Player, Registrar, ServerHost, SpawnReason, Text, Uuid, Vec3,
+    EntityRef, Host, Item, Level, Player, Registrar, ServerHost, SpawnReason, Text, Vec3,
 };
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
+type Uuid = u128;
 static LIVE: LazyLock<Mutex<HashMap<Uuid, u32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static GRACE: LazyLock<Mutex<HashMap<Uuid, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static LAST_PROMPT: LazyLock<Mutex<HashMap<Uuid, i64>>> =

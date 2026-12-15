@@ -11,6 +11,12 @@ pub mod social_engine;
 pub mod social_task;
 pub mod store;
 
+pub use action::Action;
+pub use companion::CompanionExt as Companion;
+pub use dialogue as Dialogue;
+pub use manager as CompanionManager;
+pub use names as Names;
+pub use social_engine as SocialEngine;
 use crate::companions::store::CompanionStore;
 use mod_api::Registrar;
 
@@ -24,9 +30,6 @@ pub fn register(registrar: &mut dyn Registrar) {
 
     // Register commands
     buddy_commands::register(registrar);
-
-    // Register packets
-    buddy_packets::register(registrar);
 
     tracing::info!("borya_colors: companions registered");
 }

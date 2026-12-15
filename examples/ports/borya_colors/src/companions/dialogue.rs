@@ -1,9 +1,10 @@
 //! Dialogue — loading dialogue lines from assets and speaking via bubble packets.
-use mod_api::{AssetManager, Host, Player, ServerHost, Text, Uuid};
+use mod_api::{AssetManager, Host, Player, ServerHost, Text};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
 use tracing::{info, warn};
 
+type Uuid = u128;
 #[derive(Debug, Clone)]
 pub struct Piece {
     pub text: String,
