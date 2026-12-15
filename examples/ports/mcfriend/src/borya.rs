@@ -163,12 +163,15 @@ impl Goal for BoryaFollow {
         self.follow.flags()
     }
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
-        marked(cx.host(), cx.mob().entity()) && self.follow.can_use(cx)
+        marked(cx.host(), cx.mob().entity())
     }
     fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
-        marked(cx.host(), cx.mob().entity()) && self.follow.can_continue(cx)
+        marked(cx.host(), cx.mob().entity())
     }
-    fn start(&mut self, cx: &mut GoalContext<'_>) {
+    fn requires_update_every_tick(&self) -> bool {
+        true
+    }
+    fn start(&mut self, _cx: &mut GoalContext<'_>) {
         // Scheduler begins the selected task on its first tick.
     }
     fn tick(&mut self, cx: &mut GoalContext<'_>) {
