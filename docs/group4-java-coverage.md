@@ -40,6 +40,12 @@ MineColonies и Structurize 1.20.1; границы группы — `port-plan-m
 `structurize-placement/src/block_item.rs` переносит ветвление
 `BlockUtils.getItemStackFromBlockState` при явно переданных классе и реестровых
 данных; адаптер этих данных из Horizon и подключение к окну пока отсутствуют.
+`structurize/src/block_item_registry.rs::crop_item` содержит таблицу ванильных
+семян и использует block-item для известных культур MineColonies. Для чужих
+модовых культур применяется block-item с однократным предупреждением:
+TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
+пока не предоставляет вызов clone-item для произвольного состояния. Адаптер
+ещё не подключён к расчёту ресурсов.
 Для содержимого контейнеров модель также сохраняет `count` и `components`
 после datafix; передача этих компонентов игровому строителю ещё не подключена.
 
