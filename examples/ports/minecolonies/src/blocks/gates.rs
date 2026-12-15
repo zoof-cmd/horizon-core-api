@@ -3,6 +3,16 @@ use mod_api::{BlockPart, BlockState, BlockUpdateFlags, HostBlockStates, Interact
 
 type Pos = [i32; 3];
 
+fn clockwise(facing: &str) -> Option<Pos> {
+    match facing {
+        "north" => Some([1, 0, 0]),
+        "east" => Some([0, 0, 1]),
+        "south" => Some([-1, 0, 0]),
+        "west" => Some([0, 0, -1]),
+        _ => None,
+    }
+}
+
 fn shape(facing: &str) -> Vec<[f64; 6]> {
     match facing {
         "east" | "west" => vec![[0.3, 0.0, 0.0, 0.7, 1.0, 1.0]],
@@ -74,11 +84,7 @@ fn interact(host: &mut dyn ServerHost, state: BlockState, click: &mod_api::Block
     let Some(level) = host.level(click.dimension.key().id()) else { return };
     let states = host.block_states();
     let Ok(Some(facing)) = state.property(&states, "facing") else { return };
-    let right = match facing {
-        "north" => [1, 0, 0], "east" => [0, 0, 1],
-        "south" => [-1, 0, 0], "west" => [0, 0, -1],
-        _ => return,
-    };
+    let Some(right) = clockwise(facing) else { return };
     let Ok(Some(clicked_open)) = state.property(&states, "open") else { return };
     let sound = if clicked_open == "true" { 1005 } else { 1011 };
     drop(states);
@@ -109,6 +115,26 @@ struct Gate { height: i32 }
 
 #[mod_api::horizon_part]
 impl BlockPart for Gate {
+    fn on_destroyed_by_player(&self, host: &mut dyn ServerHost, event: &mut mod_api::OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
+        let player = host.player(event.player)?;
+        let level = player.entity().level(host)?;
+        let states = host.block_states();
+        let right = clockwise(event.state.property(&states, "facing").ok()??)?;
+        drop(states);
+        let key = event.state.block();
+        let cells = positions(event.pos, right, 6, self.height, |pos| {
+            level.block_state(host, pos).is_some_and(|state| state.block() == key)
+        });
+        for (pos, _) in cells {
+            if pos != event.pos {
+                // TODO(Library): destroy_block cannot preserve Java's clicked-position/player loot context.
+                let _ = level.destroy_block(host, pos, true, event.tool, false);
+            }
+        }
+        // Let the ordinary player-break path remove the clicked block once.
+        None
+    }
+
     fn use_item_on(&self, host: &mut dyn ServerHost, event: &mut mod_api::UseItemOnEvent<'_>) -> Option<InteractionResult> {
         interact(host, event.state, event.click, 6, self.height);
         Some(InteractionResult::Success)
@@ -136,6 +162,15 @@ mod tests {
         let blocks: HashSet<_> = [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [1, 2, 0]].into();
         let cells = positions([1, 1, 0], [1, 0, 0], 6, 8, |p| blocks.contains(&p));
         assert_eq!(cells, vec![([0, 0, 0], false), ([0, 1, 0], true), ([1, 0, 0], false), ([1, 1, 0], false), ([1, 2, 0], true)]);
+    }
+
+    #[test]
+    fn clockwise_direction_matches_java() {
+        assert_eq!(clockwise("north"), Some([1, 0, 0]));
+        assert_eq!(clockwise("east"), Some([0, 0, 1]));
+        assert_eq!(clockwise("south"), Some([-1, 0, 0]));
+        assert_eq!(clockwise("west"), Some([0, 0, -1]));
+        assert_eq!(clockwise("up"), None);
     }
 
     #[test]
