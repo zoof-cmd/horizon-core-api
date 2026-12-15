@@ -162,6 +162,8 @@ impl HappinessNbt {
     pub(crate) fn read(citizen: &Compound, persist: bool) -> Option<Self> {
         use minecolonies_colony::citizen::happiness::VALID_MODIFIERS;
         let mut handler = HappinessHandler::default();
+        // Java's network view constructs an empty handler, unlike a server citizen.
+        if !persist { handler.modifiers.clear(); }
         let entries = match citizen.get(&"newhappinesshandler".into()) {
             None => &[][..],
             Some(Tag::List(values)) => values.as_slice(),
@@ -200,7 +202,7 @@ impl HappinessNbt {
                 }
             }
         }
-        if defaults.modifiers.iter().any(|modifier| self.handler.get(&modifier.id).is_none()) { return None; }
+        if self.persist && defaults.modifiers.iter().any(|modifier| self.handler.get(&modifier.id).is_none()) { return None; }
         let mut out = self.original.clone();
         let old = match out.remove(&"newhappinesshandler".into()) {
             None => Vec::new(), Some(Tag::List(values)) => values, _ => return None,
@@ -341,5 +343,24 @@ mod tests {
         let ModifierKind::TimeBased { thresholds, .. } = &mut time.kind else { panic!() };
         thresholds.push((20, 0.1));
         assert!(handler.write().is_none());
+    }
+
+    #[test]
+    fn network_handler_starts_empty_and_preserves_time_thresholds() {
+        let mut time = fixture("minecolonies:time");
+        time.insert("id".into(), Tag::String("homelessness".into()));
+        time.insert("day".into(), Tag::Int(4));
+        time.insert("List".into(), Tag::List(vec![Tag::Compound([
+            ("day".into(), Tag::Int(2)), ("Value".into(), Tag::Double(0.5_f64.to_bits())),
+        ].into())]));
+        let citizen: Compound = [("newhappinesshandler".into(),
+            Tag::List(vec![Tag::Compound(time)]))].into();
+        let mut loaded = HappinessNbt::read(&citizen, false).unwrap();
+        assert_eq!(loaded.handler.modifiers.len(), 1);
+        assert_eq!(loaded.write(), Some(citizen));
+        let ModifierKind::TimeBased { thresholds, .. } = &mut loaded.handler.modifiers[0].kind else { panic!() };
+        thresholds.push((6, 0.2));
+        let restored = HappinessNbt::read(&loaded.write().unwrap(), false).unwrap();
+        assert_eq!(restored.handler.modifiers[0], loaded.handler.modifiers[0]);
     }
 }
