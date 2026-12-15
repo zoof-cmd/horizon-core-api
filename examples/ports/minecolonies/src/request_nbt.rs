@@ -58,6 +58,39 @@ fn location(wrapper: &Compound) -> Option<[i32; 3]> {
           ((packed << 26) as i64 >> 38) as i32])
 }
 
+fn write_location(wrapper: &mut Compound, pos: [i32; 3]) -> Option<()> {
+    if !(-33_554_432..=33_554_431).contains(&pos[0])
+        || !(-2048..=2047).contains(&pos[1])
+        || !(-33_554_432..=33_554_431).contains(&pos[2]) { return None; }
+    let Tag::Compound(data) = wrapper.get_mut(&"Data".into())? else { return None };
+    let value = (((pos[0] as i64 as u64) & 0x3ff_ffff) << 38)
+        | (((pos[2] as i64 as u64) & 0x3ff_ffff) << 12)
+        | ((pos[1] as i64 as u64) & 0xfff);
+    data.insert("Pos".into(), Tag::Long(value as i64));
+    Some(())
+}
+
+fn read_delivery_stack(stack: &Compound) -> Option<(ItemKey, u32)> {
+    if stack.contains_key(&"tag".into()) || stack.contains_key(&"components".into()) { return None; }
+    let Tag::String(id) = stack.get(&"id".into())? else { return None };
+    let Tag::Byte(count) = stack.get(&"Count".into())? else { return None };
+    Some((ItemKey::new(&id.to_string().ok()?), u32::try_from(*count).ok()?))
+}
+
+fn write_delivery_stack(stack: &mut Compound, item: &ItemKey, count: u32) -> Option<()> {
+    if item.nbt.is_some() || stack.contains_key(&"tag".into()) || stack.contains_key(&"components".into()) { return None; }
+    stack.insert("id".into(), Tag::String(item.id.as_str().into()));
+    stack.insert("Count".into(), Tag::Byte(i8::try_from(count).ok()?));
+    Some(())
+}
+
+fn read_deliveries(data: &Compound) -> Option<Vec<(ItemKey, u32)>> {
+    let Tag::List(values) = data.get(&"Deliveries".into())? else { return None };
+    values.iter().map(|value| match value {
+        Tag::Compound(stack) => read_delivery_stack(stack), _ => None,
+    }).collect()
+}
+
 fn request_state(value: i32) -> Option<RequestState> {
     Some(match value {
         0 => RequestState::Created, 1 => RequestState::Reported, 2 => RequestState::Assigning,
@@ -106,16 +139,14 @@ pub(crate) fn load_request_manager(nbt: &Compound, _world: &dyn RequestWorld) ->
         let typed = TypedRequestRecord::read(compound_field(item, "Request")?).ok_or("invalid request")?;
         if typed.record.id != uuid { return Err("request token mismatch"); }
         let data = compound_field(&typed.record.original, "Data")?;
-        if !matches!(data.get(&"Deliveries".into()), Some(Tag::List(values)) if values.is_empty()) {
-            return Err("request deliveries are unsupported");
-        }
+        let deliveries = read_deliveries(data).ok_or("unsupported request deliveries")?;
         let requester = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester").ok_or("unsupported requester")?;
         let requester = Requester::Building(location(compound_field(requester, "Location")?).ok_or("invalid requester location")?);
         let id = result.import_uuid(uuid).ok_or("token overflow")?;
         let parent = typed.record.parent.map(|v| result.import_uuid(v).ok_or("token overflow")).transpose()?;
         let children = typed.record.children.iter().map(|&v| result.import_uuid(v).ok_or("token overflow")).collect::<Result<Vec<_>, _>>()?;
         let state = request_state(typed.record.state).ok_or("invalid state")?;
-        let request = Request { id, requester, request: typed.requested.unwrap_or(Requestable::Opaque), state, parent, children, deliveries: Vec::new() };
+        let request = Request { id, requester, request: typed.requested.unwrap_or(Requestable::Opaque), state, parent, children, deliveries };
         if result.requests.insert(id, request).is_some() { return Err("duplicate request"); }
         if let Some(resolver) = source.assigned_resolver(uuid)? {
             let rid = result.import_uuid(resolver).ok_or("token overflow")?;
@@ -145,7 +176,6 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
         if source.assigned_resolver(uuid)? != assigned {
             return Err("assignment changes require Java indexes");
         }
-        if !request.deliveries.is_empty() { return Err("delivery changes are unsupported"); }
         let wrapper = source.request(uuid)?.ok_or("request missing")?;
         let data = compound_field(wrapper, "Data")?;
         let requester = factory_data(compound_field(data, "Requester")?, 14, ".BuildingBasedRequester").ok_or("unsupported requester")?;
@@ -170,7 +200,28 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
         } else {
             typed.requested = Some(request.request.clone());
         }
-        item.insert("Request".into(), Tag::Compound(typed.write().ok_or("unsupported request update")?));
+        let mut saved = typed.write().ok_or("unsupported request update")?;
+        let Some(Tag::Compound(data)) = saved.get_mut(&"Data".into()) else { return Err("invalid request") };
+        let original = read_deliveries(data).ok_or("unsupported request deliveries")?;
+        if original != request.deliveries {
+            let Some(Tag::List(old)) = data.get(&"Deliveries".into()) else { return Err("invalid deliveries") };
+            let mut remaining = old.clone();
+            let mut stacks = Vec::with_capacity(request.deliveries.len());
+            for (key, count) in &request.deliveries {
+                let index = remaining.iter().position(|entry| match entry {
+                    Tag::Compound(stack) => read_delivery_stack(stack).is_some_and(|(item, _)| item == *key),
+                    _ => false,
+                });
+                let mut stack = match index.map(|i| remaining.remove(i)) {
+                    Some(Tag::Compound(stack)) => stack,
+                    _ => Compound::new(),
+                };
+                write_delivery_stack(&mut stack, key, *count).ok_or("unsupported delivery stack")?;
+                stacks.push(Tag::Compound(stack));
+            }
+            data.insert("Deliveries".into(), Tag::List(stacks));
+        }
+        item.insert("Request".into(), Tag::Compound(saved));
     }
     Ok(source.write())
 }
@@ -332,6 +383,7 @@ impl TypedRequestRecord {
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ToolRequest") => Some(10),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("BurnableRequest") => Some(13),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ItemTagRequest") => Some(7),
+            (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("DeliveryRequest") => Some(8),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("PickupRequest") => Some(9),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("ItemStackRequest") => Some(5),
             (None, Some(Tag::String(name))) if name.to_string_lossy().ends_with("FoodRequest") => Some(11),
@@ -341,6 +393,14 @@ impl TypedRequestRecord {
             Some(Tag::Int(n)) => Some(*n), _ => None,
         };
         let typed = match factory {
+            Some(8) => (|| {
+                let start = location(compound_field(requested, "Start").ok()?)?;
+                let target = location(compound_field(requested, "Target").ok()?)?;
+                let (item, count) = read_delivery_stack(compound_field(requested, "Stack").ok()?)?;
+                let priority = factory_data(compound_field(requested, "Priority").ok()?, 30, ".Integer")?;
+                let Tag::Int(priority) = priority.get(&"Value".into())? else { return None };
+                Some(Requestable::Delivery { start, target, item, count, priority: *priority })
+            })(),
             Some(10) => (|| {
                 let Tag::String(class) = requested.get(&"Type".into())? else { return None };
                 Some(Requestable::Tool {
@@ -406,6 +466,16 @@ impl TypedRequestRecord {
             let Tag::Compound(data) = wrapper.get_mut(&"Data".into())? else { return None };
             let Tag::Compound(requested) = data.get_mut(&"Requested".into())? else { return None };
             match request {
+                Requestable::Delivery { start, target, item, count, priority } => {
+                    let Tag::Compound(from) = requested.get_mut(&"Start".into())? else { return None };
+                    write_location(from, *start)?;
+                    let Tag::Compound(to) = requested.get_mut(&"Target".into())? else { return None };
+                    write_location(to, *target)?;
+                    let Tag::Compound(stack) = requested.get_mut(&"Stack".into())? else { return None };
+                    write_delivery_stack(stack, item, *count)?;
+                    let Tag::Compound(wrapper) = requested.get_mut(&"Priority".into())? else { return None };
+                    factory_data_mut(wrapper, 30, ".Integer")?.insert("Value".into(), Tag::Int(*priority));
+                }
                 Requestable::Tool { class, min_level, max_level } => {
                     requested.insert("Type".into(), Tag::String(class.as_str().into()));
                     requested.insert("MinLevel".into(), Tag::Int(*min_level));
@@ -1373,6 +1443,10 @@ mod tests {
         let Tag::Compound(data) = request.get_mut(&"Data".into()).unwrap() else { panic!() };
         data.insert("Token".into(), token(request_id));
         data.insert("Requester".into(), factory(14, [("Id".into(), token(90)), ("Location".into(), loc.clone())].into()));
+        data.insert("Deliveries".into(), Tag::List(vec![Tag::Compound([
+            ("id".into(), Tag::String("minecraft:stone".into())), ("Count".into(), Tag::Byte(2)),
+            ("future".into(), Tag::Int(44)),
+        ].into())]));
         let entry = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
         let original: Compound = [
             ("RequestIdentitiesStoreId".into(), token(1)),
@@ -1400,11 +1474,18 @@ mod tests {
         let request = manager.requests.values_mut().next().unwrap();
         request.state = RequestState::InProgress;
         request.request = Requestable::Burnable { count: 7 };
+        request.deliveries[0].1 = 3;
         let saved = save_request_manager(&manager).unwrap();
         let loaded = load_request_manager(&saved, &world).unwrap();
         let restored = loaded.requests.values().next().unwrap();
         assert_eq!(restored.state, RequestState::InProgress);
         assert_eq!(restored.request, Requestable::Burnable { count: 7 });
+        assert_eq!(restored.deliveries, vec![(ItemKey::new("minecraft:stone"), 3)]);
+        let envelope = RequestNbt::read(&saved).unwrap();
+        let data = compound_field(envelope.request(request_id).unwrap().unwrap(), "Data").unwrap();
+        let Some(Tag::List(stacks)) = data.get(&"Deliveries".into()) else { panic!() };
+        let Tag::Compound(stack) = &stacks[0] else { panic!() };
+        assert_eq!(stack.get(&"future".into()), Some(&Tag::Int(44)));
         assert_eq!(loaded.imported_tokens.uuid(restored.id), Some(request_id));
         assert!(loaded.resolver_for(restored.id).is_some());
         assert_eq!(saved.get(&"future".into()), original.get(&"future".into()));
@@ -1468,6 +1549,33 @@ mod tests {
         let payload = compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap();
         assert!(payload.contains_key(&"day".into()));
         assert!(payload.contains_key(&"qty".into()));
+    }
+
+    #[test]
+    fn delivery_request_roundtrips_and_updates_typed_fields() {
+        let loc = |pos| {
+            let Tag::Compound(mut wrapper) = factory(1, [("Pos".into(), Tag::Long(0)), ("future".into(), Tag::Int(9))].into()) else { panic!() };
+            write_location(&mut wrapper, pos).unwrap();
+            Tag::Compound(wrapper)
+        };
+        let input = typed_request_fixture(8, [
+            ("Start".into(), loc([-1, 64, 17])), ("Target".into(), loc([4, -20, -8])),
+            ("Stack".into(), Tag::Compound([
+                ("id".into(), Tag::String("minecraft:stone".into())), ("Count".into(), Tag::Byte(4)),
+                ("future".into(), Tag::Int(1)),
+            ].into())),
+            ("Priority".into(), factory(30, [("Value".into(), Tag::Int(5))].into())),
+        ].into());
+        let mut record = TypedRequestRecord::read(&input).unwrap();
+        assert_eq!(record.write(), Some(input));
+        let Some(Requestable::Delivery { start, count, priority, .. }) = &mut record.requested else { panic!() };
+        *start = [10, 20, 30];
+        *count = 7;
+        *priority = 8;
+        let saved = record.write().unwrap();
+        assert_eq!(TypedRequestRecord::read(&saved).unwrap().requested, record.requested);
+        let data = compound_field(compound_field(&saved, "Data").unwrap(), "Requested").unwrap();
+        assert_eq!(compound_field(data, "Stack").unwrap().get(&"future".into()), Some(&Tag::Int(1)));
     }
 
     #[test]
