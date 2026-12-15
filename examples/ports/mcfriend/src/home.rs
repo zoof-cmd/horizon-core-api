@@ -3,6 +3,81 @@
 //! bed/sleep behavior to marked cats.
 use mod_api::{Compound, Host, ServerHost, Tag};
 
+/// The ordinal and thresholds are HomeGuess.Ступень's save/display order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HomeStage {
+    Building,
+    Shelter,
+    AlmostHome,
+    Home,
+}
+
+impl HomeStage {
+    const ALL: [Self; 4] = [Self::Building, Self::Shelter, Self::AlmostHome, Self::Home];
+    const THRESHOLDS: [f64; 4] = [0.0, 0.2, 0.5, 0.8];
+
+    pub fn from_probability(probability: f64) -> Self {
+        let mut result = Self::Building;
+        for (stage, threshold) in Self::ALL.into_iter().zip(Self::THRESHOLDS) {
+            if probability >= threshold {
+                result = stage;
+            }
+        }
+        result
+    }
+
+    /// The existing stage uses HomeGuess's 0.05 hysteresis in both directions.
+    pub fn update(probability: f64, previous: Option<Self>) -> Self {
+        let Some(previous) = previous else {
+            return Self::from_probability(probability);
+        };
+        let mut index = Self::ALL
+            .iter()
+            .position(|stage| *stage == previous)
+            .unwrap_or(0);
+        while index + 1 < Self::ALL.len() && probability >= Self::THRESHOLDS[index + 1] + 0.05 {
+            index += 1;
+        }
+        while index > 0 && probability < Self::THRESHOLDS[index] - 0.05 {
+            index -= 1;
+        }
+        Self::ALL[index]
+    }
+}
+
+/// Feature bits and material proportions have the order of HomeGuess.Улика
+/// and HomeGuess.Материал respectively. This is scoring only: live evidence
+/// collection and zone detection must precede any home assignment.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HomeFeatures {
+    pub clues: u32,
+    pub materials: [f32; 4],
+    pub natural: f32,
+    pub inhabited: f32,
+}
+
+impl HomeFeatures {
+    pub fn probability(self) -> f64 {
+        const CLUE_WEIGHTS: [f64; 15] = [
+            0.0, 0.69, 0.62, 0.45, 0.52, 1.0, 0.79, 0.06, 0.515, 0.515, 0.26, 0.72, -0.31, -0.83,
+            1.5,
+        ];
+        const MATERIAL_WEIGHTS: [f64; 4] = [-0.74, -0.08, 0.0, 0.53];
+        let mut sum = -2.74;
+        for (index, weight) in CLUE_WEIGHTS.into_iter().enumerate() {
+            if self.clues & (1 << index) != 0 {
+                sum += weight;
+            }
+        }
+        for (weight, share) in MATERIAL_WEIGHTS.into_iter().zip(self.materials) {
+            sum += weight * f64::from(share);
+        }
+        sum += -0.33 * f64::from(self.natural);
+        sum += 1.2 * f64::from(self.inhabited);
+        1.0 / (1.0 + (-sum).exp())
+    }
+}
+
 /// BoryaBed.save/load fields for the remembered bed. Other fields, including
 /// a bed being carried, remain untouched in the entity's compound.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -472,6 +547,37 @@ impl HomeMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn home_guess_scoring_matches_original_weights() {
+        let features = HomeFeatures {
+            clues: (1 << 1) | (1 << 2) | (1 << 5) | (1 << 14),
+            materials: [0.0, 0.0, 0.0, 1.0],
+            natural: 0.25,
+            inhabited: 0.5,
+        };
+        let logit: f64 = -2.74 + 0.69 + 0.62 + 1.0 + 1.5 + 0.53 - 0.33 * 0.25 + 1.2 * 0.5;
+        assert!((features.probability() - 1.0 / (1.0 + (-logit).exp())).abs() < 1e-12);
+    }
+    #[test]
+    fn home_guess_stage_hysteresis_matches_original() {
+        assert_eq!(HomeStage::from_probability(0.8), HomeStage::Home);
+        assert_eq!(
+            HomeStage::update(0.82, Some(HomeStage::AlmostHome)),
+            HomeStage::AlmostHome
+        );
+        assert_eq!(
+            HomeStage::update(0.86, Some(HomeStage::AlmostHome)),
+            HomeStage::Home
+        );
+        assert_eq!(
+            HomeStage::update(0.76, Some(HomeStage::Home)),
+            HomeStage::Home
+        );
+        assert_eq!(
+            HomeStage::update(0.74, Some(HomeStage::Home)),
+            HomeStage::AlmostHome
+        );
+    }
     #[test]
     fn home_contains_bed_checks_polygon_and_height() {
         let home = Home {

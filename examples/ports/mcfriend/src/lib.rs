@@ -8,6 +8,7 @@ mod commands;
 mod entities;
 mod events;
 mod home;
+mod home_zones;
 mod item_behavior;
 mod items;
 mod meter;
