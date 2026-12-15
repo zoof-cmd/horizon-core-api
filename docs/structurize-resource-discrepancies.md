@@ -60,6 +60,14 @@
 - `TODO(Library) resource_rules.rs::ResourceRules::{is_liquid_only,is_builder_undestroyable}`:
   состояние жидкости не отличает waterlogged-блок от `LiquidBlock`; SDK также
   не раскрывает интерфейс `IBuilderUndestroyable`.
+- `TODO(Library) rules.rs::BlockRules::items_in_block_entity`: Java создаёт
+  block entity вне мира и перечисляет его item capabilities, чего SDK не
+  предоставляет; обрабатывается только NBT-список `Items`.
+- `TODO(Library) rules.rs::BlockRules::flower_pot_content`: SDK не раскрывает
+  `FlowerPotBlock.getContent` для произвольных модовых горшков.
+- `TODO(Port) rules.rs::BlockRules::materialized_item`: фабрика предметов
+  Domum Ornamentum не подключена; копирование `textureData` не является
+  полноценной заменой.
 - Распознавание классов блоков пока использует `HeuristicRules`; предметы
   обычных блоков и теги `structurize:blueprint_blacklist`, `minecraft:dirt`,
   `minecolonies:decoblocks` разрешаются через

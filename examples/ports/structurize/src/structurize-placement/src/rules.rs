@@ -81,10 +81,16 @@ pub trait BlockRules {
     fn item_for(&self, s: &BlockState) -> Option<ItemStack>;
     /// `ItemStackUtils.getItemStacksOfTileEntity`: inventory and other item contents.
     fn items_in_block_entity(&self, te: &Compound, _s: &BlockState) -> Vec<ItemStack> {
+        // TODO(Library) rules.rs::BlockRules::items_in_block_entity: Java can
+        // load an out-of-world block entity and enumerate its item capabilities.
+        // The SDK only exposes live block entities, so this reads the Items list.
         inventory_items(te)
     }
     /// The textured item a Domum Ornamentum block needs (`BlockUtils.getMaterializedItemStack`).
     fn materialized_item(&self, s: &BlockState, te: &Compound) -> Option<ItemStack> {
+        // TODO(Port) rules.rs::BlockRules::materialized_item: Domum Ornamentum's
+        // materialized-item factory is not connected; copying textureData alone
+        // cannot reproduce arbitrary modded materialized stacks.
         let mut item = self.item_for(s)?;
         if let Some(t) = te.get("textureData") {
             let mut nbt = Compound::new();
@@ -95,6 +101,8 @@ pub trait BlockRules {
     }
     /// The block a flower pot holds (`FlowerPotBlock.getContent`), e.g. `minecraft:potted_fern` → `minecraft:fern`.
     fn flower_pot_content(&self, s: &BlockState) -> Option<String> {
+        // TODO(Library) rules.rs::BlockRules::flower_pot_content: the SDK has
+        // no FlowerPotBlock.getContent metadata for arbitrary modded pots.
         s.name
             .strip_prefix("minecraft:potted_")
             .map(|c| format!("minecraft:{c}"))
