@@ -19,6 +19,7 @@ pub(crate) mod view;
 pub(crate) mod job_registry;
 pub(crate) mod happiness_nbt;
 pub(crate) mod happiness_runtime;
+pub(crate) mod skill_nbt;
 pub(crate) mod work;
 pub(crate) mod work_messages;
 pub(crate) mod legacy_skills;

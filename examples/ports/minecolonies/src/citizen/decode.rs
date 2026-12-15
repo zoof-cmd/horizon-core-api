@@ -16,6 +16,7 @@ pub(crate) struct LoadedCitizen {
     baseline: Value,
     baseline_inventory: Inventory,
     baseline_happiness: minecolonies_colony::citizen::HappinessHandler,
+    baseline_skills: minecolonies_colony::citizen::Skills,
 }
 
 fn new_field(key: &str, value: &Value) -> Option<Tag> {
@@ -125,7 +126,7 @@ impl LoadedCitizen {
         }
         let mut result = self.original.clone();
         for (key, value) in after {
-            if key == "newhappinesshandler" { continue; }
+            if key == "newhappinesshandler" || key == "newSkills" { continue; }
             let old = before.get(key);
             if old == Some(value) { continue; }
             let tag = match (result.get(&key.as_str().into()), old) {
@@ -143,6 +144,10 @@ impl LoadedCitizen {
             happiness.handler = self.model.happiness.clone();
             let saved = happiness.write()?;
             result.insert("newhappinesshandler".into(), saved.get(&"newhappinesshandler".into())?.clone());
+        }
+        if !super::skill_nbt::equal(&self.baseline_skills, &self.model.skills) {
+            let saved = super::skill_nbt::write(&self.original, &self.baseline_skills, &self.model.skills)?;
+            result.insert("newSkills".into(), saved.get(&"newSkills".into())?.clone());
         }
         if self.inventory != self.baseline_inventory { self.inventory.write(&mut result); }
         Some(result)
@@ -219,7 +224,7 @@ pub(crate) fn read(
     // prevent loading otherwise valid citizen fields.
     const MODEL_FIELDS: &[&str] = &[
         "id", "name", "suffix", "soundProfile", "female", "paused", "child", "texture",
-        "newSkills", "pos", "nextrespawnpos", "saturation", "job",
+        "pos", "nextrespawnpos", "saturation", "job",
         "mourning", "deceased", "lastfoods", "disease", "beds", "asleep", "justAte",
         "jobStatus", "idle", "parentA", "parentB", "siblings", "children", "partner", "active", "activeNodeNode",
         "leisureSites", "avquests", "partquests", "finavquests", "finpartquests", "height",
@@ -235,9 +240,10 @@ pub(crate) fn read(
     }
     let mut model = CitizenData::from_json(&Value::Object(data), diseases, rand, make_name);
     model.happiness = super::happiness_nbt::HappinessNbt::read(original, true)?.handler;
+    model.skills = super::skill_nbt::read(original)?;
     Some(LoadedCitizen {
         baseline: model.to_json(), baseline_inventory: inventory.clone(),
-        baseline_happiness: model.happiness.clone(), model, inventory,
+        baseline_happiness: model.happiness.clone(), baseline_skills: model.skills.clone(), model, inventory,
         original: original.clone(),
     })
 }
@@ -396,6 +402,38 @@ mod tests {
         assert!(entries.contains(&Tag::Compound(unknown)));
         let restored = read(&saved, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
         assert_eq!(restored.model.happiness.get("quest"), citizen.model.happiness.get("quest"));
+    }
+
+    #[test]
+    fn skill_changes_save_with_nonfinite_xp_and_unknown_nbt() {
+        use minecolonies_colony::citizen::Skill;
+        let input: Compound = [
+            ("id".into(), Tag::Int(7)), ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())), ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())),
+            ("newSkills".into(), Tag::Compound([
+                ("levelMap".into(), Tag::List(vec![Tag::Compound([
+                    ("skill".into(), Tag::Int(0)), ("level".into(), Tag::Int(2)),
+                    ("experience".into(), Tag::Double(f64::NAN.to_bits())),
+                    ("extension".into(), Tag::Int(123)),
+                ].into())])),
+            ].into())),
+        ].into();
+        let mut rng = JavaRandom::new(1);
+        let mut citizen = read(&input, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert_eq!(citizen.write(), Some(input.clone()));
+        citizen.model.skills.increment_level(Skill::Mana, 1);
+        let mut colony = Compound::new();
+        crate::colony_manager::ColonyManager::set_citizens(&mut colony, vec![input]);
+        crate::colony_manager::ColonyManager::save_citizen(&mut colony, &citizen).unwrap();
+        let saved = crate::colony_manager::ColonyManager::citizens(&colony).unwrap().remove(0);
+        let reread = read(&saved, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert!(reread.model.skills.get(Skill::Athletics).experience.is_nan());
+        assert_eq!(reread.model.skills.level(Skill::Mana), 2);
+        let Some(Tag::Compound(skills)) = saved.get(&"newSkills".into()) else { panic!() };
+        let Some(Tag::List(entries)) = skills.get(&"levelMap".into()) else { panic!() };
+        let Tag::Compound(first) = &entries[0] else { panic!() };
+        assert_eq!(first.get(&"extension".into()), Some(&Tag::Int(123)));
     }
 
     #[test]

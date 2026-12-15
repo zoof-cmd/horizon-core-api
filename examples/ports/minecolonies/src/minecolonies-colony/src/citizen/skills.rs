@@ -98,7 +98,8 @@ pub fn xp_for_next_level(level: i32) -> f64 {
         return 1.0;
     }
     let l = f64::from(level);
-    (1.0 + 5.0 * l + 0.005 * f64::from(level * level * level)).max(1.0)
+    let cube = level.wrapping_mul(level).wrapping_mul(level);
+    (1.0 + 5.0 * l + 0.005 * f64::from(cube)).max(1.0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -177,7 +178,7 @@ impl Skills {
     /// `incrementLevel`: clamped to `1..=99`.
     pub fn increment_level(&mut self, s: Skill, by: i32) {
         let d = &mut self.skills[s as usize];
-        d.level = (d.level + by).clamp(1, MAX_CITIZEN_LEVEL);
+        d.level = d.level.wrapping_add(by).clamp(1, MAX_CITIZEN_LEVEL);
     }
 
     /// `addXpToSkill`. Levels stop at `(home level + 1) * 10` while the home can still be
@@ -193,7 +194,8 @@ impl Skills {
             return LevelChange::default();
         }
         let start = d.level;
-        let mut left = (d.experience + xp).min(f64::MAX);
+        let sum = d.experience + xp;
+        let mut left = if sum.is_nan() { sum } else { sum.min(f64::MAX) };
         while left > 0.0 {
             let next = xp_for_next_level(d.level);
             if next > left {
@@ -216,7 +218,8 @@ impl Skills {
         let mut left = xp;
         while left > 0.0 {
             if d.experience >= left || d.level <= 1 {
-                d.experience = (d.experience - left).max(0.0);
+                let remaining = d.experience - left;
+                d.experience = if remaining.is_nan() { remaining } else { remaining.max(0.0) };
                 break;
             }
             left -= d.experience;
@@ -238,7 +241,7 @@ impl Skills {
         happiness: f64,
         home: Option<Home>,
     ) -> bool {
-        if rand.next_double() * 100.0 >= chance {
+        if !(rand.next_double() * 100.0 < chance) {
             return false;
         }
         if self.level(Skill::Intelligence) < happiness as i32 * 9 {
@@ -348,6 +351,18 @@ mod tests {
         assert_eq!(xp_for_next_level(1), 6.005);
         assert_eq!(xp_for_next_level(10), 56.0);
         assert_eq!(xp_for_next_level(98), 1.0 + 490.0 + 0.005 * 941_192.0);
+        let cube = 2000_i32.wrapping_mul(2000).wrapping_mul(2000);
+        assert_eq!(xp_for_next_level(2000), (1.0 + 10_000.0 + 0.005 * f64::from(cube)).max(1.0));
+    }
+
+    #[test]
+    fn nan_xp_does_not_turn_into_maximum_experience() {
+        let mut skills = Skills::default();
+        skills.skills[Skill::Mana as usize].experience = f64::NAN;
+        assert_eq!(skills.add_xp(Skill::Mana, 10.0, None).levels_gained, 0);
+        assert!(skills.get(Skill::Mana).experience.is_nan());
+        let mut random = JavaRandom::new(1);
+        assert!(!skills.try_level_up_intelligence(&mut random, f64::NAN, 10.0, None));
     }
 
     #[test]
