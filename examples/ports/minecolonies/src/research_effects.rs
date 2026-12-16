@@ -21,6 +21,16 @@ pub fn strength(host: &mut dyn ServerHost, colony_id: i32, effect: &str) -> Resu
     Ok(snapshot(host, colony_id)?.get(effect).copied())
 }
 
+/// Java's getEffectStrength returns zero even for an unregistered effect.
+/// Do not conflate this with a failure to load the colony or its research.
+pub fn strength_or_zero(host: &mut dyn ServerHost, colony_id: i32, effect: &str) -> Result<f64, String> {
+    Ok(strength_from_snapshot(&snapshot(host, colony_id)?, effect))
+}
+
+fn strength_from_snapshot(snapshot: &BTreeMap<String, f64>, effect: &str) -> f64 {
+    snapshot.get(effect).copied().unwrap_or(0.0)
+}
+
 fn values(global: &GlobalResearchTree, colony: &Compound) -> Result<BTreeMap<String, f64>, String> {
     let empty = Compound::new();
     let saved = match colony.get(&"research".into()) {
@@ -61,6 +71,9 @@ mod tests {
         let values = values(&global, &colony).unwrap();
         assert_eq!(values.get("minecolonies:effects/speed"), Some(&0.5));
         assert_eq!(values.get("minecolonies:effects/unused"), Some(&0.0));
+        assert_eq!(strength_from_snapshot(&values, "minecolonies:effects/speed"), 0.5);
+        assert_eq!(strength_from_snapshot(&values, "minecolonies:effects/unused"), 0.0);
+        assert_eq!(strength_from_snapshot(&values, "minecolonies:effects/absent"), 0.0);
     }
     #[test]
     fn malformed_research_is_not_treated_as_zero_modifiers() {

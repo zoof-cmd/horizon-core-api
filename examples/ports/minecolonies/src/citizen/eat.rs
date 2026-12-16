@@ -123,7 +123,7 @@ pub(crate) fn tick(
     };
     let nutrition = nutrition(host, &item)?;
     if !can_eat_at_home(nutrition, home_level) { *progress = 0; return Some(CitizenAIState::Idle); }
-    let bonus = crate::research_effects::strength(host, colony_id, "minecolonies:effects/saturationmultiplier").ok()??;
+    let bonus = crate::research_effects::strength_or_zero(host, colony_id, "minecolonies:effects/saturationmultiplier").ok()?;
     *progress = progress.saturating_add(1);
     if *progress < 5 { return Some(CitizenAIState::Eating); }
     let (next, done) = stage_consume(manager, colony_id, citizen_id, &item, nutrition, bonus)?;

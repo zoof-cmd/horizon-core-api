@@ -113,7 +113,7 @@ pub(crate) fn decide(
     if pos.iter().any(|v| !v.is_finite()) { return None; }
     let citizen_pos = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
     let invisible = entity.is_invisible(host)?;
-    let longer = crate::research_effects::strength(host, colony_id, "minecolonies:effects/workingdayhaddition").ok()??;
+    let longer = crate::research_effects::strength_or_zero(host, colony_id, "minecolonies:effects/workingdayhaddition").ok()?;
     should_go_sleep(&SleepCheck { home: Some(home), citizen: citizen_pos, invisible,
         deep_miner_work: None, day_time: day, work_longer: longer }).then_some(CitizenAIState::Sleep)
 }

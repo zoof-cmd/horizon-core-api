@@ -8,6 +8,25 @@
 Пути Rust в основаниях относительны `examples/ports/minecolonies/src/`.
 Перегрузки с одинаковым именем объединены; вложенные классы и конструкторы не перечисляются.
 
+## Подключение эффектов исследований
+
+Эффекты пересчитываются из завершённых исследований при чтении (`research_effects.rs`).
+Проверенные потребители: ограничение жителей (`citizens.rs`), насыщение (`citizen/eat.rs`),
+продление рабочего дня (`citizen/sleep.rs`), ограничения строительства (`build_request.rs`).
+Это не означает, что остальные эффекты подключены.
+
+- TODO(Port) группа 5: `effects/happinessmultiplier` — формула есть в
+  `minecolonies-colony/src/citizen/happiness.rs`, но нет runtime-вызова вычисления счастья.
+- TODO(Port) группа 5: `effects/levelingmultiplier` — формула есть в
+  `minecolonies-colony/src/citizen/skills.rs`, но нет runtime-вызова начисления рабочего опыта.
+- TODO(Port) группа 4: `effects/minimumstockmultiplier` и `effects/min_order` —
+  модель минимального запаса есть в `minecolonies-colony/src/storage.rs`, runtime-проверка запаса не подключена.
+- TODO(Port) группа 4/5: проверить и подключить остальные идентификаторы из
+  `api/research/util/ResearchConstants.java` к соответствующим потребителям; наличие категории
+  в снимке ещё не означает действия эффекта.
+- Продвижение исследований уже выполняется в `research_runtime.rs::tick`; отдельной механики
+  межколониального распространения исследования по поиску в Java-исходниках не обнаружено.
+
 | Java-файл | Метод | Статус | Основание / ограничение |
 |---|---|---|---|
 | `api/colony/requestsystem/StandardFactoryController.java` | `deserialize` | не проверено | требуется сверка реализации |
@@ -676,9 +695,9 @@
 | `api/research/IResearchEffect.java` | `getSubtitle` | не проверено | требуется сверка реализации |
 | `api/research/IResearchEffect.java` | `overrides` | не проверено | требуется сверка реализации |
 | `api/research/IResearchEffect.java` | `writeToNBT` | не проверено | требуется сверка реализации |
-| `api/research/IResearchEffectManager.java` | `applyEffect` | не проверено | требуется сверка реализации |
-| `api/research/IResearchEffectManager.java` | `getEffectStrength` | не проверено | требуется сверка реализации |
-| `api/research/IResearchEffectManager.java` | `removeAllEffects` | не проверено | требуется сверка реализации |
+| `api/research/IResearchEffectManager.java` | `applyEffect` | перенесено | minecolonies-research/src/local.rs::EffectManager::apply |
+| `api/research/IResearchEffectManager.java` | `getEffectStrength` | частично | research_effects.rs::strength_or_zero; подключены отдельные потребители, остальные TODO(Port) группа 4/5 |
+| `api/research/IResearchEffectManager.java` | `removeAllEffects` | перенесено | minecolonies-research/src/local.rs::EffectManager::clear |
 | `api/research/IResearchManager.java` | `checkAutoStartResearch` | не проверено | требуется сверка реализации |
 | `api/research/IResearchManager.java` | `clearDirty` | не проверено | требуется сверка реализации |
 | `api/research/IResearchManager.java` | `getResearchEffectIdFrom` | не проверено | требуется сверка реализации |
