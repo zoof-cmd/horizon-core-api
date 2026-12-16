@@ -506,9 +506,9 @@
 | `BlockHutWareHouse` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 35) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; специализированное поведение склада неполное |
 | `BlockHutWareHouse` | `getBuildingEntry()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:warehouse`) |
 | `BlockPostBox` | `getHutName()` (стр. 29) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (blockpostbox) |
-| `BlockPostBox` | `getBuildingEntry()` (стр. 35) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building` (postbox); полная привязка building entry не доказана |
+| `BlockPostBox` | `getBuildingEntry()` (стр. 35) | перенесено: `BuildingRegistry::minecolonies` связывает `blockPostBox` с `minecolonies:postbox`; lookup выполняется в `hut_lifecycle.rs::add` |
 | `BlockPostBox` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter world, @NotNull final BlockPos pos)` (стр. 41) | TODO(Port) группа 4: Java расчёт скорости разрушения postbox не подключён |
-| `BlockPostBox` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 48) | TODO(Port) группа 4: Java voxel shape postbox не подключён |
+| `BlockPostBox` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 48) | перенесено: `blocks/half_hut.rs::configure` задаёт четыре Java формы и fallback west; зарегистрировано в `registry.rs` |
 | `BlockStash` | `getHutName()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (blockstash) |
 | `BlockStash` | `newBlockEntity(final @NotNull BlockPos blockPos, final @NotNull BlockState blockState)` (стр. 49) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; live stash inventory и callbacks неполны |
 | `BlockStash` | `getBuildingEntry()` (стр. 57) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building` (stash); building entry не полностью подключён |
