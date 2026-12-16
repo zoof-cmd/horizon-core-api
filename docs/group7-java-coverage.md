@@ -5,8 +5,11 @@
 
 | Java-класс / методы | Статус Rust |
 | --- | --- |
-| `EntityInitializer` и `Entity*Raider` / регистрация, атрибуты, AI | 36 ID рейдеров и лагерных вариантов объявлены на шаблоне зомби с базовыми общими атрибутами; специфическая логика не перенесена. Яйца остаются отключены согласно `registry-audit-minecolonies.md`. |
-| `AbstractEntityMinecoloniesRaider`, `RaiderMeleeAI`, `RaiderRangedAI`, `RaiderWalkAI` | Не перенесены. |
+| `EntityInitializer` / типы и размеры | 36 ID на шаблоне зомби: другое тело, размеры, внешность и поведение. Это расхождение с Java, не полноценная регистрация классов. Яйца остаются отключены. |
+| `AbstractEntityMinecoloniesMonster::getDefaultAttributes` | Общие значения в 36 декларациях, кроме собственного `mc_mob_damage`; TODO(Library): `crates/horizon-mod-vocab/src/host/living.rs::living_set_attribute_base` не добавляет отсутствующий атрибут. |
+| `RaiderMobUtils::setMobAttributes`, `Entity*Raider::initStatsFor` | Расчёт `raider_stats.rs` покрывает масштабирование и отличия вождей, но ещё не применяется при спавне. Лагерные сущности не включены в этот расчёт. |
+| `RaiderMobUtils::setEquipment` | Не перенесено. Экипировка зомби отличается; `crates/horizon-mod-vocab/src/host/living.rs::living_set_equipment` предоставляет запись слотов. |
+| `AbstractEntityMinecoloniesMonster`, `RaiderMeleeAI`, `RaiderRangedAI`, `RaiderWalkAI` | AI рейдеров отсутствует, действует AI зомби, включая горение на солнце. |
 | `RaidManager::write`, `read`, `RaidHistory`, `RaidSpawnInfo` | Частичная модель JSON в `minecolonies-colony/src/raids.rs`; подключение к NBT игрового сервера не подтверждено. |
 | `RaidManager::onNightFall`, `raidThisNight`, `calculateRaiderAmount`, `getColonyRaidLevel`, `raiderEvent` | Частичная модель в `raids.rs`; игровой адаптер, создание событий и существ не подтверждены. |
 | `RaidManager::onRaidEventFinished`, `onLostCitizen`, `onRaiderDeath` | Частичная модель в `raids.rs`; игровые сообщения и боевые события не подключены. |

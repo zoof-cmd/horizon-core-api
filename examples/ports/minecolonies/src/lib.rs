@@ -7,6 +7,7 @@ pub use minecolonies_quests;
 pub use minecolonies_research;
 
 mod registry;
+mod raider_stats;
 mod items;
 mod blocks;
 mod block_entities;
