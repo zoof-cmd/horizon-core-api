@@ -21,7 +21,7 @@
 указывают на файлы самого порта или на Java-классы вместо функции движка,
 вынесены в раздел «Неверные пометки».
 
-Групп: **17**.
+Групп: **18**.
 
 | № | Группа | Ключевая функция движка |
 |---|--------|--------------------------|
@@ -42,6 +42,14 @@
 | 15 | Чертежи: пакеты, превью, обработчики | `horizon-mod-vocab/src/host/resources.rs` |
 | 16 | Предметы: подсказки, спавн-яйца, прочее | `horizon-client/src/block_entity_item.rs::spawn_egg_type` |
 | 17 | Исследования жителей: максимальный запас воздуха и настройки пути | `horizon-mod-vocab/src/host/entities.rs::entity_max_air_supply`, `host/mobs.rs::mob_move_to` |
+| 18 | Регенерация жителей вне боя | `horizon-mod-vocab/src/host/living.rs::living_health` |
+
+## 18. Регенерация жителей вне боя
+
+`host/living.rs::living_health` даёт текущее здоровье, но не раскрывает
+`LivingEntity.getLastHurtByMob`. Поэтому нельзя точно выполнить условие Java
+`EntityCitizen.checkHeal` и применить эффекты `healingsaturationlimitaddition`
+и `regenerationmultiplier`, не исцеляя жителей во время боя.
 
 ## 17. Максимальный воздух и настройки навигации жителей
 

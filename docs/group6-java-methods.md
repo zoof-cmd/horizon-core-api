@@ -22,6 +22,9 @@
 - `effects/walkingmultiplier` и `effects/healthaddition` применяются к загруженным
   жителям при присоединении и на исследовательском проходе; `air`, `railsunlock`,
   `vinesunlock` ограничены API движка — см. `docs/library-gaps.md`, группа 17.
+- `effects/healingsaturationlimitaddition` и `effects/regenerationmultiplier`:
+  TODO(Library) `host/living.rs::living_health`, нет доступа к последнему атакующему
+  для Java-условия восстановления; см. `docs/library-gaps.md`, группа 18.
 - TODO(Port) группа 5: `effects/levelingmultiplier` — формула есть в
   `minecolonies-colony/src/citizen/skills.rs`, но нет runtime-вызова начисления рабочего опыта.
 - TODO(Port) группа 4: `effects/minimumstockmultiplier` и `effects/min_order` —
