@@ -11,17 +11,21 @@ fn amount(saturation: f64, limit: f64, regeneration: f64) -> f32 {
     }
 }
 
+fn eligible(health: f32, max: f32, sick: bool, attacked: bool) -> bool {
+    !attacked && health < if sick { max / 3.0 } else { max }
+}
+
 pub(crate) fn tick(host: &mut dyn ServerHost, entity: EntityRef, colony: &Compound, citizen: &Compound) -> Option<()> {
     let living = host.living(entity)?;
     let health = living.health(host)?;
     let max = living.max_health(host)?;
-    if living.last_attacker(host).is_some() { return Some(()); }
+    let attacked = living.last_attacker(host).is_some();
     let sick = match citizen.get(&"disease".into()) {
         None => false,
         Some(Tag::Compound(data)) => data.contains_key(&"disease_id".into()),
         _ => return None,
     };
-    if health >= if sick { max / 3.0 } else { max } { return Some(()); }
+    if !eligible(health, max, sick, attacked) { return Some(()); }
     let saturation = match citizen.get(&"saturation".into()) {
         Some(Tag::Double(bits)) => f64::from_bits(*bits),
         _ => return None,
@@ -44,5 +48,13 @@ mod tests {
         assert_eq!(amount(59.0, -1.0, 0.5), 3.0);
         assert_eq!(amount(6.0, 0.0, 0.5), 1.5);
         assert_eq!(amount(3.0, 0.0, 100.0), 0.025);
+    }
+
+    #[test]
+    fn healing_stops_in_combat_and_sickness_caps_health() {
+        assert!(eligible(6.0, 21.0, true, false));
+        assert!(!eligible(7.0, 21.0, true, false));
+        assert!(!eligible(1.0, 21.0, false, true));
+        assert!(!eligible(f32::NAN, 21.0, false, false));
     }
 }
