@@ -16,6 +16,7 @@ pub(crate) struct CitizenAi {
     work: usize,
     working: usize,
     eating_ticks: u8,
+    worker: Option<minecolonies_colony::worker_ai::WorkerAi>,
 }
 
 impl CitizenAi {
@@ -29,10 +30,11 @@ impl CitizenAi {
         let eat = machine.add(TickingTransition::new(Some(CitizenAIState::Eating), None, false, 20));
         let work = machine.add(TickingTransition::new(Some(CitizenAIState::Work), None, false, 10));
         let working = machine.add(TickingTransition::new(Some(CitizenAIState::Working), None, false, 5));
-        Self { age: 0, machine, decide, idle, sleep, eat, work, working, eating_ticks: 0 }
+        Self { age: 0, machine, decide, idle, sleep, eat, work, working, eating_ticks: 0, worker: None }
     }
 
-    pub(crate) fn tick(&mut self, mut run: impl FnMut(Task, &mut i32, CitizenAIState, &mut u8) -> Option<CitizenAIState>) {
+    pub(crate) fn tick(&mut self, mut run: impl FnMut(Task, &mut i32, CitizenAIState, &mut u8,
+        &mut Option<minecolonies_colony::worker_ai::WorkerAi>) -> Option<CitizenAIState>) {
         self.age = self.age.wrapping_add(1);
         if self.age % 5 != 0 { return; }
         let decide = self.decide;
@@ -44,12 +46,13 @@ impl CitizenAi {
         let state = self.machine.state();
         if state != CitizenAIState::Eating { self.eating_ticks = 0; }
         let eating_ticks = &mut self.eating_ticks;
+        let worker = &mut self.worker;
         let _ = self.machine.tick::<()>(|id, delay| {
             let task = if id == decide { Task::Decide } else if id == idle { Task::Idle }
                 else if id == sleep { Task::Sleep } else if id == eat { Task::Eat }
                 else if id == work { Task::Work } else if id == working { Task::Working }
                 else { return Ok(None) };
-            Ok(run(task, delay, state, eating_ticks))
+            Ok(run(task, delay, state, eating_ticks, worker))
         });
     }
 }
@@ -61,9 +64,9 @@ mod tests {
     fn scheduler_ticks_only_every_fifth_entity_tick() {
         let mut ai = CitizenAi::new();
         let mut called = 0;
-        for _ in 0..4 { ai.tick(|_, _, _, _| { called += 1; None }); }
+        for _ in 0..4 { ai.tick(|_, _, _, _, _| { called += 1; None }); }
         assert_eq!(called, 0);
-        for _ in 0..110 { ai.tick(|_, _, _, _| { called += 1; None }); }
+        for _ in 0..110 { ai.tick(|_, _, _, _, _| { called += 1; None }); }
         assert!(called > 0);
     }
 
@@ -73,7 +76,7 @@ mod tests {
         let mut work = 0;
         let mut working = 0;
         for _ in 0..150 {
-            ai.tick(|task, _, state, _| match task {
+            ai.tick(|task, _, state, _, _| match task {
                 Task::Decide if state == CitizenAIState::Idle => Some(CitizenAIState::Work),
                 Task::Work => { work += 1; Some(CitizenAIState::Working) }
                 Task::Working => { working += 1; Some(CitizenAIState::Working) }

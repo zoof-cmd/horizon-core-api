@@ -27,6 +27,7 @@ pub(crate) mod wander;
 pub(crate) mod sleep;
 pub(crate) mod eat;
 pub(crate) mod work;
+pub(crate) mod worker_runtime;
 pub(crate) mod work_messages;
 pub(crate) mod legacy_skills;
 

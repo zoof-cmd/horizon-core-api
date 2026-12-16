@@ -3,7 +3,7 @@ use minecolonies_colony::buildings::{Building, BuildingRegistry};
 use minecolonies_colony::jobs::Hiring;
 use mod_api::{Compound, Tag};
 
-fn position(data: &Compound) -> Option<[i32; 3]> {
+pub(super) fn position(data: &Compound) -> Option<[i32; 3]> {
     let Tag::Compound(pos) = data.get(&"location".into())? else { return None };
     match (pos.get(&"x".into()), pos.get(&"y".into()), pos.get(&"z".into())) {
         (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) => Some([*x, *y, *z]),
@@ -55,7 +55,7 @@ fn cleanup_job(colony: &mut Compound, citizen: &Compound) -> Option<()> {
     Some(())
 }
 
-fn assigned_positions(colony: &Compound, id: i32, registry: &BuildingRegistry) -> Option<Vec<[i32; 3]>> {
+pub(super) fn assigned_positions(colony: &Compound, id: i32, registry: &BuildingRegistry) -> Option<Vec<[i32; 3]>> {
     let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return None };
     let Some(Tag::List(entries)) = manager.get(&"buildings".into()) else { return None };
     let mut positions = Vec::new();

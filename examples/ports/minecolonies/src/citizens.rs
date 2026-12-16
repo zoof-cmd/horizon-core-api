@@ -140,7 +140,7 @@ pub(crate) fn tick_ai(
         runtimes.insert(key.clone(), crate::citizen::ai_runtime::CitizenAi::new());
     }
     if let Some(ai) = runtimes.get_mut(&key) {
-        ai.tick(|task, _, state, progress| {
+        ai.tick(|task, _, state, progress, worker| {
             let entity = host.entity(event.entity)?;
             let (colony_id, citizen_id) = quest_identity(host, entity)?;
             let manager = crate::colony_manager::read_level(host).ok()?;
@@ -150,9 +150,20 @@ pub(crate) fn tick_ai(
             let citizen = records.iter().find(|citizen|
                 citizen.get(&"id".into()) == Some(&Tag::Int(citizen_id)))?;
             match task {
-                crate::citizen::ai_runtime::Task::Decide =>
+                crate::citizen::ai_runtime::Task::Decide => {
+                    use minecolonies_colony::state_machine::CitizenAIState;
                     crate::citizen::sleep::decide(host, entity, colony, citizen, colony_id, citizen_id, state)
-                        .or_else(|| crate::citizen::eat::start(host, entity, colony, citizen, state)),
+                        .or_else(|| crate::citizen::eat::start(host, entity, colony, citizen, state))
+                        .or_else(|| {
+                            let eligible = crate::citizen::worker_runtime::allowed(host, entity, citizen)
+                                && crate::citizen::worker_runtime::builder(colony, citizen).is_some();
+                            if eligible && state == CitizenAIState::Idle { Some(CitizenAIState::Work) }
+                            else if !eligible && matches!(state, CitizenAIState::Work | CitizenAIState::Working) {
+                                *worker = None;
+                                Some(CitizenAIState::Idle)
+                            } else { None }
+                        })
+                }
                 crate::citizen::ai_runtime::Task::Idle => {
                     crate::citizen::wander::tick(host, entity, citizen);
                     Some(minecolonies_colony::state_machine::CitizenAIState::Idle)
@@ -163,8 +174,15 @@ pub(crate) fn tick_ai(
                 }
                 crate::citizen::ai_runtime::Task::Eat =>
                     crate::citizen::eat::tick(host, &manager, colony, citizen, colony_id, citizen_id, progress),
-                // No live WorkerWorld adapter yet: never claim that work ran.
-                crate::citizen::ai_runtime::Task::Work | crate::citizen::ai_runtime::Task::Working => None,
+                crate::citizen::ai_runtime::Task::Work => {
+                    *worker = Some(minecolonies_colony::worker_ai::WorkerAi::new(10, 20));
+                    Some(minecolonies_colony::state_machine::CitizenAIState::Working)
+                }
+                crate::citizen::ai_runtime::Task::Working => {
+                    let mut world = crate::citizen::worker_runtime::builder(colony, citizen)?;
+                    worker.as_mut()?.tick(&mut world);
+                    Some(minecolonies_colony::state_machine::CitizenAIState::Working)
+                }
             }
         });
     }
