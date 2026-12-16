@@ -240,6 +240,14 @@ fn spawn_linked(
         return None;
     }
     let _ = entity.set_custom_name(host, Some(mod_api::Text::literal(name.to_owned())));
+    if let Ok(manager) = crate::colony_manager::read_level(host) {
+        if let Some(data) = manager.colonies.iter().find(|c|
+            c.get(&"id".into()) == Some(&Tag::Int(colony))) {
+            if let Ok(effects) = crate::research_effects::for_colony(data) {
+                let _ = crate::citizen::research_attributes::apply(host, entity, &effects);
+            }
+        }
+    }
     Some(entity)
 }
 
