@@ -432,7 +432,7 @@
 | `BlockHutDyer` | `getBuildingEntry()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:dyer`) |
 | `BlockHutEnchanter` | `getHutName()` (стр. 17) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutenchanter`) |
 | `BlockHutEnchanter` | `getBuildingEntry()` (стр. 23) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:enchanter`) |
-| `BlockHutEnchanter` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 30) | TODO(Port) группа 4: Java enchanter BE и её runtime-поведение не подтверждены |
+| `BlockHutEnchanter` | `newBlockEntity(@NotNull final BlockPos blockPos, @NotNull final BlockState blockState)` (стр. 30) | частично: `block_entities.rs::new_building` создаёт данные с Java entry `minecolonies:enchanter`; клиентская анимация специализированной BE не подключена |
 | `BlockHutFarmer` | `getHutName()` (стр. 22) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutfarmer`) |
 | `BlockHutFarmer` | `getBuildingEntry()` (стр. 28) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:farmer`) |
 | `BlockHutFisherman` | `getHutName()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutfisherman`) |
@@ -522,4 +522,4 @@
 | `SimpleQuarry` | `getHutName()` (стр. 21) | перенесено: `registry.rs::building_block_id` сопоставляет `blockSimpleQuarry` с Java `simplequarry` |
 | `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | перенесено: `BuildingRegistry::minecolonies` связывает `blockSimpleQuarry` с `minecolonies:simplequarry`; используется при регистрации хижины |
 
-Всего методов: 491; перенесено: 164; частично: 111; не нужно: 4; TODO: 212.
+Всего методов: 511; перенесено: 181 (включая с оговоркой); частично: 127; не нужно: 4; TODO: 199.

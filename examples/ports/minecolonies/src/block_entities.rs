@@ -55,6 +55,7 @@ fn new_building(block: &str) -> Compound {
     data.insert("pack".into(), Tag::String("".into()));
     data.insert("path".into(), Tag::String("".into()));
     let building_type = match block {
+        "minecolonies:blockhutenchanter" => Some("minecolonies:enchanter"),
         "minecolonies:blockhutwarehouse" => Some("minecolonies:warehouse"),
         "minecolonies:blockpostbox" => Some("minecolonies:postbox"),
         "minecolonies:blockstash" => Some("minecolonies:stash"),
@@ -332,6 +333,12 @@ fn rack_container(menu: Option<&str>) -> mod_api::ModContainer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enchanter_factory_sets_java_building_entry() {
+        let data = new_building("minecolonies:blockhutenchanter");
+        assert_eq!(data.get(&"type".into()), Some(&Tag::String("minecolonies:enchanter".into())));
+    }
 
     #[test]
     fn load_migration_preserves_existing_fields_and_only_adds_missing_defaults() {
