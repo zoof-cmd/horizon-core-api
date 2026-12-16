@@ -3,10 +3,22 @@ use minecolonies_colony::buildings::BuildingRegistry;
 use minecolonies_colony::worker_ai::{WorkerState, WorkerWorld};
 use mod_api::{Compound, Tag};
 
-pub(crate) fn allowed(host: &dyn mod_api::ServerHost, entity: mod_api::EntityRef, citizen: &Compound) -> bool {
+fn rain_allows_work(raining: Option<bool>, effect: Option<f64>) -> bool {
+    match raining {
+        Some(false) => true,
+        Some(true) => effect.is_some_and(|value| value > 0.0),
+        None => false,
+    }
+}
+
+pub(crate) fn allowed(host: &dyn mod_api::ServerHost, entity: mod_api::EntityRef, colony: &Compound, citizen: &Compound) -> bool {
     let Some(level) = entity.level(host) else { return false };
+    // TODO(Port) group 5: configuration and per-building rain exemptions.
+    // TODO(Port) group 5: replace this conservative daylight restriction with
+    // CitizenAI's sleep priority so WORK_LONGER can extend the working day.
     if !matches!(level.day_time(host), Some(day) if day.rem_euclid(24_000) <= 10_000)
-        || level.is_raining(host) != Some(false) { return false; }
+        || !rain_allows_work(level.is_raining(host), crate::research_runtime::effect_strength(
+            colony, "minecolonies:effects/workinginrainunlock")) { return false; }
     if !matches!(citizen.get(&"saturation".into()), Some(Tag::Double(value)) if f64::from_bits(*value) >= 60.0) {
         return false;
     }
@@ -171,6 +183,14 @@ impl WorkerWorld for BuilderWorld {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rain_research_unlocks_work_without_assuming_missing_weather() {
+        assert!(super::rain_allows_work(Some(false), None));
+        assert!(!super::rain_allows_work(Some(true), None));
+        assert!(!super::rain_allows_work(Some(true), Some(0.0)));
+        assert!(super::rain_allows_work(Some(true), Some(0.5)));
+        assert!(!super::rain_allows_work(None, Some(1.0)));
+    }
     use super::*;
     use minecolonies_colony::workorders::{WorkOrder, WorkOrderType};
 

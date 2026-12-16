@@ -155,7 +155,7 @@ pub(crate) fn tick_ai(
                     crate::citizen::sleep::decide(host, entity, colony, citizen, colony_id, citizen_id, state)
                         .or_else(|| crate::citizen::eat::start(host, entity, colony, citizen, state))
                         .or_else(|| {
-                            let eligible = crate::citizen::worker_runtime::allowed(host, entity, citizen)
+                            let eligible = crate::citizen::worker_runtime::allowed(host, entity, colony, citizen)
                                 && crate::citizen::worker_runtime::builder(colony, citizen).is_some();
                             if eligible && state == CitizenAIState::Idle { Some(CitizenAIState::Work) }
                             else if !eligible && matches!(state, CitizenAIState::Work | CitizenAIState::Working) {

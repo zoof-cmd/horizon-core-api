@@ -21,6 +21,8 @@
 - `walkingmultiplier`, `healthaddition` — атрибуты загруженной сущности жителя.
 - `healingsaturationlimitaddition`, `regenerationmultiplier` — восстановление
   здоровья; TODO(Port) группа 5: полный жизненный цикл и прочие эффекты updateHealing.
+- `workinginrainunlock` — разрешение на работу строителя под дождём;
+  TODO(Port) группа 5: остальные профессии, конфигурация и исключения строений.
 
 ## Ограничены движком
 
@@ -52,7 +54,7 @@ TODO(Port) группа 5: `archerdamageaddition`, `fleeingspeedaddition`,
 `teachingmultiplier`, `tooldurabilitymultiplier`, `looting`, `mounthealth`,
 `mountarmor`, `consumearrowsunlock`, `knighttauntmobsunlock`, `guardcrit`,
 `minerfireresunlock`, `piercingarrowsunlock`, `platearmorunlock`, `retreatunlock`,
-`shieldusageunlock`, `whirlwindabilityunlock`, `workinginrainunlock`,
+`shieldusageunlock`, `whirlwindabilityunlock`,
 `usetotemunlock`, `consumepotions`, `softshoesunlock`, `fishingtreasure`,
 `netherexpeditionlog`, `masks`, `vaccines`, `standard`, `marksman`, `huscarl`.
 
