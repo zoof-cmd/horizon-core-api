@@ -8,6 +8,8 @@ pub use minecolonies_research;
 
 mod registry;
 mod raider_stats;
+#[cfg(test)]
+mod raider_entity_declarations;
 mod raider_equipment;
 mod raid_nbt;
 mod items;
