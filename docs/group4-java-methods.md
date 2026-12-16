@@ -1,8 +1,8 @@
 # Группа 4: инвентаризация методов Java
 
 Автоматическая инвентаризация объявленных непосредственно в классах public-методов
-и protected override дополнена вручную методами модулей; конструкторы, вложенные
-классы и унаследованные методы не включены.
+и protected override дополнена вручную методами модулей и значимыми
+конструкторами; вложенные классы и унаследованные методы не включены.
 Совпадение имени не доказывает перенос: такие строки требуют ручной проверки.
 «Частично» отдельно указывает отсутствие игровой интеграции; «перенесено» для
 поля означает перенос геттера/сеттера, но не доказательство полной совместимости.
@@ -177,8 +177,9 @@
 | `minecolonies.core.colony.buildings.modules.WarehouseModule` | `serializeNBT(CompoundTag)` (стр. 39) | частично: `building_modules/warehouse.rs::write`, подключён к сохранению attachment; игровой upgrade и view не подключены |
 | `minecolonies.core.colony.buildings.modules.WarehouseRequestQueueModule` | `deserializeNBT(CompoundTag)` (стр. 30) | частично: `building_modules/warehouse_queue.rs::read`, opaque factory-токены; проверка factory и gameplay не подключены |
 | `minecolonies.core.colony.buildings.modules.WarehouseRequestQueueModule` | `serializeNBT(CompoundTag)` (стр. 40) | частично: `building_modules/warehouse_queue.rs::write`, подключён к сохранению attachment; factory и view не подключены |
-| `minecolonies.core.colony.buildings.modules.SettingsModule` | `deserializeNBT(CompoundTag)` (стр. 56) | частично: `building_modules/settings.rs::read` для 20 producer; динамический builder и runtime callbacks не подключены |
-| `minecolonies.core.colony.buildings.modules.SettingsModule` | `serializeNBT(CompoundTag)` (стр. 82) | частично: `building_modules/settings.rs::write` для 20 producer; builder и view не подключены |
+| `minecolonies.core.colony.buildings.modules.SettingsModule` | `deserializeNBT(CompoundTag)` (стр. 56) | частично: `building_modules/settings.rs::read` для 21 producer; динамический реестр builder и runtime callbacks не подключены |
+| `minecolonies.core.colony.buildings.modules.SettingsModule` | `serializeNBT(CompoundTag)` (стр. 82) | частично: `building_modules/settings.rs::write` для 21 producer; динамический реестр builder и view не подключены |
+| `minecolonies.core.colony.buildings.modules.settings.BuilderModeSetting` | `BuilderModeSetting(List<String>, int)` (стр. 43) | частично: `building_modules/settings.rs::read` сопоставляет встроенные имена и сохраняет неизвестные; динамический реестр отсутствует |
 | `minecolonies.core.colony.buildings.modules.settings.BoolSetting` | `trigger()` (стр. 110) | частично: `building_modules/settings.rs::trigger`, runtime/UI ещё не подключён |
 | `minecolonies.core.colony.buildings.modules.settings.StringSetting` | `trigger()` | частично: `building_modules/settings.rs::trigger`, ограничения активных вариантов и runtime/UI не подключены |
 | `minecolonies.core.colony.buildings.modules.AbstractCraftingBuildingModule` | `deserializeNBT(CompoundTag)` (стр. 234) | частично: `building_modules/crafting.rs::read`, UUID и legacy-вложение; registerUse и factory других токенов не подключены |

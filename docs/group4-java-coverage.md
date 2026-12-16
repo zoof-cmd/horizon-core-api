@@ -101,9 +101,10 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   преобразования и потери UUID; создание токенов, проверка factory, view,
   lifecycle и передача dirty зданию ещё не подключены.
 - `SettingsModule`: скрипт `tools/group4_extract_settings.py` сверяет 21 producer
-  и 61 ключ с Java; NBT поддерживает 20 producer и зарегистрированные factory.
-  `builder_settings` отключён: `BuilderModeSetting` зависит от живого реестра
-  итераторов и конфигурации Structurize. UI, research gating, игровые callbacks
+  и 61 ключ с Java; NBT поддерживает 21 producer и зарегистрированные factory.
+  `builder_settings` использует встроенный Java список и default-конфигурацию,
+  неизвестные итераторы сохраняет без изменений; живой реестр и конфигурация
+  Structurize остаются TODO(Port). UI, research gating, игровые callbacks
   и разрешение рецепта ещё не подключены; полная реализация остаётся частичной.
 - `AbstractCraftingBuildingModule`: NBT `recipes`/`disabledrecipes` и legacy
   ключи классов для известных producer подключены к сохранению. Регистрируется

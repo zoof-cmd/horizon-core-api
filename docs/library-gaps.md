@@ -352,6 +352,17 @@ entity); обработчик creative-установки с якорем хиж
 - `docs/structurize-pack-resources.md:13`, `:15`
 - `docs/structurize-build-tool.md:12`
 
+**Настройка итератора между модами.** `ConfigHost::setting` в
+`crates/horizon-mod-vocab/src/host/config.rs:32` разрешает читать только
+настройки вызывающего мода. Для Java `BuilderModeSetting` нужен выбранный
+Structurize `iteratorType` и актуальный публичный реестр итераторов.
+Добавить opt-in read-only межмодовый доступ к опубликованной настройке и
+реестру либо публичный мост Structurize, отдающий оба значения; не открывать
+чтение произвольных чужих конфигов. Место порта:
+`examples/ports/minecolonies/src/building_modules/settings.rs`
+(`SettingsModule::new`, чтение factory 56). Пока используется Java default и
+неизвестные сохранённые итераторы сохраняются без изменений.
+
 ## 16. Предметы: подсказки, спавн-яйца, прочее
 
 **Движок.** `crates/horizon-client/src/block_entity_item.rs:90`

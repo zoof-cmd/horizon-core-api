@@ -59,9 +59,8 @@ pub(super) struct SettingsModule {
 
 impl SettingsModule {
     pub(super) fn new(building: [i32; 3], key: &str) -> Option<Self> {
-        // Java reads the builder mode from Structurize's runtime iterator
-        // registry and config. A static extracted default would overwrite it.
-        if key == "builder_settings" { return None; }
+        // TODO(Port): Structurize's dynamic iterator registry and configured
+        // default are not ported; extracted built-ins use Java's default config.
         let settings = definitions().get(key)?.as_array()?.iter().map(|entry| {
             let key = entry.get("key")?.as_str()?.to_owned();
             let id = i16::try_from(entry.get("factory_id")?.as_i64()?).ok()?;
@@ -142,9 +141,26 @@ impl PersistentBuildingModule for SettingsModule {
                 let Some(Tag::Compound(default)) = setting.initial.get(&"Data".into()) else { return Err("invalid default".into()) };
                 let Some(Tag::List(options)) = default.get(&"settings".into()) else { return Err("invalid default options".into()) };
                 let Some(Tag::Compound(updated)) = value.get_mut(&"Data".into()) else { return Err("invalid data".into()) };
-                let Some(Tag::Int(index)) = updated.get_mut(&"value".into()) else { return Err("invalid choice".into()) };
-                if *index >= options.len() as i32 { *index = options.len() as i32 - 1; }
-                updated.insert("settings".into(), Tag::List(options.clone()));
+                if setting.id == 56 {
+                    // BuilderModeSetting resolves the old selected name in the
+                    // current iterator registry, not by the old index.
+                    let Some(Tag::Int(index)) = updated.get(&"value".into()) else { return Err("invalid choice".into()) };
+                    let Some(Tag::List(old)) = updated.get(&"settings".into()) else { return Err("invalid options".into()) };
+                    let selected = usize::try_from(*index).ok().and_then(|i| old.get(i))
+                        .and_then(|tag| match tag { Tag::Compound(item) => item.get(&"value".into()), _ => None })
+                        .ok_or("invalid builder mode")?;
+                    if let Some(index) = options.iter().position(|tag|
+                        matches!(tag, Tag::Compound(item) if item.get(&"value".into()) == Some(selected))) {
+                        updated.insert("value".into(), Tag::Int(index as i32));
+                        updated.insert("settings".into(), Tag::List(options.clone()));
+                    }
+                    // Unknown third-party iterator: retain the original list
+                    // until the Structurize registry can verify it.
+                } else {
+                    let Some(Tag::Int(index)) = updated.get_mut(&"value".into()) else { return Err("invalid choice".into()) };
+                    if *index >= options.len() as i32 { *index = options.len() as i32 - 1; }
+                    updated.insert("settings".into(), Tag::List(options.clone()));
+                }
             }
             setting.value = value;
         }
@@ -157,7 +173,13 @@ impl PersistentBuildingModule for SettingsModule {
             ("value".into(), Tag::Compound(setting.value.clone())),
         ].into())).collect();
         list.extend(self.other.iter().cloned());
-        target.insert("settingslist".into(), Tag::List(list));
+        let list = Tag::List(list);
+        // Legacy nested settings remain authoritative on the next read.
+        if let Some(value) = target.get_mut(&"settings".into()) {
+            let Tag::Compound(nested) = value else { return Err("invalid settings compound".into()) };
+            nested.insert("settingslist".into(), list.clone());
+        }
+        target.insert("settingslist".into(), list);
         Ok(())
     }
 }
@@ -170,7 +192,6 @@ mod tests {
     #[test]
     fn every_static_producer_constructs_and_roundtrips() {
         for (key, _) in definitions().as_object().unwrap() {
-            if key == "builder_settings" { continue; }
             let module = SettingsModule::new([1, 2, 3], key).unwrap();
             let mut nbt = Compound::default();
             module.write(&mut nbt).unwrap();
@@ -215,5 +236,48 @@ mod tests {
         let Tag::Compound(data) = setting.value.get(&"Data".into()).unwrap() else { panic!() };
         let Tag::Compound(default) = setting.initial.get(&"Data".into()).unwrap() else { panic!() };
         assert_eq!(data.get(&"settings".into()), default.get(&"settings".into()));
+    }
+
+    #[test]
+    fn builder_mode_matches_by_name_and_preserves_unknown_iterators() {
+        let saved = |names: &[&str], index| -> Compound {
+            let choices = names.iter().map(|name| Tag::Compound([
+                ("value".into(), Tag::String((*name).into())),
+            ].into())).collect();
+            [("settingslist".into(), Tag::List(vec![Tag::Compound([
+                ("key".into(), Tag::String("minecolonies:buildmode".into())),
+                ("value".into(), Tag::Compound([
+                    ("NType".into(), Tag::Short(56)),
+                    ("Data".into(), Tag::Compound([
+                        ("value".into(), Tag::Int(index)),
+                        ("settings".into(), Tag::List(choices)),
+                    ].into())),
+                ].into())),
+            ].into())]))].into()
+        };
+        let mut module = SettingsModule::new([0, 0, 0], "builder_settings").unwrap();
+        module.read(&saved(&["random", "hilbert"], 1)).unwrap();
+        assert_eq!(module.value("minecolonies:buildmode"), Some(&Tag::Int(1)));
+        let custom = saved(&["default", "othermod:iterator"], 1);
+        let mut module = SettingsModule::new([0, 0, 0], "builder_settings").unwrap();
+        module.read(&custom).unwrap();
+        let setting = module.settings.iter().find(|s| s.key == "minecolonies:buildmode").unwrap();
+        let Tag::Compound(data) = setting.value.get(&"Data".into()).unwrap() else { panic!() };
+        assert_eq!(data.get(&"value".into()), Some(&Tag::Int(1)));
+        assert!(matches!(data.get(&"settings".into()), Some(Tag::List(items)) if items.len() == 2));
+    }
+
+    #[test]
+    fn saved_nested_settings_do_not_override_new_values() {
+        let mut module = SettingsModule::new([0, 0, 0], "beekeeper_settings").unwrap();
+        let mut nested = Compound::default();
+        module.write(&mut nested).unwrap();
+        let mut target: Compound = [("settings".into(), Tag::Compound(nested))].into();
+        module.read(&target).unwrap();
+        module.trigger("minecolonies:breeding").unwrap();
+        module.write(&mut target).unwrap();
+        let mut restored = SettingsModule::new([0, 0, 0], "beekeeper_settings").unwrap();
+        restored.read(&target).unwrap();
+        assert_eq!(restored.value("minecolonies:breeding"), Some(&Tag::Byte(0)));
     }
 }
