@@ -697,8 +697,8 @@
 | `api/research/ILocalResearchTree.java` | `getResearchInProgress` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `hasCompletedResearch` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `isComplete` | не проверено | требуется сверка реализации |
-| `api/research/ILocalResearchTree.java` | `readFromNBT` | не проверено | требуется сверка реализации |
-| `api/research/ILocalResearchTree.java` | `writeToNBT` | не проверено | требуется сверка реализации |
+| `api/research/ILocalResearchTree.java` | `readFromNBT` | частично | research_nbt.rs::load_tree; миграция namespace, TODO(Port) группа 6: уведомления квестов |
+| `api/research/ILocalResearchTree.java` | `writeToNBT` | частично | research_nbt.rs::save_tree; сохранение расширений и проверка неоднозначных записей |
 | `api/research/IResearchCost.java` | `getCount` | не проверено | требуется сверка реализации |
 | `api/research/IResearchCost.java` | `getItems` | не проверено | требуется сверка реализации |
 | `api/research/IResearchCost.java` | `getTranslatedName` | не проверено | требуется сверка реализации |
@@ -1678,10 +1678,10 @@
 | `core/research/LocalResearchTree.java` | `getResearchInProgress` | частично | minecolonies-research/src/local.rs::ColonyResearch::in_progress; стабильный порядок вместо HashMap |
 | `core/research/LocalResearchTree.java` | `hasCompletedResearch` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::has_completed |
 | `core/research/LocalResearchTree.java` | `isComplete` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::is_complete |
-| `core/research/LocalResearchTree.java` | `readFromNBT` | частично | research_nbt.rs::load_tree; миграция старых namespace и квестовые уведомления отсутствуют |
+| `core/research/LocalResearchTree.java` | `readFromNBT` | частично | research_nbt.rs::load_tree и ColonyResearch::load мигрируют namespace; TODO(Port) группа 6: уведомления квестов |
 | `core/research/LocalResearchTree.java` | `removeResearch` | частично | research_nbt.rs::reset_research; TODO(Port) группа 6: сброс завершённого с оплатой |
 | `core/research/LocalResearchTree.java` | `resetEffects` | частично | minecolonies-research/src/local.rs::ColonyResearch::recompute_effects; игровой reset не подключён |
-| `core/research/LocalResearchTree.java` | `writeToNBT` | частично | research_nbt.rs::save_tree; неизвестные записи не удаляются без миграции |
+| `core/research/LocalResearchTree.java` | `writeToNBT` | частично | research_nbt.rs::save_tree сохраняет расширения при миграции; неоднозначные записи отклоняются |
 | `core/research/ResearchEffectCategory.java` | `get` | перенесено | minecolonies-research/src/global.rs::EffectCategory::get |
 | `core/research/ResearchEffectCategory.java` | `getDisplay` | перенесено | minecolonies-research/src/global.rs::EffectCategory::display |
 | `core/research/ResearchEffectCategory.java` | `getId` | частично | minecolonies-research/src/global.rs::parse_effect_categories → поля EffectCategory; вместо Java getters |
@@ -1692,4 +1692,4 @@
 | `core/research/ResearchEffectManager.java` | `getEffectStrength` | перенесено | minecolonies-research/src/local.rs::EffectManager::strength |
 | `core/research/ResearchEffectManager.java` | `removeAllEffects` | перенесено | minecolonies-research/src/local.rs::EffectManager::clear |
 
-Итого: 1646; сверено: 156; не проверено: 1490.
+Итого: 1646; сверено: 158; не проверено: 1488.

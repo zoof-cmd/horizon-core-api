@@ -78,6 +78,14 @@ pub(crate) fn load_tree(global: &GlobalResearchTree, research: &Compound) -> Res
     Ok(ColonyResearch::load(global, entries))
 }
 
+fn matches_saved_research(model: &ColonyResearch, old: &LocalResearch, current: &LocalResearch) -> bool {
+    if old.id == current.id && old.branch == current.branch { return true; }
+    if !old.branch.starts_with("minecraft:") || model.get(&old.branch, &old.id).is_some() { return false; }
+    let id_path = old.id.split_once(':').map_or(old.id.as_str(), |(_, path)| path);
+    let branch_path = old.branch.split_once(':').map_or(old.branch.as_str(), |(_, path)| path);
+    current.id == format!("minecolonies:{id_path}") && current.branch == format!("minecolonies:{branch_path}")
+}
+
 /// Save the model into the Java compound, keeping wrapper extensions.
 pub(crate) fn save_tree(model: &ColonyResearch, original: &Compound) -> Result<Compound, String> {
     let previous = match original.get(&"researchTree".into()) {
@@ -89,13 +97,14 @@ pub(crate) fn save_tree(model: &ColonyResearch, original: &Compound) -> Result<C
         Tag::Compound(wrapper) => Ok((read_record(wrapper)?, wrapper)),
         _ => Err("invalid researchTree entry".into()),
     }).collect::<Result<Vec<_>, String>>()?;
-    if previous.iter().any(|(old, _)| !model.all().any(|item| item.id == old.id && item.branch == old.branch)) {
+    if previous.iter().any(|(old, _)| model.all().filter(|item| matches_saved_research(model, old, item)).count() != 1)
+        || model.all().any(|item| previous.iter().filter(|(old, _)| matches_saved_research(model, old, item)).count() > 1) {
         return Err("research migration needs explicit preservation of old records".into());
     }
     let mut entries = Vec::new();
     for item in model.all() {
         let original = previous.iter()
-            .find(|(old, _)| old.id == item.id && old.branch == item.branch)
+            .find(|(old, _)| matches_saved_research(model, old, item))
             .map(|(_, wrapper)| *wrapper);
         entries.push(Tag::Compound(write_record(item, original)?));
     }
@@ -122,7 +131,7 @@ pub(crate) fn reset_research(
     for entry in entries {
         let Tag::Compound(wrapper) = entry else { return Err("invalid researchTree entry".into()) };
         let research = read_record(wrapper)?;
-        if research.branch == branch && research.id == id {
+        if matches_saved_research(&model, &research, local) {
             removed += 1;
         } else {
             remaining.push(entry.clone());
@@ -234,5 +243,43 @@ mod tests {
         assert_eq!(reset.get(&"extension".into()), Some(&Tag::Int(7)));
         let duplicate: Compound = [("researchTree".into(), Tag::List(vec![Tag::Compound(running.clone()), Tag::Compound(running)]))].into();
         assert!(reset_research(&global, &duplicate, "minecolonies:civil", "minecolonies:civil/a", false).is_err());
+    }
+
+    #[test]
+    fn migration_keeps_factory_extensions_and_can_cancel_old_namespace() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        files.insert("minecolonies:civil/a".into(), serde_json::json!({"branch":"minecolonies:civil","researchLevel":1}));
+        let global = GlobalResearchTree::from_json(&files);
+        let mut record = write_record(&LocalResearch {
+            id: "minecraft:civil/a".into(), branch: "minecraft:civil".into(),
+            depth: 1, progress: 3, state: ResearchState::InProgress,
+        }, None).unwrap();
+        record.insert("extension".into(), Tag::Int(9));
+        let original: Compound = [("researchTree".into(), Tag::List(vec![Tag::Compound(record)]))].into();
+        let model = load_tree(&global, &original).unwrap();
+        let saved = save_tree(&model, &original).unwrap();
+        let Some(Tag::List(entries)) = saved.get(&"researchTree".into()) else { panic!() };
+        let Tag::Compound(wrapper) = &entries[0] else { panic!() };
+        assert_eq!(wrapper.get(&"extension".into()), Some(&Tag::Int(9)));
+        assert_eq!(read_record(wrapper).unwrap().id, "minecolonies:civil/a");
+        let reset = reset_research(&global, &original, "minecolonies:civil", "minecolonies:civil/a", false).unwrap().unwrap();
+        assert_eq!(reset.get(&"researchTree".into()), Some(&Tag::List(vec![])));
+    }
+
+    #[test]
+    fn migration_refuses_colliding_old_and_new_records() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        files.insert("minecolonies:civil/a".into(), serde_json::json!({"branch":"minecolonies:civil","researchLevel":1}));
+        let global = GlobalResearchTree::from_json(&files);
+        let make = |namespace| Tag::Compound(write_record(&LocalResearch {
+            id: format!("{namespace}:civil/a"), branch: format!("{namespace}:civil"),
+            depth: 1, progress: 1, state: ResearchState::InProgress,
+        }, None).unwrap());
+        let original: Compound = [("researchTree".into(), Tag::List(vec![make("minecraft"), make("minecolonies")]))].into();
+        let model = load_tree(&global, &original).unwrap();
+        assert!(save_tree(&model, &original).is_err());
+        assert!(reset_research(&global, &original, "minecolonies:civil", "minecolonies:civil/a", false).is_err());
     }
 }
