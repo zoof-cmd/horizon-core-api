@@ -12,6 +12,7 @@ mod raider_stats;
 mod raider_entity_declarations;
 mod raider_equipment;
 mod raid_nbt;
+mod raid_spawn;
 mod items;
 mod blocks;
 mod block_entities;

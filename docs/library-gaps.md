@@ -11,6 +11,10 @@
   но не выполняет действия яйца с блоком спавнера и не применяет EntityTag
   предмета. Обработчик яиц группы 7 пока поддерживает только клик по блоку;
   остальные расхождения описаны в `docs/registry-audit-minecolonies.md`.
+- `crates/horizon-mod-vocab/src/host/levels.rs::level_spawn_mob` всегда вызывает
+  `finalize_spawn` и ванильную финализацию, тогда как Java
+  `RaiderMobUtils::spawn` создаёт рейдера напрямую через `EntityType.create`.
+  Для точного пути требуется создание моба без финализации.
   Для неудачи `ItemScrollGuardHelp` нужен также вариант без `finalizeSpawn`:
   Java создаёт ламу через `EntityType.create`, тогда как `level_spawn_mob`
   выполняет инициализацию спавна.
