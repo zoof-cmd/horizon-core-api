@@ -15,9 +15,9 @@ pub(crate) fn uuid_string(uuid: u128) -> String {
 }
 
 impl ColonyManager {
-    /// Create a synchronous request in the cached manager and persist its
-    /// Java identity and building indexes transactionally. Assignment is a
-    /// separate step until the live request world is available.
+    /// Create and assign a synchronous request transactionally. Until the
+    /// world adapter can inspect inventories, refuse providers whose choice
+    /// would depend on unavailable world data rather than misassigning them.
     pub(crate) fn create_request(
         &mut self, colony_id: i32, workplace: [i32; 3], citizen: i32,
         request: minecolonies_colony::requests::Requestable, random: &mut mod_api::LegacyRandom,
@@ -31,8 +31,18 @@ impl ColonyManager {
             matches!(record.get(&"id".into()), Some(Tag::Int(id)) if *id == citizen));
         if citizens.next().is_none() { return Err("citizen missing"); }
         if citizens.next().is_some() { return Err("duplicate citizen id"); }
-        self.update_requests(colony_id, |manager|
-            crate::request_nbt::prepare_building_request(manager, &colony, workplace, citizen, request, random))
+        self.update_requests(colony_id, |manager| {
+            use minecolonies_colony::requests::ResolverKind;
+            if manager.resolvers.iter().any(|resolver|
+                !matches!(resolver.kind, ResolverKind::Retrying | ResolverKind::Player)) {
+                return Err("live resolver world unavailable");
+            }
+            let id = crate::request_nbt::prepare_building_request(
+                manager, &colony, workplace, citizen, request, random)?;
+            let world = crate::request_nbt::ColonyRequestWorld::new(&colony);
+            manager.assign(&world, id, &[]).ok_or("no applicable resolver")?;
+            Ok(id)
+        })
     }
 
     /// Stage job request failures in the cached manager and write them through.

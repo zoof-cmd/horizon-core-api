@@ -2006,7 +2006,13 @@ mod tests {
             ("RequestResolverAssignmentsStoreId".into(), token(3)),
             ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
                 store(1, factory(32, [("List".into(), Tag::List(vec![]))].into())),
-                store(2, factory(33, [("List".into(), Tag::List(vec![]))].into())),
+                store(2, factory(33, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(88)), ("Resolver".into(), factory(25, [
+                        ("Token".into(), token(88)),
+                        ("Location".into(), factory(1, [("Pos".into(), Tag::Long(0))].into())),
+                        ("Requests".into(), Tag::List(vec![])), ("Delays".into(), Tag::List(vec![])),
+                    ].into())),
+                ].into())]))].into())),
                 store(3, factory(35, [("List".into(), Tag::List(vec![]))].into())),
                 store(4, factory(37, [
                     ("OpenRequestByCitizen".into(), Tag::List(vec![])),
@@ -2044,11 +2050,20 @@ mod tests {
         let uuid = loaded.imported_tokens.uuid(id).unwrap();
         assert_eq!(manager.request_cache[&1].imported_tokens.uuid(id), Some(uuid));
         assert_eq!(RequestNbt::read(saved).unwrap().building_requests(4, 7).unwrap(), (vec![uuid], vec![]));
+        let resolver_id = loaded.imported_tokens.token(88).unwrap();
+        assert_eq!(loaded.resolver_for(id), Some(resolver_id));
+        assert_eq!(loaded.retrying[&id], (1, 1200));
         let before = manager.clone();
         assert!(manager.create_request(1, [0, 0, 0], 8, requested, &mut mod_api::LegacyRandom::new(1)).is_err());
         assert_eq!(manager, before);
         assert!(manager.create_request(1, [0, 0, 0], 7, Requestable::Opaque, &mut mod_api::LegacyRandom::new(1)).is_err());
         assert_eq!(manager, before);
+        let mut unknown_world = manager.clone();
+        unknown_world.request_cache.get_mut(&1).unwrap().add_resolver(ResolverKind::Building, [0, 0, 0]);
+        let before = unknown_world.clone();
+        assert_eq!(unknown_world.create_request(1, [0, 0, 0], 7, Requestable::Burnable { count: 1 },
+            &mut mod_api::LegacyRandom::new(1)), Err("live resolver world unavailable"));
+        assert_eq!(unknown_world, before);
     }
 
     #[test]
