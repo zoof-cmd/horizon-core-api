@@ -100,7 +100,7 @@ pub(crate) fn save(data: &mut Compound, manager: &RaidManager) -> Result<(), &'s
 }
 
 /// Until raid events and citizen capacity are reconstructed, defer unknown event
-/// states and the first night after losses. Scheduling is handled separately.
+/// states and losses unless the empty building list proves capacity is one.
 pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Result<bool, &'static str> {
     let mut state = load(data)?;
     match data.get(&"event_manager".into()) {
@@ -111,8 +111,22 @@ pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Res
     }
     if game_time > 0 && state.nights_since_last_raid == 0 {
         if let Some(history) = state.histories.last() {
-            if history.lost_citizens != 0 { return Ok(false); }
-            state.raid_difficulty = state.raid_difficulty.saturating_add(1).min(14);
+            if history.lost_citizens == 0 {
+                state.raid_difficulty = state.raid_difficulty.saturating_add(1).min(14);
+            } else {
+                // With an explicitly empty building list Java's maxCitizens is
+                // provably 1, regardless of research and configuration.
+                let empty_buildings = matches!(data.get(&"buildingManager".into()),
+                    Some(Tag::Compound(manager))
+                        if matches!(manager.get(&"buildings".into()), Some(Tag::List(buildings)) if buildings.is_empty()));
+                if !empty_buildings || history.lost_citizens < 0 { return Ok(false); }
+                let lost_fraction = f64::from(history.lost_citizens);
+                let reduction = (lost_fraction / 0.15) as i32;
+                state.raid_difficulty = state.raid_difficulty.saturating_sub(reduction).max(1);
+                state.extra_days_to_next_raid = (f64::from(
+                    minecolonies_colony::raids::RaidConfig::default().average_nights_between_raids
+                ) * 0.4).ceil() as i32;
+            }
         }
     }
     state.nights_since_last_raid = if game_time <= 0 { 0 } else {
@@ -246,5 +260,23 @@ mod tests {
         let before = colony.clone();
         assert_eq!(advance_unraided_night(&mut colony, 13000), Ok(false));
         assert_eq!(colony, before);
+    }
+
+    #[test]
+    fn first_night_after_losses_uses_proven_minimum_capacity() {
+        let mut colony = Compound::new();
+        let mut state = RaidManager::default();
+        let mut history = RaidHistory::new(8, 1000);
+        history.lost_citizens = 1;
+        state.histories.push(history);
+        save(&mut colony, &state).unwrap();
+        colony.insert("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(Vec::new())),
+        ].into()));
+        assert_eq!(advance_unraided_night(&mut colony, 13000), Ok(true));
+        let state = load(&colony).unwrap();
+        assert_eq!(state.raid_difficulty, 1);
+        assert_eq!(state.extra_days_to_next_raid, 6);
+        assert_eq!(state.nights_since_last_raid, 1);
     }
 }
