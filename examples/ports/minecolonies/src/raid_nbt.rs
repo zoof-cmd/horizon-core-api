@@ -99,16 +99,21 @@ pub(crate) fn save(data: &mut Compound, manager: &RaidManager) -> Result<(), &'s
     Ok(())
 }
 
-/// Until raid events are reconstructed, only advance a colony for which there
-/// is no saved history and no saved event at all. Scheduling is handled separately.
+/// Until raid events and citizen capacity are reconstructed, defer unknown event
+/// states and the first night after losses. Scheduling is handled separately.
 pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Result<bool, &'static str> {
     let mut state = load(data)?;
-    if !state.histories.is_empty() { return Ok(false); }
     match data.get(&"event_manager".into()) {
         None => {}
         Some(Tag::Compound(events)) if list(events, "events_list")?.is_empty() => {}
         Some(Tag::Compound(_)) => return Ok(false),
         _ => return Err("invalid event manager"),
+    }
+    if game_time > 0 && state.nights_since_last_raid == 0 {
+        if let Some(history) = state.histories.last() {
+            if history.lost_citizens != 0 { return Ok(false); }
+            state.raid_difficulty = state.raid_difficulty.saturating_add(1).min(14);
+        }
     }
     state.nights_since_last_raid = if game_time <= 0 { 0 } else {
         state.nights_since_last_raid.wrapping_add(1)
@@ -214,5 +219,32 @@ mod tests {
         assert!(schedule_raid(&state, false, true, &config, || panic!("guaranteed")));
         assert!(schedule_raid(&state, true, false, &config, || panic!("pending")));
         assert!(!schedule_raid(&state, false, false, &config, || panic!("ineligible")));
+    }
+
+    #[test]
+    fn past_raid_without_losses_increases_difficulty_once() {
+        let mut colony = Compound::new();
+        let mut state = RaidManager::default();
+        state.histories.push(RaidHistory::new(8, 1000));
+        save(&mut colony, &state).unwrap();
+        assert_eq!(advance_unraided_night(&mut colony, 13000), Ok(true));
+        let state = load(&colony).unwrap();
+        assert_eq!((state.raid_difficulty, state.nights_since_last_raid), (8, 1));
+        assert_eq!(advance_unraided_night(&mut colony, 37000), Ok(true));
+        let state = load(&colony).unwrap();
+        assert_eq!((state.raid_difficulty, state.nights_since_last_raid), (8, 2));
+    }
+
+    #[test]
+    fn first_night_after_losses_waits_for_population_capacity() {
+        let mut colony = Compound::new();
+        let mut state = RaidManager::default();
+        let mut history = RaidHistory::new(8, 1000);
+        history.lost_citizens = 1;
+        state.histories.push(history);
+        save(&mut colony, &state).unwrap();
+        let before = colony.clone();
+        assert_eq!(advance_unraided_night(&mut colony, 13000), Ok(false));
+        assert_eq!(colony, before);
     }
 }
