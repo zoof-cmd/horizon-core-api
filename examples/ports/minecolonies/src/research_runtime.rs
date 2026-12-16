@@ -208,6 +208,27 @@ mod tests {
     }
 
     #[test]
+    fn unlockable_instant_autostarts_without_university_and_invalid_nbt_is_untouched() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:effects/test".into(), serde_json::json!({"effect":true}));
+        files.insert("minecolonies:unlock".into(), serde_json::json!({"branch-name":"unlock", "branch-type":"unlockables"}));
+        files.insert("minecolonies:unlock/a".into(), serde_json::json!({
+            "branch":"minecolonies:unlock", "researchLevel":1, "autostart":true, "instant":true,
+            "effects":[{"id":"minecolonies:effects/test"}]
+        }));
+        let global = GlobalResearchTree::from_json(&files);
+        let mut colony = Compound::new();
+        assert!(advance_colony(&mut colony, &global).unwrap());
+        let Some(Tag::Compound(saved)) = colony.get(&"research".into()) else { panic!() };
+        let model = crate::research_nbt::load_tree(&global, saved).unwrap();
+        assert!(model.is_complete("minecolonies:unlock/a"));
+        let mut corrupt: Compound = [("research".into(), Tag::Int(1))].into();
+        let original = corrupt.clone();
+        assert!(advance_colony(&mut corrupt, &global).is_err());
+        assert_eq!(corrupt, original);
+    }
+
+    #[test]
     fn reads_assigned_researchers_and_rejects_bad_data() {
         let colony: Compound = [
             ("citizens".into(), Tag::List(vec![Tag::Compound([("id".into(), Tag::Int(3))].into())])),
