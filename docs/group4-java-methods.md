@@ -12,8 +12,8 @@
 |---|---|---|
 | `structurize.items.ItemBuildTool` | `useOn(final UseOnContext context)` (стр. 32) | частично: `examples/ports/structurize/src/build_tool_client.rs::click_block`; полный Java placement flow не проверен |
 | `structurize.items.ItemBuildTool` | `use(final Level worldIn, final Player playerIn, final InteractionHand handIn)` (стр. 42) | частично: `examples/ports/structurize/src/build_tool_client.rs::click_air`; обработка без выбранной позиции не полна |
-| `structurize.items.ItemBuildTool` | `getCraftingRemainingItem(final ItemStack itemStack)` (стр. 55) | TODO(Port) группа 4: остаток инструмента после крафта не подключён |
-| `structurize.items.ItemBuildTool` | `hasCraftingRemainingItem(final ItemStack itemStack)` (стр. 66) | TODO(Port) группа 4: правило непустого инструмента после крафта не подключено |
+| `structurize.items.ItemBuildTool` | `getCraftingRemainingItem(final ItemStack itemStack)` (стр. 55) | перенесено: `structurize/src/build_tool_item.rs` возвращает копию стека; пустой стек представлен отсутствием стека |
+| `structurize.items.ItemBuildTool` | `hasCraftingRemainingItem(final ItemStack itemStack)` (стр. 66) | перенесено: `structurize/src/build_tool_item.rs` возвращает остаток непустого стека; пустой стек не вызывает hook |
 | `structurize.client.gui.WindowExtendedBuildTool` | `confirmClicked()` (стр. 194) | TODO(Port) группа 4: выбор placement handler и подтверждение всех Java условий неполны |
 | `structurize.client.gui.WindowExtendedBuildTool` | `onOpened()` (стр. 266) | частично: `examples/ports/structurize/src/build_tool_client.rs::tick`; каталог и состояние не соответствуют полному Java UI |
 | `structurize.client.gui.WindowExtendedBuildTool` | `cancelClicked()` (стр. 290) | частично: `examples/ports/structurize/src/build_tool_client.rs::tick`; возврат к родительскому окну не подтверждён |

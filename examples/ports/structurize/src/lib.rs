@@ -6,6 +6,7 @@ pub use structurize_packs;
 pub use structurize_placement;
 
 pub mod build_tool;
+mod build_tool_item;
 pub mod block_item_registry;
 mod build_tool_client;
 mod commands;
@@ -57,6 +58,7 @@ impl mod_api::Hooks for Structurize {
     }
     fn register(&self, r: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
         build_tool::register(r);
+        build_tool_item::register(r);
     }
     fn blocks(&self, context: &mod_api::RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
         packs::set_mods(context.mods().ids().map(str::to_owned).collect());
