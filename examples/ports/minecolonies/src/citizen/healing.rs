@@ -17,6 +17,7 @@ fn eligible(health: f32, max: f32, sick: bool, attacked: bool) -> bool {
 
 pub(crate) fn tick(host: &mut dyn ServerHost, entity: EntityRef, colony: &Compound, citizen: &Compound) -> Option<()> {
     let living = host.living(entity)?;
+    if !living.alive(host)? { return Some(()); }
     let health = living.health(host)?;
     let max = living.max_health(host)?;
     let attacked = living.last_attacker(host).is_some();
