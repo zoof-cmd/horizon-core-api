@@ -108,11 +108,12 @@ pub(crate) struct BuilderRuntime {
     order: Option<minecolonies_colony::workorders::WorkOrder>,
     blueprint: Option<structurize::structurize_blueprint::Blueprint>,
     requirements: Option<Vec<structurize::structurize_placement::ItemStack>>,
+    scanner: Option<super::incremental_scan::IncrementalScan>,
 }
 
 impl BuilderRuntime {
     pub(crate) fn new() -> Self {
-        Self { ai: minecolonies_colony::worker_ai::WorkerAi::new(10, 20), order: None, blueprint: None, requirements: None }
+        Self { ai: minecolonies_colony::worker_ai::WorkerAi::new(10, 20), order: None, blueprint: None, requirements: None, scanner: None }
     }
 
     fn bind(&mut self, order: &minecolonies_colony::workorders::WorkOrder) {
@@ -121,25 +122,20 @@ impl BuilderRuntime {
             self.order = Some(order.clone());
             self.blueprint = None;
             self.requirements = None;
+            self.scanner = None;
         }
     }
 
     fn load_with(&mut self, load: impl FnOnce(&str, &str) -> Result<structurize::structurize_blueprint::Blueprint, String>) -> Result<(), String> {
         if self.blueprint.is_none() {
             let order = self.order.as_ref().ok_or("work order missing")?;
-            self.blueprint = Some(load(&order.pack, &order.path)?);
-        }
-        Ok(())
-    }
-
-    fn requirements_with(&mut self, scan: impl FnOnce(&minecolonies_colony::workorders::WorkOrder)
-        -> Result<Vec<structurize::structurize_placement::ItemStack>, String>) -> Result<(), String> {
-        if self.requirements.is_none() {
-            let blueprint = self.blueprint.as_ref().ok_or("blueprint missing")?;
-            // The available API scans synchronously in a single tick.
-            // Do not perform a potentially 100,000-block scan in a server tick.
-            if blueprint.volume() > 64 { return Err("incremental resource scan unavailable".into()); }
-            self.requirements = Some(scan(self.order.as_ref().ok_or("work order missing")?)?);
+            let mut blueprint = load(&order.pack, &order.path)?;
+            let message = structurize::build_tool::BuildToolPlacementMessage {
+                kind: 2, handler_id: String::new(), pack: order.pack.clone(), path: order.path.clone(),
+                position: 0, rotation: order.rotation, mirror: if order.mirrored { 2 } else { 0 },
+            };
+            blueprint.set_rotation_mirror(message.orientation().ok_or("invalid blueprint orientation")?);
+            self.blueprint = Some(blueprint);
         }
         Ok(())
     }
@@ -163,14 +159,17 @@ impl BuilderRuntime {
             return;
         }
         if self.load_with(|pack, path| structurize::build_tool::load_blueprint(host, pack, path)).is_err() { return; }
-        let _ = self.requirements_with(|order| {
-            let message = structurize::build_tool::BuildToolPlacementMessage {
-                kind: 2, handler_id: String::new(), pack: order.pack.clone(), path: order.path.clone(),
-                position: 0, rotation: order.rotation, mirror: if order.mirrored { 2 } else { 0 },
-            };
-            let orientation = message.orientation().ok_or("invalid blueprint orientation")?;
-            structurize::build_tool::blueprint_requirements(host, level, &order.pack, &order.path, order.location, orientation)
-        });
+        let Some(blueprint) = self.blueprint.as_ref() else { return };
+        let scanner = self.scanner.get_or_insert_with(|| super::incremental_scan::IncrementalScan::new(blueprint));
+        let building_level = match world.order.kind {
+            minecolonies_colony::workorders::WorkOrderKind::Building { .. } => world.order.current_level,
+            _ => 0,
+        };
+        match scanner.tick(host, level, blueprint, world.order.location, building_level) {
+            Ok(true) => self.requirements = Some(scanner.take_items()),
+            Ok(false) => {}
+            Err(_) => self.scanner = None,
+        }
     }
 }
 
@@ -323,13 +322,7 @@ mod tests {
             Ok(structurize::structurize_blueprint::Blueprint::new(1, 1, 1))
         }).unwrap();
         runtime.load_with(|_, _| panic!("cached blueprint must not reload")).unwrap();
-        assert!(runtime.requirements_with(|_| Err("unloaded".into())).is_err());
-        runtime.requirements_with(|order| {
-            assert_eq!(order.location, [4, 64, 4]);
-            Ok(vec![structurize::structurize_placement::ItemStack::new("minecraft:stone", 2)])
-        }).unwrap();
-        assert_eq!(runtime.requirements.as_ref().unwrap()[0].count, 2);
-        runtime.requirements_with(|_| panic!("cached requirements must not rescan")).unwrap();
+        runtime.requirements = Some(vec![structurize::structurize_placement::ItemStack::new("minecraft:stone", 2)]);
         let mut changed = world.order.clone();
         changed.path = "other.blueprint".into();
         runtime.bind(&changed);
@@ -341,14 +334,4 @@ mod tests {
         }).unwrap();
     }
 
-    #[test]
-    fn synchronous_scan_refuses_large_blueprints() {
-        let (colony, citizen) = fixture();
-        let world = builder(&colony, &citizen).unwrap();
-        let mut runtime = BuilderRuntime::new();
-        runtime.bind(&world.order);
-        runtime.load_with(|_, _| Ok(structurize::structurize_blueprint::Blueprint::new(5, 5, 5))).unwrap();
-        assert!(runtime.requirements_with(|_| panic!("large scan must not run in one tick")).is_err());
-        assert!(runtime.requirements.is_none());
-    }
 }

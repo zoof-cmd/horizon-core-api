@@ -16,6 +16,12 @@ mod placement;
 mod registry;
 mod resource_rules;
 
+/// Existing server adapters needed by a colony's incremental structure job.
+pub mod builder_bridge {
+    pub use super::placement::{parse_state, ServerWorld};
+    pub use super::resource_rules::ResourceRules;
+}
+
 #[derive(Default)]
 struct Structurize;
 

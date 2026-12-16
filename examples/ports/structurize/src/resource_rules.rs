@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use structurize_blueprint::{BlockState, Compound};
 use structurize_placement::{BlockRules, HeuristicRules, ItemStack};
 
-pub(crate) struct ResourceRules {
+pub struct ResourceRules {
     items: HashMap<String, Option<ItemStack>>,
     blacklisted: HashMap<String, bool>,
     dirt: HashMap<String, bool>,
@@ -14,7 +14,7 @@ pub(crate) struct ResourceRules {
 }
 
 impl ResourceRules {
-    pub(crate) fn load(
+    pub fn load(
         host: &dyn mod_api::ServerHost,
         states: impl IntoIterator<Item = BlockState>,
     ) -> Result<Self, String> {
@@ -71,7 +71,7 @@ impl ResourceRules {
         Ok(Self { items, blacklisted, dirt, deco, fluids, missing: RefCell::new(None) })
     }
 
-    pub(crate) fn error(&self) -> Option<String> {
+    pub fn error(&self) -> Option<String> {
         self.missing.borrow().clone()
     }
 

@@ -9,7 +9,7 @@ fn coords(pos: Pos) -> [i32; 3] {
     [pos.x, pos.y, pos.z]
 }
 
-fn parse_state(value: &str) -> Option<BlockState> {
+pub fn parse_state(value: &str) -> Option<BlockState> {
     let (name, properties) = match value.split_once('[') {
         Some((name, props)) => (name, Some(props.strip_suffix(']')?)),
         None => (value, None),
@@ -24,13 +24,19 @@ fn parse_state(value: &str) -> Option<BlockState> {
     Some(state)
 }
 
-struct ServerWorld<'a> {
+pub struct ServerWorld<'a> {
     host: &'a mut dyn mod_api::ServerHost,
     level: mod_api::LevelRef,
     error: RefCell<Option<String>>,
 }
 
 impl ServerWorld<'_> {
+    pub fn new(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef) -> ServerWorld<'_> {
+        ServerWorld { host, level, error: RefCell::new(None) }
+    }
+
+    pub fn error(&self) -> Option<String> { self.error.borrow().clone() }
+
     fn fail(&self, error: String) {
         let mut slot = self.error.borrow_mut();
         if slot.is_none() {
