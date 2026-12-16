@@ -169,10 +169,10 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 
 ## Блоки и предметы
 
-Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **7 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **1 перенесено, кроме TODO(Port) группы 4**, **1 перенесено, кроме TODO(Port) группы 5**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **50 частично**,
+Журнал охватывает 316 объявлений: **102 перенесено**, **33 перенесено, кроме TODO(Library)**, **7 перенесено, кроме окна и TODO(Library)**, **55 перенесено, кроме окна**, **1 перенесено, кроме TODO(Port) группы 4**, **1 перенесено, кроме TODO(Port) группы 5**, **1 перенесено, кроме TODO(Port) группы 6 и TODO(Library)**, **15 перенесено, кроме TODO(Port) групп 5/6 и TODO(Library)**, **52 перенесено, кроме TODO(Port) групп 4/7 и TODO(Library)**, **49 частично**,
 неразобранных строк со статусом `TODO` нет.
-Явные пометки есть у 161 записей `TODO(Port)` и 104 записей `TODO(Library)`;
-75 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
+Явные пометки есть у 161 записей `TODO(Port)` и 110 записей `TODO(Library)`;
+77 из них входят также в число `TODO(Port)`. Остальные частичные записи содержат
 описания расхождений без этих пометок, поэтому числа не отражают все доработки.
 
 | ID | Статус | Причина |
@@ -489,7 +489,7 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:chorus_bread` | перенесено, кроме окна и TODO(Library) | Еда 5/20, alwaysEat, tier 2, подсказки и телепорт на поверхность в Overworld. TODO(Port) группа 4: скрытие tier в `WindowCitizenInventory`; TODO(Library) `structurize/src/resource_rules.rs::ResourceRules::is_weak_solid`: определение опоры приближённое. |
 | `minecolonies:clipboard` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowClipBoard`. |
 | `minecolonies:colonymap` | перенесено, кроме окна | Stack 64, привязка к хижине, сообщения и использование; TODO(Port) группа 4: `WindowColonyMap`. |
-| `minecolonies:compost` | частично | stack 64; TODO(Port): событие `ItemCompost::useOn` (рост культур). |
+| `minecolonies:compost` | перенесено, кроме TODO(Port) группы 6 и TODO(Library) | Stack 64; рост культур и приближённая ванильная ветка, расход и событие роста. TODO(Port) группа 6: распространение через GREEN_REVOLUTION; TODO(Library) `horizon-mod-vocab/src/host/levels.rs::level_bone_meal`: логика раздатчика, а не `BoneMealItem.applyBonemeal` игрока. |
 | `minecolonies:cookie_dough` | перенесено | `AbstractItemMinecolonies`: stack 64 (`Constants.STACKSIZE`), иных свойств и собственного поведения нет; шаблон stick. |
 | `minecolonies:firearrow` | частично | шаблон arrow, stack 64. TODO(Port): снаряд `ItemFireArrow::createArrow` и `createEntity`. |
 | `minecolonies:golden_bread` | перенесено, кроме окна и TODO(Library) | `ItemGoldenBread::{finishUsingItem,appendHoverText}`, `ItemFood::{getTooltipImage,getUseDuration,getTier}`: еда 5/6, tier 1, подсказки и лечение на 4 в `items/{food,tooltips,bread}.rs`. TODO(Library): `hooks/living_entity_use_item_finish.rs::living_entity_use_item_finish` вызывается после стандартного употребления, а Java лечит до него. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |

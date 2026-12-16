@@ -159,10 +159,13 @@ north» стали различимы.
 **Что добавить.** `ClipFluid::Source`/`Any` и результат попадания в жидкость в
 `ClipHit`; `Level.mayInteract(player, pos)` с защитой спавна; дефолтная
 жидкость генератора (`NoiseBasedChunkGenerator`); `BoneMealItem.applyBonemeal`
-от игрока с расходом и хуком.
+от игрока с расходом и хуком. Компост временно использует `level_bone_meal`:
+у него отсутствует игрок в контексте и результат сообщает о росте, а не о
+допустимости применения; событие роста также использует параметры раздатчика.
 
 **Места порта.**
 - `examples/ports/minecolonies/src/items/bottle.rs:63`, `:65`
+- `examples/ports/minecolonies/src/items/compost.rs` (ванильная ветка применения)
 - `examples/ports/structurize/src/placement.rs:133`
 - `docs/registry-audit-minecolonies.md:180`, `:492`
 - `docs/structurize-resource-discrepancies.md:42`

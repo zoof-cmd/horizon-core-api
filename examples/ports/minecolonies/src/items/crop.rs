@@ -20,6 +20,11 @@ const CROPS: &[(&str, Option<&str>)] = &[
     ("tomato", Some("temperatebiomes")),
 ];
 
+pub(super) fn is_colony_crop(id: &str) -> bool {
+    id.strip_prefix("minecolonies:")
+        .is_some_and(|name| CROPS.iter().any(|(crop, _)| *crop == name))
+}
+
 struct Crop { biome: Option<&'static str>, soil: &'static str, item: mod_api::ItemKey }
 
 fn next_age(age: u8, loaded: bool, light: i32) -> Option<u8> {
