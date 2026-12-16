@@ -1,0 +1,149 @@
+//! Java `RaidManager::read/write` NBT fields within a colony compound.
+use minecolonies_colony::raids::{RaidHistory, RaidManager};
+use mod_api::{Compound, Tag};
+
+fn int(data: &Compound, key: &str, default: i32) -> Result<i32, &'static str> {
+    match data.get(&key.into()) {
+        None => Ok(default),
+        Some(Tag::Int(n)) => Ok(*n),
+        _ => Err("invalid raid integer"),
+    }
+}
+
+fn list<'a>(data: &'a Compound, key: &str) -> Result<&'a [Tag], &'static str> {
+    match data.get(&key.into()) {
+        None => Ok(&[]),
+        Some(Tag::List(list)) => Ok(list),
+        _ => Err("invalid raid list"),
+    }
+}
+
+fn compound(tag: &Tag) -> Result<&Compound, &'static str> {
+    match tag { Tag::Compound(data) => Ok(data), _ => Err("invalid raid entry") }
+}
+
+pub(crate) fn load(data: &Compound) -> Result<RaidManager, &'static str> {
+    let mut manager = RaidManager::default();
+    manager.can_have_raider_events = match data.get(&"raidable".into()) {
+        None => true,
+        Some(Tag::Byte(value)) => *value != 0,
+        _ => return Err("invalid raidable"),
+    };
+    manager.nights_since_last_raid = int(data, "nightsRaid", 0)?;
+    manager.extra_days_to_next_raid = int(data, "delay", 0)?;
+    manager.raid_difficulty = int(data, "difficulty", 0)?.clamp(1, 14);
+    for entry in list(data, "raidhistory")? {
+        let entry = compound(entry)?;
+        let raid_time = match entry.get(&"raidTime".into()) {
+            None => 0,
+            Some(Tag::Long(value)) => *value,
+            _ => return Err("invalid raid time"),
+        };
+        let mut history = RaidHistory::new(int(entry, "raiderAmount", 0)?, raid_time);
+        history.lost_citizens = int(entry, "lostCitizens", 0)?;
+        history.difficulty = match entry.get(&"difficulty".into()) {
+            None => 0.0,
+            Some(Tag::Double(value)) => f64::from_bits(*value),
+            _ => return Err("invalid raid difficulty"),
+        };
+        for spawn in list(entry, "spawnInfo")? {
+            let spawn = compound(spawn)?;
+            let id = match spawn.get(&"raidtype".into()) {
+                Some(Tag::String(value)) => value.to_string_lossy(),
+                _ => return Err("invalid raid type"),
+            };
+            let id = if id.contains(':') { id } else { format!("minecraft:{id}") };
+            history.spawns.push((id, [
+                int(spawn, "x", 0)?, int(spawn, "y", 0)?, int(spawn, "z", 0)?,
+            ]));
+        }
+        manager.histories.push(history);
+    }
+    Ok(manager)
+}
+
+/// Merge modeled keys while retaining unknown colony and raid-history fields.
+pub(crate) fn save(data: &mut Compound, manager: &RaidManager) -> Result<(), &'static str> {
+    let old_histories = list(data, "raidhistory")?.to_vec();
+    let mut histories = Vec::new();
+    for (index, history) in manager.histories.iter().enumerate() {
+        let mut entry = match old_histories.get(index) {
+            Some(tag) => compound(tag)?.clone(),
+            None => Compound::new(),
+        };
+        let old_spawns = list(&entry, "spawnInfo")?.to_vec();
+        let mut spawns = Vec::new();
+        for (i, (id, pos)) in history.spawns.iter().enumerate() {
+            let mut spawn = match old_spawns.get(i) {
+                Some(tag) => compound(tag)?.clone(),
+                None => Compound::new(),
+            };
+            spawn.insert("raidtype".into(), Tag::String(id.as_str().into()));
+            for (key, value) in ["x", "y", "z"].into_iter().zip(pos) {
+                spawn.insert(key.into(), Tag::Int(*value));
+            }
+            spawns.push(Tag::Compound(spawn));
+        }
+        entry.insert("lostCitizens".into(), Tag::Int(history.lost_citizens));
+        entry.insert("raiderAmount".into(), Tag::Int(history.raider_amount));
+        entry.insert("raidTime".into(), Tag::Long(history.raid_time));
+        entry.insert("difficulty".into(), Tag::Double(history.difficulty.to_bits()));
+        entry.insert("spawnInfo".into(), Tag::List(spawns));
+        histories.push(Tag::Compound(entry));
+    }
+    data.insert("raidable".into(), Tag::Byte(i8::from(manager.can_have_raider_events)));
+    data.insert("nightsRaid".into(), Tag::Int(manager.nights_since_last_raid));
+    data.insert("difficulty".into(), Tag::Int(manager.raid_difficulty));
+    data.insert("delay".into(), Tag::Int(manager.extra_days_to_next_raid));
+    data.insert("raidhistory".into(), Tag::List(histories));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nbt_defaults_and_history_round_trip() {
+        let mut source = Compound::new();
+        assert_eq!(load(&source).unwrap().raid_difficulty, 1);
+        source.insert("unrelated".into(), Tag::Int(9));
+        let mut state = RaidManager::default();
+        let mut history = RaidHistory::new(13, 9000);
+        history.spawns.push(("minecolonies:barbarian_raid".into(), [-5, 64, 12]));
+        history.lost_citizens = 2;
+        history.difficulty = 1.25;
+        state.histories.push(history);
+        state.nights_since_last_raid = 4;
+        save(&mut source, &state).unwrap();
+        assert_eq!(load(&source).unwrap(), state);
+        assert_eq!(source.get(&"unrelated".into()), Some(&Tag::Int(9)));
+    }
+
+    #[test]
+    fn invalid_history_does_not_modify_input() {
+        let mut source: Compound = [("raidhistory".into(), Tag::Int(3))].into();
+        let original = source.clone();
+        assert!(save(&mut source, &RaidManager::default()).is_err());
+        assert_eq!(source, original);
+    }
+
+    #[test]
+    fn history_extensions_survive_a_write() {
+        let spawn: Compound = [
+            ("raidtype".into(), Tag::String("minecolonies:amazon_raid".into())),
+            ("extension".into(), Tag::Int(7)),
+        ].into();
+        let history: Compound = [
+            ("extra".into(), Tag::Long(88)),
+            ("spawnInfo".into(), Tag::List(vec![Tag::Compound(spawn)])),
+        ].into();
+        let mut source: Compound = [("raidhistory".into(), Tag::List(vec![Tag::Compound(history)]))].into();
+        let state = load(&source).unwrap();
+        save(&mut source, &state).unwrap();
+        let Tag::Compound(history) = &list(&source, "raidhistory").unwrap()[0] else { panic!() };
+        assert_eq!(history.get(&"extra".into()), Some(&Tag::Long(88)));
+        let Tag::Compound(spawn) = &list(history, "spawnInfo").unwrap()[0] else { panic!() };
+        assert_eq!(spawn.get(&"extension".into()), Some(&Tag::Int(7)));
+    }
+}

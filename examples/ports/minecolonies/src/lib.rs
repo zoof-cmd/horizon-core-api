@@ -9,6 +9,7 @@ pub use minecolonies_research;
 mod registry;
 mod raider_stats;
 mod raider_equipment;
+mod raid_nbt;
 mod items;
 mod blocks;
 mod block_entities;
