@@ -511,9 +511,9 @@
 | `BlockPostBox` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 48) | перенесено: `blocks/half_hut.rs::configure` задаёт четыре Java формы и fallback west; зарегистрировано в `registry.rs` |
 | `BlockStash` | `getHutName()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (blockstash) |
 | `BlockStash` | `newBlockEntity(final @NotNull BlockPos blockPos, final @NotNull BlockState blockState)` (стр. 49) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building`; live stash inventory и callbacks неполны |
-| `BlockStash` | `getBuildingEntry()` (стр. 57) | частично: `examples/ports/minecolonies/src/block_entities.rs::new_building` (stash); building entry не полностью подключён |
+| `BlockStash` | `getBuildingEntry()` (стр. 57) | перенесено: `BuildingRegistry::minecolonies` связывает `blockStash` с `minecolonies:stash`; lookup выполняется в `hut_lifecycle.rs::add` |
 | `BlockStash` | `getDestroyProgress(final BlockState state, @NotNull final Player player, @NotNull final BlockGetter world, @NotNull final BlockPos pos)` (стр. 63) | TODO(Port) группа 4: Java расчёт скорости разрушения stash не подключён |
-| `BlockStash` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 70) | TODO(Port) группа 4: Java voxel shape stash не подключён |
+| `BlockStash` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 70) | перенесено: `blocks/half_hut.rs::configure` задаёт четыре Java формы и fallback west; зарегистрировано в `registry.rs` |
 | `BlockStash` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 87) | частично: `examples/ports/minecolonies/src/permissions.rs::click`; поведение inventory stash не подтверждено |
 | `LargeQuarry` | `getHutName()` (стр. 20) | TODO(Port) группа 4: Java registry name large quarry не подтвержден в регистрации |
 | `LargeQuarry` | `getBuildingEntry()` (стр. 26) | TODO(Port) группа 4: mapping Java building entry large quarry не проверен |
