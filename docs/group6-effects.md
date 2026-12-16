@@ -13,6 +13,8 @@
 - `citizeninvslotsaddition` — расширение инвентаря через `save_citizen`;
   TODO(Port) группа 5: остальные пути записи NBT должны также вызывать Java
   `InventoryCitizen.write`, включая полное сохранение колонии.
+  Также подключён размер инвентаря для разрешения крафтовых запросов
+  (`request_nbt.rs::ColonyRequestWorld::inventory_bonus`).
 - `workingdayhaddition` — начало сна.
 - `saturationmultiplier` — насыщение при еде.
 - `happinessmultiplier` — представления жителя и колонии; не все факторы живые.

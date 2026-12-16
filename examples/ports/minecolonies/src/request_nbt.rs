@@ -655,8 +655,17 @@ impl ItemInfo for ColonyRequestWorld<'_> {
     fn tool_level(&self, _: &ItemKey, _: &str) -> Option<i32> { None }
 }
 
+fn inventory_bonus(effect: Option<f64>) -> u32 {
+    effect.map_or(0, |effect| (effect as i32).max(0) as u32)
+}
+
 impl RequestWorld for ColonyRequestWorld<'_> {
     fn items(&self) -> &dyn ItemInfo { self }
+    fn inventory_bonus(&self) -> u32 {
+        // TODO(Port) group 5: RequestWorld cannot report missing/corrupt research
+        // data; its caller must avoid assignment until the snapshot is available.
+        inventory_bonus(crate::research_runtime::effect_strength(self.colony, "minecolonies:effects/citizeninvslotsaddition"))
+    }
     // TODO(Port) group 5: inspect loaded building and warehouse inventories.
     fn building_stacks(&self, _: [i32; 3]) -> Vec<(ItemKey, u32)> { Vec::new() }
     fn warehouse_stacks(&self, _: [i32; 3]) -> Vec<(ItemKey, u32, [i32; 3])> { Vec::new() }
@@ -1929,6 +1938,12 @@ pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn crafting_inventory_bonus_truncates_and_rejects_negative_slots() {
+        assert_eq!(super::inventory_bonus(None), 0);
+        assert_eq!(super::inventory_bonus(Some(9.9)), 9);
+        assert_eq!(super::inventory_bonus(Some(-1.0)), 0);
+    }
     use super::*;
 
     #[test]
