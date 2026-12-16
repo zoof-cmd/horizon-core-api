@@ -154,6 +154,37 @@ pub(crate) fn load_request_manager(nbt: &Compound, _world: &dyn RequestWorld) ->
             result.assignments.entry(rid).or_default().push(id);
         }
     }
+    if let Some(retrying) = result.retrying_resolver() {
+        let uuid = result.imported_tokens.uuid(retrying).ok_or("missing retrying UUID")?;
+        let wrapper = source.resolver(uuid)?.ok_or("retrying resolver missing")?;
+        let data = factory_data(wrapper, 25, ".StandardRetryingRequestResolver").ok_or("invalid retrying resolver")?;
+        let parse = |key: &str| -> Result<std::collections::BTreeMap<u128, i32>, &'static str> {
+            let values = match data.get(&key.into()) {
+                None => return Ok(std::collections::BTreeMap::new()),
+                Some(Tag::List(values)) => values,
+                _ => return Err("invalid retrying data"),
+            };
+            let mut result = std::collections::BTreeMap::new();
+            for value in values {
+                let Tag::Compound(entry) = value else { return Err("invalid retrying entry") };
+                let id = token_value(compound_field(entry, "Token")?).ok_or("invalid retrying token")?;
+                let Some(Tag::Int(number)) = entry.get(&"Value".into()) else { return Err("invalid retrying value") };
+                if result.insert(id, *number).is_some() { return Err("duplicate retrying token"); }
+            }
+            Ok(result)
+        };
+        let tries = parse("Requests")?;
+        let delays = parse("Delays")?;
+        if tries.keys().ne(delays.keys()) { return Err("mismatched retrying maps"); }
+        for (uuid, count) in tries {
+            let id = result.imported_tokens.token(uuid).ok_or("retrying request missing")?;
+            if !result.requests.contains_key(&id) || result.resolver_for(id) != Some(retrying) {
+                return Err("invalid retrying assignment");
+            }
+            let count = u32::try_from(count).map_err(|_| "invalid retrying count")?;
+            result.retrying.insert(id, (count, delays[&uuid]));
+        }
+    }
     if let Some(player) = result.player_resolver() {
         let uuid = result.imported_tokens.uuid(player).ok_or("missing player UUID")?;
         let wrapper = source.resolver(uuid)?.ok_or("player resolver missing")?;
@@ -270,7 +301,7 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
     save_cancelled_requests(&mut source, &original_baseline, manager)?;
     let baseline = load_request_manager(&source.write(), &ColonyRequestWorld::new(&empty_colony))?;
     if manager.queues != baseline.queues
-        || manager.crafting_queues != baseline.crafting_queues || manager.retrying != baseline.retrying {
+        || manager.crafting_queues != baseline.crafting_queues {
         return Err("resolver changes require Java indexes");
     }
     for resolver in &manager.resolvers {
@@ -288,12 +319,6 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
     if expected_types != actual_types { return Err("unsupported resolver type assignments"); }
     if removed_resolvers.iter().any(|resolver| matches!(resolver.kind, ResolverKind::Player | ResolverKind::Retrying)) {
         return Err("cannot remove system resolver");
-    }
-    for resolver in &manager.resolvers {
-        if matches!(resolver.kind, ResolverKind::Retrying)
-            && manager.assignments.get(&resolver.id) != baseline.assignments.get(&resolver.id) {
-            return Err("player and retrying resolver assignments need resolver payload updates");
-        }
     }
     for request in manager.requests.values() {
         let uuid = manager.imported_tokens.uuid(request.id).ok_or("missing request UUID")?;
@@ -408,6 +433,47 @@ pub(crate) fn save_request_manager(manager: &RequestManager) -> Result<Compound,
             if !matches!(value.get(&"List".into()), Some(Tag::List(_))) { return Err("invalid assignments"); }
             value.insert("List".into(), Tag::List(Vec::new()));
             entries.push(Tag::Compound(value));
+        }
+    }
+    if manager.retrying != baseline.retrying {
+        let retrying = manager.retrying_resolver().ok_or("retrying resolver missing")?;
+        let uuid = manager.imported_tokens.uuid(retrying).ok_or("missing retrying UUID")?;
+        for (&id, &(count, _)) in &manager.retrying {
+            if !manager.requests.contains_key(&id) || manager.resolver_for(id) != Some(retrying)
+                || i32::try_from(count).is_err() {
+                return Err("invalid retrying request");
+            }
+        }
+        let store_id = source.token("RequestResolverIdentitiesStoreId").ok_or("invalid resolver identities token")?;
+        let store = source.store_mut(store_id)?;
+        let store = factory_data_mut(store, 33, ".StandardRequestResolversIdentitiesDataStore")
+            .ok_or("invalid resolver identities")?;
+        let Some(Tag::List(entries)) = store.get_mut(&"List".into()) else { return Err("invalid resolver identities") };
+        let entry = entries.iter_mut().find_map(|entry| match entry {
+            Tag::Compound(entry) if compound_field(entry, "Token").ok().and_then(token_value) == Some(uuid) => Some(entry),
+            _ => None,
+        }).ok_or("retrying resolver missing")?;
+        let Some(Tag::Compound(wrapper)) = entry.get_mut(&"Resolver".into()) else { return Err("invalid resolver") };
+        let data = factory_data_mut(wrapper, 25, ".StandardRetryingRequestResolver").ok_or("invalid retrying resolver")?;
+        for key in ["Requests", "Delays"] {
+            let mut previous = match data.remove(&key.into()) {
+                Some(Tag::List(values)) => values, None => Vec::new(), _ => return Err("invalid retrying data"),
+            };
+            let mut updated = Vec::with_capacity(manager.retrying.len());
+            for (&id, &(count, delay)) in &manager.retrying {
+                let uuid = manager.imported_tokens.uuid(id).ok_or("missing request UUID")?;
+                let index = previous.iter().position(|entry| match entry {
+                    Tag::Compound(entry) => compound_field(entry, "Token").ok().and_then(token_value) == Some(uuid),
+                    _ => false,
+                });
+                let mut entry = match index.map(|index| previous.remove(index)) {
+                    Some(Tag::Compound(entry)) => entry,
+                    _ => [("Token".into(), serialized_token(uuid))].into(),
+                };
+                entry.insert("Value".into(), Tag::Int(if key == "Requests" { count as i32 } else { delay }));
+                updated.push(Tag::Compound(entry));
+            }
+            data.insert(key.into(), Tag::List(updated));
         }
     }
     if manager.player_requests != baseline.player_requests {
@@ -1983,6 +2049,52 @@ mod tests {
         assert_eq!(manager, before);
         assert!(manager.create_request(1, [0, 0, 0], 7, Requestable::Opaque, &mut mod_api::LegacyRandom::new(1)).is_err());
         assert_eq!(manager, before);
+    }
+
+    #[test]
+    fn retrying_assignment_survives_java_resolver_reload() {
+        let id = (1_u128 << 100) | 8;
+        let resolver = (2_u128 << 100) | 9;
+        let mut request = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
+        let Some(Tag::Compound(data)) = request.get_mut(&"Data".into()) else { panic!() };
+        data.insert("Token".into(), token(id));
+        data.insert("State".into(), Tag::Int(0));
+        data.insert("Requester".into(), factory(14, [
+            ("Id".into(), token(55)), ("Location".into(), factory(1, [("Pos".into(), Tag::Long(0))].into())),
+        ].into()));
+        let entry = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
+        let nbt: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(1)),
+            ("RequestResolverIdentitiesStoreId".into(), token(2)),
+            ("RequestResolverAssignmentsStoreId".into(), token(3)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                entry(1, factory(32, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(id)), ("Request".into(), Tag::Compound(request)),
+                ].into())]))].into())),
+                entry(2, factory(33, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(resolver)), ("Resolver".into(), factory(25, [
+                        ("Token".into(), token(resolver)),
+                        ("Location".into(), factory(1, [("Pos".into(), Tag::Long(0))].into())),
+                        ("Requests".into(), Tag::List(vec![])), ("Delays".into(), Tag::List(vec![])),
+                        ("future".into(), Tag::Long(123)),
+                    ].into())),
+                ].into())]))].into())),
+                entry(3, factory(35, [("List".into(), Tag::List(vec![]))].into())),
+            ]))].into())),
+        ].into();
+        let colony = Compound::new();
+        let world = ColonyRequestWorld::new(&colony);
+        let mut model = load_request_manager(&nbt, &world).unwrap();
+        let request_id = model.imported_tokens.token(id).unwrap();
+        let resolver_id = model.imported_tokens.token(resolver).unwrap();
+        assert_eq!(model.assign(&world, request_id, &[]), Some(resolver_id));
+        let saved = save_request_manager(&model).unwrap();
+        let loaded = load_request_manager(&saved, &world).unwrap();
+        assert_eq!(loaded.resolver_for(request_id), Some(resolver_id));
+        assert_eq!(loaded.retrying[&request_id], (1, 1200));
+        let wrapper = RequestNbt::read(&saved).unwrap();
+        let resolver = wrapper.resolver(resolver).unwrap().unwrap();
+        assert_eq!(compound_field(resolver, "Data").unwrap().get(&"future".into()), Some(&Tag::Long(123)));
     }
 
     #[test]
