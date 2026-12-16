@@ -55,7 +55,8 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
         return;
     }
     let area = item("minecolonies:scroll_area_tp") == Some(event.stack.item());
-    if !area && item("minecolonies:scroll_tp") != Some(event.stack.item()) { return; }
+    let guard = item("minecolonies:scroll_guard_help") == Some(event.stack.item());
+    if !area && !guard && item("minecolonies:scroll_tp") != Some(event.stack.item()) { return; }
     let Some(player) = host.players().acting_player() else { return };
     let missing = || Text::translate("minecolonies.scroll.needcolony", vec![]);
     let Some((id, dimension)) = data(event.stack).as_ref().and_then(binding) else {
@@ -82,6 +83,10 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
     });
     if !permitted {
         let _ = player.tell(host, Text::translate("minecolonies.scroll.nopermission", vec![]));
+        return;
+    }
+    if guard {
+        finish_guard(host, player, event, colony);
         return;
     }
     let Some(level) = player.entity().level(host) else { return };
@@ -177,6 +182,54 @@ pub(crate) fn finish(host: mod_api::HostSide<'_>, event: &mut mod_api::LivingEnt
     } else {
         Some(event.stack.clone())
     };
+}
+
+fn guard_building(kind: &str) -> bool {
+    matches!(kind, "minecolonies:guardtower" | "minecolonies:barrackstower" | "minecolonies:gatehouse" | "minecolonies:stable")
+}
+
+fn guard_at(colony: &Compound, pos: [i32; 3]) -> bool {
+    let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return false };
+    let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else { return false };
+    buildings.iter().filter_map(|entry| match entry {
+        Tag::Compound(building) if building.get(&"location".into()).and_then(super::scroll_highlight::position) == Some(pos) => Some(building),
+        _ => None,
+    }).any(|building| building.get(&"type".into())
+        .is_some_and(|kind| matches!(kind, Tag::String(id) if guard_building(&id.to_string_lossy()))))
+}
+
+fn finish_guard(host: &mut dyn mod_api::ServerHost, player: mod_api::PlayerRef,
+                event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>, colony: &Compound) {
+    let Some(tags) = data(event.stack) else { return };
+    let pos = tags.get(&"building_pos".into()).and_then(super::scroll_highlight::position).unwrap_or([0; 3]);
+    if !guard_at(colony, pos) {
+        let _ = player.tell(host, Text::translate("minecolonies.scroll.noguardbuilding", vec![]));
+        return;
+    }
+    let Some(level) = player.entity().level(host) else { return };
+    let Some(roll) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() else { return };
+    if roll == 0 {
+        if let Some(pos) = player.entity().position(host) {
+            // TODO(Library) horizon-mod-vocab/src/host/levels.rs::level_spawn_mob:
+            // Java EntityType.create does not finalize the llama as a natural spawn.
+            let _ = level.spawn_mob(host, "minecraft:llama", pos, mod_api::SpawnReason::Command);
+        }
+        if let Some(number) = level.with_random(host, |random| random.next_int_bound(10).ok()).flatten() {
+            let mut message = Text::translate(format!("minecolonies.scroll.failed{}", number + 1), vec![]);
+            message.style.color = Some("gold".into());
+            let _ = player.action_bar(host, message);
+        }
+        player.play_sound(host, "minecraft:entity.evoker.cast_spell", mod_api::SoundSource::Players, 8.0, 1.0);
+    } else {
+        // TODO(Port) группа 7: summon assigned guards, follow player and return after 900 seconds.
+        // Do not consume the scroll or report success until summoning exists.
+        *event.result = Some(event.stack.clone());
+        return;
+    }
+    let mut rest = event.stack.clone();
+    *event.result = if rest.count() <= 1 { None }
+        else if rest.set_count(rest.count() - 1).is_ok() { Some(rest) }
+        else { Some(event.stack.clone()) };
 }
 
 fn finish_buff(host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
@@ -335,11 +388,29 @@ impl ItemPart for Scroll {
     }
 
     fn use_on(&self, host: mod_api::HostSide<'_>, event: &mut mod_api::UseOnEvent<'_>) -> Option<mod_api::InteractionResult> {
+        if self.id == "scroll_highlight" {
+            return super::scroll_highlight::use_on(host, event);
+        }
         let mod_api::HostSide::Server(host) = host else { return None };
         if !self.colony { return None; }
         let player = host.player(event.player)?;
-        if player.entity().is_shift_key_down(host) != Some(true) { return None; }
         let level = player.entity().level(host)?;
+        if self.id == "scroll_guard_help" {
+            if let Some(entity) = host.block_entity(level, event.pos).filter(|entity|
+                entity.kind(host).is_some_and(|kind| kind.id(host) == "minecolonies:colonybuilding")) {
+                if let Some(Tag::Int(id)) = entity.data(host).and_then(|saved| saved.get(&"colony".into()).cloned()) {
+                    if let Ok(manager) = crate::colony_manager::read_level(host) {
+                        if let Some(colony) = manager.colonies.iter().find(|c|
+                            matches!(c.get(&"id".into()), Some(Tag::Int(found)) if *found == id)) {
+                            if !guard_at(colony, event.pos) {
+                                let _ = player.tell(host, Text::translate("minecolonies.scroll.noguardbuilding", vec![]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if player.entity().is_shift_key_down(host) != Some(true) { return None; }
         if let Some(entity) = host.block_entity(level, event.pos).filter(|entity|
             entity.kind(host).is_some_and(|kind| kind.id(host) == "minecolonies:colonybuilding")) {
             if let Some(Tag::Int(id)) = entity.data(host).and_then(|saved| saved.get(&"colony".into()).cloned()) {
@@ -399,6 +470,27 @@ mod tests {
     #[test]
     fn buff_fails_only_on_zero_of_eight_outcomes() {
         assert_eq!((0..8).filter(|&roll| buff_failure(roll)).collect::<Vec<_>>(), vec![0]);
+    }
+    #[test]
+    fn guard_scroll_accepts_only_java_guard_buildings() {
+        assert!(guard_building("minecolonies:guardtower"));
+        assert!(guard_building("minecolonies:stable"));
+        assert!(!guard_building("minecolonies:barracks"));
+        assert!(!guard_building("minecolonies:builder"));
+    }
+    #[test]
+    fn guard_scroll_checks_the_bound_position() {
+        let building: Compound = [
+            ("type".into(), Tag::String("minecolonies:guardtower".into())),
+            ("location".into(), Tag::Compound([
+                ("x".into(), Tag::Int(3)), ("y".into(), Tag::Int(64)), ("z".into(), Tag::Int(8)),
+            ].into())),
+        ].into();
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound(building)])),
+        ].into()))].into();
+        assert!(guard_at(&colony, [3, 64, 8]));
+        assert!(!guard_at(&colony, [3, 64, 9]));
     }
     #[test]
     fn binding_writes_java_coordinates_without_removing_other_data() {

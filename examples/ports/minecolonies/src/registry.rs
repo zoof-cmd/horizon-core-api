@@ -455,6 +455,7 @@ pub(crate) fn blocks(event: &mut mod_api::BlocksEvent<'_>) {
                 );
             }
             "minecolonies:farmland" | "minecolonies:floodedfarmland" => {
+                crate::items::configure_farmland(&mut block, id == "minecolonies:floodedfarmland");
                 block.state_properties.insert(
                     "waterlogged".into(),
                     mod_api::BlockStateProperty::Boolean,

@@ -89,6 +89,17 @@ pub(super) fn configure(block: &mut mod_api::Block) {
     });
 }
 
+pub(super) fn configure_farmland(block: &mut mod_api::Block, flooded: bool) {
+    let height = if flooded { 13.0 / 16.0 } else { 15.0 / 16.0 };
+    let shapes = mod_api::BlockShapes {
+        properties: Vec::new(),
+        values: Default::default(),
+        default: Some(vec![[0.0, 0.0, 0.0, 1.0, height, 1.0]]),
+    };
+    block.shapes = Some(shapes.clone());
+    block.collision_shapes = Some(shapes);
+}
+
 fn text(key: &str, color: Option<&str>, italic: bool) -> Text {
     let mut line = Text::translate(key, vec![]);
     line.style.color = color.map(Into::into);
@@ -223,6 +234,16 @@ mod tests {
             assert_eq!(shapes.values[&age.to_string()][0][4], f64::from(age + 1) / 8.0);
         }
         assert_eq!(block.collision_shapes.unwrap().default, Some(Vec::new()));
+    }
+
+    #[test]
+    fn farmland_shapes_match_java_constructor_heights() {
+        for (flooded, height) in [(false, 15.0 / 16.0), (true, 13.0 / 16.0)] {
+            let mut block = mod_api::Block::new("minecolonies:farmland", "minecraft:farmland");
+            configure_farmland(&mut block, flooded);
+            assert_eq!(block.shapes.as_ref().unwrap().default.as_ref().unwrap()[0][4], height);
+            assert_eq!(block.collision_shapes, block.shapes);
+        }
     }
 
     #[test]

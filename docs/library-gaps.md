@@ -11,6 +11,9 @@
   но не выполняет действия яйца с блоком спавнера и не применяет EntityTag
   предмета. Обработчик яиц группы 7 пока поддерживает только клик по блоку;
   остальные расхождения описаны в `docs/registry-audit-minecolonies.md`.
+  Для неудачи `ItemScrollGuardHelp` нужен также вариант без `finalizeSpawn`:
+  Java создаёт ламу через `EntityType.create`, тогда как `level_spawn_mob`
+  выполняет инициализацию спавна.
 
 Сводка собрана по `git grep -n "TODO(Library)" -- examples/ports docs` на ветке
 `feature/port-minecolonies` (61 пометка в коде портов и 188 упоминаний в
@@ -104,6 +107,8 @@
 - `examples/ports/structurize/src/resource_rules.rs:90`, `:97`, `:122`, `:128`
 - `examples/ports/minecolonies/src/items/bread.rs:52`
 - `examples/ports/minecolonies/src/items/scrolls.rs:133`
+- `examples/ports/minecolonies/src/items/chief_sword.rs`: `entity_kind` даёт ID,
+  но не проверку наследования от `AbstractEntityMinecoloniesRaider` для чужих типов.
 - `examples/ports/minecolonies/src/build_request.rs:61` (`AbstractBlockHut`/`DirectionalBlock`)
 - `examples/ports/minecolonies/src/construction_tape.rs:203`
 - `examples/ports/minecolonies/src/blocks/gates.rs:222`, `:200`
@@ -378,7 +383,9 @@ Structurize `iteratorType` и актуальный публичный реест
 **Что добавить.** Определение типа спавна по компоненту/регистрации, а не по
 суффиксу ID (Forge-яйца MineColonies); замену `ItemStack.getHoverName` во всех
 контекстах (имя над панелью, подсказка, остальные места), а не только в двух
-хуках.
+хуках. `horizon-mod-vocab/src/host/items.rs::item_resource_foil` предоставляет
+чтение свечения, но не хук Java `Item.isFoil(stack)` для вычисления из NBT до
+первого тика инвентаря (`items/ancient_tome.rs`).
 
 **Места порта.**
 - `examples/ports/minecolonies/src/registry.rs:226`
