@@ -243,26 +243,26 @@ TODO(Port), группы 4/5: `PostBox.View::getWindow` создаёт
 | `minecolonies:stuffed_pepper` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3, подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 | `minecolonies:tacos` | перенесено, кроме окна | `ItemFood::{appendHoverText,getTooltipImage,getUseDuration,getTier}`: еда 13, модификатор 0.25, tier 3, подсказка в `items/food.rs`. TODO(Port): `WindowCitizenInventory` — скрытие tier; `RestaurantMenuModuleWindow` — изображение ингредиентов. |
 
-Все 18 яиц ниже: **частично разблокированы для клика по блоку** через `items/raider_eggs.rs`: создают соответствующий `camp*` и расходуют яйцо вне creative. Это временные сущности на шаблоне зомби, не Java-поведение; загрузка и игра не проверены. Клик по спавнеру, диспансер, вода, EntityTag, детёныши и точное положение по форме коллизии не перенесены. TODO(Library): `crates/horizon-mod-vocab/src/host/levels.rs::level_spawn_mob` создаёт моба, но не реализует применение яйца к спавнеру или его EntityTag. Модели сохраняют обе расцветки Java.
+Все 18 яиц ниже: клик по блоку через `items/raider_eggs.rs` создаёт соответствующий `camp*` и расходует яйцо вне creative. TODO(Port) группа 7: сущности пока используют шаблон зомби, не Java-поведение; загрузка и игра не проверены. Также не перенесены клик по спавнеру, диспансер, вода, EntityTag, детёныши и точное положение по форме коллизии. TODO(Library): `crates/horizon-mod-vocab/src/host/levels.rs::level_spawn_mob` создаёт моба, но не реализует применение яйца к спавнеру или его EntityTag. Модели сохраняют обе расцветки Java.
 
-| `minecolonies:amazonchiefegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_AMAZONCHIEF, цвета green/yellow. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:amazonegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_AMAZON, цвета green/white. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:amazonspearmanegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_AMAZONSPEARMAN, цвета green/green. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:barbarcheregg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_ARCHERBARBARIAN, цвета orange/green. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:barbarianegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_BARBARIAN, цвета orange/black. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:barbchiefegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_CHIEFBARBARIAN, цвета orange/yellow. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:drownedpiratearcheregg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_DROWNED_ARCHERPIRATE, цвета blue/green. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:drownedpiratecaptainegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_DROWNED_CHIEFPIRATE, цвета blue/yellow. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:drownedpirateegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_DROWNED_PIRATE, цвета blue/white. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:mummyarcheregg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_ARCHERMUMMY, цвета yellow/green. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:mummyegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_MUMMY, цвета yellow/white. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:norsemenarcheregg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_NORSEMEN_ARCHER, цвета black/green. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:norsemenchiefegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_NORSEMEN_CHIEF, цвета black/yellow. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:pharaoegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_PHARAO, цвета yellow/yellow. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:piratearcheregg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_ARCHERPIRATE, цвета red/green. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:piratecaptainegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_CHIEFPIRATE, цвета red/yellow. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:pirateegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_PIRATE, цвета red/white. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
-| `minecolonies:shieldmaidenegg` | частично | Свойства по умолчанию; ForgeSpawnEggItem: CAMP_SHIELDMAIDEN, цвета black/white. Клик по блоку обрабатывает `items/raider_eggs.rs`; зомби-шаблон и ограничения указаны выше. |
+| `minecolonies:amazonchiefegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_AMAZONCHIEF, green/yellow; `items/raider_eggs.rs`. |
+| `minecolonies:amazonegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_AMAZON, green/white; `items/raider_eggs.rs`. |
+| `minecolonies:amazonspearmanegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_AMAZONSPEARMAN, green/green; `items/raider_eggs.rs`. |
+| `minecolonies:barbarcheregg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_ARCHERBARBARIAN, orange/green; `items/raider_eggs.rs`. |
+| `minecolonies:barbarianegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_BARBARIAN, orange/black; `items/raider_eggs.rs`. |
+| `minecolonies:barbchiefegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_CHIEFBARBARIAN, orange/yellow; `items/raider_eggs.rs`. |
+| `minecolonies:drownedpiratearcheregg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_DROWNED_ARCHERPIRATE, blue/green; `items/raider_eggs.rs`. |
+| `minecolonies:drownedpiratecaptainegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_DROWNED_CHIEFPIRATE, blue/yellow; `items/raider_eggs.rs`. |
+| `minecolonies:drownedpirateegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_DROWNED_PIRATE, blue/white; `items/raider_eggs.rs`. |
+| `minecolonies:mummyarcheregg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_ARCHERMUMMY, yellow/green; `items/raider_eggs.rs`. |
+| `minecolonies:mummyegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_MUMMY, yellow/white; `items/raider_eggs.rs`. |
+| `minecolonies:norsemenarcheregg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_NORSEMEN_ARCHER, black/green; `items/raider_eggs.rs`. |
+| `minecolonies:norsemenchiefegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_NORSEMEN_CHIEF, black/yellow; `items/raider_eggs.rs`. |
+| `minecolonies:pharaoegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_PHARAO, yellow/yellow; `items/raider_eggs.rs`. |
+| `minecolonies:piratearcheregg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_ARCHERPIRATE, red/green; `items/raider_eggs.rs`. |
+| `minecolonies:piratecaptainegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_CHIEFPIRATE, red/yellow; `items/raider_eggs.rs`. |
+| `minecolonies:pirateegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_PIRATE, red/white; `items/raider_eggs.rs`. |
+| `minecolonies:shieldmaidenegg` | перенесено, кроме TODO(Port) группы 7 и ограничений выше | CAMP_SHIELDMAIDEN, black/white; `items/raider_eggs.rs`. |
 
 | `minecolonies:butter` | перенесено | `new Item(new Item.Properties())`: стандартный предмет, шаблон stick. |
 | `minecolonies:cornmeal` | перенесено | `new Item(new Item.Properties())`: стандартный предмет, шаблон stick. |
