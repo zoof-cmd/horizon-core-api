@@ -447,7 +447,7 @@
 | `BlockHutGateHouse` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 56) | TODO(Port) группа 4: gatehouse взаимодействие без прав и открытие GUI не подключено |
 | `BlockHutGlassblower` | `getHutName()` (стр. 15) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutglassblower`) |
 | `BlockHutGlassblower` | `getBuildingEntry()` (стр. 21) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:glassblower`) |
-| `BlockHutGraveyard` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 33) | TODO(Port) группа 4: Java нестандартная форма graveyard не подключена |
+| `BlockHutGraveyard` | `getShape(final BlockState state, final BlockGetter worldIn, final BlockPos pos, final CollisionContext context)` (стр. 33) | перенесено: `blocks/hut.rs::configure` задаёт Java bounds 0.1, 0.1, 0.1 — 0.9, 1.9, 0.9; зарегистрировано в `registry.rs` |
 | `BlockHutGraveyard` | `getHutName()` (стр. 40) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutgraveyard`) |
 | `BlockHutGraveyard` | `getBuildingEntry()` (стр. 43) | перенесено: `examples/ports/minecolonies/src/minecolonies-colony/src/buildings.rs::BuildingRegistry::minecolonies` (`minecolonies:graveyard`) |
 | `BlockHutGuardTower` | `getHutName()` (стр. 24) | перенесено: `examples/ports/minecolonies/src/registry.rs::BLOCKS` (`minecolonies:blockhutguardtower`) |
