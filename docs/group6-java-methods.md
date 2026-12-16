@@ -689,7 +689,7 @@
 | `api/research/ILocalResearch.java` | `setState` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `addResearch` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `attemptBeginResearch` | не проверено | требуется сверка реализации |
-| `api/research/ILocalResearchTree.java` | `attemptResetResearch` | частично | research_messages.rs::start; отмена незавершённого, TODO(Port) группа 6: сброс завершённого с оплатой |
+| `api/research/ILocalResearchTree.java` | `attemptResetResearch` | частично | research_messages.rs::start; отмена незавершённого и creative-сброс, TODO(Port) группа 6: сброс завершённого с оплатой |
 | `api/research/ILocalResearchTree.java` | `branchFinishedHighestLevel` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `finishResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::finish; TODO(Port) группа 6: событие завершения квестов |
 | `api/research/ILocalResearchTree.java` | `getCompletedList` | не проверено | требуется сверка реализации |
@@ -1670,7 +1670,7 @@
 | `core/research/LocalResearchFactory.java` | `serialize` | частично | research_nbt.rs::write_record/read_record; NBT реализован, packet overload не реализован |
 | `core/research/LocalResearchTree.java` | `addResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::add; Java-событие квеста при завершении не отправляется |
 | `core/research/LocalResearchTree.java` | `attemptBeginResearch` | частично | research_messages.rs::start/register; оплата университета, звуки и creative config отсутствуют |
-| `core/research/LocalResearchTree.java` | `attemptResetResearch` | частично | research_messages.rs::start, research_nbt.rs::cancel_in_progress; TODO(Port) группа 6: сброс завершённого с оплатой |
+| `core/research/LocalResearchTree.java` | `attemptResetResearch` | частично | research_messages.rs::start, research_nbt.rs::reset_research; TODO(Port) группа 6: сброс завершённого с оплатой |
 | `core/research/LocalResearchTree.java` | `branchFinishedHighestLevel` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::branch_finished_highest_level |
 | `core/research/LocalResearchTree.java` | `finishResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::finish; событие QuestObjectiveEventHandler отсутствует |
 | `core/research/LocalResearchTree.java` | `getCompletedList` | частично | minecolonies-research/src/local.rs::ColonyResearch::completed; возвращает итератор ID, не Java copy |
@@ -1679,7 +1679,7 @@
 | `core/research/LocalResearchTree.java` | `hasCompletedResearch` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::has_completed |
 | `core/research/LocalResearchTree.java` | `isComplete` | перенесено | minecolonies-research/src/local.rs::ColonyResearch::is_complete |
 | `core/research/LocalResearchTree.java` | `readFromNBT` | частично | research_nbt.rs::load_tree; миграция старых namespace и квестовые уведомления отсутствуют |
-| `core/research/LocalResearchTree.java` | `removeResearch` | частично | research_nbt.rs::cancel_in_progress; TODO(Port) группа 6: сброс завершённого с оплатой |
+| `core/research/LocalResearchTree.java` | `removeResearch` | частично | research_nbt.rs::reset_research; TODO(Port) группа 6: сброс завершённого с оплатой |
 | `core/research/LocalResearchTree.java` | `resetEffects` | частично | minecolonies-research/src/local.rs::ColonyResearch::recompute_effects; игровой reset не подключён |
 | `core/research/LocalResearchTree.java` | `writeToNBT` | частично | research_nbt.rs::save_tree; неизвестные записи не удаляются без миграции |
 | `core/research/ResearchEffectCategory.java` | `get` | перенесено | minecolonies-research/src/global.rs::EffectCategory::get |

@@ -104,13 +104,14 @@ pub(crate) fn save_tree(model: &ColonyResearch, original: &Compound) -> Result<C
     Ok(out)
 }
 
-/// Cancel exactly one in-progress record without discarding other NBT.
-/// Finished research requires the separate reset-cost transaction.
-pub(crate) fn cancel_in_progress(
-    global: &GlobalResearchTree, original: &Compound, branch: &str, id: &str,
+/// Remove exactly one research record without discarding other NBT.
+/// Completed research requires a creative player or a paid reset transaction.
+pub(crate) fn reset_research(
+    global: &GlobalResearchTree, original: &Compound, branch: &str, id: &str, allow_finished: bool,
 ) -> Result<Option<Compound>, String> {
     let mut model = load_tree(global, original)?;
-    if !model.get(branch, id).is_some_and(|research| research.state == ResearchState::InProgress) {
+    let Some(local) = model.get(branch, id) else { return Ok(None) };
+    if local.state != ResearchState::InProgress && !(allow_finished && local.state == ResearchState::Finished) {
         return Ok(None);
     }
     let Some(Tag::List(entries)) = original.get(&"researchTree".into()) else {
@@ -128,7 +129,9 @@ pub(crate) fn cancel_in_progress(
         }
     }
     if removed != 1 { return Err("ambiguous research record".into()); }
-    model.reset(global, id).map_err(|_| "cannot cancel research".to_owned())?;
+    // TODO(Port) group 6: Java's server reset ignores immutable, whereas
+    // ColonyResearch::reset currently enforces the UI's immutable rule.
+    if model.reset(global, id).is_err() { return Ok(None); }
     let mut base = original.clone();
     base.insert("researchTree".into(), Tag::List(remaining));
     Ok(Some(save_tree(&model, &base)?))
@@ -222,11 +225,14 @@ mod tests {
             ("researchTree".into(), Tag::List(vec![Tag::Compound(running.clone()), Tag::Compound(finished.clone())])),
             ("extension".into(), Tag::Int(7)),
         ].into();
-        let saved = cancel_in_progress(&global, &original, "minecolonies:civil", "minecolonies:civil/a").unwrap().unwrap();
+        let saved = reset_research(&global, &original, "minecolonies:civil", "minecolonies:civil/a", false).unwrap().unwrap();
         assert_eq!(saved.get(&"researchTree".into()), Some(&Tag::List(vec![Tag::Compound(finished)])));
         assert_eq!(saved.get(&"extension".into()), Some(&Tag::Int(7)));
-        assert!(cancel_in_progress(&global, &saved, "minecolonies:civil", "minecolonies:civil/b").unwrap().is_none());
+        assert!(reset_research(&global, &saved, "minecolonies:civil", "minecolonies:civil/b", false).unwrap().is_none());
+        let reset = reset_research(&global, &saved, "minecolonies:civil", "minecolonies:civil/b", true).unwrap().unwrap();
+        assert_eq!(reset.get(&"researchTree".into()), Some(&Tag::List(vec![])));
+        assert_eq!(reset.get(&"extension".into()), Some(&Tag::Int(7)));
         let duplicate: Compound = [("researchTree".into(), Tag::List(vec![Tag::Compound(running.clone()), Tag::Compound(running)]))].into();
-        assert!(cancel_in_progress(&global, &duplicate, "minecolonies:civil", "minecolonies:civil/a").is_err());
+        assert!(reset_research(&global, &duplicate, "minecolonies:civil", "minecolonies:civil/a", false).is_err());
     }
 }

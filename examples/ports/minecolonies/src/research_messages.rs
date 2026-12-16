@@ -48,9 +48,9 @@ fn start(colony: &mut Compound, global: &GlobalResearchTree, message: &TryResear
         _ => return Err("invalid research data".into()),
     };
     if message.reset {
-        // TODO(Port) group 6: finished-research reset costs and transaction.
-        let Some(saved) = crate::research_nbt::cancel_in_progress(
-            global, &original, &message.branch, &message.research,
+        // TODO(Port) group 6: noncreative finished-research reset costs.
+        let Some(saved) = crate::research_nbt::reset_research(
+            global, &original, &message.branch, &message.research, creative,
         )? else { return Ok(false) };
         colony.insert("research".into(), Tag::Compound(saved));
         return Ok(true);
