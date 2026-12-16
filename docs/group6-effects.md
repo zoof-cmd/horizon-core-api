@@ -35,7 +35,7 @@
 TODO(Port) группа 4: `minimumstockmultiplier`, `min_order`, `plantationlarge`,
 `plantationjungle`, `plantationsea`, `plantationexotic`, `plantationnether`,
 `beekeep2unlock`, `recipemodeunlock`, `buildermodeunlock`, `telescope`,
-`assistanthammerunlock`.
+`assistanthammerunlock`, `recipesmultiplier` (лимит рецептов модуля крафта).
 
 TODO(Port) группа 7: `enhancesgatedurabilityaddition` (`MECHANIC_ENHANCED_GATES`)
 используется логикой атакующих существ.
@@ -58,7 +58,7 @@ TODO(Port) группа 5: `archerdamageaddition`, `fleeingspeedaddition`,
 
 ## Рецепты и запросы
 
-TODO(Port) группа 6: `recipesmultiplier`, `crushing11unlock`,
+TODO(Port) группа 6: `crushing11unlock`,
 `knowledgeoftheendunlock`, `knowledgeofthedepthsunlock`, `morescrollsunlock`,
 `sifterstringunlock`, `sifterflintunlock`, `sifterironunlock`, `sifterdiamondunlock`.
 Разблокировки могут считываться динамически по ID рецепта; завершённый перенос
