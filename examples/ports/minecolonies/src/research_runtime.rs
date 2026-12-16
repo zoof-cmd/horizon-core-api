@@ -59,7 +59,12 @@ fn advance_colony(colony: &mut Compound, global: &GlobalResearchTree) -> Result<
 /// Rebuild modifiers from completed saved research rather than saving a second copy.
 pub(crate) fn effect_strength(colony: &Compound, effect: &str) -> Option<f64> {
     let global = crate::research_data::research()?;
-    let Some(Tag::Compound(saved)) = colony.get(&"research".into()) else { return None };
+    let empty = Compound::new();
+    let saved = match colony.get(&"research".into()) {
+        None => &empty,
+        Some(Tag::Compound(saved)) => saved,
+        _ => return None,
+    };
     let state = crate::research_nbt::load_tree(&global, saved).ok()?;
     Some(state.effects.strength(effect))
 }

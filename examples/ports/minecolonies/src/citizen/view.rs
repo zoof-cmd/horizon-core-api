@@ -101,8 +101,8 @@ fn view(colony: &Compound, dimension: &str, data: &Compound) -> Option<CitizenVi
     if let Some(pos) = c.job.as_ref().and_then(|j| j.work_pos) { out.bool(true); out.i64(packed(pos)); }
     else { out.bool(false); }
     out.f64(c.saturation);
-    // TODO(Port) group 5: compute live happiness with the colony context.
-    out.f64(5.5);
+    // TODO(Port) group 5: live health, food, sleep and social factors.
+    out.f64(super::happiness_runtime::current(colony, c).unwrap_or(5.5));
     let Tag::Compound(skills) = super::tag(&c.skills.to_json())? else { return None };
     super::view_nbt::write(&mut out, &skills)?;
     let job_name = c.job.as_ref().and_then(|job| super::job_registry::get(&job.kind))

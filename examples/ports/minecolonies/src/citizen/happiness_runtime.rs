@@ -10,6 +10,7 @@ struct Context {
     housing: Option<f64>,
     unemployment: Option<f64>,
     mystical: Option<f64>,
+    research: f64,
 }
 
 impl HappinessContext for Context {
@@ -24,6 +25,10 @@ impl HappinessContext for Context {
             // sleep and idle-at-job need entity, food registry or AI state.
             _ => None,
         }
+    }
+
+    fn happiness_effect(&self) -> f64 {
+        self.research
     }
 }
 
@@ -97,7 +102,24 @@ fn context(c: &CitizenData, citizens: &[CitizenData], colony: &Compound) -> Cont
             };
         }
     }
-    Context { school, security, housing, unemployment, mystical }
+    Context { school, security, housing, unemployment, mystical, research: 0.0 }
+}
+
+/// Calculate the view's happiness from the current colony snapshot. Unknown
+/// live factors retain their last persisted values until their consumers exist.
+pub(crate) fn current(colony: &Compound, citizen: &CitizenData) -> Option<f64> {
+    let research = crate::research_runtime::effect_strength(colony, "minecolonies:effects/happinessmultiplier")?;
+    let records = crate::colony_manager::ColonyManager::citizens(colony).ok()?;
+    let names = super::names::for_colony(colony)?;
+    let mut rand = JavaRandom::new(i64::from(citizen.id));
+    let citizens = records.iter().map(|record| super::decode::read(
+        record, &Diseases::default(), &mut rand,
+        &mut |rng, female| names.generate(rng, female, &|_| false),
+    ).map(|loaded| loaded.model)).collect::<Option<Vec<_>>>()?;
+    let mut ctx = context(citizen, &citizens, colony);
+    ctx.research = research;
+    let mut happiness = citizen.happiness.clone();
+    Some(happiness.happiness(&ctx))
 }
 
 /// Stage all residents against one snapshot, then save atomically through the
@@ -124,7 +146,23 @@ pub(crate) fn daily(colony: &mut Compound, time: i64) -> Option<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use minecolonies_colony::citizen::happiness::{HEALTH, HOMELESSNESS, UNEMPLOYMENT};
+    use minecolonies_colony::citizen::happiness::{HappinessHandler, Modifier, Supplier, HEALTH, HOMELESSNESS, UNEMPLOYMENT};
+
+    #[test]
+    fn research_increases_the_weighted_happiness_and_is_capped() {
+        let mut ctx = Context { school: 1.0, security: None, housing: None,
+            unemployment: None, mystical: None, research: 0.0 };
+        let mut handler = HappinessHandler::default();
+        handler.modifiers.clear();
+        handler.add(Modifier::fixed("test", 1.0, Supplier::Static(0.5)));
+        assert_eq!(handler.happiness(&ctx), 5.0);
+        handler.invalidate();
+        ctx.research = 0.5;
+        assert_eq!(handler.happiness(&ctx), 7.5);
+        handler.invalidate();
+        ctx.research = 2.0;
+        assert_eq!(handler.happiness(&ctx), 10.0);
+    }
 
     #[test]
     fn daily_saves_known_factors_and_preserves_unavailable_days() {

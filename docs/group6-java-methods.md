@@ -15,8 +15,9 @@
 продление рабочего дня (`citizen/sleep.rs`), ограничения строительства (`build_request.rs`).
 Это не означает, что остальные эффекты подключены.
 
-- TODO(Port) группа 5: `effects/happinessmultiplier` — формула есть в
-  `minecolonies-colony/src/citizen/happiness.rs`, но нет runtime-вызова вычисления счастья.
+- `effects/happinessmultiplier` подключён к представлению жителя через
+  `citizen/happiness_runtime.rs::current`. TODO(Port) группа 5: живые факторы здоровья,
+  еды, сна и социальных условий; пока используются их последние сохранённые значения.
 - TODO(Port) группа 5: `effects/levelingmultiplier` — формула есть в
   `minecolonies-colony/src/citizen/skills.rs`, но нет runtime-вызова начисления рабочего опыта.
 - TODO(Port) группа 4: `effects/minimumstockmultiplier` и `effects/min_order` —
