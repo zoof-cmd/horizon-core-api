@@ -107,19 +107,37 @@ fn context(c: &CitizenData, citizens: &[CitizenData], colony: &Compound) -> Cont
 
 /// Calculate the view's happiness from the current colony snapshot. Unknown
 /// live factors retain their last persisted values until their consumers exist.
-pub(crate) fn current(colony: &Compound, citizen: &CitizenData) -> Option<f64> {
-    let research = crate::research_runtime::effect_strength(colony, "minecolonies:effects/happinessmultiplier")?;
+fn citizens(colony: &Compound, seed: i64) -> Option<Vec<CitizenData>> {
     let records = crate::colony_manager::ColonyManager::citizens(colony).ok()?;
     let names = super::names::for_colony(colony)?;
-    let mut rand = JavaRandom::new(i64::from(citizen.id));
-    let citizens = records.iter().map(|record| super::decode::read(
+    let mut rand = JavaRandom::new(seed);
+    records.iter().map(|record| super::decode::read(
         record, &Diseases::default(), &mut rand,
         &mut |rng, female| names.generate(rng, female, &|_| false),
-    ).map(|loaded| loaded.model)).collect::<Option<Vec<_>>>()?;
-    let mut ctx = context(citizen, &citizens, colony);
+    ).map(|loaded| loaded.model)).collect()
+}
+
+fn calculate(colony: &Compound, citizen: &CitizenData, citizens: &[CitizenData], research: f64) -> f64 {
+    let mut ctx = context(citizen, citizens, colony);
     ctx.research = research;
     let mut happiness = citizen.happiness.clone();
-    Some(happiness.happiness(&ctx))
+    happiness.happiness(&ctx)
+}
+
+pub(crate) fn current(colony: &Compound, citizen: &CitizenData) -> Option<f64> {
+    let research = crate::research_runtime::effect_strength(colony, "minecolonies:effects/happinessmultiplier")?;
+    let citizens = citizens(colony, i64::from(citizen.id))?;
+    Some(calculate(colony, citizen, &citizens, research))
+}
+
+/// `Colony.getOverallHappiness`: arithmetic mean, or 5.5 for an empty colony.
+pub(crate) fn overall(colony: &Compound) -> Option<f64> {
+    let records = crate::colony_manager::ColonyManager::citizens(colony).ok()?;
+    if records.is_empty() { return Some(5.5); }
+    let research = crate::research_runtime::effect_strength(colony, "minecolonies:effects/happinessmultiplier")?;
+    let citizens = citizens(colony, 0)?;
+    let sum: f64 = citizens.iter().map(|citizen| calculate(colony, citizen, &citizens, research)).sum();
+    Some(sum / citizens.len() as f64)
 }
 
 /// Stage all residents against one snapshot, then save atomically through the
@@ -147,6 +165,12 @@ pub(crate) fn daily(colony: &mut Compound, time: i64) -> Option<()> {
 mod tests {
     use super::*;
     use minecolonies_colony::citizen::happiness::{HappinessHandler, Modifier, Supplier, HEALTH, HOMELESSNESS, UNEMPLOYMENT};
+
+    #[test]
+    fn empty_colony_happiness_is_java_default() {
+        assert_eq!(overall(&Compound::new()), Some(5.5));
+        assert_eq!(overall(&[("citizens".into(), Tag::Int(1))].into()), None);
+    }
 
     #[test]
     fn research_increases_the_weighted_happiness_and_is_capped() {

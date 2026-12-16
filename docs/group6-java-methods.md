@@ -15,7 +15,7 @@
 продление рабочего дня (`citizen/sleep.rs`), ограничения строительства (`build_request.rs`).
 Это не означает, что остальные эффекты подключены.
 
-- `effects/happinessmultiplier` подключён к представлению жителя через
+- `effects/happinessmultiplier` подключён к представлениям жителя и колонии через
   `citizen/happiness_runtime.rs::current`. TODO(Port) группа 5: живые факторы здоровья,
   еды, сна и социальных условий; пока используются их последние сохранённые значения.
 - TODO(Port) группа 5: `effects/levelingmultiplier` — формула есть в

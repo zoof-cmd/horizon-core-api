@@ -231,7 +231,8 @@ fn make_view(colony: &mod_api::Compound, dimension: &str) -> Option<(ColonyView,
         // Java's `getMaxCitizens` is at least one; the full building manager is not yet wired.
         max_citizens: 1, potential_max_citizens: 1,
         // TODO(Port): groups 2/5: these managers are not connected yet.
-        free_blocks_count: 0, free_positions_count: 0, happiness: 5.5,
+        free_blocks_count: 0, free_positions_count: 0,
+        happiness: crate::citizen::happiness_runtime::overall(colony).unwrap_or(5.5),
         waypoints_count: 0, last_contact_hours: 0, texture_style: "default".into(),
         name_style: "default".into(), name_file_count: 0,
         // TODO(Port): group 5 request manager and group 7 raid state.
