@@ -175,12 +175,12 @@ pub(crate) fn tick_ai(
                 crate::citizen::ai_runtime::Task::Eat =>
                     crate::citizen::eat::tick(host, &manager, colony, citizen, colony_id, citizen_id, progress),
                 crate::citizen::ai_runtime::Task::Work => {
-                    *worker = Some(minecolonies_colony::worker_ai::WorkerAi::new(10, 20));
+                    *worker = Some(crate::citizen::worker_runtime::BuilderRuntime::new());
                     Some(minecolonies_colony::state_machine::CitizenAIState::Working)
                 }
                 crate::citizen::ai_runtime::Task::Working => {
                     let mut world = crate::citizen::worker_runtime::builder(colony, citizen)?;
-                    worker.as_mut()?.tick(&mut world);
+                    worker.as_mut()?.tick(host, entity, &mut world);
                     Some(minecolonies_colony::state_machine::CitizenAIState::Working)
                 }
             }

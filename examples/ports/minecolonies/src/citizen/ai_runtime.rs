@@ -16,7 +16,7 @@ pub(crate) struct CitizenAi {
     work: usize,
     working: usize,
     eating_ticks: u8,
-    worker: Option<minecolonies_colony::worker_ai::WorkerAi>,
+    worker: Option<super::worker_runtime::BuilderRuntime>,
 }
 
 impl CitizenAi {
@@ -34,7 +34,7 @@ impl CitizenAi {
     }
 
     pub(crate) fn tick(&mut self, mut run: impl FnMut(Task, &mut i32, CitizenAIState, &mut u8,
-        &mut Option<minecolonies_colony::worker_ai::WorkerAi>) -> Option<CitizenAIState>) {
+        &mut Option<super::worker_runtime::BuilderRuntime>) -> Option<CitizenAIState>) {
         self.age = self.age.wrapping_add(1);
         if self.age % 5 != 0 { return; }
         let decide = self.decide;

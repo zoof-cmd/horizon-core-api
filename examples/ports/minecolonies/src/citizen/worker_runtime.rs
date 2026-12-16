@@ -67,10 +67,64 @@ pub(crate) fn builder(colony: &Compound, citizen: &Compound) -> Option<BuilderWo
     let Some(Tag::Compound(manager)) = colony.get(&"requestManager".into()) else { return None };
     let (open, completed) = crate::request_nbt::RequestNbt::read(manager)?.building_requests(store, *id).ok()?;
     if !open.is_empty() || !completed.is_empty() { return None; }
-    Some(BuilderWorld { actions })
+    Some(BuilderWorld { actions, workplace: *pos, order })
 }
 
-pub(crate) struct BuilderWorld { actions: i32 }
+pub(crate) struct BuilderWorld {
+    actions: i32,
+    workplace: [i32; 3],
+    order: minecolonies_colony::workorders::WorkOrder,
+}
+
+pub(crate) struct BuilderRuntime {
+    ai: minecolonies_colony::worker_ai::WorkerAi,
+    order: Option<minecolonies_colony::workorders::WorkOrder>,
+    blueprint: Option<structurize::structurize_blueprint::Blueprint>,
+}
+
+impl BuilderRuntime {
+    pub(crate) fn new() -> Self {
+        Self { ai: minecolonies_colony::worker_ai::WorkerAi::new(10, 20), order: None, blueprint: None }
+    }
+
+    fn bind(&mut self, order: &minecolonies_colony::workorders::WorkOrder) {
+        if self.order.as_ref() != Some(order) {
+            self.ai = minecolonies_colony::worker_ai::WorkerAi::new(10, 20);
+            self.order = Some(order.clone());
+            self.blueprint = None;
+        }
+    }
+
+    fn load_with(&mut self, load: impl FnOnce(&str, &str) -> Result<structurize::structurize_blueprint::Blueprint, String>) -> Result<(), String> {
+        if self.blueprint.is_none() {
+            let order = self.order.as_ref().ok_or("work order missing")?;
+            self.blueprint = Some(load(&order.pack, &order.path)?);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn tick(&mut self, host: &mut dyn mod_api::ServerHost, entity: mod_api::EntityRef, world: &mut BuilderWorld) {
+        self.bind(&world.order);
+        self.ai.tick(world);
+        if self.ai.state() != WorkerState::StartWorking || self.blueprint.is_some() { return; }
+        let Some(level) = entity.level(host) else { return };
+        if !level.is_loaded(host, world.workplace) { return; }
+        let Some(position) = entity.position(host) else { return };
+        if position.iter().any(|value| !value.is_finite()) { return; }
+        let Some(mob) = host.mob(entity) else { return };
+        let distance = position.iter().zip(world.workplace).map(|(a, b)| (a - f64::from(b)).powi(2)).sum::<f64>();
+        if distance > 9.0 {
+            if mob.is_done(host) == Some(true) {
+                // TODO(Library) host/mobs.rs::mob_move_to:
+                // native pathing has no MineColonies building-aware arrival.
+                mob.move_to(host, [f64::from(world.workplace[0]) + 0.5, f64::from(world.workplace[1]), f64::from(world.workplace[2]) + 0.5], 0.6);
+            }
+            return;
+        }
+        let _ = self.load_with(|pack, path| structurize::build_tool::load_blueprint(host, pack, path));
+    }
+}
+
 impl WorkerWorld for BuilderWorld {
     fn ready(&self) -> bool { true }
     fn job_and_building_match(&self) -> bool { true }
@@ -86,8 +140,7 @@ impl WorkerWorld for BuilderWorld {
     fn work_step(&mut self, state: WorkerState) -> Option<WorkerState> {
         match state {
             WorkerState::Idle => Some(WorkerState::StartWorking),
-            // TODO(Port) EntityAIStructureBuilder.java::startWorkingAtOwnBuilding:
-            // navigate and load the assigned structure.
+            // Placement is not connected; keep the order active.
             WorkerState::StartWorking => Some(WorkerState::StartWorking),
             _ => None,
         }
@@ -157,5 +210,28 @@ mod tests {
         citizen.insert("id".into(), Tag::Int(7));
         citizen.insert("paused".into(), Tag::Byte(1));
         assert!(builder(&colony, &citizen).is_none());
+    }
+
+    #[test]
+    fn builder_loads_claimed_blueprint_only_after_success_and_invalidates_on_order_change() {
+        let (colony, citizen) = fixture();
+        let world = builder(&colony, &citizen).unwrap();
+        let mut runtime = BuilderRuntime::new();
+        runtime.bind(&world.order);
+        assert!(runtime.load_with(|_, _| Err("not available".into())).is_err());
+        assert!(runtime.blueprint.is_none());
+        runtime.load_with(|pack, path| {
+            assert_eq!((pack, path), ("pack", "house.blueprint"));
+            Ok(structurize::structurize_blueprint::Blueprint::new(1, 1, 1))
+        }).unwrap();
+        runtime.load_with(|_, _| panic!("cached blueprint must not reload")).unwrap();
+        let mut changed = world.order.clone();
+        changed.path = "other.blueprint".into();
+        runtime.bind(&changed);
+        assert!(runtime.blueprint.is_none());
+        runtime.load_with(|_, path| {
+            assert_eq!(path, "other.blueprint");
+            Ok(structurize::structurize_blueprint::Blueprint::new(1, 1, 1))
+        }).unwrap();
     }
 }

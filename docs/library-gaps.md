@@ -152,6 +152,8 @@ north» стали различимы.
 точке.
 
 **Места порта.**
+- `examples/ports/minecolonies/src/citizen/worker_runtime.rs` — подход строителя
+  к мастерской через `mob_move_to`; нужны границы здания и Java-проверка прибытия.
 - `examples/ports/minecolonies/src/citizen/wander.rs:62`
 - `examples/ports/minecolonies/src/citizen/sleep.rs:204`
 - `docs/group5-java-coverage.md:42`, `:43`
