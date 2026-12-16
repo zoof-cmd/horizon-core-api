@@ -1523,6 +1523,61 @@ impl RequestNbt {
         Ok(result.unwrap_or_default())
     }
 
+    /// Accept one completed synchronous delivery only when the entire
+    /// citizen group consists of that request. This deliberately refuses
+    /// ambiguous groups until individual-index removal is supported.
+    pub(crate) fn accept_single_completed(
+        &mut self, building_store: u128, citizen: i32, requester: u128, request: u128,
+    ) -> Result<(), &'static str> {
+        let (open, completed) = self.building_requests(building_store, citizen)?;
+        if !open.is_empty() || completed.as_slice() != [request] {
+            return Err("completed request group is ambiguous");
+        }
+        for owner in self.building_citizens(building_store)? {
+            let (open, completed) = self.building_requests(building_store, owner)?;
+            if open.contains(&request) || (owner != citizen && completed.contains(&request)) {
+                return Err("completed request indexed elsewhere");
+            }
+        }
+        let building = self.store(building_store)?.ok_or("building store missing")?;
+        let building = factory_data(building, 37, ".StandardRequestSystemBuildingDataStore").ok_or("invalid building store")?;
+        let Some(Tag::List(reverse)) = building.get(&"CitizenByOpenRequest".into()) else { return Err("invalid citizen index") };
+        for entry in reverse {
+            let Tag::Compound(entry) = entry else { return Err("invalid citizen index") };
+            if token_value(compound_field(entry, "Token")?) == Some(request) { return Err("completed request indexed as open"); }
+        }
+        let Some(Tag::List(types)) = building.get(&"OpenRequestByRequestableType".into()) else { return Err("invalid type index") };
+        for entry in types {
+            let Tag::Compound(entry) = entry else { return Err("invalid type index") };
+            let Some(Tag::List(tokens)) = entry.get(&"List".into()) else { return Err("invalid type index") };
+            for token in tokens {
+                let Tag::Compound(token) = token else { return Err("invalid request token") };
+                if token_value(token).ok_or("invalid request token")? == request { return Err("completed request indexed as open"); }
+            }
+        }
+        let wrapper = self.request(request)?.ok_or("completed request missing")?;
+        let record = RequestRecord::read(wrapper).ok_or("invalid completed request")?;
+        if record.state != RequestState::Completed as i32 {
+            return Err("request is not completed");
+        }
+        if let Some(resolver) = self.assigned_resolver(request)? {
+            let wrapper = self.resolver(resolver)?.ok_or("resolver missing")?;
+            if let Some(data) = factory_data(wrapper, 24, ".StandardPlayerRequestResolver") {
+                let Some(Tag::List(requests)) = data.get(&"Requests".into()) else { return Err("invalid player requests") };
+                for token in requests {
+                    let Tag::Compound(token) = token else { return Err("invalid player request") };
+                    if token_value(token) == Some(request) { return Err("player resolver still references completed request"); }
+                }
+            }
+        }
+        let mut next = self.clone();
+        if next.cancel_supported(building_store, citizen, requester)? != vec![request] {
+            return Err("completed request cleanup mismatch");
+        }
+        *self = next;
+        Ok(())
+    }
+
     /// Cancel root requests with no children when unassigned or assigned to
     /// a resolver whose cancellation callbacks are available here.
     pub fn cancel_supported(
@@ -2010,6 +2065,45 @@ mod tests {
         for key in ["CitizenByOpenRequest", "OpenRequestByRequestableType"] {
             assert!(matches!(data.get(&key.into()), Some(Tag::List(entries)) if entries.len() == 1));
         }
+    }
+
+    #[test]
+    fn accepting_single_completed_request_is_atomic_and_preserves_other_data() {
+        let request_id = (1_u128 << 100) | 8;
+        let mut record = typed_request_fixture(13, [("Count".into(), Tag::Int(4))].into());
+        let Some(Tag::Compound(data)) = record.get_mut(&"Data".into()) else { panic!() };
+        data.insert("Token".into(), token(request_id));
+        data.insert("State".into(), Tag::Int(7));
+        data.insert("Requester".into(), factory(14, [("Id".into(), token(55))].into()));
+        let entry = |id, value| Tag::Compound([("Token".into(), token(id)), ("Value".into(), value)].into());
+        let original: Compound = [
+            ("RequestIdentitiesStoreId".into(), token(1)),
+            ("RequestResolverAssignmentsStoreId".into(), token(2)),
+            ("DataStores".into(), factory(40, [("List".into(), Tag::List(vec![
+                entry(1, factory(32, [("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(request_id)), ("Request".into(), Tag::Compound(record)),
+                ].into())]))].into())),
+                entry(2, factory(35, [("List".into(), Tag::List(vec![]))].into())),
+                entry(3, factory(37, [
+                    ("OpenRequestByCitizen".into(), Tag::List(vec![])),
+                    ("CompletedRequestByCitizen".into(), Tag::List(vec![Tag::Compound([
+                        ("Token".into(), factory(30, [("Value".into(), Tag::Int(7))].into())),
+                        ("List".into(), Tag::List(vec![token(request_id)])),
+                    ].into())])),
+                    ("CitizenByOpenRequest".into(), Tag::List(vec![])),
+                    ("OpenRequestByRequestableType".into(), Tag::List(vec![])),
+                    ("future".into(), Tag::Int(44)),
+                ].into())),
+            ]))].into())),
+        ].into();
+        let mut nbt = RequestNbt::read(&original).unwrap();
+        assert!(nbt.accept_single_completed(3, 7, 56, request_id).is_err());
+        assert_eq!(nbt.write(), original);
+        nbt.accept_single_completed(3, 7, 55, request_id).unwrap();
+        assert_eq!(nbt.building_requests(3, 7).unwrap(), (vec![], vec![]));
+        assert!(nbt.request(request_id).unwrap().is_none());
+        let store = nbt.store(3).unwrap().unwrap();
+        assert_eq!(compound_field(store, "Data").unwrap().get(&"future".into()), Some(&Tag::Int(44)));
     }
 
     #[test]
