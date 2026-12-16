@@ -15,6 +15,10 @@
   `finalize_spawn` и ванильную финализацию, тогда как Java
   `RaiderMobUtils::spawn` создаёт рейдера напрямую через `EntityType.create`.
   Для точного пути требуется создание моба без финализации.
+- `crates/horizon-mod-vocab/src/host/block_states.rs::block_state_solid_render`
+  сообщает непрозрачный полный куб, а Java `BlockPosUtil.SOLID_AIR_POS_SELECTOR`
+  проверяет `BlockState.isSolid()`. Поиск места рейда поэтому консервативно
+  отклоняет часть пригодных блоков (например стекло); нужен именно `isSolid`.
   Для неудачи `ItemScrollGuardHelp` нужен также вариант без `finalizeSpawn`:
   Java создаёт ламу через `EntityType.create`, тогда как `level_spawn_mob`
   выполняет инициализацию спавна.
