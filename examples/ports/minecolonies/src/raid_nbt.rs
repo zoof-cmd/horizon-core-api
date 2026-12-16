@@ -100,7 +100,7 @@ pub(crate) fn save(data: &mut Compound, manager: &RaidManager) -> Result<(), &'s
 }
 
 /// Until raid events are reconstructed, only advance a colony for which there
-/// is no saved history and no saved event at all. Scheduling remains disabled.
+/// is no saved history and no saved event at all. Scheduling is handled separately.
 pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Result<bool, &'static str> {
     let mut state = load(data)?;
     if !state.histories.is_empty() { return Ok(false); }
@@ -115,6 +115,28 @@ pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Res
     };
     save(data, &state)?;
     Ok(true)
+}
+
+/// Java `determineRaidForNextDay` / `raidThisNight`; `pending` is transient.
+pub(crate) fn schedule_raid(
+    state: &RaidManager,
+    pending: bool,
+    eligible: bool,
+    config: &minecolonies_colony::raids::RaidConfig,
+    random: impl FnOnce() -> f64,
+) -> bool {
+    if pending { return true; }
+    if !eligible || !config.enable_colony_raids || !state.can_have_raider_events {
+        return false;
+    }
+    if state.nights_since_last_raid < config.minimum_nights_between_raids.wrapping_add(state.extra_days_to_next_raid) {
+        return false;
+    }
+    if state.nights_since_last_raid > config.average_nights_between_raids.wrapping_add(2) {
+        return true;
+    }
+    let denominator = config.average_nights_between_raids.wrapping_sub(config.minimum_nights_between_raids);
+    random() < 1.0 / f64::from(denominator)
 }
 
 #[cfg(test)]
@@ -175,5 +197,22 @@ mod tests {
         let before = colony.clone();
         assert_eq!(advance_unraided_night(&mut colony, 37000), Ok(false));
         assert_eq!(colony, before);
+    }
+
+    #[test]
+    fn raid_frequency_respects_minimum_maximum_and_pending() {
+        let config = minecolonies_colony::raids::RaidConfig::default();
+        let mut state = RaidManager::default();
+        state.nights_since_last_raid = 9;
+        assert!(!schedule_raid(&state, false, true, &config, || panic!("too early")));
+        state.nights_since_last_raid = 10;
+        assert!(schedule_raid(&state, false, true, &config, || 0.24));
+        assert!(!schedule_raid(&state, false, true, &config, || 0.25));
+        state.extra_days_to_next_raid = 3;
+        assert!(!schedule_raid(&state, false, true, &config, || panic!("delayed")));
+        state.nights_since_last_raid = 17;
+        assert!(schedule_raid(&state, false, true, &config, || panic!("guaranteed")));
+        assert!(schedule_raid(&state, true, false, &config, || panic!("pending")));
+        assert!(!schedule_raid(&state, false, false, &config, || panic!("ineligible")));
     }
 }

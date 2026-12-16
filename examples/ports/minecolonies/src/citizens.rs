@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use minecolonies_colony::citizen::{CitizenData, NewCitizen};
 use minecolonies_data::rand::{JavaRandom, Rand};
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, HostBlockStates, LevelRef, ServerHost, Tag};
+use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, HostBlockStates, LevelRef, RandomSource, ServerHost, Tag};
 
 const INITIAL_COUNT: usize = 4;
 
@@ -13,11 +13,12 @@ pub(crate) struct CitizenTimers {
     entity_check: i32,
     child: Option<i32>,
     is_day: bool,
+    raid_pending: bool,
 }
 
 impl Default for CitizenTimers {
     fn default() -> Self {
-        Self { initial: 600, entity_check: 6000, child: None, is_day: true }
+        Self { initial: 600, entity_check: 6000, child: None, is_day: true, raid_pending: false }
     }
 }
 
@@ -305,30 +306,42 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             let mut is_day = timer.is_day;
             if crate::citizen::schedule::nightfall(&mut is_day, day_time) {
                 let mut candidate = manager.colonies[i].clone();
-                match crate::raid_nbt::advance_unraided_night(&mut candidate, time) {
-                    Ok(true) => {
-                        manager.colonies[i] = candidate;
-                        if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
-                            eprintln!("minecolonies: cannot save raid night: {error:?}");
-                            return;
-                        }
-                    }
-                    Ok(false) => {}
-                    Err(error) => eprintln!("minecolonies: raid night deferred: {error}"),
-                }
+                let raid_changed = match crate::raid_nbt::advance_unraided_night(&mut candidate, time) {
+                    Ok(changed) => changed,
+                    Err(error) => { eprintln!("minecolonies: raid night deferred: {error}"); false }
+                };
+                let mut changed = raid_changed;
                 if has_close_subscriber(host, level, id) == Some(true) {
-                    let mut candidate = manager.colonies[i].clone();
                     if crate::citizen::happiness_runtime::daily(&mut candidate, time).is_some() {
-                        manager.colonies[i] = candidate;
-                        if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
-                            eprintln!("minecolonies: cannot save daily happiness: {error:?}");
-                            return;
-                        }
-                        let Ok(updated) = crate::colony_manager::ColonyManager::citizens(&manager.colonies[i]) else { continue };
+                        let Ok(updated) = crate::colony_manager::ColonyManager::citizens(&candidate) else { continue };
                         citizens = updated;
+                        changed = true;
                     } else {
                         eprintln!("minecolonies: cannot reconstruct daily happiness for colony {id}");
                         continue;
+                    }
+                }
+                if changed {
+                    manager.colonies[i] = candidate;
+                    if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
+                        eprintln!("minecolonies: cannot save night transition: {error:?}");
+                        return;
+                    }
+                }
+                if raid_changed {
+                    let eligible = level.difficulty(host).is_some_and(|d| d != "peaceful")
+                        && crate::permissions::read(&manager.colonies[i]).ok().is_some_and(|permissions|
+                            host.players().server_players().into_iter().any(|player| {
+                                let rank = permissions.rank_of(&crate::colony_manager::uuid_string(player.uuid()));
+                                permissions.rank(rank).is_some_and(|rank| rank.colony_manager)
+                            }));
+                    if let Ok(raid) = crate::raid_nbt::load(&manager.colonies[i]) {
+                        let config = minecolonies_colony::raids::RaidConfig::default();
+                        if let Some(pending) = level.with_random(host, |random|
+                            crate::raid_nbt::schedule_raid(&raid, timer.raid_pending, eligible, &config,
+                                || random.next_double())) {
+                            timer.raid_pending = pending;
+                        }
                     }
                 }
             }
