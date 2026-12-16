@@ -99,17 +99,34 @@ pub(crate) fn save(data: &mut Compound, manager: &RaidManager) -> Result<(), &'s
     Ok(())
 }
 
-/// Until raid events and citizen capacity are reconstructed, defer unknown event
-/// states and losses unless the empty building list proves capacity is one.
+/// Until live entities and citizen capacity are reconstructed, conservatively
+/// treat progressing ship raids as active and defer unknown event types.
 pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Result<bool, &'static str> {
     let mut state = load(data)?;
-    match data.get(&"event_manager".into()) {
-        None => {}
-        Some(Tag::Compound(events)) if list(events, "events_list")?.is_empty() => {}
-        Some(Tag::Compound(_)) => return Ok(false),
+    let events = match data.get(&"event_manager".into()) {
+        None => &[][..],
+        Some(Tag::Compound(events)) => list(events, "events_list")?,
         _ => return Err("invalid event manager"),
+    };
+    let mut active_raid = false;
+    for event in events {
+        let event = compound(event)?;
+        let Some(Tag::String(name)) = event.get(&"name".into()) else { return Ok(false) };
+        if !matches!(name.to_string_lossy().as_str(),
+            "pirate_raid" | "barbarian_raid" | "egyptian_raid" | "amazon_raid" |
+            "norsemen_raid" | "norsemen_ship_raid" | "pirate_ground_raid" | "drowned_pirate_raid") {
+            return Ok(false);
+        }
+        let status = int(event, "eventStatus", 0)?;
+        if !(0..=5).contains(&status) { return Ok(false); }
+        active_raid |= matches!(status, 1 | 2);
     }
-    if game_time > 0 && state.nights_since_last_raid == 0 {
+    if active_raid || game_time <= 0 {
+        state.nights_since_last_raid = 0;
+        save(data, &state)?;
+        return Ok(true);
+    }
+    if state.nights_since_last_raid == 0 {
         if let Some(history) = state.histories.last() {
             if history.lost_citizens == 0 {
                 state.raid_difficulty = state.raid_difficulty.saturating_add(1).min(14);
@@ -129,9 +146,7 @@ pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Res
             }
         }
     }
-    state.nights_since_last_raid = if game_time <= 0 { 0 } else {
-        state.nights_since_last_raid.wrapping_add(1)
-    };
+    state.nights_since_last_raid = state.nights_since_last_raid.wrapping_add(1);
     save(data, &state)?;
     Ok(true)
 }
@@ -278,5 +293,27 @@ mod tests {
         assert_eq!(state.raid_difficulty, 1);
         assert_eq!(state.extra_days_to_next_raid, 6);
         assert_eq!(state.nights_since_last_raid, 1);
+    }
+
+    #[test]
+    fn known_active_raid_resets_nights_and_finished_raid_does_not() {
+        let mut colony = Compound::new();
+        let mut state = RaidManager::default();
+        state.nights_since_last_raid = 5;
+        save(&mut colony, &state).unwrap();
+        let event = |status| Tag::Compound([
+            ("name".into(), Tag::String("barbarian_raid".into())),
+            ("eventStatus".into(), Tag::Int(status)),
+        ].into());
+        colony.insert("event_manager".into(), Tag::Compound([
+            ("events_list".into(), Tag::List(vec![event(2)])),
+        ].into()));
+        assert_eq!(advance_unraided_night(&mut colony, 13000), Ok(true));
+        assert_eq!(load(&colony).unwrap().nights_since_last_raid, 0);
+        colony.insert("event_manager".into(), Tag::Compound([
+            ("events_list".into(), Tag::List(vec![event(4)])),
+        ].into()));
+        assert_eq!(advance_unraided_night(&mut colony, 37000), Ok(true));
+        assert_eq!(load(&colony).unwrap().nights_since_last_raid, 1);
     }
 }
