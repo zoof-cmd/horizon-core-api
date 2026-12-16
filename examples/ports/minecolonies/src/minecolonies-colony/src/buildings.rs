@@ -55,6 +55,9 @@ pub struct ModuleDef {
     pub crafting_job: Option<String>,
     /// A station (the quarry) answers requests of the citizens it hosts.
     pub station: bool,
+    /// Java ItemListModule identifier and constructor defaults.
+    pub list_id: Option<String>,
+    pub list_default: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -136,6 +139,12 @@ impl BuildingRegistry {
                 .and_then(Value::as_str)
                 .map(str::to_owned);
             let station = m.get("station").and_then(Value::as_bool).unwrap_or(false);
+            let list_id = m.get("list_id").and_then(Value::as_str).map(str::to_owned);
+            let list_default = m.get("list_default").and_then(Value::as_array)
+                .map(|items| items.iter().map(|item| item.as_str().map(str::to_owned)
+                    .ok_or_else(|| format!("{key}: invalid default item")))
+                    .collect::<Result<Vec<_>, _>>())
+                .transpose()?.unwrap_or_default();
             modules.insert(
                 key.clone(),
                 ModuleDef {
@@ -144,6 +153,8 @@ impl BuildingRegistry {
                     worker,
                     crafting_job,
                     station,
+                    list_id,
+                    list_default,
                 },
             );
         }

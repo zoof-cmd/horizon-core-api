@@ -8,6 +8,7 @@ mod settings;
 mod crafting;
 mod furnace;
 mod minimum_stock;
+mod item_list;
 
 /// Identifies a module instance without borrowing its owning building.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +49,8 @@ pub(crate) fn produce_module(
         "MinimumStockModule" => Some(Box::new(minimum_stock::MinimumStock::new(
             building, &producer.key,
         ))),
+        "ItemListModule" => item_list::ItemListModule::new(producer, building)
+            .map(|module| Box::new(module) as Box<dyn PersistentBuildingModule>),
         _ if producer.crafting_job.is_some() || producer.kind == "SimpleCraftingModule" =>
             crafting::CraftingModule::new(producer, building)
                 .map(|module| Box::new(module) as Box<dyn PersistentBuildingModule>),
