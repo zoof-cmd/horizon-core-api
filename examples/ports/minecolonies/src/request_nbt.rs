@@ -1939,7 +1939,7 @@ pub(crate) fn remove_building_provider(colony: &mut Compound, pos: [i32; 3]) -> 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn crafting_inventory_bonus_truncates_and_rejects_negative_slots() {
+    fn crafting_research_inventory_bonus_truncates_and_rejects_negative_slots() {
         assert_eq!(super::inventory_bonus(None), 0);
         assert_eq!(super::inventory_bonus(Some(9.9)), 9);
         assert_eq!(super::inventory_bonus(Some(-1.0)), 0);
