@@ -225,11 +225,12 @@ fn make_view(colony: &mod_api::Compound, dimension: &str) -> Option<(ColonyView,
         (pos.get(&"x".into()), pos.get(&"y".into()), pos.get(&"z".into())) else { return None };
     let packed = (((i64::from(*x)) & 0x3ff_ffff) << 38)
         | (((i64::from(*z)) & 0x3ff_ffff) << 12) | (i64::from(*y) & 0xfff);
+    let capacity = crate::citizen::capacity::for_colony(colony);
     Some((ColonyView {
         colony_id: *id, is_new_subscription: true, dimension: dimension.into(),
         name: name.to_string_lossy(), view_dimension: dimension.into(), center: packed,
-        // Java's `getMaxCitizens` is at least one; the full building manager is not yet wired.
-        max_citizens: 1, potential_max_citizens: 1,
+        max_citizens: capacity.map_or(1, |value| value.current),
+        potential_max_citizens: capacity.map_or(1, |value| value.potential),
         // TODO(Port): groups 2/5: these managers are not connected yet.
         free_blocks_count: 0, free_positions_count: 0,
         happiness: crate::citizen::happiness_runtime::overall(colony).unwrap_or(5.5),

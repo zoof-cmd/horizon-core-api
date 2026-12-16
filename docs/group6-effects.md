@@ -8,7 +8,8 @@
 
 ## Подключены
 
-- `citizencapaddition` — лимит рождаемости.
+- `citizencapaddition` — лимит рождаемости и ёмкость жилья в представлении
+  колонии; TODO(Port) группа 5: подключить серверный конфиг лимита.
 - `citizeninvslotsaddition` — расширение инвентаря через `save_citizen`;
   TODO(Port) группа 5: остальные пути записи NBT должны также вызывать Java
   `InventoryCitizen.write`, включая полное сохранение колонии.

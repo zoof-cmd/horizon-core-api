@@ -45,6 +45,57 @@ pub(crate) fn calculate(buildings: &[Building], config_cap: i32, research_effect
     Capacity { current: cap(current), potential: cap(potential) }
 }
 
+/// Rehydrate the building modules needed by `CitizenManager.calculateMaxCitizens`.
+pub(crate) fn for_colony(colony: &mod_api::Compound) -> Option<Capacity> {
+    let effects = crate::research_effects::for_colony(colony).ok()?;
+    from_buildings(colony, effects.get("minecolonies:effects/citizencapaddition").copied())
+}
+
+fn from_buildings(colony: &mod_api::Compound, effect: Option<f64>) -> Option<Capacity> {
+    use minecolonies_colony::buildings::{Building as ColonyBuilding, BuildingManager, BuildingRegistry, HiringMode};
+    use minecolonies_colony::population::{Population, living_module};
+    use mod_api::Tag;
+    let manager = match colony.get(&"buildingManager".into()) {
+        None => return Some(Capacity { current: 1, potential: 1 }),
+        Some(Tag::Compound(manager)) => manager,
+        _ => return None,
+    };
+    let entries = match manager.get(&"buildings".into()) {
+        None => return Some(Capacity { current: 1, potential: 1 }),
+        Some(Tag::List(entries)) => entries,
+        _ => return None,
+    };
+    let registry = BuildingRegistry::minecolonies();
+    let mut buildings = BuildingManager::default();
+    for entry in entries {
+        let Tag::Compound(data) = entry else { return None };
+        let Some(Tag::String(kind)) = data.get(&"type".into()) else { return None };
+        let Some(Tag::Compound(pos)) = data.get(&"location".into()) else { return None };
+        let (Some(Tag::Int(x)), Some(Tag::Int(y)), Some(Tag::Int(z))) =
+            (pos.get(&"x".into()), pos.get(&"y".into()), pos.get(&"z".into())) else { return None };
+        let kind = kind.to_string_lossy();
+        registry.get(&kind)?;
+        let mut building = ColonyBuilding::new(&kind, [*x, *y, *z], "", "");
+        building.level = match data.get(&"schematicLevel".into()).or_else(|| data.get(&"level".into())) {
+            None => 0, Some(Tag::Int(value)) => *value, _ => return None,
+        };
+        if let Some(key) = living_module(&registry, &building) {
+            let living = super::housing::read(data, key)?;
+            building.assigned.insert(key.to_owned(), living.residents);
+            building.hiring_modes.insert(key.to_owned(), *HiringMode::ALL.get(living.hiring_mode as usize)?);
+        }
+        for (module, _) in registry.workers(&kind) {
+            building.assigned.insert(module.key.clone(), super::housing::read(data, &module.key)?.residents);
+        }
+        if buildings.buildings.insert(building.pos, building).is_some() { return None; }
+    }
+    let mut population = Population::new(&mut minecolonies_data::rand::JavaRandom::new(0));
+    population.calculate_max(&registry, &buildings);
+    // TODO(Port) group 5: use the server's max-citizens configuration rather
+    // than Population's Java default until the config adapter is connected.
+    Some(Capacity { current: population.max(effect), potential: population.potential(effect) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +119,23 @@ mod tests {
         assert_eq!(calculate(&buildings, 100, Some(0.0)), Capacity { current: 25, potential: 25 });
         assert_eq!(calculate(&buildings, 30, Some(60.0)), Capacity { current: 30, potential: 30 });
         assert_eq!(calculate(&[], 100, None), Capacity { current: 1, potential: 1 });
+    }
+
+    #[test]
+    fn colony_snapshot_applies_research_to_housing_capacity() {
+        use mod_api::{Compound, Tag};
+        let houses = (0..30).map(|x| Tag::Compound([
+            ("type".into(), Tag::String("minecolonies:residence".into())),
+            ("schematicLevel".into(), Tag::Int(1)),
+            ("location".into(), Tag::Compound([
+                ("x".into(), Tag::Int(x)), ("y".into(), Tag::Int(64)), ("z".into(), Tag::Int(0)),
+            ].into())),
+        ].into())).collect();
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(houses)),
+        ].into()))].into();
+        assert_eq!(from_buildings(&colony, Some(0.0)), Some(Capacity { current: 25, potential: 25 }));
+        assert_eq!(from_buildings(&colony, Some(40.0)), Some(Capacity { current: 30, potential: 30 }));
+        assert_eq!(from_buildings(&colony, None), Some(Capacity { current: 30, potential: 30 }));
     }
 }

@@ -10,7 +10,7 @@ pub(crate) mod identity;
 pub(crate) mod decode;
 pub(crate) mod schedule;
 pub(crate) mod names;
-mod capacity;
+pub(crate) mod capacity;
 pub(crate) mod uuid;
 pub(crate) mod reproduction;
 pub(crate) mod housing;
