@@ -19,6 +19,8 @@
 - `saturationmultiplier` — насыщение при еде.
 - `happinessmultiplier` — представления жителя и колонии; не все факторы живые.
 - `walkingmultiplier`, `healthaddition` — атрибуты загруженной сущности жителя.
+- `healingsaturationlimitaddition`, `regenerationmultiplier` — восстановление
+  здоровья; TODO(Port) группа 5: полный жизненный цикл и прочие эффекты updateHealing.
 
 ## Ограничены движком
 
@@ -27,8 +29,6 @@
 - `air` — TODO(Library) `host/entities.rs::entity_max_air_supply`; группа 17.
 - `railsunlock`, `vinesunlock` — TODO(Library) `host/mobs.rs::mob_move_to`;
   группа 17.
-- `healingsaturationlimitaddition`, `regenerationmultiplier` — TODO(Library)
-  `host/living.rs::living_health`, отсутствие `getLastHurtByMob`; группа 18.
 
 ## Потребители строений
 

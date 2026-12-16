@@ -20,6 +20,10 @@ pub(crate) struct CitizenAi {
 }
 
 impl CitizenAi {
+    pub(crate) fn healing_due(&self) -> bool {
+        self.age != 0 && self.age % 100 == 0
+    }
+
     pub(crate) fn new() -> Self {
         let mut machine = TickRateStateMachine::new(CitizenAIState::Idle);
         machine.set_tick_rate(5);

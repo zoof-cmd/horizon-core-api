@@ -19,6 +19,7 @@ pub(crate) mod view;
 pub(crate) mod job_registry;
 pub(crate) mod happiness_nbt;
 pub(crate) mod happiness_runtime;
+pub(crate) mod healing;
 pub(crate) mod research_attributes;
 pub(crate) mod skill_nbt;
 pub(crate) mod job_handler;

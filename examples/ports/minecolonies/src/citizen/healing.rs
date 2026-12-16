@@ -1,0 +1,48 @@
+//! `EntityCitizen.checkHeal` and research-dependent saturation thresholds.
+use mod_api::{Compound, EntityRef, ServerHost, Tag};
+
+fn amount(saturation: f64, limit: f64, regeneration: f64) -> f32 {
+    if saturation >= 60.0 + limit {
+        (2.0 * (1.0 + regeneration)) as f32
+    } else if saturation < 6.0 {
+        (saturation / 60.0 / 2.0) as f32
+    } else {
+        (1.0 + regeneration) as f32
+    }
+}
+
+pub(crate) fn tick(host: &mut dyn ServerHost, entity: EntityRef, colony: &Compound, citizen: &Compound) -> Option<()> {
+    let living = host.living(entity)?;
+    let health = living.health(host)?;
+    let max = living.max_health(host)?;
+    if living.last_attacker(host).is_some() { return Some(()); }
+    let sick = match citizen.get(&"disease".into()) {
+        None => false,
+        Some(Tag::Compound(data)) => data.contains_key(&"disease_id".into()),
+        _ => return None,
+    };
+    if health >= if sick { max / 3.0 } else { max } { return Some(()); }
+    let saturation = match citizen.get(&"saturation".into()) {
+        Some(Tag::Double(bits)) => f64::from_bits(*bits),
+        _ => return None,
+    };
+    let effects = crate::research_effects::for_colony(colony).ok()?;
+    let limit = *effects.get("minecolonies:effects/healingsaturationlimitaddition").unwrap_or(&0.0);
+    let regeneration = *effects.get("minecolonies:effects/regenerationmultiplier").unwrap_or(&0.0);
+    if !saturation.is_finite() || !limit.is_finite() || !regeneration.is_finite() { return None; }
+    let _ = living.heal(host, amount(saturation, limit, regeneration));
+    Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn healing_uses_java_saturation_boundaries_and_research() {
+        assert_eq!(amount(60.0, 0.0, 0.5), 3.0);
+        assert_eq!(amount(59.0, -1.0, 0.5), 3.0);
+        assert_eq!(amount(6.0, 0.0, 0.5), 1.5);
+        assert_eq!(amount(3.0, 0.0, 100.0), 0.025);
+    }
+}

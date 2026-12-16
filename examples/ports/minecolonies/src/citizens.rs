@@ -185,7 +185,21 @@ pub(crate) fn tick_ai(
                 }
             }
         });
+        if ai.healing_due() {
+            let _ = heal_linked(host, event.entity);
+        }
     }
+}
+
+fn heal_linked(host: &mut dyn ServerHost, id: u32) -> Option<()> {
+    let entity = host.entity(id)?;
+    let (colony_id, citizen_id) = quest_identity(host, entity)?;
+    let manager = crate::colony_manager::read_level(host).ok()?;
+    let colony = manager.colonies.iter().find(|colony|
+        colony.get(&"id".into()) == Some(&Tag::Int(colony_id)))?;
+    let citizens = crate::colony_manager::ColonyManager::citizens(colony).ok()?;
+    let citizen = citizens.iter().find(|citizen| citizen.get(&"id".into()) == Some(&Tag::Int(citizen_id)))?;
+    crate::citizen::healing::tick(host, entity, colony, citizen)
 }
 
 pub(crate) fn quest_identity(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> Option<(i32, i32)> {
