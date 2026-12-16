@@ -44,6 +44,7 @@ mod building_claims;
 mod building_claim_journal;
 mod building_modules;
 mod colony_manager;
+mod colony_subscribers;
 mod request_nbt;
 mod commands;
 mod citizens;
@@ -68,11 +69,13 @@ impl mod_api::Hooks for MineColonies {
         research_data::register(event);
     }
     fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        colony_subscribers::clear();
         research_data::clear();
         quest_dialogue::clear_sessions();
         if let Ok(mut ai) = self.citizen_ai.lock() { ai.clear(); }
     }
     fn player_logged_out(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::PlayerLoggedOutEvent<'_>) {
+        colony_subscribers::logout(event.player);
         quest_dialogue::player_left(event.player);
     }
     fn arrow_loose(&self, host: &mut dyn mod_api::ServerHost, _: &mut mod_api::ArrowLooseEvent<'_>) -> mod_api::Flow {
@@ -200,6 +203,9 @@ impl mod_api::Hooks for MineColonies {
             self.racks.post(host, event.level);
             colony_creation::tick(host, event.level, &self.claims);
             building_claims::tick(host, event.level);
+            if let Err(error) = colony_subscribers::tick(host, event.level) {
+                eprintln!("minecolonies: subscriber tracking deferred: {error}");
+            }
             citizens::tick(host, event.level, &self.citizen_timers);
             research_runtime::tick(host, event.level);
             quest_runtime::tick(host, event.level);
@@ -219,6 +225,7 @@ impl mod_api::Hooks for MineColonies {
         build_window::clear();
     }
     fn level_unload(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::LevelUnloadEvent<'_>) {
+        colony_subscribers::unload(event.dimension);
         self.racks.unload(event.dimension);
         colony_creation::unload(host, event.dimension, &self.claims);
         building_claims::unload(host, event.dimension);

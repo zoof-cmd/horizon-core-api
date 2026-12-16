@@ -98,18 +98,16 @@ fn research_warning(error: &str) -> Option<&'static str> {
 fn order_message_recipient(
     permissions: &minecolonies_colony::permissions::Permissions,
     uuid: u128,
-    colony_id: i32,
-    chunk_owner: Option<i32>,
+    subscribed: bool,
 ) -> bool {
-    chunk_owner == Some(colony_id)
+    subscribed
         && crate::permissions::allowed(
             permissions, uuid, minecolonies_colony::permissions::Action::ReceiveMessages, false,
         )
 }
 
-/// Notify the locally present, permitted subset of Java's close subscribers.
-/// TODO(Port): replace the current-claim approximation with the package
-/// manager's actual subscriber set, including explicitly subscribed players.
+/// Notify tracked, permitted close subscribers.
+/// TODO(Port): explicit subscriptions and exact colony scheduling are incomplete.
 pub(crate) fn notify_order_created(
     host: &mut dyn mod_api::ServerHost,
     level: mod_api::LevelRef,
@@ -149,14 +147,10 @@ pub(crate) fn notify_order_created(
         }
     };
     let players = level.online_players(host).ok_or("online players unavailable")?;
+    let dimension = level.dimension().id(host).ok_or("dimension unavailable")?;
     for player in players {
-        let Some(position) = player.entity().position(host) else { continue };
-        if position.iter().any(|n| !n.is_finite() || *n < f64::from(i32::MIN) || *n > f64::from(i32::MAX)) {
-            continue;
-        }
-        let chunk = [(position[0].floor() as i32).div_euclid(16), (position[2].floor() as i32).div_euclid(16)];
-        let owner = crate::colony_manager::read_claim(host, chunk).map_err(|e| format!("{e:?}"))?;
-        if order_message_recipient(&permissions, player.uuid(), colony_id, owner) {
+        let subscribed = crate::colony_subscribers::contains(&dimension, colony_id, player.uuid());
+        if order_message_recipient(&permissions, player.uuid(), subscribed) {
             let _ = player.tell(host, mod_api::Text::translate("com.minecolonies.coremod.workorderadded", vec![
                 display(), mod_api::Text::literal(&colony_name),
                 mod_api::Text::literal(at[0].to_string()), mod_api::Text::literal(at[1].to_string()),
@@ -660,14 +654,13 @@ mod tests {
     }
 
     #[test]
-    fn order_notification_requires_receive_permission_and_owned_chunk() {
+    fn order_notification_requires_receive_permission_and_subscription() {
         let mut permissions = minecolonies_colony::permissions::Permissions::new();
         let owner = crate::colony_manager::uuid_string(1);
         permissions.set_owner(&owner, "Owner");
-        assert!(order_message_recipient(&permissions, 1, 5, Some(5)));
-        assert!(!order_message_recipient(&permissions, 1, 5, Some(6)));
-        assert!(!order_message_recipient(&permissions, 2, 5, Some(5)));
-        assert!(!order_message_recipient(&permissions, 1, 5, None));
+        assert!(order_message_recipient(&permissions, 1, true));
+        assert!(!order_message_recipient(&permissions, 1, false));
+        assert!(!order_message_recipient(&permissions, 2, true));
     }
 
     #[test]
