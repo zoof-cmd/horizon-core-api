@@ -1,5 +1,17 @@
 # Пробелы библиотеки Horizon по пометкам `TODO(Library)`
 
+## Группа 7: рейдеры и яйца призыва
+
+- `crates/horizon-mod-vocab/src/host/living.rs::living_set_attribute_base` меняет
+  только уже существующий атрибут. Java `RaidMobUtils::MOB_ATTACK_DAMAGE`
+  требует отдельный `minecolonies:mc_mob_damage`; на шаблоне зомби его нельзя
+  добавить этим методом. Применение `minecraft:attack_damage` к лагерным
+  существам — приближение, а не Java-боевой урон.
+- `crates/horizon-mod-vocab/src/host/levels.rs::level_spawn_mob` создаёт моба,
+  но не выполняет действия яйца с блоком спавнера и не применяет EntityTag
+  предмета. Обработчик яиц группы 7 пока поддерживает только клик по блоку;
+  остальные расхождения описаны в `docs/registry-audit-minecolonies.md`.
+
 Сводка собрана по `git grep -n "TODO(Library)" -- examples/ports docs` на ветке
 `feature/port-minecolonies` (61 пометка в коде портов и 188 упоминаний в
 документации; повторяющиеся строки таблиц реестра сведены в одну группу).
