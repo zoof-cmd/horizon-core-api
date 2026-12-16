@@ -277,6 +277,18 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef, timers: &Mutex<Ha
             let timer = timers.entry((level, id)).or_default();
             let mut is_day = timer.is_day;
             if crate::citizen::schedule::nightfall(&mut is_day, day_time) {
+                let mut candidate = manager.colonies[i].clone();
+                match crate::raid_nbt::advance_unraided_night(&mut candidate, time) {
+                    Ok(true) => {
+                        manager.colonies[i] = candidate;
+                        if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
+                            eprintln!("minecolonies: cannot save raid night: {error:?}");
+                            return;
+                        }
+                    }
+                    Ok(false) => {}
+                    Err(error) => eprintln!("minecolonies: raid night deferred: {error}"),
+                }
                 if has_close_subscriber(host, level, id) == Some(true) {
                     let mut candidate = manager.colonies[i].clone();
                     if crate::citizen::happiness_runtime::daily(&mut candidate, time).is_some() {

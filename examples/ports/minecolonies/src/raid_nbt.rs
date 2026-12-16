@@ -99,6 +99,24 @@ pub(crate) fn save(data: &mut Compound, manager: &RaidManager) -> Result<(), &'s
     Ok(())
 }
 
+/// Until raid events are reconstructed, only advance a colony for which there
+/// is no saved history and no saved event at all. Scheduling remains disabled.
+pub(crate) fn advance_unraided_night(data: &mut Compound, game_time: i64) -> Result<bool, &'static str> {
+    let mut state = load(data)?;
+    if !state.histories.is_empty() { return Ok(false); }
+    match data.get(&"event_manager".into()) {
+        None => {}
+        Some(Tag::Compound(events)) if list(events, "events_list")?.is_empty() => {}
+        Some(Tag::Compound(_)) => return Ok(false),
+        _ => return Err("invalid event manager"),
+    }
+    state.nights_since_last_raid = if game_time <= 0 { 0 } else {
+        state.nights_since_last_raid.wrapping_add(1)
+    };
+    save(data, &state)?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,5 +163,17 @@ mod tests {
         assert_eq!(history.get(&"extra".into()), Some(&Tag::Long(88)));
         let Tag::Compound(spawn) = &list(history, "spawnInfo").unwrap()[0] else { panic!() };
         assert_eq!(spawn.get(&"extension".into()), Some(&Tag::Int(7)));
+    }
+
+    #[test]
+    fn nightfall_advances_only_if_existing_event_state_is_unambiguous() {
+        let mut colony = Compound::new();
+        assert_eq!(advance_unraided_night(&mut colony, 13000), Ok(true));
+        assert_eq!(load(&colony).unwrap().nights_since_last_raid, 1);
+        let events: Compound = [("events_list".into(), Tag::List(vec![Tag::Compound(Compound::new())]))].into();
+        colony.insert("event_manager".into(), Tag::Compound(events));
+        let before = colony.clone();
+        assert_eq!(advance_unraided_night(&mut colony, 37000), Ok(false));
+        assert_eq!(colony, before);
     }
 }
