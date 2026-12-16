@@ -16,7 +16,8 @@ fn building_levels(colony: &Compound) -> Result<Vec<(String, u32)>, String> {
     buildings.iter().map(|entry| {
         let Tag::Compound(building) = entry else { return Err("invalid building".into()) };
         let Some(Tag::String(kind)) = building.get(&"type".into()) else { return Err("missing building type".into()) };
-        let level = match building.get(&"schematicLevel".into()).or_else(|| building.get(&"level".into())) {
+        let level = match building.get(&"schematicLevel".into()).or_else(|| building.get(&"buildingLevel".into()))
+            .or_else(|| building.get(&"level".into())) {
             None => 0,
             Some(Tag::Int(value)) if *value >= 0 => *value as u32,
             _ => return Err("invalid building level".into()),
@@ -163,6 +164,21 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn building_levels_accepts_legacy_key_and_prefers_schematic() {
+        let colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![
+                Tag::Compound([("type".into(), Tag::String("minecolonies:university".into())),
+                    ("buildingLevel".into(), Tag::Int(2))].into()),
+                Tag::Compound([("type".into(), Tag::String("minecolonies:residence".into())),
+                    ("buildingLevel".into(), Tag::Int(4)), ("schematicLevel".into(), Tag::Int(3))].into()),
+            ])),
+        ].into()))].into();
+        assert_eq!(building_levels(&colony).unwrap(), vec![
+            ("minecolonies:university".into(), 2), ("minecolonies:residence".into(), 3),
+        ]);
+    }
+
     #[test]
     fn instant_autostart_applies_effect_after_university_is_upgraded() {
         let mut files = minecolonies_research::global::ResearchJson::new();

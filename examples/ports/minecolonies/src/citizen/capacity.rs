@@ -76,7 +76,8 @@ fn from_buildings(colony: &mod_api::Compound, effect: Option<f64>) -> Option<Cap
         let kind = kind.to_string_lossy();
         registry.get(&kind)?;
         let mut building = ColonyBuilding::new(&kind, [*x, *y, *z], "", "");
-        building.level = match data.get(&"schematicLevel".into()).or_else(|| data.get(&"level".into())) {
+        building.level = match data.get(&"schematicLevel".into()).or_else(|| data.get(&"buildingLevel".into()))
+            .or_else(|| data.get(&"level".into())) {
             None => 0, Some(Tag::Int(value)) => *value, _ => return None,
         };
         if let Some(key) = living_module(&registry, &building) {
