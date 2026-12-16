@@ -8,6 +8,7 @@ pub use minecolonies_research;
 
 mod registry;
 mod raider_stats;
+mod raider_equipment;
 mod items;
 mod blocks;
 mod block_entities;
@@ -110,6 +111,7 @@ impl mod_api::Hooks for MineColonies {
     }
     fn entity_join_level(&self, host: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
         citizens::entity_join(host, event);
+        raider_equipment::entity_join(host, event);
         mod_api::Flow::Continue
     }
     fn entity_tick_listened(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::EntityTickListenedEvent) {

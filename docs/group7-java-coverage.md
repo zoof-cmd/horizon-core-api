@@ -9,7 +9,7 @@
 | `ForgeSpawnEggItem::useOn` | Клик по блоку частично перенесён в `items/raider_eggs.rs` для 18 лагерных ID; расхождения и ограничения перечислены в `registry-audit-minecolonies.md`. |
 | `AbstractEntityMinecoloniesMonster::getDefaultAttributes` | Общие значения в 36 декларациях, кроме собственного `mc_mob_damage`; TODO(Library): `crates/horizon-mod-vocab/src/host/living.rs::living_set_attribute_base` не добавляет отсутствующий атрибут. |
 | `RaiderMobUtils::setMobAttributes`, `Entity*Raider::initStatsFor` | Расчёт `raider_stats.rs` покрывает масштабирование и отличия вождей, но ещё не применяется при спавне. Лагерные сущности не включены в этот расчёт. |
-| `RaiderMobUtils::setEquipment` | Не перенесено. Экипировка зомби отличается; `crates/horizon-mod-vocab/src/host/living.rs::living_set_equipment` предоставляет запись слотов. |
+| `RaiderMobUtils::setEquipment` | При новом входе сущности назначаются Java-оружие и броня, включая два варианта пиратской формы; заменяется случайная экипировка зомби. Расхождения: используется генератор уровня вместо `new Random()`, а повторный вход после переноса между измерениями тоже считается новым и может перезаписать экипировку. Загрузка с диска её сохраняет. |
 | `AbstractEntityMinecoloniesMonster`, `RaiderMeleeAI`, `RaiderRangedAI`, `RaiderWalkAI` | AI рейдеров отсутствует, действует AI зомби, включая горение на солнце. |
 | `RaidManager::write`, `read`, `RaidHistory`, `RaidSpawnInfo` | Частичная модель JSON в `minecolonies-colony/src/raids.rs`; подключение к NBT игрового сервера не подтверждено. |
 | `RaidManager::onNightFall`, `raidThisNight`, `calculateRaiderAmount`, `getColonyRaidLevel`, `raiderEvent` | Частичная модель в `raids.rs`; игровой адаптер, создание событий и существ не подтверждены. |
@@ -28,7 +28,7 @@
 follow range 70 и attack damage 2 соответствуют общему
 `AbstractEntityMinecoloniesMonster::getDefaultAttributes`, но не инициализации
 при создании в рейде `RaiderMobUtils::setMobAttributes` и переопределениям
-вождей. Не реализованы `mc_mob_damage`, размеры, экипировка, здоровье в зависимости
+вождей. Не реализованы `mc_mob_damage`, размеры, здоровье в зависимости
 от колонии и сложности, сохранение состояния, боевой AI, внешний вид, звуки и
 поведение лагерных существ. Зомби наследует свои цели, горение на солнце,
 подводное поведение и взаимодействия, поэтому это не игровые аналоги Java.
