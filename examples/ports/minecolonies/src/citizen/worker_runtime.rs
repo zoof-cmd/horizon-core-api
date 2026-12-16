@@ -43,9 +43,13 @@ pub(crate) fn builder(colony: &Compound, citizen: &Compound) -> Option<BuilderWo
     match citizen.get(&"leisureSites".into()) {
         None | Some(Tag::Int(0)) => {}, Some(Tag::Int(value)) if *value < 0 => {}, _ => return None,
     }
-    match job.get(&"asyncRequests".into()) {
-        None => {}, Some(Tag::List(values)) if values.is_empty() => {}, _ => return None,
-    }
+    let asynchronous = match job.get(&"asyncRequests".into()) {
+        None => Vec::new(),
+        Some(Tag::List(values)) => values.iter().map(|value| match value {
+            Tag::Compound(token) => crate::request_nbt::read_token(token), _ => None,
+        }).collect::<Option<Vec<_>>>()?,
+        _ => return None,
+    };
     let actions = match job.get(&"actionsDone".into()) {
         None => 0, Some(Tag::Int(value)) if *value >= 0 => *value, _ => return None,
     };
@@ -77,15 +81,26 @@ pub(crate) fn builder(colony: &Compound, citizen: &Compound) -> Option<BuilderWo
     let Some(Tag::Compound(token)) = building.get(&"DataStoreToken".into()) else { return None };
     let store = crate::request_nbt::read_token(token)?;
     let Some(Tag::Compound(manager)) = colony.get(&"requestManager".into()) else { return None };
-    let (open, completed) = crate::request_nbt::RequestNbt::read(manager)?.building_requests(store, *id).ok()?;
-    if !open.is_empty() || !completed.is_empty() { return None; }
-    Some(BuilderWorld { actions, workplace: *pos, order })
+    let requests = crate::request_nbt::RequestNbt::read(manager)?;
+    let (open, completed) = requests.building_requests(store, *id).ok()?;
+    let mut sync_open = false;
+    for token in open {
+        if !asynchronous.contains(&token) && requests.request(token).ok()?.is_some() {
+            sync_open = true;
+        }
+    }
+    let sync_completed = completed.iter().any(|token| !asynchronous.contains(token));
+    Some(BuilderWorld { actions, workplace: *pos, order, sync_open, sync_completed,
+        any_completed: !completed.is_empty() })
 }
 
 pub(crate) struct BuilderWorld {
     actions: i32,
     workplace: [i32; 3],
     order: minecolonies_colony::workorders::WorkOrder,
+    sync_open: bool,
+    sync_completed: bool,
+    any_completed: bool,
 }
 
 pub(crate) struct BuilderRuntime {
@@ -166,9 +181,9 @@ impl WorkerWorld for BuilderWorld {
     fn update_visuals(&mut self) {}
     fn inventory_full(&self) -> bool { false }
     fn actions_done(&self) -> i32 { self.actions }
-    fn open_sync_requests(&self) -> bool { false }
-    fn completed_requests_to_pickup(&self) -> bool { false }
-    fn any_completed_requests(&self) -> bool { false }
+    fn open_sync_requests(&self) -> bool { self.sync_open }
+    fn completed_requests_to_pickup(&self) -> bool { self.sync_completed }
+    fn any_completed_requests(&self) -> bool { self.any_completed }
     fn dump_step(&mut self) -> WorkerState { WorkerState::InventoryFull }
     fn collect_requests(&mut self) -> Option<WorkerState> { None }
     fn work_step(&mut self, state: WorkerState) -> Option<WorkerState> {
@@ -252,6 +267,47 @@ mod tests {
         citizen.insert("id".into(), Tag::Int(7));
         citizen.insert("paused".into(), Tag::Byte(1));
         assert!(builder(&colony, &citizen).is_none());
+    }
+
+    #[test]
+    fn builder_waits_for_synchronous_request_without_losing_its_work_state() {
+        let (mut colony, citizen) = fixture();
+        let token = |id: i64| -> Tag { Tag::Compound([
+            ("NType".into(), Tag::Short(0)), ("Data".into(), Tag::Compound([
+                ("Id_MSB".into(), Tag::Long(0)), ("Id_LSB".into(), Tag::Long(id)),
+            ].into())),
+        ].into()) };
+        let Some(Tag::Compound(manager)) = colony.get_mut(&"requestManager".into()) else { panic!() };
+        manager.insert("RequestIdentitiesStoreId".into(), token(1));
+        let Some(Tag::Compound(stores)) = manager.get_mut(&"DataStores".into()) else { panic!() };
+        let Some(Tag::Compound(stores)) = stores.get_mut(&"Data".into()) else { panic!() };
+        let Some(Tag::List(stores)) = stores.get_mut(&"List".into()) else { panic!() };
+        let Tag::Compound(building) = &mut stores[0] else { panic!() };
+        let Some(Tag::Compound(store)) = building.get_mut(&"Value".into()) else { panic!() };
+        let Some(Tag::Compound(data)) = store.get_mut(&"Data".into()) else { panic!() };
+        data.insert("OpenRequestByCitizen".into(), Tag::List(vec![Tag::Compound([
+            ("Token".into(), Tag::Compound([
+                ("NType".into(), Tag::Short(30)), ("Data".into(), Tag::Compound([
+                    ("Value".into(), Tag::Int(7)),
+                ].into())),
+            ].into())),
+            ("List".into(), Tag::List(vec![token(123)])),
+        ].into())]));
+        stores.push(Tag::Compound([
+            ("Token".into(), token(1)),
+            ("Value".into(), Tag::Compound([
+                ("NType".into(), Tag::Short(32)),
+                ("Data".into(), Tag::Compound([("List".into(), Tag::List(vec![Tag::Compound([
+                    ("Token".into(), token(123)), ("Request".into(), Tag::Compound(Compound::new())),
+                ].into())]))].into())),
+            ].into())),
+        ].into()));
+        let mut world = builder(&colony, &citizen).unwrap();
+        let mut ai = minecolonies_colony::worker_ai::WorkerAi::new(10, 20);
+        for _ in 0..50 { ai.tick(&mut world); }
+        assert_eq!(ai.state(), WorkerState::NeedsItem);
+        assert!(world.open_sync_requests());
+        assert_eq!(world.collect_requests(), None);
     }
 
     #[test]
