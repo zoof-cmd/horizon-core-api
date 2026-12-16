@@ -139,6 +139,13 @@ mod tests {
         assert!(crate::registry::has_block_item("minecolonies:mediumquarry"));
     }
     #[test]
+    fn simple_quarry_resolves_java_name_and_entry() {
+        let registry = BuildingRegistry::minecolonies();
+        let definition = registry.types.get("minecolonies:simplequarry").unwrap();
+        assert_eq!(crate::registry::building_block_id(&definition.block), "minecolonies:simplequarry");
+        assert!(crate::registry::has_block_item("minecolonies:simplequarry"));
+    }
+    #[test]
     fn only_declared_block_items_can_get_placement_parts() {
         assert!(crate::registry::has_block_item(
             "minecolonies:blockhutbuilder"

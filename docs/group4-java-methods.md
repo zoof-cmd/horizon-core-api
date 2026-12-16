@@ -519,7 +519,7 @@
 | `LargeQuarry` | `getBuildingEntry()` (стр. 26) | TODO(Port) группа 4: mapping Java building entry large quarry не проверен |
 | `MediumQuarry` | `getHutName()` (стр. 21) | перенесено: `registry.rs::building_block_id` сопоставляет `blockMediumQuarry` с Java `mediumquarry` |
 | `MediumQuarry` | `getBuildingEntry()` (стр. 27) | перенесено: `BuildingRegistry::minecolonies` связывает `blockMediumQuarry` с `minecolonies:mediumquarry`; используется при регистрации хижины |
-| `SimpleQuarry` | `getHutName()` (стр. 21) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; Java alias simple quarry не проверен в игре |
-| `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4: mapping Java building entry simple quarry не проверен |
+| `SimpleQuarry` | `getHutName()` (стр. 21) | перенесено: `registry.rs::building_block_id` сопоставляет `blockSimpleQuarry` с Java `simplequarry` |
+| `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | перенесено: `BuildingRegistry::minecolonies` связывает `blockSimpleQuarry` с `minecolonies:simplequarry`; используется при регистрации хижины |
 
 Всего методов: 491; перенесено: 164; частично: 111; не нужно: 4; TODO: 212.
