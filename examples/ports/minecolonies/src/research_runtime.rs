@@ -2,6 +2,67 @@
 use mod_api::{Compound, LevelRef, ServerHost, Tag};
 use minecolonies_research::GlobalResearchTree;
 
+fn building_levels(colony: &Compound) -> Result<Vec<(String, u32)>, String> {
+    let manager = match colony.get(&"buildingManager".into()) {
+        None => return Ok(Vec::new()),
+        Some(Tag::Compound(manager)) => manager,
+        _ => return Err("invalid building manager".into()),
+    };
+    let buildings = match manager.get(&"buildings".into()) {
+        None => return Ok(Vec::new()),
+        Some(Tag::List(buildings)) => buildings,
+        _ => return Err("invalid buildings".into()),
+    };
+    buildings.iter().map(|entry| {
+        let Tag::Compound(building) = entry else { return Err("invalid building".into()) };
+        let Some(Tag::String(kind)) = building.get(&"type".into()) else { return Err("missing building type".into()) };
+        let level = match building.get(&"schematicLevel".into()).or_else(|| building.get(&"level".into())) {
+            None => 0,
+            Some(Tag::Int(value)) if *value >= 0 => *value as u32,
+            _ => return Err("invalid building level".into()),
+        };
+        Ok((kind.to_string_lossy(), level))
+    }).collect()
+}
+
+/// Cost-free instant autostarts can be applied without a player or side effects.
+/// TODO(Port) group 6: perform this at Java's load/building-completion hooks,
+/// announce costful researches once per load and handle non-instant/creative starts.
+fn autostart_instant(colony: &mut Compound, global: &GlobalResearchTree) -> Result<bool, String> {
+    use minecolonies_research::{BranchType, ColonyResearch, LocalResearch, ResearchState};
+    let levels = building_levels(colony)?;
+    let empty = Compound::new();
+    let original = match colony.get(&"research".into()) {
+        None => &empty,
+        Some(Tag::Compound(saved)) => saved,
+        _ => return Err("invalid colony research".into()),
+    };
+    let mut model = crate::research_nbt::load_tree(global, original)?;
+    let mut changed = false;
+    for id in &global.autostart {
+        let Some(research) = global.find(id) else { continue };
+        if !research.instant || !research.costs.is_empty() || model.get(&research.branch, id).is_some() {
+            continue;
+        }
+        if !research.requirements.iter().all(|req| model.requirement_met(global, &levels, req)) {
+            continue;
+        }
+        let Some(branch) = global.branch(&research.branch) else { continue };
+        if branch.kind != BranchType::Unlockables && ColonyResearch::university_level(&levels) < research.depth {
+            continue;
+        }
+        model.add(LocalResearch { id: id.clone(), branch: research.branch.clone(), depth: research.depth,
+            progress: global.base_time(research), state: ResearchState::Finished });
+        changed = true;
+    }
+    if changed {
+        model.recompute_effects(global);
+        let saved = crate::research_nbt::save_tree(&model, original)?;
+        colony.insert("research".into(), Tag::Compound(saved));
+    }
+    Ok(changed)
+}
+
 fn universities(colony: &Compound) -> Result<Vec<usize>, &'static str> {
     let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return Ok(Vec::new()) };
     let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else { return Ok(Vec::new()) };
@@ -42,18 +103,24 @@ fn universities(colony: &Compound) -> Result<Vec<usize>, &'static str> {
 }
 
 fn advance_colony(colony: &mut Compound, global: &GlobalResearchTree) -> Result<bool, String> {
-    let counts = universities(colony).map_err(str::to_owned)?;
-    if !counts.iter().any(|count| *count > 0) { return Ok(false); }
-    let Some(Tag::Compound(original)) = colony.get(&"research".into()) else { return Ok(false) };
+    let mut updated = colony.clone();
+    let autostarted = autostart_instant(&mut updated, global)?;
+    let counts = universities(&updated).map_err(str::to_owned)?;
+    if !counts.iter().any(|count| *count > 0) {
+        if autostarted { *colony = updated; }
+        return Ok(autostarted);
+    }
+    let Some(Tag::Compound(original)) = updated.get(&"research".into()) else { return Ok(false) };
     let mut current = original.clone();
     for count in counts {
         if count > 0 {
             (current, _, _) = crate::research_nbt::advance(global, &current, count)?;
         }
     }
-    if &current == original { return Ok(false); }
-    colony.insert("research".into(), Tag::Compound(current));
-    Ok(true)
+    let progressed = &current != original;
+    if progressed { updated.insert("research".into(), Tag::Compound(current)); }
+    if progressed || autostarted { *colony = updated; }
+    Ok(progressed || autostarted)
 }
 
 /// Rebuild modifiers from completed saved research rather than saving a second copy.
@@ -96,6 +163,34 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn instant_autostart_applies_effect_after_university_is_upgraded() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:effects/test".into(), serde_json::json!({"effect":true,"levels":[0.5]}));
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        files.insert("minecolonies:civil/a".into(), serde_json::json!({
+            "branch":"minecolonies:civil", "researchLevel":1, "autostart":true, "instant":true,
+            "effects":[{"id":"minecolonies:effects/test","level":1}]
+        }));
+        let global = GlobalResearchTree::from_json(&files);
+        let mut colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound([
+                ("type".into(), Tag::String("minecolonies:university".into())),
+                ("schematicLevel".into(), Tag::Int(0)),
+            ].into())])),
+        ].into()))].into();
+        assert!(!advance_colony(&mut colony, &global).unwrap());
+        let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { panic!() };
+        let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else { panic!() };
+        let Tag::Compound(building) = &mut buildings[0] else { panic!() };
+        building.insert("schematicLevel".into(), Tag::Int(1));
+        assert!(advance_colony(&mut colony, &global).unwrap());
+        let Some(Tag::Compound(saved)) = colony.get(&"research".into()) else { panic!() };
+        let model = crate::research_nbt::load_tree(&global, saved).unwrap();
+        assert_eq!(model.effects.strength("minecolonies:effects/test"), 0.5);
+        assert!(!advance_colony(&mut colony, &global).unwrap());
+    }
+
     #[test]
     fn reads_assigned_researchers_and_rejects_bad_data() {
         let colony: Compound = [
