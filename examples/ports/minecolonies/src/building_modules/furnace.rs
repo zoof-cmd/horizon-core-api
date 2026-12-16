@@ -16,8 +16,10 @@ impl FurnaceModule {
     }
 
     /// The caller must check Java FurnaceBlock class compatibility.
-    pub(super) fn register_furnace(&mut self, position: [i32; 3]) {
-        if !self.furnaces.contains(&position) { self.furnaces.push(position); }
+    pub(super) fn register_furnace(&mut self, position: [i32; 3]) -> bool {
+        if self.furnaces.contains(&position) { return false; }
+        self.furnaces.push(position);
+        true
     }
 
     pub(super) fn remove_furnace(&mut self, position: [i32; 3]) {
@@ -39,6 +41,11 @@ fn position(value: &Tag) -> Result<[i32; 3], String> {
 
 impl PersistentBuildingModule for FurnaceModule {
     fn binding(&self) -> &ModuleBinding { &self.binding }
+
+    fn on_registered_block(&mut self, block: &str, position: [i32; 3]) -> bool {
+        // TODO(Library): identify third-party FurnaceBlock subclasses.
+        block == "minecraft:furnace" && self.register_furnace(position)
+    }
 
     fn read(&mut self, source: &Compound) -> Result<(), String> {
         let entries = match source.get(&"furnaces".into()) {

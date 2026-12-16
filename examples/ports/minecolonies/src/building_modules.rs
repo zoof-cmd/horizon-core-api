@@ -24,6 +24,8 @@ pub(crate) trait PersistentBuildingModule {
     fn binding(&self) -> &ModuleBinding;
     fn read(&mut self, source: &Compound) -> Result<(), String>;
     fn write(&self, target: &mut Compound) -> Result<(), String>;
+    /// `IModuleWithExternalBlocks.onBlockPlacedInBuilding`, when supported.
+    fn on_registered_block(&mut self, _block: &str, _position: [i32; 3]) -> bool { false }
 }
 
 /// Construct supported modules from registered producers. Unsupported
@@ -105,6 +107,11 @@ impl BuildingModules {
         }
         *building = next;
         Ok(())
+    }
+
+    pub(crate) fn register_block(&mut self, block: &str, position: [i32; 3]) -> bool {
+        self.modules.iter_mut().fold(false, |changed, module|
+            module.on_registered_block(block, position) || changed)
     }
 }
 

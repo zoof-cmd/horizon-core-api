@@ -110,7 +110,9 @@ TODO(Library) `structurize/src/block_item_registry.rs::crop_item` — Horizon
   ключи классов для известных producer подключены к сохранению. Регистрируется
   только `StandardToken`; `registerUse`, менеджер рецептов и gameplay не подключены.
 - `FurnaceUserModule`: NBT `furnaces`/`pos` и legacy `furnacePos` подключены;
-  поиск печей и проверка типа блока, расход топлива и игровые события ещё открыты.
+  creative-paste приблизительно регистрирует `minecraft:furnace` у ранее
+  существовавшей хижины. Другие подклассы `FurnaceBlock`, callbacks по
+  фактическому результату каждого блока, топливо и AI-строитель ещё открыты.
 - `MinimumStockModule`: NBT item stack и `quantity` сохраняется без потери
   дополнительных тегов; ItemStorage equality, дедупликация и жизненный цикл
   запросов ещё не реализованы.

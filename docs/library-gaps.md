@@ -94,7 +94,7 @@
 (`level_block_shape`, но interaction/visual/occlusion/support-формы не выдаются),
 `crates/horizon-mod-vocab/src/world/types.rs:1549` (`LevelHost::block_state`/`state_block`).
 
-**Что добавить.** Класс блока (`CropBlock`, `StemBlock`, `SlabBlock`,
+**Что добавить.** Класс блока (`CropBlock`, `StemBlock`, `SlabBlock`, `FurnaceBlock`,
 `FallingBlock`/`Fallable`, `BaseEntityBlock`, `FlowerPotBlock`, `BannerBlock`,
 `IBuilderUndestroyable`, `IMateriallyTexturedBlock`) вместо вывода из имени;
 `legacySolid` как свойство состояния и `Shapes.block()`-идентичность;
@@ -103,6 +103,9 @@
 ингредиент рецепта, перечисляющий культуры/стебли.
 
 **Места порта.**
+- `examples/ports/minecolonies/src/building_modules/furnace.rs` — сейчас
+  распознаётся только `minecraft:furnace`, а Java принимает все подклассы
+  `FurnaceBlock`.
 - `examples/ports/structurize/src/block_item_registry.rs:40`
 - `examples/ports/structurize/src/structurize-placement/src/handlers.rs:346`, `:597`
 - `examples/ports/structurize/src/structurize-placement/src/rules.rs:104`

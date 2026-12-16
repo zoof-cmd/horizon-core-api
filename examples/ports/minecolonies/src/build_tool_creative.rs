@@ -52,6 +52,39 @@ fn position(pos: [i32; 3]) -> Tag {
     )
 }
 
+/// Java's creative handler registers blocks only when the anchor building
+/// existed when the handler was constructed.
+fn register_existing_building_blocks(
+    colony: &mut Compound, blueprint: &Blueprint, anchor: [i32; 3],
+) -> Result<(), String> {
+    if !blueprint.iter_blocks().any(|(_, _, _, state)| state.name == "minecraft:furnace") {
+        return Ok(());
+    }
+    let Some(Tag::Compound(manager)) = colony.get_mut(&"buildingManager".into()) else { return Err("invalid building manager".into()) };
+    let Some(Tag::List(buildings)) = manager.get_mut(&"buildings".into()) else { return Err("invalid building list".into()) };
+    let mut matching = buildings.iter_mut().filter_map(|entry| match entry {
+        Tag::Compound(building) if building.get(&"location".into()) == Some(&position(anchor)) => Some(building),
+        _ => None,
+    });
+    let Some(building) = matching.next() else { return Ok(()) };
+    if matching.next().is_some() { return Err("duplicate anchor building".into()); }
+    let Some(Tag::String(kind)) = building.get(&"type".into()) else { return Err("invalid building type".into()) };
+    let kind = kind.to_string_lossy();
+    let mut modules = crate::building_modules::BuildingModules::load(&kind, anchor, building)?;
+    let offset = blueprint.primary_offset();
+    let mut changed = false;
+    for (x, y, z, state) in blueprint.iter_blocks() {
+        if state.name != "minecraft:furnace" { continue; }
+        let mut world = [0; 3];
+        for (index, local) in [i64::from(x) - i64::from(offset.x), i64::from(y) - i64::from(offset.y), i64::from(z) - i64::from(offset.z)].into_iter().enumerate() {
+            world[index] = i32::try_from(i64::from(anchor[index]) + local).map_err(|_| "block position overflow")?;
+        }
+        changed |= modules.register_block(&state.name, world);
+    }
+    if changed { modules.save(building)?; }
+    Ok(())
+}
+
 fn prepare(
     colony: &Compound,
     huts: &[Hut],
@@ -204,6 +237,9 @@ pub(crate) fn place(
         .position(|c| matches!(c.get(&"id".into()), Some(Tag::Int(id)) if *id == claim))
         .ok_or("colony not found")?;
     let mirrored = message.orientation().ok_or("invalid orientation")?.mirrored;
+    // TODO(Port) группа 5: the builder AI must dispatch its own successful
+    // placement callbacks. This creative path approximates per-block success.
+    register_existing_building_blocks(&mut manager.colonies[index], &transformed, anchor)?;
     manager.colonies[index] = prepare(
         &manager.colonies[index],
         &huts,
@@ -312,6 +348,33 @@ pub(crate) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn creative_registers_furnace_for_existing_anchor_only() {
+        use structurize::structurize_blueprint::{BlockState, Pos};
+        let anchor = [10, 64, 10];
+        let mut bp = Blueprint::new(2, 1, 1);
+        bp.stored_primary_offset = Some(Pos::new(0, 0, 0));
+        assert!(bp.set_block(0, 0, 0, BlockState::new("minecolonies:blockhutbaker")));
+        assert!(bp.set_block(1, 0, 0, BlockState::new("minecraft:furnace")));
+        let baker = Building::new("minecolonies:baker", anchor, "Oak", "baker1.blueprint");
+        let record = crate::build_tool_orders::as_compound(baker.to_json()).unwrap();
+        let mut colony: Compound = [("buildingManager".into(), Tag::Compound([
+            ("buildings".into(), Tag::List(vec![Tag::Compound(record)])),
+        ].into()))].into();
+        register_existing_building_blocks(&mut colony, &bp, anchor).unwrap();
+        let Tag::Compound(manager) = colony.get(&"buildingManager".into()).unwrap() else { panic!() };
+        let Tag::List(buildings) = manager.get(&"buildings".into()).unwrap() else { panic!() };
+        let Tag::Compound(building) = &buildings[0] else { panic!() };
+        let Tag::Compound(modules) = building.get(&"building_modules".into()).unwrap() else { panic!() };
+        let Tag::Compound(furnace) = modules.get(&"furnace".into()).unwrap() else { panic!() };
+        let Tag::List(list) = furnace.get(&"furnaces".into()).unwrap() else { panic!() };
+        assert_eq!(list.len(), 1);
+        let Tag::Compound(entry) = &list[0] else { panic!() };
+        let Tag::Compound(pos) = entry.get(&"pos".into()).unwrap() else { panic!() };
+        assert_eq!(pos.get(&"X".into()), Some(&Tag::Int(11)));
+        assert_eq!(pos.get(&"Y".into()), Some(&Tag::Int(64)));
+    }
+
     #[test]
     fn excludes_non_building_hut_blocks_from_registration() {
         use structurize::structurize_blueprint::{BlockState, Pos};
