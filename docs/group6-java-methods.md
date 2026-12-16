@@ -691,7 +691,7 @@
 | `api/research/ILocalResearchTree.java` | `attemptBeginResearch` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `attemptResetResearch` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `branchFinishedHighestLevel` | не проверено | требуется сверка реализации |
-| `api/research/ILocalResearchTree.java` | `finishResearch` | не проверено | требуется сверка реализации |
+| `api/research/ILocalResearchTree.java` | `finishResearch` | частично | minecolonies-research/src/local.rs::ColonyResearch::finish; TODO(Port) группа 6: событие завершения квестов |
 | `api/research/ILocalResearchTree.java` | `getCompletedList` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `getResearch` | не проверено | требуется сверка реализации |
 | `api/research/ILocalResearchTree.java` | `getResearchInProgress` | не проверено | требуется сверка реализации |
@@ -714,10 +714,10 @@
 | `api/research/IResearchEffectManager.java` | `applyEffect` | перенесено | minecolonies-research/src/local.rs::EffectManager::apply |
 | `api/research/IResearchEffectManager.java` | `getEffectStrength` | частично | research_effects.rs::strength_or_zero; подключены отдельные потребители, остальные TODO(Port) группа 4/5 |
 | `api/research/IResearchEffectManager.java` | `removeAllEffects` | перенесено | minecolonies-research/src/local.rs::EffectManager::clear |
-| `api/research/IResearchManager.java` | `checkAutoStartResearch` | не проверено | требуется сверка реализации |
+| `api/research/IResearchManager.java` | `checkAutoStartResearch` | частично | research_runtime.rs::autostart_instant; TODO(Port) группа 6: остальные варианты и Java-хуки |
 | `api/research/IResearchManager.java` | `clearDirty` | не проверено | требуется сверка реализации |
 | `api/research/IResearchManager.java` | `getResearchEffectIdFrom` | не проверено | требуется сверка реализации |
-| `api/research/IResearchManager.java` | `getResearchEffects` | не проверено | требуется сверка реализации |
+| `api/research/IResearchManager.java` | `getResearchEffects` | частично | research_effects.rs::for_colony; потребители и ограничения перечислены в docs/group6-effects.md |
 | `api/research/IResearchManager.java` | `getResearchTree` | не проверено | требуется сверка реализации |
 | `api/research/IResearchManager.java` | `isDirty` | не проверено | требуется сверка реализации |
 | `api/research/IResearchManager.java` | `markDirty` | не проверено | требуется сверка реализации |
@@ -872,10 +872,10 @@
 | `core/colony/crafting/ToolsAnalyzer.java` | `tryAddingEnchantedTool` | не проверено | требуется сверка реализации |
 | `core/colony/crafting/ToolsAnalyzer.java` | `tryAddingToolWithLevel` | не проверено | требуется сверка реализации |
 | `core/colony/crafting/ToolsAnalyzer.java` | `tryEnchantStack` | не проверено | требуется сверка реализации |
-| `core/colony/managers/ResearchManager.java` | `checkAutoStartResearch` | не проверено | требуется сверка реализации |
+| `core/colony/managers/ResearchManager.java` | `checkAutoStartResearch` | частично | research_runtime.rs::autostart_instant; TODO(Port) группа 6: остальные варианты и Java-хуки |
 | `core/colony/managers/ResearchManager.java` | `clearDirty` | не проверено | требуется сверка реализации |
 | `core/colony/managers/ResearchManager.java` | `getResearchEffectIdFrom` | не проверено | требуется сверка реализации |
-| `core/colony/managers/ResearchManager.java` | `getResearchEffects` | не проверено | требуется сверка реализации |
+| `core/colony/managers/ResearchManager.java` | `getResearchEffects` | частично | research_effects.rs::for_colony; потребители и ограничения перечислены в docs/group6-effects.md |
 | `core/colony/managers/ResearchManager.java` | `getResearchTree` | не проверено | требуется сверка реализации |
 | `core/colony/managers/ResearchManager.java` | `isDirty` | не проверено | требуется сверка реализации |
 | `core/colony/managers/ResearchManager.java` | `markDirty` | не проверено | требуется сверка реализации |
