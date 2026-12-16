@@ -63,6 +63,28 @@ pub(crate) fn raid_stats(id: &str, raid_level: i32, difficulty: f64) -> Option<R
     Some(stats)
 }
 
+/// Camp constructors use world difficulty, not the colony's raid level.
+pub(crate) fn camp_stats(id: &str, world_difficulty: i32) -> Option<RaiderStats> {
+    let name = id.strip_prefix("minecolonies:camp")?;
+    let difficulty = f64::from(world_difficulty) + 0.1;
+    let mut stats = raid_stats(name, 0, difficulty)?;
+    stats.damage += f64::from(world_difficulty * 2) - 2.0;
+    stats.damage = stats.damage.clamp(1.0, 20.0);
+    stats.movement_speed = 0.25;
+    match name {
+        "norsemenchief" => {
+            stats.health = 15.0 * difficulty;
+            stats.armor = 2.0 * difficulty;
+        }
+        "norsemenarcher" | "shieldmaiden" => {
+            stats.health = 10.0 * difficulty;
+            stats.armor = difficulty;
+        }
+        _ => {}
+    }
+    Some(stats)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,5 +100,18 @@ mod tests {
         assert_eq!(raid_stats("drownedpirate", 800, 2.0).unwrap().armor, 0.25);
         assert_eq!(raid_stats("barbarian", 0, 2.4).unwrap().movement_speed, 0.3);
         assert_eq!(raid_stats("campbarbarian", 0, 1.0), None);
+    }
+
+    #[test]
+    fn camp_norsemen_and_drowned_use_camp_constructor_rules() {
+        let chief = camp_stats("minecolonies:campnorsemenchief", 2).unwrap();
+        assert!((chief.health - 31.5).abs() < 1e-9);
+        assert!((chief.armor - 4.2).abs() < 1e-9);
+        assert_eq!(chief.damage, 5.0);
+        let shield = camp_stats("minecolonies:campshieldmaiden", 2).unwrap();
+        assert_eq!(shield.armor, 2.1);
+        assert_eq!(shield.health, 21.0);
+        assert_eq!(camp_stats("minecolonies:campdrownedpirate", 2).unwrap().armor, 0.25);
+        assert!(camp_stats("minecolonies:pirate", 2).is_none());
     }
 }

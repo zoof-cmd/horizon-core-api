@@ -24,6 +24,24 @@ pub(crate) fn entity_join(host: &mut dyn ServerHost, event: &mod_api::EntityJoin
     let Some(entity) = host.entity(event.entity) else { return };
     let Some(living) = host.living(entity) else { return };
     let Some(level) = entity.level(host) else { return };
+    if let Some(mob) = host.mob(entity) { let _ = mob.set_persistence_required(host); }
+    if let Some(difficulty) = level.difficulty(host).and_then(|value| match value {
+        "peaceful" => Some(0), "easy" => Some(1), "normal" => Some(2), "hard" => Some(3),
+        _ => None,
+    }) {
+        if let Some(stats) = crate::raider_stats::camp_stats(event.kind, difficulty) {
+            for (key, value) in [
+                ("minecraft:max_health", stats.health),
+                ("minecraft:armor", stats.armor),
+                ("minecraft:movement_speed", stats.movement_speed),
+                ("minecraft:follow_range", stats.follow_range),
+                ("minecraft:attack_damage", stats.damage),
+            ] {
+                let _ = living.set_attribute_base(host, key, value);
+            }
+            let _ = living.set_health(host, stats.health as f32);
+        }
+    }
     let name = event.kind.strip_prefix("minecolonies:camp")
         .or_else(|| event.kind.strip_prefix("minecolonies:")).unwrap_or("");
     let armor: [Option<&str>; 4] = match name {
