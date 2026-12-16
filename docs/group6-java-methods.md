@@ -1692,4 +1692,4 @@
 | `core/research/ResearchEffectManager.java` | `getEffectStrength` | перенесено | minecolonies-research/src/local.rs::EffectManager::strength |
 | `core/research/ResearchEffectManager.java` | `removeAllEffects` | перенесено | minecolonies-research/src/local.rs::EffectManager::clear |
 
-Итого: 1646; сверено: 131; не проверено: 1515.
+Итого: 1646; сверено: 155; не проверено: 1491.
