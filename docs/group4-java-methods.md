@@ -517,8 +517,8 @@
 | `BlockStash` | `use(final BlockState state, final Level worldIn, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult ray)` (стр. 87) | частично: `examples/ports/minecolonies/src/permissions.rs::click`; поведение inventory stash не подтверждено |
 | `LargeQuarry` | `getHutName()` (стр. 20) | TODO(Port) группа 4: Java registry name large quarry не подтвержден в регистрации |
 | `LargeQuarry` | `getBuildingEntry()` (стр. 26) | TODO(Port) группа 4: mapping Java building entry large quarry не проверен |
-| `MediumQuarry` | `getHutName()` (стр. 21) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; Java alias medium quarry не проверен в игре |
-| `MediumQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4: mapping Java building entry medium quarry не проверен |
+| `MediumQuarry` | `getHutName()` (стр. 21) | перенесено: `registry.rs::building_block_id` сопоставляет `blockMediumQuarry` с Java `mediumquarry` |
+| `MediumQuarry` | `getBuildingEntry()` (стр. 27) | перенесено: `BuildingRegistry::minecolonies` связывает `blockMediumQuarry` с `minecolonies:mediumquarry`; используется при регистрации хижины |
 | `SimpleQuarry` | `getHutName()` (стр. 21) | частично: `examples/ports/minecolonies/src/registry.rs::building_block_id`; Java alias simple quarry не проверен в игре |
 | `SimpleQuarry` | `getBuildingEntry()` (стр. 27) | TODO(Port) группа 4: mapping Java building entry simple quarry не проверен |
 

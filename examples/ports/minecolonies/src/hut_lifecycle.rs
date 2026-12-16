@@ -132,6 +132,13 @@ pub(crate) fn register(r: &mut dyn mod_api::Registrar) {
 mod tests {
     use super::*;
     #[test]
+    fn medium_quarry_resolves_java_name_and_entry() {
+        let registry = BuildingRegistry::minecolonies();
+        let definition = registry.types.get("minecolonies:mediumquarry").unwrap();
+        assert_eq!(crate::registry::building_block_id(&definition.block), "minecolonies:mediumquarry");
+        assert!(crate::registry::has_block_item("minecolonies:mediumquarry"));
+    }
+    #[test]
     fn only_declared_block_items_can_get_placement_parts() {
         assert!(crate::registry::has_block_item(
             "minecolonies:blockhutbuilder"
