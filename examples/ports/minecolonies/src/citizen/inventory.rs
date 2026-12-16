@@ -18,6 +18,15 @@ impl Default for Inventory {
 }
 
 impl Inventory {
+    /// `InventoryCitizen.write`: research grows the inventory but never shrinks it.
+    pub fn apply_research(&mut self, effect: f64) -> bool {
+        if !(effect > 0.0) { return false; }
+        let target = (27.0 + effect) as i32;
+        if self.size >= target { return false; }
+        self.size = target;
+        true
+    }
+
     pub fn read(citizen: &Compound) -> Option<Self> {
         fn int(c: &Compound, key: &str) -> i32 {
             match c.get(&key.into()) { Some(Tag::Int(v)) => *v, _ => 0 }
@@ -99,6 +108,18 @@ mod tests {
     #[test]
     fn absent_inventory_keeps_java_constructor_defaults() {
         assert_eq!(Inventory::read(&Compound::default()), Some(Inventory::default()));
+    }
+
+    #[test]
+    fn research_grows_only_and_uses_java_integer_conversion() {
+        let mut inventory = Inventory::default();
+        assert!(!inventory.apply_research(0.0));
+        assert!(!inventory.apply_research(-1.0));
+        assert!(!inventory.apply_research(0.5));
+        assert!(inventory.apply_research(9.8));
+        assert_eq!(inventory.size, 36);
+        assert!(!inventory.apply_research(3.0));
+        assert_eq!(inventory.size, 36);
     }
 
     #[test]

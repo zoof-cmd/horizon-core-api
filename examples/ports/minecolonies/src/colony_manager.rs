@@ -133,7 +133,8 @@ impl ColonyManager {
             .collect();
         let [index] = indexes.as_slice() else { return Err(AttachmentError::Decode) };
         if citizens[*index] != citizen.original { return Err(AttachmentError::Decode); }
-        citizens[*index] = citizen.write().ok_or(AttachmentError::Decode)?;
+        let effect = crate::research_runtime::effect_strength(colony, "minecolonies:effects/citizeninvslotsaddition");
+        citizens[*index] = citizen.write_with_inventory_research(effect).ok_or(AttachmentError::Decode)?;
         Self::set_citizens(colony, citizens);
         Ok(())
     }

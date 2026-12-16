@@ -114,6 +114,18 @@ fn merge_tag(key: &str, original: &Tag, before: &Value, after: &Value) -> Option
 }
 
 impl LoadedCitizen {
+    /// Write with the colony's inventory research effect, as InventoryCitizen does.
+    pub(crate) fn write_with_inventory_research(&self, effect: Option<f64>) -> Option<Compound> {
+        let mut result = self.write()?;
+        if let Some(effect) = effect {
+            let mut inventory = self.inventory.clone();
+            if inventory.apply_research(effect) {
+                inventory.write(&mut result);
+            }
+        }
+        Some(result)
+    }
+
     /// Merge represented changes into the original NBT; refuse ambiguous edits.
     pub(crate) fn write(&self) -> Option<Compound> {
         let current = self.model.to_json();
@@ -299,6 +311,22 @@ mod tests {
         let loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
         assert_eq!(loaded.model.name, "Ada");
         assert_eq!(loaded.original, data);
+    }
+
+    #[test]
+    fn citizen_save_applies_inventory_research_without_losing_extensions() {
+        let mut data: Compound = [
+            ("id".into(), Tag::Int(7)), ("name".into(), Tag::String("Ada".into())),
+            ("suffix".into(), Tag::String("_a".into())), ("soundProfile".into(), Tag::Int(0)),
+            ("height".into(), Tag::Double(1.0_f64.to_bits())), ("foreign".into(), Tag::Int(99)),
+        ].into();
+        Inventory::default().write(&mut data);
+        let mut rng = JavaRandom::new(2);
+        let loaded = read(&data, &Diseases::default(), &mut rng, &mut |_, _| unreachable!()).unwrap();
+        assert_eq!(loaded.write_with_inventory_research(None).unwrap(), data);
+        let saved = loaded.write_with_inventory_research(Some(9.0)).unwrap();
+        assert_eq!(saved.get(&"invsize".into()), Some(&Tag::Int(36)));
+        assert_eq!(saved.get(&"foreign".into()), Some(&Tag::Int(99)));
     }
 
     #[test]
