@@ -15,16 +15,16 @@ pub(crate) fn apply(host: &mut dyn ServerHost, entity: EntityRef, effects: &BTre
         walking, AttributeOperation::AddMultipliedTotal);
     let hp = AttributeModifier::new(Identifier::parse("minecolonies:research_health").ok()?,
         health, AttributeOperation::AddValue);
-    let speed_modifiers = host.living_attribute_modifiers(living, "minecraft:movement_speed")?;
+    let speed_modifiers = living.attribute_modifiers(host, "minecraft:movement_speed")?;
     if needs_update(&speed_modifiers, &speed)
-        && !host.living_replace_attribute_modifier(living, "minecraft:movement_speed", speed, ModifierLifetime::Transient) {
+        && !living.replace_attribute_modifier(host, "minecraft:movement_speed", speed, ModifierLifetime::Transient) {
         return None;
     }
-    let health_modifiers = host.living_attribute_modifiers(living, "minecraft:max_health")?;
+    let health_modifiers = living.attribute_modifiers(host, "minecraft:max_health")?;
     if needs_update(&health_modifiers, &hp) {
         let before = living.health(host)?;
         let old_max = living.max_health(host)?;
-        if !host.living_replace_attribute_modifier(living, "minecraft:max_health", hp, ModifierLifetime::Transient) {
+        if !living.replace_attribute_modifier(host, "minecraft:max_health", hp, ModifierLifetime::Transient) {
             return None;
         }
         let new_max = living.max_health(host)?;
