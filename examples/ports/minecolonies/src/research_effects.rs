@@ -27,6 +27,11 @@ pub fn strength_or_zero(host: &mut dyn ServerHost, colony_id: i32, effect: &str)
     Ok(strength_from_snapshot(&snapshot(host, colony_id)?, effect))
 }
 
+pub(crate) fn for_colony(colony: &Compound) -> Result<BTreeMap<String, f64>, String> {
+    let global = crate::research_data::research().ok_or("research data not loaded")?;
+    values(&global, colony)
+}
+
 fn strength_from_snapshot(snapshot: &BTreeMap<String, f64>, effect: &str) -> f64 {
     snapshot.get(effect).copied().unwrap_or(0.0)
 }

@@ -100,6 +100,25 @@ pub(crate) fn entity_join(host: &mut dyn ServerHost, event: &mod_api::EntityJoin
     let Some(link) = find_saved_link(&manager, event.dimension, uuid) else { return };
     if !restore_link(host, level, entity, link.colony, link.citizen) {
         eprintln!("minecolonies: conflicting citizen entity for colony {}, citizen {}", link.colony, link.citizen);
+    } else if let Some(colony) = manager.colonies.iter().find(|c|
+        c.get(&"id".into()) == Some(&Tag::Int(link.colony))) {
+        if let Ok(effects) = crate::research_effects::for_colony(colony) {
+            let _ = crate::citizen::research_attributes::apply(host, entity, &effects);
+        }
+    }
+}
+
+/// Reapply modifiers to loaded, correctly linked entities after a research pass.
+pub(crate) fn apply_colony_research(host: &mut dyn ServerHost, dimension: &str, colony: &Compound) {
+    let Some(Tag::Int(id)) = colony.get(&"id".into()) else { return };
+    let Ok(citizens) = crate::colony_manager::ColonyManager::citizens(colony) else { return };
+    let Ok(effects) = crate::research_effects::for_colony(colony) else { return };
+    for citizen in citizens {
+        let Some(Tag::Int(citizen_id)) = citizen.get(&"id".into()) else { continue };
+        let uuid = crate::citizen::uuid::citizen_uuid(*citizen_id, *id, dimension);
+        let Some(entity) = host.entity_by_uuid(mod_api::EntityUuid(uuid)) else { continue };
+        if quest_identity(host, entity) != Some((*id, *citizen_id)) { continue; }
+        let _ = crate::citizen::research_attributes::apply(host, entity, &effects);
     }
 }
 

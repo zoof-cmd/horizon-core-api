@@ -19,6 +19,9 @@
 - `effects/happinessmultiplier` подключён к представлениям жителя и колонии через
   `citizen/happiness_runtime.rs::current`. TODO(Port) группа 5: живые факторы здоровья,
   еды, сна и социальных условий; пока используются их последние сохранённые значения.
+- `effects/walkingmultiplier` и `effects/healthaddition` применяются к загруженным
+  жителям при присоединении и на исследовательском проходе; `air`, `railsunlock`,
+  `vinesunlock` ограничены API движка — см. `docs/library-gaps.md`, группа 17.
 - TODO(Port) группа 5: `effects/levelingmultiplier` — формула есть в
   `minecolonies-colony/src/citizen/skills.rs`, но нет runtime-вызова начисления рабочего опыта.
 - TODO(Port) группа 4: `effects/minimumstockmultiplier` и `effects/min_order` —

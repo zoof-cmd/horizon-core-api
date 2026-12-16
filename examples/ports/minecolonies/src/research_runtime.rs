@@ -82,9 +82,14 @@ pub(crate) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
         }
     }
     if changed {
-        if let Err(error) = crate::colony_manager::write_level(host, manager) {
+        if let Err(error) = crate::colony_manager::write_level(host, manager.clone()) {
             eprintln!("minecolonies: failed to persist research: {error:?}");
+            return;
         }
+    }
+    let dimension = host.dimension().to_owned();
+    for colony in &manager.colonies {
+        crate::citizens::apply_colony_research(host, &dimension, colony);
     }
 }
 
