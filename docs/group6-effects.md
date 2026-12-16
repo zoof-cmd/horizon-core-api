@@ -1,0 +1,60 @@
+# Эффекты исследований Java: интеграция
+
+Идентификаторы ниже относительны `minecolonies:effects/` и взяты из
+`api/research/util/ResearchConstants.java`. Группировка TODO указывает владельца
+отсутствующего потребителя, а не утверждает, что соответствующая модель уже
+отсутствует в Rust. Пользовательские ID датапаков обрабатываются менеджером без
+жёстко заданного списка; здания используют динамический ID своего блока.
+
+## Подключены
+
+- `citizencapaddition` — лимит рождаемости.
+- `citizeninvslotsaddition` — расширение инвентаря при сохранении жителя.
+- `workingdayhaddition` — начало сна.
+- `saturationmultiplier` — насыщение при еде.
+- `happinessmultiplier` — представления жителя и колонии; не все факторы живые.
+- `walkingmultiplier`, `healthaddition` — атрибуты загруженной сущности жителя.
+
+## Ограничены движком
+
+- `greenrevolution` — TODO(Library) `world/types.rs::LevelHost`, доступ к данным
+  колонии в `random_tick`; `docs/library-gaps.md`, группа 7.
+- `air` — TODO(Library) `host/entities.rs::entity_max_air_supply`; группа 17.
+- `railsunlock`, `vinesunlock` — TODO(Library) `host/mobs.rs::mob_move_to`;
+  группа 17.
+- `healingsaturationlimitaddition`, `regenerationmultiplier` — TODO(Library)
+  `host/living.rs::living_health`, отсутствие `getLastHurtByMob`; группа 18.
+
+## Потребители строений
+
+TODO(Port) группа 4: `minimumstockmultiplier`, `min_order`, `plantationlarge`,
+`plantationjungle`, `plantationsea`, `plantationexotic`, `plantationnether`,
+`beekeep2unlock`, `recipemodeunlock`, `buildermodeunlock`, `telescope`,
+`assistanthammerunlock`.
+
+TODO(Port) группа 7: `enhancesgatedurabilityaddition` (`MECHANIC_ENHANCED_GATES`)
+используется логикой атакующих существ.
+
+## Жители, профессии, работа и бой
+
+TODO(Port) группа 5: `archerdamageaddition`, `fleeingspeedaddition`,
+`meleedamageaddition`, `resurrectchanceaddition`, `gravedecaybonus`,
+`undertakerrun`, `archerarmormultiplier`, `armordurabilitymultiplier`,
+`blockattacksmultiplier`, `blockbreakspeedmultiplier`, `blockplacespeedmultiplier`,
+`doublearrowsmultiplier`, `farmingmultiplier`, `fleeingdamagemultiplier`,
+`growthmultiplier`, `levelingmultiplier`, `meleearmormultiplier`,
+`moreoresmultiplier`, `podzolchancemultiplier`, `sleeplessmultiplier`,
+`teachingmultiplier`, `tooldurabilitymultiplier`, `looting`, `mounthealth`,
+`mountarmor`, `consumearrowsunlock`, `knighttauntmobsunlock`, `guardcrit`,
+`minerfireresunlock`, `piercingarrowsunlock`, `platearmorunlock`, `retreatunlock`,
+`shieldusageunlock`, `whirlwindabilityunlock`, `workinginrainunlock`,
+`usetotemunlock`, `consumepotions`, `softshoesunlock`, `fishingtreasure`,
+`netherexpeditionlog`, `masks`, `vaccines`, `standard`, `marksman`, `huscarl`.
+
+## Рецепты и запросы
+
+TODO(Port) группа 6: `recipesmultiplier`, `crushing11unlock`,
+`knowledgeoftheendunlock`, `knowledgeofthedepthsunlock`, `morescrollsunlock`,
+`sifterstringunlock`, `sifterflintunlock`, `sifterironunlock`, `sifterdiamondunlock`.
+Разблокировки могут считываться динамически по ID рецепта; завершённый перенос
+потребителя нужно проверять отдельно.
