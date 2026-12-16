@@ -9,7 +9,9 @@
 ## Подключены
 
 - `citizencapaddition` — лимит рождаемости.
-- `citizeninvslotsaddition` — расширение инвентаря при сохранении жителя.
+- `citizeninvslotsaddition` — расширение инвентаря через `save_citizen`;
+  TODO(Port) группа 5: остальные пути записи NBT должны также вызывать Java
+  `InventoryCitizen.write`, включая полное сохранение колонии.
 - `workingdayhaddition` — начало сна.
 - `saturationmultiplier` — насыщение при еде.
 - `happinessmultiplier` — представления жителя и колонии; не все факторы живые.
