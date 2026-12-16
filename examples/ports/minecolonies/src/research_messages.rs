@@ -19,8 +19,6 @@ fn position(value: &Tag) -> Option<[i32; 3]> {
 }
 
 fn start(colony: &mut Compound, global: &GlobalResearchTree, message: &TryResearch, paid: bool, creative: bool) -> Result<bool, String> {
-    // Reset is deliberately refused until its resource refund is implemented.
-    if message.reset { return Ok(false); }
     if global.research(&message.branch, &message.research).is_none() { return Ok(false); }
     let Some(Tag::Compound(manager)) = colony.get(&"buildingManager".into()) else { return Ok(false) };
     let Some(Tag::List(buildings)) = manager.get(&"buildings".into()) else { return Ok(false) };
@@ -49,6 +47,14 @@ fn start(colony: &mut Compound, global: &GlobalResearchTree, message: &TryResear
         None => Compound::new(),
         _ => return Err("invalid research data".into()),
     };
+    if message.reset {
+        // TODO(Port) group 6: finished-research reset costs and transaction.
+        let Some(saved) = crate::research_nbt::cancel_in_progress(
+            global, &original, &message.branch, &message.research,
+        )? else { return Ok(false) };
+        colony.insert("research".into(), Tag::Compound(saved));
+        return Ok(true);
+    }
     let mut model = crate::research_nbt::load_tree(global, &original)?;
     if creative {
         if model.get(&message.branch, &message.research).is_some() { return Ok(false); }
@@ -88,7 +94,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let Some(definition) = global.research(&message.branch, &message.research) else { return Ok(()) };
         let costs = definition.costs.clone();
         let creative = player.is_creative(host) == Some(true);
-        let inventory = if !creative && !costs.is_empty() {
+        let inventory = if !message.reset && !creative && !costs.is_empty() {
             Some(player.entity().capability(host, &mod_api::ENTITY_ITEMS, ())
                 .ok_or("player inventory unavailable")?)
         } else { None };
@@ -150,6 +156,12 @@ mod tests {
         assert_eq!(start(&mut colony, &global, &message, false, false), Ok(false));
         let Some(Tag::Compound(saved)) = colony.get(&"research".into()) else { panic!() };
         assert!(crate::research_nbt::load_tree(&global, saved).unwrap().get("minecolonies:civil", "minecolonies:civil/a").is_some());
+        message.research = "minecolonies:civil/b".into();
+        message.reset = true;
+        assert_eq!(start(&mut paid_colony, &global, &message, false, false), Ok(true));
+        let Some(Tag::Compound(saved)) = paid_colony.get(&"research".into()) else { panic!() };
+        assert!(crate::research_nbt::load_tree(&global, saved).unwrap().get("minecolonies:civil", "minecolonies:civil/b").is_none());
+        assert_eq!(start(&mut paid_colony, &global, &message, false, false), Ok(false));
     }
     #[test]
     fn paid_research_still_requires_colony_buildings() {

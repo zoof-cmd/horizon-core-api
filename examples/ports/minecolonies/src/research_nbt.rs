@@ -104,6 +104,36 @@ pub(crate) fn save_tree(model: &ColonyResearch, original: &Compound) -> Result<C
     Ok(out)
 }
 
+/// Cancel exactly one in-progress record without discarding other NBT.
+/// Finished research requires the separate reset-cost transaction.
+pub(crate) fn cancel_in_progress(
+    global: &GlobalResearchTree, original: &Compound, branch: &str, id: &str,
+) -> Result<Option<Compound>, String> {
+    let mut model = load_tree(global, original)?;
+    if !model.get(branch, id).is_some_and(|research| research.state == ResearchState::InProgress) {
+        return Ok(None);
+    }
+    let Some(Tag::List(entries)) = original.get(&"researchTree".into()) else {
+        return Err("missing researchTree".into());
+    };
+    let mut remaining = Vec::with_capacity(entries.len());
+    let mut removed = 0;
+    for entry in entries {
+        let Tag::Compound(wrapper) = entry else { return Err("invalid researchTree entry".into()) };
+        let research = read_record(wrapper)?;
+        if research.branch == branch && research.id == id {
+            removed += 1;
+        } else {
+            remaining.push(entry.clone());
+        }
+    }
+    if removed != 1 { return Err("ambiguous research record".into()); }
+    model.reset(global, id).map_err(|_| "cannot cancel research".to_owned())?;
+    let mut base = original.clone();
+    base.insert("researchTree".into(), Tag::List(remaining));
+    Ok(Some(save_tree(&model, &base)?))
+}
+
 /// Advance a loaded university research step; the caller owns persistence.
 pub(crate) fn advance(
     global: &GlobalResearchTree,
@@ -172,5 +202,31 @@ mod tests {
         let (saved, _, _) = advance(&global, &original, 1).unwrap();
         let loaded = load_tree(&global, &saved).unwrap();
         assert_eq!(loaded.get("minecolonies:civil", "minecolonies:civil/a").unwrap().progress, 2);
+    }
+
+    #[test]
+    fn cancel_removes_only_one_running_research_and_preserves_extensions() {
+        let mut files = minecolonies_research::global::ResearchJson::new();
+        files.insert("minecolonies:civil".into(), serde_json::json!({"branch-name":"civil"}));
+        for id in ["a", "b"] {
+            files.insert(format!("minecolonies:civil/{id}"), serde_json::json!({"branch":"minecolonies:civil","researchLevel":1}));
+        }
+        let global = GlobalResearchTree::from_json(&files);
+        let record = |id: &str, state| write_record(&LocalResearch {
+            id: format!("minecolonies:civil/{id}"), branch: "minecolonies:civil".into(),
+            depth: 1, progress: 3, state,
+        }, None).unwrap();
+        let finished = record("b", ResearchState::Finished);
+        let running = record("a", ResearchState::InProgress);
+        let original: Compound = [
+            ("researchTree".into(), Tag::List(vec![Tag::Compound(running.clone()), Tag::Compound(finished.clone())])),
+            ("extension".into(), Tag::Int(7)),
+        ].into();
+        let saved = cancel_in_progress(&global, &original, "minecolonies:civil", "minecolonies:civil/a").unwrap().unwrap();
+        assert_eq!(saved.get(&"researchTree".into()), Some(&Tag::List(vec![Tag::Compound(finished)])));
+        assert_eq!(saved.get(&"extension".into()), Some(&Tag::Int(7)));
+        assert!(cancel_in_progress(&global, &saved, "minecolonies:civil", "minecolonies:civil/b").unwrap().is_none());
+        let duplicate: Compound = [("researchTree".into(), Tag::List(vec![Tag::Compound(running.clone()), Tag::Compound(running)]))].into();
+        assert!(cancel_in_progress(&global, &duplicate, "minecolonies:civil", "minecolonies:civil/a").is_err());
     }
 }
