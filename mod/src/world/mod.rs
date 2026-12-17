@@ -138,6 +138,24 @@ impl<'a> Level<'a> {
         let HostSide::Server(host) = &mut self.side else { return Ok(false) };
         Ok(self.level.destroy_block(*host, coords(pos), drop, None, false)?.is_some())
     }
+    /// Server-only nearby level event, sent to all nearby players. Vanilla numbers
+    /// the 1000s as sounds and the 2000s as particles; 2001 shows block-break
+    /// particles and sound for the block state id in `data` (it does not remove
+    /// the block). Returns false on clients, unavailable levels, or an invalid
+    /// state id for events 2001, 2014 and 3008.
+    pub fn play_level_event(&mut self, id: i32, pos: BlockPos, data: i32) -> bool {
+        let HostSide::Server(host) = &mut self.side else { return false };
+        self.level.level_event(*host, id, coords(pos), data)
+    }
+    /// Server-only nearby level event, excluding `except` from its recipients.
+    /// `None` sends to all nearby players; `Some` identifies one player. The
+    /// event still occurs in the world: only that player's playback is excluded.
+    /// Returns false for a stale or unresolvable player, or when
+    /// [`Self::play_level_event`] would refuse the event.
+    pub fn play_level_event_except(&mut self, except: Option<PlayerRef>, id: i32, pos: BlockPos, data: i32) -> bool {
+        let HostSide::Server(host) = &mut self.side else { return false };
+        self.level.level_event_except(*host, except, id, coords(pos), data)
+    }
     /// Only the broadcast overload is supported. Refuse exclusions rather than leaking sound.
     pub fn play_sound(&mut self, except: Option<PlayerRef>, pos: BlockPos, sound: &str,
         source: SoundSource, volume: f32, pitch: f32) -> bool {

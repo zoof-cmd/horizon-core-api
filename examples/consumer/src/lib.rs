@@ -26,6 +26,7 @@ mod world_demo;
 mod level_reads_demo;
 mod max_air_demo;
 mod spawn_unfinalized_demo;
+mod level_event_demo;
 mod ore_demo;
 mod boss_demo;
 mod entity_events_demo;
@@ -135,6 +136,7 @@ fn listen() {
         world_demo::tick(&mut *e.host);
         level_reads_demo::tick(&mut *e.host);
         max_air_demo::tick(&mut *e.host);
+        level_event_demo::tick(&mut *e.host);
         config_demo::tick_server(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
