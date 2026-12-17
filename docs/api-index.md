@@ -4,6 +4,7 @@ Every row corresponds to one `SUPPORT` entry in `mod/src/pure/support.rs`. `part
 
 | API | Core API module | Status | Limitation |
 |---|---|---|---|
+| `mob_ai::Navigation::{position,distance_to,arrived_at}` + `mob_ai::MoveTask` | `mod/src/mob_ai.rs` | partial | Server-side pathfinding; arrival checks coordinates, not path completion. Goals or other mods can replace paths; unavailable mobs and dragons have no navigation; invalid or excessively large coordinates are rejected. Retries count update calls, not ticks. |
 | `world::Level::{spawn_item_with_motion,drop_item_stack}` + `world::drop_stack_pieces` | `mod/src/world/mod.rs`, `mod/src/world/drops.rs` | partial | Server only; Java-compatible split into 10–30 items (last piece may be smaller), random position inside the block and triangular motion. Stack is copied; partial failures report already spawned entities and counts. Transactions may defer joins. |
 | `forge::LivingKnockBackEvent` | `mod/src/forge/event.rs` | partial | SDK knockback callback runs before resistance and supports cancellation and mutable strength and ratios. Source and held items describe the current push, not necessarily Java's last damage source. Runtime parity is unverified. |
 | `forge::BabyEntitySpawnEvent` | `mod/src/forge/event.rs` | partial | Animal breeding on the server, before construction: parent IDs, responsible player UUID and child type only. Cancellation prevents offspring and rewards after parents enter cooldown. Child entity and replacement are unavailable; turtles, frogs, sniffers and armadillos are excluded. |
