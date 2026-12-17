@@ -12,6 +12,7 @@ mod item_relay;
 mod lifecycle_demo;
 mod damage_demo;
 mod reload_demo;
+mod resource_index_demo;
 mod rewards_demo;
 mod network_demo;
 mod registry_demo;
@@ -76,6 +77,7 @@ fn listen() {
     lifecycle_demo::register();
     damage_demo::register();
     reload_demo::register();
+    resource_index_demo::register();
     rewards_demo::register();
     attack_demo::register();
     interaction_demo::register();
@@ -176,6 +178,7 @@ impl Hooks for Consumer {
         event.commands.push(mod_api::Command::new("hca_wake"));
         event.commands.push(mod_api::Command::new("hca_max_air"));
         event.commands.push(mod_api::Command::new("hca_food"));
+        event.commands.push(mod_api::Command::new("hca_resource_index"));
         event.commands.push(mod_api::Command::new("hca_navigation"));
         event.commands.push(mod_api::Command::new("hca_drop_stack"));
         event.commands.push(mod_api::Command::new("hca_spawn_count"));
@@ -184,7 +187,8 @@ impl Hooks for Consumer {
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        if food_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        if resource_index_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        else if food_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if drop_stack_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if navigation_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if max_air_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }

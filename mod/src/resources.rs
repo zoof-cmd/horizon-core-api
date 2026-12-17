@@ -3,7 +3,8 @@ pub use crate::pure::catalog::Catalog;
 pub use crate::pure::codec::{Codec, RecordCodecBuilder};
 use crate::pure::event::Event;
 use mod_api::{AddServerReloadListenersEvent, Host};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
+use std::collections::BTreeMap;
 use mod_api::{ClientReloadContext, ClientReloadListener, FileToIdConverter, Identifier,
     ReloadApply, ReloadResourceError, ServerReloadContext, ServerReloadListener};
 pub use serde_json::Value;
@@ -32,6 +33,83 @@ impl<'a> ResourceManager<'a> {
 
 pub trait PreparableReloadListener: Send + Sync + 'static {
     fn prepare(&self, resources: ResourceManager<'_>) -> Result<Box<dyn ReloadApply>, ReloadResourceError>;
+}
+
+/// IDs selected by one converter in the last successful reload.
+///
+/// This is a snapshot of the selected pack stack with overrides resolved, not a
+/// live filesystem listing or a history of pack layers. IDs omit the converter's
+/// directory and suffix; use [`Self::resource_id`] with `Host::resource`.
+#[derive(Clone, Debug)]
+pub struct ResourceIndex {
+    directory: String,
+    extension: String,
+    ids: Vec<Identifier>,
+    namespaces: BTreeMap<String, Vec<Identifier>>,
+}
+impl ResourceIndex {
+    fn new(directory: String, extension: String, mut ids: Vec<Identifier>) -> Self {
+        ids.sort();
+        ids.dedup();
+        let mut namespaces = BTreeMap::<String, Vec<Identifier>>::new();
+        for id in &ids { namespaces.entry(id.namespace().to_owned()).or_default().push(id.clone()); }
+        Self { directory, extension, ids, namespaces }
+    }
+    pub fn directory(&self) -> &str { &self.directory }
+    pub fn extension(&self) -> &str { &self.extension }
+    pub fn ids(&self) -> &[Identifier] { &self.ids }
+    pub fn len(&self) -> usize { self.ids.len() }
+    pub fn is_empty(&self) -> bool { self.ids.is_empty() }
+    pub fn in_namespace(&self, namespace: &str) -> &[Identifier] {
+        self.namespaces.get(namespace).map_or(&[], Vec::as_slice)
+    }
+    pub fn namespaces(&self) -> impl Iterator<Item = &str> {
+        self.namespaces.keys().map(String::as_str)
+    }
+    /// Reconstruct a full published-stack ID only for an indexed entry.
+    pub fn resource_id(&self, id: &Identifier) -> Option<Identifier> {
+        self.ids.binary_search(id).ok()?;
+        Identifier::from_parts(id.namespace(), &format!("{}/{}{}", self.directory, id.path(), self.extension)).ok()
+    }
+}
+
+/// Shared publication handle for a converter's last successfully applied reload.
+/// Before the first successful reload `current` returns `None`. If preparation
+/// fails, apply is not called and the previous snapshot remains available.
+#[derive(Clone, Default)]
+pub struct ResourceIndexHandle(Arc<RwLock<Option<ResourceIndex>>>);
+impl ResourceIndexHandle {
+    pub fn new() -> Self { Self::default() }
+    pub fn current(&self) -> Option<ResourceIndex> {
+        match self.0.read() { Ok(guard) => guard.clone(), Err(poisoned) => poisoned.into_inner().clone() }
+    }
+    /// Build a listener for registration through `ResourceManagerHelper`.
+    /// Use a separate handle for each listener, so reloads cannot overwrite each other.
+    pub fn listener(&self, id: Identifier, directory: &str, extension: &str)
+        -> Result<IdentifiableResourceReloadListener, mod_api::FileToIdConverterError> {
+        FileToIdConverter::new(directory, extension)?;
+        let directory = directory.to_owned();
+        let extension = extension.to_owned();
+        let listener = IndexListener { handle: self.clone(), directory: directory.clone(), extension: extension.clone() };
+        Ok(IdentifiableResourceReloadListener::new(id, move || {
+            match FileToIdConverter::new(&directory, &extension) {
+                Ok(converter) => converter,
+                Err(_) => unreachable!("validated converter"),
+            }
+        }, listener))
+    }
+}
+struct IndexListener { handle: ResourceIndexHandle, directory: String, extension: String }
+impl PreparableReloadListener for IndexListener {
+    fn prepare(&self, resources: ResourceManager<'_>) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
+        let index = ResourceIndex::new(self.directory.clone(), self.extension.clone(),
+            resources.list_resources().into_iter().cloned().collect());
+        let handle = self.handle.clone();
+        Ok(<dyn ReloadApply>::new(move || {
+            let mut guard = match handle.0.write() { Ok(guard) => guard, Err(poisoned) => poisoned.into_inner() };
+            *guard = Some(index);
+        }))
+    }
 }
 
 pub struct SimpleJsonResourceReloadListener {
@@ -119,5 +197,29 @@ pub static SERVER_RELOAD_LISTENERS: Event<Register> = Event::new();
 impl Event<Register> {
     pub fn register(&self, listener: impl Fn(&dyn Host, &mut AddServerReloadListenersEvent<'_>) + Send + Sync + 'static) {
         self.register_arc(Arc::new(listener));
+    }
+}
+
+#[cfg(test)]
+mod index_tests {
+    use super::*;
+    #[test]
+    fn index_sorts_groups_and_reconstructs_only_members() {
+        let bread = Identifier::parse("minecraft:bread").expect("id");
+        let nested = Identifier::parse("other:dir/apple").expect("id");
+        let index = ResourceIndex::new("recipe".into(), ".json".into(), vec![nested.clone(), bread.clone(), bread.clone()]);
+        assert_eq!(index.len(), 2);
+        assert_eq!(index.ids(), &[bread.clone(), nested.clone()]);
+        assert_eq!(index.namespaces().collect::<Vec<_>>(), vec!["minecraft", "other"]);
+        assert_eq!(index.in_namespace("other"), &[nested.clone()]);
+        assert!(index.in_namespace("missing").is_empty());
+        assert_eq!(index.resource_id(&nested).expect("member").to_string(), "other:recipe/dir/apple.json");
+        assert!(index.resource_id(&Identifier::parse("other:missing").expect("id")).is_none());
+    }
+    #[test]
+    fn handle_starts_empty_and_validates_converter() {
+        let handle = ResourceIndexHandle::new();
+        assert!(handle.current().is_none());
+        assert!(handle.listener(Identifier::parse("test:index").expect("id"), "../bad", ".json").is_err());
     }
 }
