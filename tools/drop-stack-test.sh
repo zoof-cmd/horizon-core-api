@@ -55,12 +55,12 @@ read_pos() {
 # Every piece is 10..30 items and the pieces add up to the whole stack.
 check_profile() {
     local label=$1 total=$2 counts=$3 sum=0 pieces=0 n
-    while read -r n; do
-        [[ -n "$n" ]] || continue
+    for n in $counts; do
+        [[ "$n" =~ ^[0-9]+$ ]] || fail "$label invalid piece count: $n"
         pieces=$((pieces + 1))
         sum=$((sum + n))
         (( n >= 10 && n <= 30 )) || fail "$label piece of $n is outside 10..30"
-    done <<< "$counts"
+    done
     (( pieces >= 2 )) || fail "$label made $pieces pieces, expected a split"
     (( sum == total )) || fail "$label dropped $sum items, expected $total"
     echo "PASS: $label split $total into $pieces pieces of 10..30 (sum $sum)"
@@ -68,16 +68,27 @@ check_profile() {
 
 # The spot the library drew is inside the block: a quarter block around its
 # middle, and the lower three quarters of that block, as Java draws it.
+milli() {
+    local v=$1 sign=1 int frac
+    [[ "$v" =~ ^-?[0-9]+([.][0-9]+)?$ ]] || return 1
+    if [[ "$v" == -* ]]; then sign=-1; v=${v#-}; fi
+    int=${v%%.*}
+    if [[ "$v" == *.* ]]; then frac=${v#*.}; else frac=''; fi
+    frac="${frac}000"
+    echo $((sign * (10#$int * 1000 + 10#${frac:0:3})))
+}
+
 check_drawn_spot() {
     local label=$1 x=$2 y=$3 z=$4 pos="$5"
     local px py pz
-    read -r px py pz <<< "$pos"
+    read -r px py pz <<< "${pos//,/ }"
     [[ -n "${px:-}" && -n "${py:-}" && -n "${pz:-}" ]] || fail "$label position is unreadable: '$pos'"
-    awk -v p="$px" -v b="$x" 'BEGIN { exit !(p >= b + 0.125 && p <= b + 0.875) }' \
+    px=$(milli "$px") && py=$(milli "$py") && pz=$(milli "$pz") || fail "$label position is unreadable: '$pos'"
+    (( px >= x * 1000 + 125 && px <= x * 1000 + 875 )) \
         || fail "$label x $px is outside the block $x"
-    awk -v p="$py" -v b="$y" 'BEGIN { exit !(p >= b && p <= b + 0.75) }' \
+    (( py >= y * 1000 && py <= y * 1000 + 750 )) \
         || fail "$label y $py is outside the block $y"
-    awk -v p="$pz" -v b="$z" 'BEGIN { exit !(p >= b + 0.125 && p <= b + 0.875) }' \
+    (( pz >= z * 1000 + 125 && pz <= z * 1000 + 875 )) \
         || fail "$label z $pz is outside the block $z"
     echo "PASS: $label drew its spot inside the block at $pos"
 }
@@ -87,13 +98,14 @@ check_drawn_spot() {
 check_near() {
     local label=$1 x=$2 y=$3 z=$4 pos="$5"
     local px py pz
-    read -r px py pz <<< "$pos"
+    read -r px py pz <<< "${pos//,/ }"
     [[ -n "${px:-}" && -n "${py:-}" && -n "${pz:-}" ]] || fail "$label position is unreadable: '$pos'"
-    awk -v p="$px" -v b="$x" 'BEGIN { exit !(p >= b - 2 && p <= b + 3) }' \
+    px=$(milli "$px") && py=$(milli "$py") && pz=$(milli "$pz") || fail "$label position is unreadable: '$pos'"
+    (( px >= (x - 2) * 1000 && px <= (x + 3) * 1000 )) \
         || fail "$label x $px is not near the block $x"
-    awk -v p="$py" -v b="$y" 'BEGIN { exit !(p >= b - 2 && p <= b + 2) }' \
+    (( py >= (y - 2) * 1000 && py <= (y + 2) * 1000 )) \
         || fail "$label y $py is not near the block $y"
-    awk -v p="$pz" -v b="$z" 'BEGIN { exit !(p >= b - 2 && p <= b + 3) }' \
+    (( pz >= (z - 2) * 1000 && pz <= (z + 3) * 1000 )) \
         || fail "$label z $pz is not near the block $z"
     echo "PASS: $label landed near the block at $pos"
 }
