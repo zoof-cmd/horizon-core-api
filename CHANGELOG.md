@@ -24,6 +24,9 @@ All notable changes to this project are documented here. This file follows
   containers do: a random spot inside the block, pieces of 10 to 30 items and triangular motion.
 - `mob_ai::Navigation` confirms arrival by the mob's coordinates, and `mob_ai::MoveTask` repeats
   the path request until the mob reaches the target.
+- `items::ItemStackExt::food_properties` reads a stack's effective food component, and
+  `items::FoodInfo` exposes its nutrition, absolute saturation, derived Java modifier and
+  portion counts.
 
 ## [0.1.0] - 2026-12-13
 

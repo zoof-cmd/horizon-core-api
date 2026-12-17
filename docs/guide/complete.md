@@ -740,6 +740,19 @@ components rather than `FoodProperties.Builder`. Register
 `LivingRef::apply_consume_effect` to apply one loaded effect without eating.
 Neither callback is game-verified.
 
+`items::ItemStackExt::food_properties` reads the **effective** food of a
+stack: the stack's own component patch first, otherwise the item's default
+from the world's registry. A stack that removes the component
+(`!minecraft:food`) and an item without food both give `None`. The engine's
+component keeps an **absolute** saturation, not Java 1.21.1's
+`saturation_modifier`; `items::FoodInfo::saturation_modifier` derives it as
+`saturation / (nutrition * 2)`. `FoodInfo::portions` and
+`FoodInfo::nutrition_for` count whole items: one item is one portion. The
+values come from the world's registry, so they differ between worlds and data
+packs. Cure effects, consume effects and the old Java "eat the whole stack"
+weight are outside this contract. See
+`examples/consumer/src/food_demo.rs`.
+
 ### Mob AI
 
 `mob_ai` re-exports the SDK `Goal`, `GoalFlags`, `GoalContext` and
