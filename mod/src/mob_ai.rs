@@ -60,10 +60,107 @@ impl PathfinderMob {
 #[derive(Clone, Copy, Debug)]
 pub struct Navigation(pub MobRef);
 impl Navigation {
+    /// Starts server-side pathfinding, not straight-line movement. `true` only
+    /// means a path started: vanilla goals or another mod may replace it next
+    /// tick. Stale mobs, clients, dragons, non-finite inputs and coordinates
+    /// too large for safe block arithmetic are refused.
     pub fn move_to(self, host: &mut dyn mod_api::ServerHost, x: f64, y: f64, z: f64, speed: f64) -> bool { self.0.move_to(host, [x,y,z], speed) }
     pub fn stop(self, host: &mut dyn mod_api::ServerHost) -> bool { self.0.stop(host) }
     /// None means the mob or navigation is unavailable, not that it is done.
     pub fn is_done(self, host: &dyn mod_api::Host) -> Option<bool> { self.0.is_done(host) }
+    /// Current entity coordinates, or `None` if the mob is unavailable or stale.
+    /// This reads the entity position; it does not establish navigation availability.
+    pub fn position(self, host: &dyn mod_api::Host) -> Option<[f64; 3]> {
+        self.0.entity().position(host)
+    }
+    /// Euclidean distance to the supplied coordinates, or `None` if unavailable.
+    /// Non-finite coordinates produce a non-finite distance.
+    pub fn distance_to(self, host: &dyn mod_api::Host, x: f64, y: f64, z: f64) -> Option<f64> {
+        let [px, py, pz] = self.position(host)?;
+        Some((px - x).hypot(py - y).hypot(pz - z))
+    }
+    /// Coordinate check, not a path check: `is_done` also means no path.
+    /// Returns `None` if position is unavailable; non-finite values and negative
+    /// tolerances cannot establish arrival.
+    pub fn arrived_at(self, host: &dyn mod_api::Host, x: f64, y: f64, z: f64, tolerance: f64) -> Option<bool> {
+        self.distance_to(host, x, y, z).map(|d| d.is_finite() && tolerance.is_finite() && tolerance >= 0.0 && d <= tolerance)
+    }
+}
+
+/// Outcome of a [`MoveTask`] update.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveStatus {
+    Arrived,
+    Moving,
+    Unavailable,
+    Failed,
+}
+
+/// Repeated server-side pathfinding requests with coordinate-based arrival.
+///
+/// Call `update` as often as desired, usually once per server tick. Requests
+/// are at least 20 available `update` calls apart; unavailable calls do not
+/// advance the interval. Three consecutive rejected requests produce `Failed`;
+/// success resets that streak. `attempts` counts all requests, including rejects.
+/// `Failed` is terminal unless the mob subsequently reaches the target or
+/// `cancel` resets the task. Arrival is also terminal until `cancel`.
+///
+/// A successful request only starts pathfinding, not guaranteed movement.
+/// Mob goals or other mods may replace or interrupt the path. `is_done` does
+/// not imply arrival. Stale mobs, clients and dragons have no usable navigation.
+/// Invalid/non-finite arguments and coordinates too large for safe block
+/// arithmetic are rejected by the SDK. Explicit paths are not checked for
+/// passability and are not recalculated when blocks change.
+pub struct MoveTask {
+    mob: MobRef,
+    target: [f64; 3],
+    speed: f64,
+    tolerance: f64,
+    attempts: u32,
+    failures: u8,
+    remaining: u8,
+    arrived: bool,
+}
+impl MoveTask {
+    pub fn new(mob: MobRef, target: [f64; 3], speed: f64, tolerance: f64) -> Self {
+        Self { mob, target, speed, tolerance, attempts: 0, failures: 0, remaining: 0, arrived: false }
+    }
+    /// Updates the task. `Unavailable` makes no request and preserves counters.
+    /// `Arrived` is based on coordinates, even after a previous `Failed`.
+    pub fn update(&mut self, host: &mut dyn ServerHost) -> MoveStatus {
+        let nav = Navigation(self.mob);
+        let [x, y, z] = self.target;
+        let Some(arrived) = nav.arrived_at(host, x, y, z, self.tolerance) else { return MoveStatus::Unavailable };
+        if nav.is_done(host).is_none() { return MoveStatus::Unavailable; }
+        if self.arrived || arrived {
+            self.arrived = true;
+            return MoveStatus::Arrived;
+        }
+        if self.failures >= 3 { return MoveStatus::Failed; }
+        if self.remaining > 0 {
+            self.remaining -= 1;
+            return MoveStatus::Moving;
+        }
+        self.attempts = self.attempts.saturating_add(1);
+        self.remaining = 19;
+        if nav.move_to(host, x, y, z, self.speed) {
+            self.failures = 0;
+        } else {
+            self.failures += 1;
+        }
+        if self.failures >= 3 { MoveStatus::Failed } else { MoveStatus::Moving }
+    }
+    /// Total requests issued since construction or cancellation.
+    pub fn attempts(&self) -> u32 { self.attempts }
+    /// Stops navigation and resets this task, even if stopping fails.
+    /// A subsequent update starts a new sequence.
+    pub fn cancel(&mut self, host: &mut dyn ServerHost) -> bool {
+        self.attempts = 0;
+        self.failures = 0;
+        self.remaining = 0;
+        self.arrived = false;
+        Navigation(self.mob).stop(host)
+    }
 }
 #[derive(Clone, Copy, Debug)]
 pub struct MoveControl(pub MobRef);
