@@ -10,8 +10,8 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-# Test release test-test-full-7ec3f5b-1a20499; game tests pending.
-horizon = "1a20499cd4d42f7e6c1906dadb09d1d6c58a9416"
+# Test release test-test-full-7ec3f5b-dc1086d; game tests pending.
+horizon = "dc1086d7506b7e4567284c0d5a11d866866385f5"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
 [dependencies]
