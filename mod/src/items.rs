@@ -173,11 +173,73 @@ impl Properties {
 // Item stack operations backed by the SDK's effective component and item rules.
 use mod_api::{ComponentId, Host, ItemResource, ItemStack, Tag};
 
+/// Effective food values. Saturation is the engine's absolute amount, not the
+/// Java 1.21.1 `saturation_modifier`. Cure, consume effects and containers are
+/// outside this contract.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FoodInfo {
+    nutrition: i32,
+    saturation: f32,
+    can_always_eat: bool,
+}
+
+fn food_number(tag: &Tag) -> Option<f64> {
+    Some(match tag {
+        Tag::Byte(n) => f64::from(*n),
+        Tag::Short(n) => f64::from(*n),
+        Tag::Int(n) => f64::from(*n),
+        Tag::Long(n) => *n as f64,
+        Tag::Float(n) => f64::from(f32::from_bits(*n)),
+        Tag::Double(n) => f64::from_bits(*n),
+        _ => return None,
+    })
+}
+
+impl FoodInfo {
+    /// Parse an engine food compound; unknown fields are ignored. Unlike the
+    /// engine's numeric conversion, fractional or out-of-range nutrition is
+    /// rejected instead of truncated or wrapped.
+    pub fn from_component(tag: &Tag) -> Option<Self> {
+        if !matches!(tag, Tag::Compound(_)) { return None; }
+        let nutrition = food_number(tag.get("nutrition")?)?;
+        if !nutrition.is_finite() || nutrition < 0.0 || nutrition > f64::from(i32::MAX) || nutrition.fract() != 0.0 {
+            return None;
+        }
+        let saturation = food_number(tag.get("saturation")?)? as f32;
+        let can_always_eat = match tag.get("can_always_eat") {
+            Some(value) => food_number(value)? != 0.0,
+            None => false,
+        };
+        Some(Self { nutrition: nutrition as i32, saturation, can_always_eat })
+    }
+    pub fn nutrition(&self) -> i32 { self.nutrition }
+    /// Absolute saturation added by the engine, before clamping.
+    pub fn saturation(&self) -> f32 { self.saturation }
+    pub fn can_always_eat(&self) -> bool { self.can_always_eat }
+    /// Equivalent Java modifier, or none for zero nutrition or non-finite values.
+    pub fn saturation_modifier(&self) -> Option<f32> {
+        if self.nutrition == 0 || !self.saturation.is_finite() { return None; }
+        let result = self.saturation / (self.nutrition as f32 * 2.0);
+        result.is_finite().then_some(result)
+    }
+    /// One item is consumed per portion.
+    pub fn portions(&self, count: u32) -> u32 { count }
+    pub fn nutrition_for(&self, count: u32) -> i64 {
+        i64::from(self.nutrition) * i64::from(count)
+    }
+}
+
 /// Java-shaped operations on the SDK stack. Values depend on the host's registry.
 pub trait ItemStackExt {
     fn is_damageable(&self, host: &dyn Host) -> bool;
     /// Effective `minecraft:max_damage`, including stack overrides and removals.
     fn get_max_damage(&self, host: &dyn Host) -> Option<u32>;
+    /// Effective food: the stack patch overrides the item default, while
+    /// `!minecraft:food` removes it. Non-food and malformed values return None.
+    /// Defaults come from this world's registry and may differ across worlds
+    /// and datapacks. Saturation is absolute; cure, effects and containers are
+    /// not included.
+    fn food_properties(&self, host: &dyn Host) -> Option<FoodInfo>;
     /// Numeric stack override; unlike an effective component read this defaults to zero.
     fn get_damage_value(&self) -> u32;
     /// The game validates the damage against the effective maximum on write-back.
@@ -197,6 +259,10 @@ pub trait ItemStackExt {
 }
 
 impl ItemStackExt for ItemStack {
+    fn food_properties(&self, host: &dyn Host) -> Option<FoodInfo> {
+        let id = ComponentId::new("minecraft:food")?;
+        FoodInfo::from_component(&ItemResource::of(self).value(host, &id)?)
+    }
     fn is_damageable(&self, host: &dyn Host) -> bool {
         ItemResource::of(self).damageable(host)
     }
@@ -219,4 +285,39 @@ impl ItemStackExt for ItemStack {
     fn get_bar_width(&self, host: &dyn Host) -> Option<i32> { self.default_item_bar(host).map(|bar| bar.width) }
     fn get_bar_color(&self, host: &dyn Host) -> Option<u32> { self.default_item_bar(host).map(|bar| bar.color) }
     fn use_duration(&self, host: &dyn Host) -> Option<i32> { ItemResource::of(self).use_duration(host) }
+}
+
+#[cfg(test)]
+mod food_tests {
+    use super::*;
+
+    fn food(nutrition: Tag, saturation: Tag) -> Tag {
+        Tag::compound([("nutrition", nutrition), ("saturation", saturation)])
+    }
+
+    #[test]
+    fn food_numbers_and_portions() {
+        let tag = food(Tag::Long(5), Tag::Double(0.6f64.to_bits()));
+        let info = FoodInfo::from_component(&tag).expect("valid food");
+        assert_eq!(info.nutrition(), 5);
+        assert_eq!(info.saturation(), 0.6);
+        assert!(!info.can_always_eat());
+        assert_eq!(info.saturation_modifier(), Some(0.06));
+        assert_eq!(info.portions(3), 3);
+        assert_eq!(info.nutrition_for(u32::MAX), 5 * i64::from(u32::MAX));
+    }
+
+    #[test]
+    fn food_validation_and_boolean() {
+        let mk = |n, b| Tag::compound([
+            ("nutrition", n), ("saturation", Tag::Int(1)), ("can_always_eat", b),
+        ]);
+        assert!(FoodInfo::from_component(&mk(Tag::Int(1), Tag::Double(0.5f64.to_bits()))).expect("valid").can_always_eat());
+        assert!(FoodInfo::from_component(&mk(Tag::Int(1), Tag::String("bad".into()))).is_none());
+        assert!(FoodInfo::from_component(&mk(Tag::Double(1.5f64.to_bits()), Tag::Byte(0))).is_none());
+        assert!(FoodInfo::from_component(&food(Tag::Int(-1), Tag::Int(1))).is_none());
+        assert!(FoodInfo::from_component(&Tag::Int(1)).is_none());
+        assert_eq!(FoodInfo::from_component(&food(Tag::Int(0), Tag::Int(1))).expect("valid").saturation_modifier(), None);
+        assert_eq!(FoodInfo::from_component(&food(Tag::Int(1), Tag::Float(f32::INFINITY.to_bits()))).expect("valid").saturation_modifier(), None);
+    }
 }

@@ -25,6 +25,7 @@ mod accessories_demo;
 mod world_demo;
 mod level_reads_demo;
 mod max_air_demo;
+mod food_demo;
 mod navigation_demo;
 mod drop_stack_demo;
 mod spawn_unfinalized_demo;
@@ -174,6 +175,7 @@ impl Hooks for Consumer {
         event.commands.push(mod_api::Command::new("hca_boss"));
         event.commands.push(mod_api::Command::new("hca_wake"));
         event.commands.push(mod_api::Command::new("hca_max_air"));
+        event.commands.push(mod_api::Command::new("hca_food"));
         event.commands.push(mod_api::Command::new("hca_navigation"));
         event.commands.push(mod_api::Command::new("hca_drop_stack"));
         event.commands.push(mod_api::Command::new("hca_spawn_count"));
@@ -182,7 +184,8 @@ impl Hooks for Consumer {
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        if drop_stack_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        if food_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        else if drop_stack_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if navigation_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if max_air_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if spawn_unfinalized_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
