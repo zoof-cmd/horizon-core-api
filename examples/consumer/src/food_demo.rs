@@ -43,10 +43,10 @@ pub fn run(host: &mut dyn ServerHost, event: &mod_api::RunModCommandEvent<'_>) -
         }
         if name == "minecraft:bread" {
             if let mod_api::CommandSource::Player { player, .. } = event.source {
-                let set_level = host.player_set_food_level(player, 10);
-                let set_sat = host.player_set_saturation(player, 0.0);
-                let fed = host.player_feed(player, food.nutrition(), modifier);
-                if let Some(state) = host.player_food(player) {
+                let set_level = player.set_food_level(host, 10);
+                let set_sat = player.set_saturation(host, 0.0);
+                let fed = player.feed(host, food.nutrition(), modifier);
+                if let Some(state) = player.food(host) {
                     let _ = host.messages().broadcast(Text::literal(format!(
                         "hca_consumer: food_feed set_level={set_level} set_sat={set_sat} fed={fed} level={} saturation={:.3}",
                         state.level, state.saturation
