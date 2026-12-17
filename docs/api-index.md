@@ -4,6 +4,7 @@ Every row corresponds to one `SUPPORT` entry in `mod/src/pure/support.rs`. `part
 
 | API | Core API module | Status | Limitation |
 |---|---|---|---|
+| `nbt_hash::{java_hash_code,compound_hash_code}` / `entity_nbt::CompoundTag::hash_code` | `mod/src/nbt_hash.rs` | partial | Java 1.20.1 value formulas over SDK tags; synthetic `End` hashes to zero and mixed lists are folded as supplied. Not validated against a live JVM. |
 | `items::ItemStackExt::food_properties` + `items::FoodInfo` | `mod/src/items.rs` | partial | Effective food component of the stack: own patch, else the item's default. Absolute saturation, as the engine's component; Java's saturation modifier is derived. No cure or portion-weight semantics. |
 | `mob_ai::Navigation::{position,distance_to,arrived_at}` + `mob_ai::MoveTask` | `mod/src/mob_ai.rs` | partial | Server-side pathfinding; arrival checks coordinates, not path completion. Goals or other mods can replace paths; unavailable mobs and dragons have no navigation; invalid or excessively large coordinates are rejected. Retries count update calls, not ticks. |
 | `world::Level::{spawn_item_with_motion,drop_item_stack}` + `world::drop_stack_pieces` | `mod/src/world/mod.rs`, `mod/src/world/drops.rs` | partial | Server only; Java-compatible split into 10–30 items (last piece may be smaller), random position inside the block and triangular motion. Stack is copied; partial failures report already spawned entities and counts. Transactions may defer joins. |

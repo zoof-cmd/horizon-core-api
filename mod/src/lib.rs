@@ -68,6 +68,7 @@ pub mod server;
 pub mod attachments;
 pub mod entity_data;
 pub mod entity_nbt;
+pub mod nbt_hash;
 pub mod projectiles;
 pub mod cca;
 pub mod saved;
