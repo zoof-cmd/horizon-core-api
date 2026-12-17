@@ -13,7 +13,8 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 report() {
     local out
     out="$("$ctl" messages 200)"
-    grep -oE 'hca_consumer: level_reads biome=[a-z0-9_:/.-]+ rain=(true|false) sky=(true|false) before=(true|false) ticket=(true|false) removed=(true|false) after=(true|false)' <<< "$out" | tail -1
+    # The control API returns messages newest first.
+    grep -oE 'hca_consumer: level_reads biome=[a-z0-9_:/.-]+ rain=(true|false) sky=(true|false) before=(true|false) ticket=(true|false) removed=(true|false) after=(true|false)' <<< "$out" | head -1
 }
 line="$(report)" || fail 'no environment report'
 biome="$(sed -n 's/.*biome=\([^ ]*\).*/\1/p' <<< "$line")"
