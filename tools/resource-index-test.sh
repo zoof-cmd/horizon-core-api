@@ -9,14 +9,15 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 
 "$ctl" wait 40 >/dev/null
 before="$("$ctl" messages 200)"
-revision="$(grep -oE 'hca_consumer: reload=[0-9]+ greeting=' <<< "$before" | tail -1 | sed 's/.*reload=\([0-9]*\).*/\1/')" || true
+# Messages are newest first, so compare the newest revision at each point.
+revision="$(grep -oE 'hca_consumer: reload=[0-9]+ greeting=' <<< "$before" | sed -n '1{s/.*reload=\([0-9]*\).*/\1/p;}')" || true
 [[ -n "$revision" ]] || fail "initial reload control missing: $before"
 "$ctl" command 'reload' >/dev/null
 "$ctl" wait 100 >/dev/null
 "$ctl" command 'hca_resource_index' >/dev/null
 "$ctl" wait 5 >/dev/null
 out="$("$ctl" messages 200)"
-after_revision="$(grep -oE 'hca_consumer: reload=[0-9]+ greeting=' <<< "$out" | tail -1 | sed 's/.*reload=\([0-9]*\).*/\1/')" || true
+after_revision="$(grep -oE 'hca_consumer: reload=[0-9]+ greeting=' <<< "$out" | sed -n '1{s/.*reload=\([0-9]*\).*/\1/p;}')" || true
 [[ -n "$after_revision" ]] && (( after_revision > revision )) || fail "reload did not apply: $out"
 summary="$(grep -oE 'hca_consumer: resource_index dir=(recipe|recipes) count=[0-9]+ namespaces=[^ ]*' <<< "$out" | tail -1)" || true
 readline="$(grep -oE 'hca_consumer: resource_index_read id=[a-z0-9_.-]+:[a-z0-9_./-]+ bytes=[0-9]+' <<< "$out" | tail -1)" || true
