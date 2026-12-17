@@ -756,7 +756,15 @@ snapshot; other entities may lack equipment/effects. Build-only.
 `mob_ai::PathfinderMob` wraps an existing SDK `MobRef` with navigation, move,
 look, jump and target methods. Refusals are preserved (`is_done` returns
 `None` for an unavailable handle); normal AI can replace a path or movement
-wish on its next tick. Inside a goal use `GoalContext` operations instead of
+wish on its next tick.
+
+`mob_ai::Navigation` adds `position`, `distance_to` and `arrived_at`: arrival is
+a coordinate check, not a path check, because `is_done` only says that no path
+is left. `mob_ai::MoveTask` repeats the request until the mob reaches the
+target: it asks for a path at most once in twenty `update` calls, gives up
+after three rejected requests, and stops asking once the coordinates are
+reached. A started path is no promise that the mob walks there: its own goals
+or another mod may replace it. See `examples/consumer/src/navigation_demo.rs`. Inside a goal use `GoalContext` operations instead of
 trying to access a mob temporarily held out for ticking.
 `TamableAnimal::tame` and the sit order persist in a library attachment;
 `get_owner_uuid` falls back to the SDK's vanilla owner. This does not change

@@ -22,6 +22,8 @@ All notable changes to this project are documented here. This file follows
 - `world::LivingEntity::set_max_air_supply` overrides a mob's maximum air on the server.
 - `world::Level::spawn_item_with_motion` and `drop_item_stack` spill a stack the way Java's
   containers do: a random spot inside the block, pieces of 10 to 30 items and triangular motion.
+- `mob_ai::Navigation` confirms arrival by the mob's coordinates, and `mob_ai::MoveTask` repeats
+  the path request until the mob reaches the target.
 
 ## [0.1.0] - 2026-12-13
 
