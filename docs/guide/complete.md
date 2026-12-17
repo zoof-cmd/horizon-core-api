@@ -654,11 +654,31 @@ on the server. `set_block` accepts `UPDATE_ALL` or combined masks and rejects un
 `play_sound` only accepts `None` for the excluded player. Server `send_particles` returns success,
 not a recipient count; `get_entities` only sees the SDK's entity walk. Use `spawn_mob` for mobs.
 
+The environment reads are server-only and answer `None`/`false` on a client: `biome_at` names the
+biome of a position without loading chunks, `is_raining` reports the level's rain, `can_see_sky`
+reports full sky light, and `has_water_ticket` reports a watered-area ticket.
+`add_water_ticket` marks a half-open box as watered for the calling mod; the ticket is not saved
+and is dropped when the mod is disabled or the level unloads, and `remove_water_ticket` drops it
+earlier. See `examples/consumer/src/level_reads_demo.rs`.
+
+`play_level_event` plays a level event (1000 sounds, 2000 particles, 2001 break effects) for the
+players near the position, and `play_level_event_except` leaves one player out. The return value
+means the event was accepted, not that a player received it. See
+`examples/consumer/src/level_event_demo.rs`.
+
+`spawn_mob_unfinalized` adds a mob without `finalize_spawn`: no finalization equipment, variants,
+riders or attribute modifiers. See `examples/consumer/src/spawn_unfinalized_demo.rs`.
+
 `world::Player` (`ServerPlayer`) and `LivingEntity` borrow server hosts. Inventory and hand reads
 are snapshots; `add_item` drops overflow, `drop` returns refused stacks, XP points are unsigned.
 Import `world::ItemStackExt` for `is`, `get_count`, `copy`, `is_empty` and typed `has` (successful
 decode). SDK `shrink` consumes the stack and returns `None` when exhausted. `ItemStack::hurt_and_break`
 targets live equipment only. See `examples/consumer/src/world_demo.rs`.
+
+`LivingEntity::set_max_air_supply` overrides a mob's species maximum air on the server, clamps its
+current air and is saved in the non-vanilla NBT key `MaxAirSupply`; players and guests return
+`false`, and the client bubble bar still uses the species default. See
+`examples/consumer/src/max_air_demo.rs`.
 
 ### Sound events
 

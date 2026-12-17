@@ -8,12 +8,18 @@ All notable changes to this project are documented here. This file follows
 
 ### Changed
 
-- Pin the test build to Horizon fork `1a20499` and align the prebuilt dependency graph.
+- Pin the test build to Horizon fork `dc1086d7` and align the prebuilt dependency graph.
 - Entity interaction callbacks now expose the SDK clicker where available; `Fail` denies the click.
 
 ### Added
 
 - `sleep_visual::start_sleeping` and `stop_sleeping` use the engine's authoritative mob sleep.
+- `world::Level` reads the environment: `biome_at`, `is_raining`, `can_see_sky` and
+  `has_water_ticket`, plus `add_water_ticket` and `remove_water_ticket` for watered areas.
+- `world::Level::play_level_event` and `play_level_event_except` play level events, optionally
+  leaving one player out.
+- `world::Level::spawn_mob_unfinalized` adds a mob without `finalize_spawn`.
+- `world::LivingEntity::set_max_air_supply` overrides a mob's maximum air on the server.
 
 ## [0.1.0] - 2026-12-13
 
