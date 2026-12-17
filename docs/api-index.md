@@ -157,5 +157,6 @@ Every row corresponds to one `SUPPORT` entry in `mod/src/pure/support.rs`. `part
 | `fabric::ClientTickEvents::*` | `mod/src/fabric/lifecycle.rs` | partial | The callback gets `&mut dyn ClientHost`, not a MinecraftClient; it also fires on the title screen. |
 | `forge::EventBus::post (cancellation)` | `mod/src/pure/bus.rs; mod/src/interaction.rs` | partial | AttackEntityEvent supports cancellation and receiving cancelled posts within this library. Other interaction hooks currently use interaction callbacks. |
 | `forge::EventBus::register(object)` | `mod/src/pure/bus.rs` | stub | No @SubscribeEvent scanning: register each listener with add_listener. |
+| `resources::ResourceIndex` + `resources::ResourceIndexHandle` | `mod/src/resources.rs` | partial | Index of resources of one directory and extension from the last successful reload. Own reload snapshot only: no filesystem listing, no pack-layer history; absent before the first reload. |
 
 See [API gaps](api-gaps.md), [fork plan](fork-plan.md), and [registry phases](registry-phases.md).

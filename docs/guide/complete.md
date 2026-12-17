@@ -1292,3 +1292,16 @@ an appropriate host operation. Names and values still need valid namespace and N
 for the game. `tools/component-test.sh` verifies an integer NBT component given to a
 player, restored after a world restart and displayed by a tooltip callback; it does
 not prove parity for other codecs or item-default resolution.
+
+### Reload resource indexes
+
+`resources::ResourceIndexHandle` builds a listener for a single directory and
+extension. Register it with `ResourceManagerHelper::get(SERVER_DATA)` (or
+`CLIENT_RESOURCES`). `current()` returns `None` before the first successful
+reload, then a cloned snapshot of the IDs selected by the engine's pack stack,
+with overrides applied. Preparation only lists IDs, not file contents. Apply
+replaces the snapshot; if reload preparation fails, the previous snapshot stays
+in place. This is not a live filesystem listing or a history of pack layers.
+Use `resource_id` to reconstruct a full ID for `Host::resource`, choosing the
+same pack type as the listener. A separate handle is needed for each converter.
+See `examples/consumer/src/resource_index_demo.rs`.
