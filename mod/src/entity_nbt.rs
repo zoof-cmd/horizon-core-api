@@ -9,6 +9,8 @@ pub type ValueOutput = CompoundTag;
 
 impl CompoundTag {
     pub fn new() -> Self { Self::default() }
+    /// Java 1.20.1 `CompoundTag.hashCode` over this SDK compound.
+    pub fn hash_code(&self) -> i32 { crate::nbt_hash::compound_hash_code(&self.0) }
     pub fn contains(&self, key: &str) -> bool { self.0.contains_key(&key.into()) }
     pub fn get(&self, key: &str) -> Option<&Tag> { self.0.get(&key.into()) }
     pub fn put(&mut self, key: &str, tag: Tag) { self.0.insert(key.into(), tag); }
