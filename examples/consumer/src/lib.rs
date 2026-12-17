@@ -24,6 +24,7 @@ mod command_demo;
 mod accessories_demo;
 mod world_demo;
 mod level_reads_demo;
+mod spawn_unfinalized_demo;
 mod ore_demo;
 mod boss_demo;
 mod entity_events_demo;
@@ -151,6 +152,9 @@ struct Consumer;
 
 #[mod_api::horizon_mod]
 impl Hooks for Consumer {
+    fn finalize_spawn(&self, _host: &dyn mod_api::Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> mod_api::Flow {
+        spawn_unfinalized_demo::finalize_spawn(event)
+    }
     fn player_start_tracking(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerStartTrackingEvent<'_>) {
         if event.kind == "hca_consumer:probe_cat" {
             let _ = host.messages().broadcast(Text::literal(format!(
@@ -162,10 +166,14 @@ impl Hooks for Consumer {
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         event.commands.push(mod_api::Command::new("hca_boss"));
         event.commands.push(mod_api::Command::new("hca_wake"));
+        event.commands.push(mod_api::Command::new("hca_spawn_count"));
+        event.commands.push(mod_api::Command::new("hca_spawn_raw"));
+        event.commands.push(mod_api::Command::new("hca_spawn_normal"));
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        if template_cat_demo::wake(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        if spawn_unfinalized_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        else if template_cat_demo::wake(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else { boss_demo::run(host, event) }
     }
     fn blocks(&self, _: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
