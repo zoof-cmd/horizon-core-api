@@ -669,6 +669,12 @@ means the event was accepted, not that a player received it. See
 `spawn_mob_unfinalized` adds a mob without `finalize_spawn`: no finalization equipment, variants,
 riders or attribute modifiers. See `examples/consumer/src/spawn_unfinalized_demo.rs`.
 
+`spawn_item_with_motion` spawns one item entity with the motion it is given, while `drop_item_stack`
+spills a stack the way Java's containers do: a random spot inside the block, pieces of 10 to 30
+items and triangular motion, all drawn from the level random. `world::drop_stack_pieces` computes
+the same pieces without a level. The caller's stack is copied, so a refused piece leaves the
+already spawned ones behind. See `examples/consumer/src/drop_stack_demo.rs`.
+
 `world::Player` (`ServerPlayer`) and `LivingEntity` borrow server hosts. Inventory and hand reads
 are snapshots; `add_item` drops overflow, `drop` returns refused stacks, XP points are unsigned.
 Import `world::ItemStackExt` for `is`, `get_count`, `copy`, `is_empty` and typed `has` (successful
