@@ -1,6 +1,6 @@
 //! Short-lived Mojang-style views over callback hosts and SDK handles.
 pub use crate::pure::world::*;
-pub use mod_api::{BlockPos, EquipmentSlot, Hand as InteractionHand, SoundSource, Vec3};
+pub use mod_api::{BlockPos, EquipmentSlot, Hand as InteractionHand, SoundSource, Vec3, WaterTicket};
 use mod_api::*;
 mod stack;
 pub use stack::ItemStackExt;
@@ -86,6 +86,37 @@ impl<'a> Level<'a> {
     pub fn dimension(&self) -> DimensionKey { self.level.dimension() }
     pub fn get_game_time(&self) -> Option<i64> { self.level.game_time(self.host()) }
     pub fn get_day_time(&self) -> Option<i64> { self.level.day_time(self.host()) }
+    /// Server-only biome read; returns None on clients, stale levels or unloaded
+    /// selected biome columns. Never generates or loads chunks.
+    pub fn biome_at(&self, pos: BlockPos) -> Option<String> {
+        self.level.biome_at(self.host(), coords(pos))
+    }
+    /// Server-only level rain state; None on clients or unavailable levels.
+    pub fn is_raining(&self) -> Option<bool> { self.level.is_raining(self.host()) }
+    /// Server-only sky visibility; None on clients, stale levels or unloaded positions.
+    /// Does not load chunks.
+    pub fn can_see_sky(&self, pos: BlockPos) -> Option<bool> {
+        self.level.can_see_sky(self.host(), coords(pos))
+    }
+    /// Whether a water ticket covers this position. False on clients or unavailable
+    /// levels. Does not load chunks.
+    pub fn has_water_ticket(&self, pos: BlockPos) -> bool {
+        self.level.has_water_ticket(self.host(), coords(pos))
+    }
+    /// Add a server-only watered area, with inclusive minimum and exclusive maximum
+    /// bounds, as in `FarmlandWaterManager.addAABBTicket`. The ticket belongs to
+    /// the calling mod, is not saved, and is removed on mod disable or level unload.
+    /// Returns None on clients, invalid bounds or unavailable levels; loads no chunks.
+    pub fn add_water_ticket(&mut self, min: BlockPos, max: BlockPos) -> Option<WaterTicket> {
+        let HostSide::Server(host) = &mut self.side else { return None };
+        self.level.add_water_ticket(*host, coords(min), coords(max))
+    }
+    /// Remove a ticket owned by the calling mod. False on clients or if the
+    /// ticket is stale, already removed, or not owned by this mod.
+    pub fn remove_water_ticket(&mut self, ticket: WaterTicket) -> bool {
+        let HostSide::Server(host) = &mut self.side else { return false };
+        ticket.remove(*host)
+    }
     pub fn get_block_state(&self, pos: BlockPos) -> Option<BlockState> {
         self.level.block_state(self.host(), coords(pos))
     }
