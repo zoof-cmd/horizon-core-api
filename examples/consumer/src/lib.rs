@@ -25,6 +25,7 @@ mod accessories_demo;
 mod world_demo;
 mod level_reads_demo;
 mod max_air_demo;
+mod drop_stack_demo;
 mod spawn_unfinalized_demo;
 mod level_event_demo;
 mod ore_demo;
@@ -171,13 +172,15 @@ impl Hooks for Consumer {
         event.commands.push(mod_api::Command::new("hca_boss"));
         event.commands.push(mod_api::Command::new("hca_wake"));
         event.commands.push(mod_api::Command::new("hca_max_air"));
+        event.commands.push(mod_api::Command::new("hca_drop_stack"));
         event.commands.push(mod_api::Command::new("hca_spawn_count"));
         event.commands.push(mod_api::Command::new("hca_spawn_raw"));
         event.commands.push(mod_api::Command::new("hca_spawn_normal"));
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        if max_air_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        if drop_stack_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        else if max_air_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if spawn_unfinalized_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else if template_cat_demo::wake(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else { boss_demo::run(host, event) }

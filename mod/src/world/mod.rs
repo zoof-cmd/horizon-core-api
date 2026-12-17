@@ -3,6 +3,8 @@ pub use crate::pure::world::*;
 pub use mod_api::{BlockPos, EquipmentSlot, Hand as InteractionHand, SoundSource, Vec3, WaterTicket};
 use mod_api::*;
 mod stack;
+mod drops;
+pub use drops::{drop_stack_pieces, DroppedPiece};
 pub use stack::ItemStackExt;
 pub use mod_api::ItemStack;
 pub use mod_api::ActiveEffect as MobEffectInstance;
@@ -64,6 +66,23 @@ pub enum SetBlockError {
     Client,
     UnsupportedFlags(i32),
     Write(LevelWriteError),
+}
+
+/// Result of a non-atomic stack drop. Already spawned entities remain on failure.
+pub struct DropStackResult {
+    /// The pieces the drop drew, in spawn order.
+    pub pieces: Vec<DroppedPiece>,
+    /// The entities that were created, with the item count each one carries.
+    pub spawned: Vec<(EntityRef, u32)>,
+    /// Why the drop stopped early, if it did.
+    pub failure: Option<DropStackFailure>,
+}
+
+/// Why a stack drop stopped; later pieces were not attempted.
+pub enum DropStackFailure {
+    Stack(StackError),
+    Write(StackWriteError),
+    Refused,
 }
 
 pub struct Level<'a> {
@@ -199,6 +218,47 @@ impl<'a> Level<'a> {
     pub fn spawn_item(&mut self, pos: Vec3, stack: ItemStack, pickup_delay: u32) -> Option<Result<Option<EntityRef>, StackWriteError>> {
         let HostSide::Server(host) = &mut self.side else { return None };
         Some(self.level.spawn_item(*host, pos.x, pos.y, pos.z, stack, pickup_delay))
+    }
+    /// Server-only item spawn with explicit motion in blocks per tick.
+    ///
+    /// Unlike this method, [`Self::spawn_item`] chooses random motion; neither
+    /// method splits stacks. `pickup_delay` is in ticks (vanilla drops use 10).
+    /// Returns None on clients; the inner None means an empty or unknown item,
+    /// non-finite coordinates or motion, unavailable/stale level, exhausted
+    /// entity IDs, or a refused join. Writes can also return an error. Inside a
+    /// transaction, a join can be deferred until the root commit.
+    pub fn spawn_item_with_motion(&mut self, pos: Vec3, stack: ItemStack, motion: [f64; 3], pickup_delay: u32) -> Option<Result<Option<EntityRef>, StackWriteError>> {
+        let HostSide::Server(host) = &mut self.side else { return None };
+        Some(self.level.spawn_item_with_motion(*host, pos.x, pos.y, pos.z, stack, motion, pickup_delay))
+    }
+
+    /// Copy and spill a stack like a vanilla container, without consuming it.
+    ///
+    /// Server only: None means client or unavailable level random. The result
+    /// reports every spawned entity and count even when a later piece fails;
+    /// retrying the entire operation can duplicate those items. A refusal
+    /// includes unknown/empty items, non-finite position or motion, stale level,
+    /// exhausted entity IDs and a rejected join. A transaction can defer join
+    /// until root commit. `pickup_delay` is ticks; vanilla uses 10.
+    pub fn drop_item_stack(&mut self, pos: Vec3, stack: &ItemStack, pickup_delay: u32) -> Option<DropStackResult> {
+        let pieces = self.random(|random| drop_stack_pieces(random, pos, stack.count()))?;
+        let mut result = DropStackResult { pieces: Vec::new(), spawned: Vec::new(), failure: None };
+        for piece in pieces {
+            let mut copy = stack.clone();
+            if let Err(error) = copy.set_count(piece.count) {
+                result.failure = Some(DropStackFailure::Stack(error));
+                break;
+            }
+            match self.spawn_item_with_motion(piece.pos, copy, piece.motion, pickup_delay) {
+                Some(Ok(Some(entity))) => {
+                    result.spawned.push((entity, piece.count));
+                    result.pieces.push(piece);
+                }
+                Some(Err(error)) => { result.failure = Some(DropStackFailure::Write(error)); break; }
+                Some(Ok(None)) | None => { result.failure = Some(DropStackFailure::Refused); break; }
+            }
+        }
+        Some(result)
     }
     /// None on the client; server errors are preserved.
     pub fn explode(&mut self, source: Option<EntityRef>, at: Vec3, radius: f32, fire: bool,
