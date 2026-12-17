@@ -163,6 +163,19 @@ impl<'a> Level<'a> {
         let HostSide::Server(host) = &mut self.side else { return None };
         self.level.spawn_mob(*host, kind, xyz(pos), reason)
     }
+    /// Server only: create and add a mob without `finalize_spawn` or
+    /// `finalizeSpawn`. Finalization equipment, variants, riders and attribute
+    /// modifiers are not applied. As with ordinary spawning, the mob is not
+    /// marked persistent.
+    ///
+    /// Returns `None` on clients, for an unknown or non-mob kind, non-finite
+    /// position, position outside spawnable bounds, unloaded chunk, stale or
+    /// unavailable level, exhausted entity IDs, or a join refused by a mod.
+    /// Inside a transaction a refused join may only be known at root commit.
+    pub fn spawn_mob_unfinalized(&mut self, kind: &str, pos: Vec3) -> Option<EntityRef> {
+        let HostSide::Server(host) = &mut self.side else { return None };
+        self.level.spawn_mob_unfinalized(*host, kind, xyz(pos))
+    }
     /// Construct and add an item entity. This is not a general addFreshEntity
     /// for an already constructed entity.
     pub fn spawn_item(&mut self, pos: Vec3, stack: ItemStack, pickup_delay: u32) -> Option<Result<Option<EntityRef>, StackWriteError>> {
