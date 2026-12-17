@@ -24,6 +24,7 @@ mod command_demo;
 mod accessories_demo;
 mod world_demo;
 mod level_reads_demo;
+mod max_air_demo;
 mod ore_demo;
 mod boss_demo;
 mod entity_events_demo;
@@ -132,6 +133,7 @@ fn listen() {
         world_items_demo::tick(&mut *e.host);
         world_demo::tick(&mut *e.host);
         level_reads_demo::tick(&mut *e.host);
+        max_air_demo::tick(&mut *e.host);
         config_demo::tick_server(&mut *e.host);
         let n = FORGE_SERVER.fetch_add(1, Relaxed) + 1;
         if REPORT.swap(false, Relaxed) || n % 600 == 0 {
@@ -162,10 +164,12 @@ impl Hooks for Consumer {
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         event.commands.push(mod_api::Command::new("hca_boss"));
         event.commands.push(mod_api::Command::new("hca_wake"));
+        event.commands.push(mod_api::Command::new("hca_max_air"));
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        if template_cat_demo::wake(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        if max_air_demo::run(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
+        else if template_cat_demo::wake(host, event) == mod_api::Flow::Cancel { mod_api::Flow::Cancel }
         else { boss_demo::run(host, event) }
     }
     fn blocks(&self, _: &RegistrationContext, event: &mut mod_api::BlocksEvent<'_>) {
