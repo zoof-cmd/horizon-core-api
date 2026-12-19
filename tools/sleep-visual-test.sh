@@ -53,7 +53,9 @@ echo "DIAG: server messages: $("$ctl" messages 200 2>&1 || true)"
 echo "DIAG: guest template cats: $(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" entities 20 hca_consumer:probe_cat 2>&1 || true)"
 echo "DIAG: guest messages: $(HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" messages 200 2>&1 || true)"
 echo "DIAG: server watch log: $(grep -F 'hca_sleep_diag:' "$t/ctl.log" 2>/dev/null || true)"
-HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" hca_wait_message 'hca_sleep: client pose=sleeping' 20 || fail 'guest renderer did not see sleeping pose'
+guest_pose_missing=0
+HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" hca_wait_message 'hca_sleep: client pose=sleeping' 20 || guest_pose_missing=1
+if (( guest_pose_missing )); then echo 'DIAG: guest renderer did not report sleeping pose; continuing to reload'; fi
 "$ctl" command 'save-all' >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" quit >/dev/null
 "$ctl" quit >/dev/null
@@ -68,7 +70,9 @@ hca_wait_message 'hca_sleep_server: started=None sleeping=Some(true) pos=Some([1
 echo "DIAG: reload target entity: $("$ctl" entities 20 hca_consumer:probe_cat 2>&1 || true)"
 echo "DIAG: reload target NBT: $("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]' 2>&1 || true)"
 echo "DIAG: reload control NBT: $("$ctl" command 'data get entity @e[tag=hca_sleep_control,limit=1]' 2>&1 || true)"
+(( guest_pose_missing == 0 )) || echo 'DIAG: guest renderer did not see sleeping pose'
 (( reload_message == 0 )) || fail 'reload sleep report missing (see independent NBT diagnostics)'
+(( guest_pose_missing == 0 )) || fail 'guest renderer did not see sleeping pose'
 target_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]')"
 for field in 'SleepingX: 171' 'SleepingY: 150' 'SleepingZ: 165'; do
     grep -Fq "$field" <<< "$target_data" || fail "missing $field after reload: $target_data"
