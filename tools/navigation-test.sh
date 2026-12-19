@@ -83,10 +83,10 @@ blocked_pos="$(read_pos '@e[tag=hca_nav_blocked,limit=1]')" || fail "the blocked
 open_distance2="$(distance2 "$open_pos" $OPEN_X $OPEN_Y $OPEN_Z)" || fail "the open position is unreadable: $open_pos"
 blocked_distance2="$(distance2 "$blocked_pos" $BLOCK_X $BLOCK_Y $BLOCK_Z)" || fail "the blocked position is unreadable: $blocked_pos"
 
-# The open target is at most one block away: the squared distance is at most
-# 1000² in thousandths.
-if ! (( open_distance2 <= 1000000 )); then
-    fail "the mob stopped at $open_pos, more than one block from the open target"
+# Reach=1 plus 0.5 for the position around the endpoint (fork nav.rs:533-541,
+# path.rs:1778). This also verifies clear progress from the initial distance 5.
+if ! (( open_distance2 <= 2250000 )); then
+    fail "the mob stopped at $open_pos, more than 1.5 blocks from the open target"
 fi
 # The blocked target is inside the stone block: the mob must stay out of it and
 # must not be reported as arrived, so it stays farther than 0.4 blocks away.

@@ -37,7 +37,10 @@ pub fn tick(host: &mut dyn ServerHost) {
     for probe in probes.iter_mut() {
         if probe.ticks >= 200 { continue; }
         let Some(mob) = host.mob(probe.entity) else { continue };
-        let tolerance = if probe.name == "open" { 1.0 } else { 0.4 };
+        // The fork's nav.rs:533-541 requests reach=1; path.rs:1778 accepts
+        // a node within that block reach. Allow another half block for the
+        // mob's actual position around the endpoint, not for the blocked probe.
+        let tolerance = if probe.name == "open" { 1.5 } else { 0.4 };
         let task = probe.task.get_or_insert_with(|| MoveTask::new(mob, probe.target, 1.0, tolerance));
         let status = task.update(host);
         probe.ticks += 1;
