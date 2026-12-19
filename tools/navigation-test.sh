@@ -5,6 +5,17 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/harness.sh"
 HCA_TEST_NAME=navigation HCA_DEFAULT_TEST_DIR=/tmp/hca-navigation
 hca_setup "${1:-}"
+navigation_cleanup() {
+    local rc="$1"
+    if (( rc != 0 )); then
+        echo "DIAG: last 40 messages:"
+        if [[ -n "${ctl:-}" ]]; then "$ctl" messages 40 2>&1 || true; fi
+        echo "DIAG: last 40 server log lines:"
+        tail -40 "$t/ctl.log" 2>/dev/null || true
+    fi
+    hca_cleanup "$rc"
+}
+trap 'navigation_cleanup $?' EXIT
 hca_build
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 

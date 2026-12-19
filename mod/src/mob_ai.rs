@@ -120,14 +120,16 @@ pub struct MoveTask {
     failures: u8,
     remaining: u8,
     arrived: bool,
+    last_request: Option<bool>,
 }
 impl MoveTask {
     pub fn new(mob: MobRef, target: [f64; 3], speed: f64, tolerance: f64) -> Self {
-        Self { mob, target, speed, tolerance, attempts: 0, failures: 0, remaining: 0, arrived: false }
+        Self { mob, target, speed, tolerance, attempts: 0, failures: 0, remaining: 0, arrived: false, last_request: None }
     }
     /// Updates the task. `Unavailable` makes no request and preserves counters.
     /// `Arrived` is based on coordinates, even after a previous `Failed`.
     pub fn update(&mut self, host: &mut dyn ServerHost) -> MoveStatus {
+        self.last_request = None;
         let nav = Navigation(self.mob);
         let [x, y, z] = self.target;
         let Some(arrived) = nav.arrived_at(host, x, y, z, self.tolerance) else { return MoveStatus::Unavailable };
@@ -143,7 +145,9 @@ impl MoveTask {
         }
         self.attempts = self.attempts.saturating_add(1);
         self.remaining = 19;
-        if nav.move_to(host, x, y, z, self.speed) {
+        let accepted = nav.move_to(host, x, y, z, self.speed);
+        self.last_request = Some(accepted);
+        if accepted {
             self.failures = 0;
         } else {
             self.failures += 1;
@@ -152,6 +156,9 @@ impl MoveTask {
     }
     /// Total requests issued since construction or cancellation.
     pub fn attempts(&self) -> u32 { self.attempts }
+    /// Request result from the last update, or None when no request was made.
+    /// A false result does not expose the engine's reason for refusal.
+    pub fn last_request(&self) -> Option<bool> { self.last_request }
     /// Stops navigation and resets this task, even if stopping fails.
     /// A subsequent update starts a new sequence.
     pub fn cancel(&mut self, host: &mut dyn ServerHost) -> bool {
@@ -159,6 +166,7 @@ impl MoveTask {
         self.failures = 0;
         self.remaining = 0;
         self.arrived = false;
+        self.last_request = None;
         Navigation(self.mob).stop(host)
     }
 }

@@ -33,8 +33,12 @@ pub fn listen() {
     use horizon_core_api::forge::event::entity::EntityJoinLevelEvent;
     horizon_core_api::forge::NeoForge::EVENT_BUS.add_listener::<EntityJoinLevelEvent>(|event| {
         if event.kind != "hca_consumer:probe_cat" { return; }
-        let Some(entity) = event.host.entity(event.entity) else { return };
-        if !entity.tags(&*event.host).is_some_and(|tags| tags.iter().any(|tag| tag == "hca_sleep_target")) { return; }
+        let entity = event.host.entity(event.entity);
+        let tags = entity.and_then(|entity| entity.tags(&*event.host));
+        let target = tags.as_ref().is_some_and(|tags| tags.iter().any(|tag| tag == "hca_sleep_target"));
+        eprintln!("hca_sleep_diag: join id={} loaded={} entity_available={} tags={tags:?} saved={target}",
+            event.entity, event.loaded_from_disk, entity.is_some());
+        if !target { return; }
         SLEEP_TARGET.store(event.entity, Relaxed);
         SLEEP_CURRENT.store(event.entity, Relaxed);
         SLEEP_PENDING.store(!event.loaded_from_disk, Relaxed);
@@ -51,16 +55,23 @@ pub fn wake(host: &mut dyn mod_api::ServerHost, event: &mod_api::RunModCommandEv
 pub fn server_tick(host: &mut dyn mod_api::ServerHost) {
     let id = SLEEP_TARGET.swap(0, Relaxed);
     if id == 0 { return; }
-    let Some(entity) = host.entity(id) else { return };
-    let Some(living) = host.living(entity) else { return };
+    let Some(entity) = host.entity(id) else {
+        eprintln!("hca_sleep_diag: tick id={id} entity unavailable");
+        return
+    };
+    let Some(living) = host.living(entity) else {
+        eprintln!("hca_sleep_diag: tick id={id} living unavailable");
+        return
+    };
     let started = if SLEEP_PENDING.swap(false, Relaxed) {
         Some(horizon_core_api::sleep_visual::start_sleeping(host, living, [171, 150, 165]))
     } else { None };
     let sleeping = living.is_sleeping(host);
     let pos = living.sleeping_pos(host);
-    let _ = host.messages().broadcast(mod_api::Text::literal(format!(
-        "hca_sleep_server: started={started:?} sleeping={sleeping:?} pos={pos:?}"
-    )));
+    let players: Vec<_> = host.players().server_players().into_iter().map(|player| player.uuid()).collect();
+    let line = format!("hca_sleep_server: started={started:?} sleeping={sleeping:?} pos={pos:?}");
+    let result = host.messages().broadcast(mod_api::Text::literal(line.clone()));
+    eprintln!("hca_sleep_diag: broadcast id={id} players={players:?} result={result:?} line={line}");
 }
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     let stages = RENDER_STAGES.load(Relaxed);

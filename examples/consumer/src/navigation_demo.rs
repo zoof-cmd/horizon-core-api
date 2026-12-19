@@ -41,6 +41,16 @@ pub fn tick(host: &mut dyn ServerHost) {
         let task = probe.task.get_or_insert_with(|| MoveTask::new(mob, probe.target, 1.0, tolerance));
         let status = task.update(host);
         probe.ticks += 1;
+        if task.last_request().is_some() || (status == MoveStatus::Failed && probe.last != Some(status)) {
+            let [x, y, z] = probe.target;
+            let nav = Navigation(mob);
+            let line = format!(
+                "hca_nav_diag: {} attempt={} request={:?} status={:?} pos={:?} target={:?} distance={:?} done={:?}",
+                probe.name, task.attempts(), task.last_request(), status,
+                nav.position(host), probe.target, nav.distance_to(host, x, y, z), nav.is_done(host)
+            );
+            let _ = host.messages().broadcast(Text::literal(line));
+        }
         if probe.last != Some(status) || probe.ticks == 200 {
             let [x, y, z] = probe.target;
             if let Some(distance) = Navigation(mob).distance_to(host, x, y, z) {

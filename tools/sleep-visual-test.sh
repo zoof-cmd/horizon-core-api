@@ -11,6 +11,14 @@ cp -r "$t/home/horizon-native-mods" "$guest_home/"
 cp "$t/home/horizon-mods.txt" "$guest_home/"
 cleanup_both() {
     local rc="$1"
+    if (( rc != 0 )); then
+        echo "DIAG: last 40 messages:"
+        if [[ -n "${ctl:-}" ]]; then "$ctl" messages 40 2>&1 || true; fi
+        echo "DIAG: last 40 server log lines:"
+        tail -40 "$t/ctl.log" 2>/dev/null || true
+        echo "DIAG: sleep diagnostics from server log:"
+        grep -F 'hca_sleep_diag:' "$t/ctl.log" 2>/dev/null || true
+    fi
     if [[ -S "$guest_socket" ]]; then HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" quit >/dev/null 2>&1 || true; fi
     hca_cleanup "$rc"
 }
@@ -55,7 +63,12 @@ for ((i=0; i<60; i++)); do
 done
 if pgrep -f -- "$built/horizon-client" >/dev/null; then fail 'game did not exit'; fi
 hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
-hca_wait_message 'hca_sleep_server: started=None sleeping=Some(true) pos=Some([171, 150, 165])' 20 || fail 'sleep state did not survive reload'
+reload_message=0
+hca_wait_message 'hca_sleep_server: started=None sleeping=Some(true) pos=Some([171, 150, 165])' 20 || reload_message=1
+echo "DIAG: reload target entity: $("$ctl" entities 20 hca_consumer:probe_cat 2>&1 || true)"
+echo "DIAG: reload target NBT: $("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]' 2>&1 || true)"
+echo "DIAG: reload control NBT: $("$ctl" command 'data get entity @e[tag=hca_sleep_control,limit=1]' 2>&1 || true)"
+(( reload_message == 0 )) || fail 'reload sleep report missing (see independent NBT diagnostics)'
 target_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]')"
 for field in 'SleepingX: 171' 'SleepingY: 150' 'SleepingZ: 165'; do
     grep -Fq "$field" <<< "$target_data" || fail "missing $field after reload: $target_data"
