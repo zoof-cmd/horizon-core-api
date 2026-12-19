@@ -30,6 +30,8 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" command 'tp @p 167.5 150 165.5' >/dev/null
 "$ctl" command 'summon hca_consumer:probe_cat 169.5 150 165.5 {NoAI:1b,Tags:["hca_sleep_target"]}' >/dev/null
 "$ctl" command 'summon minecraft:cat 169.5 150 166.5 {NoAI:1b,Tags:["hca_sleep_control"]}' >/dev/null
+# The demo repeats its current sleeping state every 20 ticks; each wait has
+# one overall 20-second deadline rather than restarting a timeout per message.
 hca_wait_message 'hca_sleep_server: started=Some(true) sleeping=Some(true) pos=Some([171, 150, 165])' 20 || fail 'server did not start real sleep'
 target_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_target,limit=1]')"
 echo "DIAG: sleeping target: $target_data"

@@ -11,6 +11,9 @@ static RENDER_REPORTED: AtomicU64 = AtomicU64::new(0);
 static SLEEP_TARGET: AtomicU32 = AtomicU32::new(0);
 static SLEEP_CURRENT: AtomicU32 = AtomicU32::new(0);
 static SLEEP_PENDING: AtomicBool = AtomicBool::new(false);
+// 0 = loaded from disk, 1 = start failed, 2 = start succeeded.
+static SLEEP_START_RESULT: AtomicU32 = AtomicU32::new(0);
+static SLEEP_REPORT_TICKS: AtomicU32 = AtomicU32::new(0);
 
 pub fn register(r: &mut dyn Registrar) {
     EntityTypeBuilder::template("hca_consumer:probe_cat", "minecraft:cat")
@@ -42,6 +45,7 @@ pub fn listen() {
         SLEEP_TARGET.store(event.entity, Relaxed);
         SLEEP_CURRENT.store(event.entity, Relaxed);
         SLEEP_PENDING.store(!event.loaded_from_disk, Relaxed);
+        SLEEP_START_RESULT.store(0, Relaxed);
     });
 }
 pub fn wake(host: &mut dyn mod_api::ServerHost, event: &mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
@@ -53,7 +57,15 @@ pub fn wake(host: &mut dyn mod_api::ServerHost, event: &mod_api::RunModCommandEv
     mod_api::Flow::Cancel
 }
 pub fn server_tick(host: &mut dyn mod_api::ServerHost) {
-    let id = SLEEP_TARGET.swap(0, Relaxed);
+    let joined = SLEEP_TARGET.swap(0, Relaxed);
+    let id = if joined != 0 {
+        joined
+    } else {
+        // Reports are transient chat messages: retry while sleeping so a
+        // player joining after the first tick still receives the result.
+        if SLEEP_REPORT_TICKS.fetch_add(1, Relaxed) % 20 != 0 { return; }
+        SLEEP_CURRENT.load(Relaxed)
+    };
     if id == 0 { return; }
     let Some(entity) = host.entity(id) else {
         eprintln!("hca_sleep_diag: tick id={id} entity unavailable");
@@ -63,10 +75,17 @@ pub fn server_tick(host: &mut dyn mod_api::ServerHost) {
         eprintln!("hca_sleep_diag: tick id={id} living unavailable");
         return
     };
-    let started = if SLEEP_PENDING.swap(false, Relaxed) {
-        Some(horizon_core_api::sleep_visual::start_sleeping(host, living, [171, 150, 165]))
-    } else { None };
+    if SLEEP_PENDING.swap(false, Relaxed) {
+        let started = horizon_core_api::sleep_visual::start_sleeping(host, living, [171, 150, 165]);
+        SLEEP_START_RESULT.store(if started { 2 } else { 1 }, Relaxed);
+    }
+    let started = match SLEEP_START_RESULT.load(Relaxed) {
+        1 => Some(false),
+        2 => Some(true),
+        _ => None,
+    };
     let sleeping = living.is_sleeping(host);
+    if joined == 0 && sleeping != Some(true) { return; }
     let pos = living.sleeping_pos(host);
     let players: Vec<_> = host.players().server_players().into_iter().map(|player| player.uuid()).collect();
     let line = format!("hca_sleep_server: started={started:?} sleeping={sleeping:?} pos={pos:?}");
