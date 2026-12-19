@@ -47,7 +47,9 @@ fi
 read_pos() {
     local out list
     out="$("$ctl" command "data get entity $1 Pos" 2>&1)" || return 1
-    list="$(grep -oE '\[[^]]*\]' <<< "$out" | head -1)" || true
+    # The response is JSON whose chat array also starts with '['. Match the
+    # numeric NBT vector itself, not that surrounding array.
+    list="$(grep -oE '\[-?[0-9]+(\.[0-9]+)?d?, *-?[0-9]+(\.[0-9]+)?d?, *-?[0-9]+(\.[0-9]+)?d?\]' <<< "$out")" || true
     [[ -n "$list" ]] || return 1
     tr -d '[]' <<< "$list" | tr ',' ' ' | tr -d 'd'
 }
