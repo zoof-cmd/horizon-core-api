@@ -14,7 +14,9 @@ report() {
     local out
     out="$("$ctl" messages 200)"
     # The control API returns messages newest first.
-    grep -oE 'hca_consumer: level_reads biome=[a-z0-9_:/.-]+ rain=(true|false) sky=(true|false) before=(true|false) ticket=(true|false) removed=(true|false) after=(true|false)' <<< "$out" | head -1
+    # Consume the entire grep output: head can close the pipe early, making
+    # grep fail with SIGPIPE under pipefail as the chat history grows.
+    grep -oE 'hca_consumer: level_reads biome=[a-z0-9_:/.-]+ rain=(true|false) sky=(true|false) before=(true|false) ticket=(true|false) removed=(true|false) after=(true|false)' <<< "$out" | sed -n '1p'
 }
 line="$(report)" || fail 'no environment report'
 biome="$(sed -n 's/.*biome=\([^ ]*\).*/\1/p' <<< "$line")"
