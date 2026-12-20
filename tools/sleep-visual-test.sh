@@ -45,8 +45,12 @@ port=$((20000 + $$ % 30000))
 (cd "$guest_home" && HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" launch --offscreen --no-pause --resources "$launcher/resources/$version" >/dev/null)
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" connect "127.0.0.1:$port" HcaGuest >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait-ready 120 >/dev/null
-"$ctl" command 'tp HcaGuest 167.5 150 165.5' >/dev/null
-HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" look-at 169.5 150.5 165.5 >/dev/null
+# Client entity_pose only exposes the local player, not tracked mobs. The
+# sleeping cat moves to the bed head, so keep the guest close and aim at the
+# bed (not the spawn point) to make the renderer-based pose check reachable.
+"$ctl" command 'tp HcaGuest 171.5 150 162.5' >/dev/null
+HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait 20 >/dev/null
+HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" look-at 171.5 150.5 165.5 >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait 80 >/dev/null
 echo "DIAG: server template cats: $("$ctl" entities 20 hca_consumer:probe_cat 2>&1 || true)"
 echo "DIAG: server vanilla cats: $("$ctl" entities 20 minecraft:cat 2>&1 || true)"
