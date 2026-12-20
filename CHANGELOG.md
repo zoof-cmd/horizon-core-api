@@ -13,6 +13,10 @@ All notable changes to this project are documented here. This file follows
 
 ### Added
 
+- `resources::ResourceIndex` and `ResourceIndexHandle` expose a directory and extension index
+  from the last successful resource reload (LIB-15).
+- `nbt_hash::{java_hash_code, compound_hash_code}` and `CompoundTag::hash_code` compute
+  Java-compatible NBT hashes, subject to the limitations in the API index.
 - `sleep_visual::start_sleeping` and `stop_sleeping` use the engine's authoritative mob sleep.
 - `world::Level` reads the environment: `biome_at`, `is_raining`, `can_see_sky` and
   `has_water_ticket`, plus `add_water_ticket` and `remove_water_ticket` for watered areas.
@@ -27,6 +31,15 @@ All notable changes to this project are documented here. This file follows
 - `items::ItemStackExt::food_properties` reads a stack's effective food component, and
   `items::FoodInfo` exposes its nutrition, absolute saturation, derived Java modifier and
   portion counts.
+
+### Fixed
+
+- The drop-stack game test parses item counts and positions and allows item entities to merge.
+- The level-reads game test uses the latest report and avoids a SIGPIPE while reading it.
+- The resource-index game test selects the latest reload revision.
+- The navigation game test uses a 1.5-block arrival tolerance and parses positions in JSON chat.
+- The sleep-visual demo repeats sleep reports for late listeners, and the test aims the guest at
+  the bed so it can observe the sleeping pose.
 
 ## [0.1.0] - 2026-12-13
 
