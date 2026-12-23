@@ -26,8 +26,17 @@ hca_wait_client() {
 hca_setup() {
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
     launcher="${HORIZON_LAUNCHER_DATA:-$HOME/.local/share/ElyHorizon/horizon}"
-    version="${1:-$(ls "$launcher/sdk" | grep '^nightly-' | sort | tail -1)}"
+    if [[ -n "${HCA_RELEASE+x}" ]]; then
+        [[ -n "$HCA_RELEASE" ]] || fail "HCA_RELEASE is empty"
+        [[ -z "${1:-}" || "$1" == "$HCA_RELEASE" ]] || fail "release argument conflicts with HCA_RELEASE"
+        version="$HCA_RELEASE"
+    else
+        version="${1:-$(ls "$launcher/sdk" | grep '^nightly-' | sort | tail -1)}"
+    fi
+    [[ -n "$version" && "$version" != . && "$version" != .. && "$version" != */* ]] || fail "invalid release: $version"
+    [[ -f "$launcher/sdk/$version/horizon-prebuilt.json" ]] || fail "missing SDK metadata for release: $version"
     commit="$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$launcher/sdk/$version/horizon-prebuilt.json")"
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "invalid SDK commit for release: $version"
     base="${HCA_TEST_DIR:-${HCA_DEFAULT_TEST_DIR:-/tmp/hca-test}}"
     mkdir -p "$base"
     base="$(cd "$base" && pwd -P)"
@@ -45,6 +54,7 @@ hca_build() {
         if [[ "$dir" == mod ]]; then id=horizon_core_api; else id="$mod_id"; fi
         cp -r "$root/$dir" "$t/pkg/$id"
         sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
+        [[ "$(sed -nE 's/^horizon = "([0-9a-f]{40})".*$/\1/p' "$t/pkg/$id/horizon-mod.toml")" == "$commit" ]] || fail "could not pin $id to SDK commit"
         (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
     done
     printf 'mod.horizon_core_api:true\nmod.%s:true\n' "$mod_id" > "$t/home/horizon-mods.txt"
