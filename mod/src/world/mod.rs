@@ -166,14 +166,11 @@ impl<'a> Level<'a> {
         let HostSide::Server(host) = &mut self.side else { return false };
         self.level.level_event(*host, id, coords(pos), data)
     }
-    /// Server-only nearby level event, excluding `except` from its recipients.
-    /// `None` sends to all nearby players; `Some` identifies one player. The
-    /// event still occurs in the world: only that player's playback is excluded.
-    /// Returns false for a stale or unresolvable player, or when
-    /// [`Self::play_level_event`] would refuse the event.
+    /// `None` broadcasts. `Some` is unsupported on official Horizon and
+    /// returns false without dispatching the event.
     pub fn play_level_event_except(&mut self, except: Option<PlayerRef>, id: i32, pos: BlockPos, data: i32) -> bool {
-        let HostSide::Server(host) = &mut self.side else { return false };
-        self.level.level_event_except(*host, except, id, coords(pos), data)
+        // The official SDK only broadcasts. Never leak an excluded event.
+        except.is_none() && self.play_level_event(id, pos, data)
     }
     /// Only the broadcast overload is supported. Refuse exclusions rather than leaking sound.
     pub fn play_sound(&mut self, except: Option<PlayerRef>, pos: BlockPos, sound: &str,
@@ -200,18 +197,11 @@ impl<'a> Level<'a> {
         let HostSide::Server(host) = &mut self.side else { return None };
         self.level.spawn_mob(*host, kind, xyz(pos), reason)
     }
-    /// Server only: create and add a mob without `finalize_spawn` or
-    /// `finalizeSpawn`. Finalization equipment, variants, riders and attribute
-    /// modifiers are not applied. As with ordinary spawning, the mob is not
-    /// marked persistent.
-    ///
-    /// Returns `None` on clients, for an unknown or non-mob kind, non-finite
-    /// position, position outside spawnable bounds, unloaded chunk, stale or
-    /// unavailable level, exhausted entity IDs, or a join refused by a mod.
     /// Inside a transaction a refused join may only be known at root commit.
-    pub fn spawn_mob_unfinalized(&mut self, kind: &str, pos: Vec3) -> Option<EntityRef> {
-        let HostSide::Server(host) = &mut self.side else { return None };
-        self.level.spawn_mob_unfinalized(*host, kind, xyz(pos))
+    /// Unsupported on official fe2aeab: both SDK spawn paths finalize the mob.
+    #[must_use = "Official Horizon cannot spawn without finalization"]
+    pub fn spawn_mob_unfinalized(&mut self, _kind: &str, _pos: Vec3) -> Option<EntityRef> {
+        None
     }
     /// Construct and add an item entity. This is not a general addFreshEntity
     /// for an already constructed entity.
