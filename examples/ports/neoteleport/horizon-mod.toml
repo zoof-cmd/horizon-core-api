@@ -9,10 +9,9 @@ side = "server"
 capabilities = ["registries"]
 
 [native]
-game = "26.3"
-# Test release test-test-full-7ec3f5b-dc1086d; game tests pending.
-horizon = "dc1086d7506b7e4567284c0d5a11d866866385f5"
-mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+game = "26.4.1"
+horizon = "fe2aeab55844548807f4d4569ef6d4eae54906b1"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 [dependencies]
 horizon_core_api = "^0.1"
