@@ -8,7 +8,7 @@ license = "LGPL-3.0-or-later"
 toml_edit = "0.25"
 serde_json = "1"
 # Keep the shared prebuilt game's indexmap graph when resolving the mod workspace.
-indexmap = { version = "=2.14.2", features = ["serde"] }
+indexmap = { version = "=2.15.0", features = ["serde"] }
 equivalent = "=1.0.3"
 hashbrown = { version = "=0.17.2", default-features = false, features = ["serde", "default-hasher"] }
 # The pinned SDK's API crate; the launcher (and horizon-native-build in CI) provides it.
