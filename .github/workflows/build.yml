@@ -119,13 +119,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Validate tag and select changelog section
       # Official native-build requires a configured launcher instance and explicit trust.
       # Set this repository variable only after verifying all five mods on this commit.
       - name: Require official launcher native-build verification
         env:
           VERIFIED: ${{ vars.HCA_NATIVE_VERIFIED_SHA }}
         run: test "$VERIFIED" = "$GITHUB_SHA"
+      - name: Validate tag and select changelog section
         run: |
           set -euo pipefail
           python3 tools/release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
