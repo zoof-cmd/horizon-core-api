@@ -37,7 +37,7 @@ echo 'PASS: registered GUI layer drew HUD text'
 "$ctl" open-inventory >/dev/null
 "$ctl" wait 10 >/dev/null
 ui="$("$ctl" ui)"
-coords="$(jq -r '[.widgets[] | select(.kind == "slot" and .stack.item == "minecraft:diamond") | .bounds] | first | if . == null then empty else "\(.[0]+8) \(.[1]+8)" end' <<< "$ui")"
+coords="$(hca_diamond <<< "$ui")"
 [[ -n "$coords" ]] || fail "diamond slot not found: $ui"
 read -r x y <<< "$coords"
 # scroll-at first moves the cursor; zero steps leaves the slot and item untouched.

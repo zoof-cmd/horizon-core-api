@@ -11,7 +11,7 @@ navigation_cleanup() {
         echo "DIAG: last 40 messages:"
         if [[ -n "${ctl:-}" ]]; then "$ctl" messages 40 2>&1 || true; fi
         echo "DIAG: last 40 server log lines:"
-        tail -40 "$t/ctl.log" 2>/dev/null || true
+        sed -e :a -e '$!{N;41,$D;ba;}' "$t/ctl.log" 2>/dev/null || true
     fi
     hca_cleanup "$rc"
 }

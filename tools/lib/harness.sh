@@ -23,28 +23,8 @@ hca_wait_client() {
     done
 }
 
-hca_setup() {
-    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-    launcher="${HORIZON_LAUNCHER_DATA:-$HOME/.local/share/ElyHorizon/horizon}"
-    if [[ -n "${HCA_RELEASE+x}" ]]; then
-        [[ -n "$HCA_RELEASE" ]] || fail "HCA_RELEASE is empty"
-        [[ -z "${1:-}" || "$1" == "$HCA_RELEASE" ]] || fail "release argument conflicts with HCA_RELEASE"
-        version="$HCA_RELEASE"
-    else
-        version="${1:-$(ls "$launcher/sdk" | grep '^nightly-' | sort | tail -1)}"
-    fi
-    [[ -n "$version" && "$version" != . && "$version" != .. && "$version" != */* ]] || fail "invalid release: $version"
-    [[ -f "$launcher/sdk/$version/horizon-prebuilt.json" ]] || fail "missing SDK metadata for release: $version"
-    commit="$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$launcher/sdk/$version/horizon-prebuilt.json")"
-    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "invalid SDK commit for release: $version"
-    base="${HCA_TEST_DIR:-${HCA_DEFAULT_TEST_DIR:-/tmp/hca-test}}"
-    mkdir -p "$base"
-    base="$(cd "$base" && pwd -P)"
-    t="$(mktemp -d "$base/run.XXXXXXXX")"
-    mkdir -p "$t/home/horizon-native-mods" "$t/work" "$t/pkg"
-    echo "test directory: $t"
-    trap 'hca_cleanup $?' EXIT
-}
+source "$(dirname "${BASH_SOURCE[0]}")/release.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/ctl.sh"
 
 hca_build() {
     local dir id b mod_dir="${HCA_MOD_DIR:-examples/consumer}" mod_id
@@ -53,20 +33,19 @@ hca_build() {
     for dir in mod "$mod_dir"; do
         if [[ "$dir" == mod ]]; then id=horizon_core_api; else id="$mod_id"; fi
         cp -r "$root/$dir" "$t/pkg/$id"
-        sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$t/pkg/$id/horizon-mod.toml"
-        [[ "$(sed -nE 's/^horizon = "([0-9a-f]{40})".*$/\1/p' "$t/pkg/$id/horizon-mod.toml")" == "$commit" ]] || fail "could not pin $id to SDK commit"
+        [[ "$(sed -nE 's/^horizon = "([0-9a-f]{40})".*$/\1/p' "$t/pkg/$id/horizon-mod.toml")" == "$commit" ]] || fail "manifest for $id does not pin $commit"
         (cd "$t/pkg/$id" && nix shell nixpkgs#zip -c zip -q -r -X "$t/home/horizon-native-mods/$id.hmod" . -x 'target/*')
     done
     printf 'mod.horizon_core_api:true\nmod.%s:true\n' "$mod_id" > "$t/home/horizon-mods.txt"
-    curl -fsSL --retry 3 -o "$t/mixins.tar.gz" https://horizon-mirror.nikitagrimm.de/Horizon-Mixins-Linux-x64.tar.gz
-    echo "4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81  $t/mixins.tar.gz" | sha256sum -c -
-    nix shell nixpkgs#gnutar nixpkgs#gzip -c tar -xzf "$t/mixins.tar.gz" -C "$t/work"
-    b="$launcher/builds/$version"
-    nix-shell -p gcc pkg-config alsa-lib udev --run "'$b/horizon-native-build' --build '$b' \
-        --resources '$launcher/resources/$version' --sdk '$launcher/sdk/$version' \
-        --source '$launcher/source/$version.tar.gz' --home '$t/home' --work '$t/work'" > "$t/build.jsonl" || { cat "$t/build.jsonl"; return 1; }
-    built="$(tail -1 "$t/build.jsonl" | sed -n 's/.*"built" *: *"\([^"]*\)".*/\1/p')"
-    [[ -n "$built" ]] || { tail -3 "$t/build.jsonl"; return 1; }
+    # Use the launcher's normal lock, signature and native consent gates.
+    # Never add --trust-native-code here. Consent belongs to the operator.
+    LC_ALL=C "${HCA_LAUNCHER:-horizon-launcher}" native-build "$t/pkg" \
+        --instance "$HCA_INSTANCE" --version "$version" > "$t/build.log" || { cat "$t/build.log"; return 1; }
+    b="$(sed -nE 's/^([a-zA-Z0-9][a-zA-Z0-9._-]*) built and selected for its instance\.$/\1/p' "$t/build.log")"
+    [[ "$b" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ && "$b" != "$version" ]] || fail "unexpected launcher output: $(<"$t/build.log")"
+    built="$launcher/versions/$b"
+    resources="$launcher/versions/$version/resources"
+    [[ -x "$built/horizon-ctl" && -x "$built/horizon-client" && -d "$resources" ]] || fail "incomplete native build or base resources: $built"
     export HORIZON_HOME="$t/home" HORIZON_CONTROL="$t/ctl.sock"
     export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
     ctl="$built/horizon-ctl"
@@ -74,7 +53,7 @@ hca_build() {
 
 hca_launch() {
     cd "$t"
-    "$ctl" launch "$@" --resources "$launcher/resources/$version" > "$t/launch.json"
+    "$ctl" launch "$@" --resources "$resources" > "$t/launch.json"
 }
 
 # Poll the recent message history for a literal marker. Timeout is whole seconds.

@@ -11,7 +11,7 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" command 'hca_nbt_hash' >/dev/null
 "$ctl" wait 5 >/dev/null
 out="$("$ctl" messages 200)"
-line="$(grep -oE 'hca_consumer: nbt_hash value=-?[0-9]+ reordered=-?[0-9]+ entries=[0-9]+' <<< "$out" | tail -1)" || true
+line="$(grep -oE 'hca_consumer: nbt_hash value=-?[0-9]+ reordered=-?[0-9]+ entries=[0-9]+' <<< "$out" | sed -n '$p')" || true
 [[ -n "$line" ]] || fail "engine NBT snapshot missing: $out"
 field() { sed -n "s/.*$2=\([^ ]*\).*/\1/p" <<< "$1"; }
 value="$(field "$line" value)"

@@ -32,7 +32,7 @@ read_counts() {
         grep -Eq 'minecraft:[a-z0-9_]+' <<< "$id" || break
         count="$("$ctl" command "data get entity $sel Item.count" 2>&1)" || break
         if grep -Fq cobblestone <<< "$id"; then
-            n="$(grep -oE '[0-9]+' <<< "$count" | tail -1)"
+            n="$(grep -oE '[0-9]+' <<< "$count" | sed -n '$p')"
             [[ -n "$n" ]] || break
             COUNTS+=("$n")
             if [[ -z "$FIRST_POS" ]]; then
@@ -127,7 +127,7 @@ FIRST_POS=''
 "$ctl" command 'hca_drop_stack' >/dev/null
 "$ctl" wait 30 >/dev/null
 out="$("$ctl" messages 200)"
-line="$(grep -oE 'hca_consumer: drop_stack pieces=[0-9]+ counts=[0-9,]+ total=64 entities=[0-9]+ failed=false pos=[0-9.,]+ motion=[0-9.,-]+' <<< "$out" | tail -1)"
+line="$(grep -oE 'hca_consumer: drop_stack pieces=[0-9]+ counts=[0-9,]+ total=64 entities=[0-9]+ failed=false pos=[0-9.,]+ motion=[0-9.,-]+' <<< "$out" | sed -n '$p')"
 [[ -n "$line" ]] || fail "library drop report missing: $out"
 reported="$(sed -n 's/.*counts=\([0-9,]*\).*/\1/p' <<< "$line" | tr ',' ' ')"
 reported_pieces="$(sed -n 's/.*pieces=\([0-9]*\).*/\1/p' <<< "$line")"

@@ -29,7 +29,7 @@ echo 'PASS: vanilla summon invokes finalize_spawn'
 out="$("$ctl" messages 200)"
 grep -Eq 'hca_consumer: spawn_unfinalized kind=minecraft:pig finalized=0 entity=[0-9]+' <<< "$out" || fail 'unfinalized spawn failed or ran finalization'
 # The control API returns messages newest first.
-[[ "$(grep -o 'hca_consumer: spawn_count finalized=[0-9]*' <<< "$out" | head -1)" == *'finalized=1' ]] || fail 'counter changed after unfinalized spawn'
+[[ "$(grep -o 'hca_consumer: spawn_count finalized=[0-9]*' <<< "$out" | sed -n '1p')" == *'finalized=1' ]] || fail 'counter changed after unfinalized spawn'
 "$ctl" command 'execute if entity @e[type=minecraft:pig,x=164,y=150,z=160,dx=0,dy=1,dz=0] run say hca_raw_pig_present' >/dev/null
 "$ctl" wait 10 >/dev/null
 out="$("$ctl" messages 200)"
@@ -41,7 +41,7 @@ echo 'PASS: raw pig exists and does not invoke finalize_spawn'
 "$ctl" wait 10 >/dev/null
 out="$("$ctl" messages 200)"
 grep -Eq 'hca_consumer: spawn_normal kind=minecraft:pig finalized=1 entity=[0-9]+' <<< "$out" || fail 'normal library spawn did not finalize'
-[[ "$(grep -o 'hca_consumer: spawn_count finalized=[0-9]*' <<< "$out" | head -1)" == *'finalized=2' ]] || fail 'normal spawn did not increment counter'
+[[ "$(grep -o 'hca_consumer: spawn_count finalized=[0-9]*' <<< "$out" | sed -n '1p')" == *'finalized=2' ]] || fail 'normal spawn did not increment counter'
 "$ctl" command 'execute if entity @e[type=minecraft:pig,x=168,y=150,z=160,dx=0,dy=1,dz=0] run say hca_normal_pig_present' >/dev/null
 "$ctl" wait 10 >/dev/null
 out="$("$ctl" messages 200)"

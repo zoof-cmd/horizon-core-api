@@ -19,7 +19,7 @@ echo 'PASS: protected armor stand survived repeated attacks'
 "$ctl" wait 30 >/dev/null
 "$ctl" command 'summon minecraft:pig 169.5 150 165.5 {NoAI:1b,Tags:["hca_pig_target"]}' >/dev/null
 "$ctl" wait 10 >/dev/null
-id="$("$ctl" entities 6 pig | jq -r '[.entities[] | select(.health > 0)][0].id // empty')"
+id="$("$ctl" entities 6 pig | hca_entity first)"
 [[ "$id" =~ ^[0-9]+$ ]] || fail 'pig missing'
 "$ctl" look-at-entity "$id" >/dev/null
 "$ctl" attack "$id" >/dev/null

@@ -11,11 +11,11 @@ first="$("$ctl" messages 100)"
 grep -Fq 'hca_consumer: saved logins=1' <<< "$first" || fail "first login not reported: $first"
 echo 'PASS: first login saved as 1'
 "$ctl" quit >/dev/null
-pid="$(jq -r ".launch.pid" "$t/launch.json")"
+pid="$(hca_launch_pid)"
 for _ in {1..60}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
 kill -0 "$pid" 2>/dev/null && fail "game did not exit after quit"
 "$ctl" launch --world HcaTest --wait --offscreen --no-pause \
-    --resources "$launcher/resources/$version" > "$t/relaunch.json"
+    --resources "$resources" > "$t/relaunch.json"
 "$ctl" wait 30 >/dev/null
 second="$("$ctl" messages 100)"
 grep -Fq 'hca_consumer: saved logins=2' <<< "$second" || fail "relogin did not load count: $second"

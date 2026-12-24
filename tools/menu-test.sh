@@ -12,7 +12,7 @@ open_cow() {
     "$ctl" wait 5 >/dev/null
     local entities
     entities="$("$ctl" entities 6 cow)"
-    id="$(jq -r '[.entities[] | select(.health > 0)][0].id // empty' <<< "$entities")"
+    id="$(hca_entity first <<< "$entities")"
     [[ "$id" =~ ^[0-9]+$ ]] || fail "cow not found: $entities"
     "$ctl" look-at-entity "$id" >/dev/null
     "$ctl" interact-entity "$id" > "$t/interact.json" || fail "interact with cow #$id: $(cat "$t/interact.json")"
@@ -20,10 +20,10 @@ open_cow() {
     echo "PASS: opened Cow #$id"
 }
 assert_open() {
-    "$ctl" screen | jq -e --arg title "Cow #$id" '(.screen != "playing") and (([.title[]?.text] | join("")) == $title)' >/dev/null
+    hca_cow_menu "$id"
 }
 assert_closed() {
-    "$ctl" screen | jq -e '.screen == "playing"' >/dev/null
+    "$ctl" screen | grep -Eq '"screen"[[:space:]]*:[[:space:]]*"playing"' >/dev/null
 }
 
 open_cow

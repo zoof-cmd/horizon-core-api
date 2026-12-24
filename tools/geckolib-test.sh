@@ -24,7 +24,7 @@ trap 'cleanup_trace $?' EXIT
 "$ctl" command 'tp @p 167.5 150 165.5 270 0' >/dev/null
 "$ctl" command 'summon minecraft:pig 171.5 150 165.5 {NoAI:1b,Rotation:[0f,0f],Tags:["hca_gecko"]}' >/dev/null
 "$ctl" wait 10 >/dev/null
-id="$("$ctl" entities 8 pig | jq -r '[.entities[] | select(.health > 0)][0].id // empty')"
+id="$("$ctl" entities 8 pig | hca_entity first)"
 [[ "$id" =~ ^[0-9]+$ ]] || fail 'pig not found'
 "$ctl" look-at-entity "$id" >/dev/null
 "$ctl" wait 5 >/dev/null

@@ -11,7 +11,7 @@ for event in starting started; do
     echo "PASS: server $event"
 done
 "$ctl" quit >/dev/null
-pid="$(jq -r '.launch.pid' "$t/launch.json")"
+pid="$(hca_launch_pid)"
 for _ in {1..60}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
 kill -0 "$pid" 2>/dev/null && fail 'game did not exit after quit'
 for event in stopping stopped; do

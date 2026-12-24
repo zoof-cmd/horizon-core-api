@@ -13,8 +13,8 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 "$ctl" wait 5 >/dev/null
 out="$("$ctl" messages 200)"
 
-raw="$(grep -oE 'hca_consumer: food_raw item=minecraft:bread nutrition=[0-9]+ saturation=[0-9.]+ can_always_eat=(true|false)' <<< "$out" | tail -1)" || true
-parsed="$(grep -oE 'hca_consumer: food item=minecraft:bread nutrition=[0-9]+ saturation=[0-9.]+ can_always_eat=(true|false) modifier=[0-9.]+ portions=[0-9]+ nutrition_total=[0-9]+' <<< "$out" | tail -1)" || true
+raw="$(grep -oE 'hca_consumer: food_raw item=minecraft:bread nutrition=[0-9]+ saturation=[0-9.]+ can_always_eat=(true|false)' <<< "$out" | sed -n '$p')" || true
+parsed="$(grep -oE 'hca_consumer: food item=minecraft:bread nutrition=[0-9]+ saturation=[0-9.]+ can_always_eat=(true|false) modifier=[0-9.]+ portions=[0-9]+ nutrition_total=[0-9]+' <<< "$out" | sed -n '$p')" || true
 [[ -n "$raw" ]] || fail "the engine's own food component is missing: $out"
 [[ -n "$parsed" ]] || fail "the library's food report is missing: $out"
 
@@ -67,7 +67,7 @@ fi
 
 # The engine's own FoodData: the level rose by the nutrition, and the
 # saturation it added is the component's absolute saturation.
-feed="$(grep -oE 'hca_consumer: food_feed set_level=true set_sat=true fed=true level=[0-9]+ saturation=[0-9.]+' <<< "$out" | tail -1)" || true
+feed="$(grep -oE 'hca_consumer: food_feed set_level=true set_sat=true fed=true level=[0-9]+ saturation=[0-9.]+' <<< "$out" | sed -n '$p')" || true
 [[ -n "$feed" ]] || fail "the FoodData control is missing: $out"
 level="$(field "$feed" level)"
 feed_saturation="$(field "$feed" saturation)"

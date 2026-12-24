@@ -19,8 +19,8 @@ revision="$(grep -oE 'hca_consumer: reload=[0-9]+ greeting=' <<< "$before" | sed
 out="$("$ctl" messages 200)"
 after_revision="$(grep -oE 'hca_consumer: reload=[0-9]+ greeting=' <<< "$out" | sed -n '1{s/.*reload=\([0-9]*\).*/\1/p;}')" || true
 [[ -n "$after_revision" ]] && (( after_revision > revision )) || fail "reload did not apply: $out"
-summary="$(grep -oE 'hca_consumer: resource_index dir=(recipe|recipes) count=[0-9]+ namespaces=[^ ]*' <<< "$out" | tail -1)" || true
-readline="$(grep -oE 'hca_consumer: resource_index_read id=[a-z0-9_.-]+:[a-z0-9_./-]+ bytes=[0-9]+' <<< "$out" | tail -1)" || true
+summary="$(grep -oE 'hca_consumer: resource_index dir=(recipe|recipes) count=[0-9]+ namespaces=[^ ]*' <<< "$out" | sed -n '$p')" || true
+readline="$(grep -oE 'hca_consumer: resource_index_read id=[a-z0-9_.-]+:[a-z0-9_./-]+ bytes=[0-9]+' <<< "$out" | sed -n '$p')" || true
 [[ -n "$summary" ]] || fail "index missing: $out"
 [[ -n "$readline" ]] || fail "published resource read missing: $out"
 count="$(sed -n 's/.* count=\([0-9]*\).*/\1/p' <<< "$summary")"

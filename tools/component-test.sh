@@ -24,10 +24,10 @@ hca_launch --world HcaTest --seed 1 --creative --wait --offscreen --no-pause
 before="$("$ctl" command 'data get entity @p Inventory')"
 grep -Fq 'hca_consumer:charge' <<< "$before" || fail "component missing before restart: $before"
 "$ctl" quit >/dev/null
-pid="$(jq -r '.launch.pid' "$t/launch.json")"
+pid="$(hca_launch_pid)"
 for _ in {1..60}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
 kill -0 "$pid" 2>/dev/null && fail 'game did not exit after quit'
-"$ctl" launch --world HcaTest --wait --offscreen --no-pause --resources "$launcher/resources/$version" > "$t/relaunch.json"
+"$ctl" launch --world HcaTest --wait --offscreen --no-pause --resources "$resources" > "$t/relaunch.json"
 "$ctl" wait 20 >/dev/null
 after="$("$ctl" command 'data get entity @p Inventory')"
 grep -Fq 'hca_consumer:charge' <<< "$after" || fail "component missing after restart: $after"
@@ -36,7 +36,7 @@ echo 'PASS: component persisted after restart'
 "$ctl" open-inventory >/dev/null
 "$ctl" wait 10 >/dev/null
 ui="$("$ctl" ui)"
-coords="$(jq -r '[.widgets[] | select(.kind == "slot" and .stack.item == "minecraft:diamond") | .bounds] | first | if . == null then empty else "\(.[0]+8) \(.[1]+8)" end' <<< "$ui")"
+coords="$(hca_diamond <<< "$ui")"
 [[ -n "$coords" ]] || fail "diamond not found: $ui"
 read -r x y <<< "$coords"
 "$ctl" scroll-at "$x" "$y" 0 >/dev/null

@@ -18,7 +18,7 @@ for row in 'pig 9' 'cow 6'; do
 done
 sleep 30
 "$ctl" screenshot "$t/shot.png" >/dev/null
-report="$("$ctl" messages 20 | grep -o 'hca_consumer: server ticks fabric=600[^"]*' | head -1)"
+report="$("$ctl" messages 20 | grep -o 'hca_consumer: server ticks fabric=600[^"]*' | sed -n '1p')"
 echo "${report:-no 600-tick report}"
 [[ "$report" =~ fabric=([0-9]+)\ forge=([0-9]+)\;\ client\ ticks\ fabric=([0-9]+)\ forge=([0-9]+)\;\ joins\ fabric=1\ forge=1 ]] \
     && [[ "${BASH_REMATCH[1]}" == "${BASH_REMATCH[2]}" && "${BASH_REMATCH[3]}" == "${BASH_REMATCH[4]}" ]] \

@@ -15,7 +15,7 @@ cleanup_both() {
         echo "DIAG: last 40 messages:"
         if [[ -n "${ctl:-}" ]]; then "$ctl" messages 40 2>&1 || true; fi
         echo "DIAG: last 40 server log lines:"
-        tail -40 "$t/ctl.log" 2>/dev/null || true
+        sed -e :a -e '$!{N;41,$D;ba;}' "$t/ctl.log" 2>/dev/null || true
         echo "DIAG: sleep diagnostics from server log:"
         grep -F 'hca_sleep_diag:' "$t/ctl.log" 2>/dev/null || true
     fi
@@ -42,7 +42,7 @@ control_data="$("$ctl" command 'data get entity @e[tag=hca_sleep_control,limit=1
 if grep -Fq 'SleepingX' <<< "$control_data"; then fail "vanilla control is sleeping: $control_data"; fi
 port=$((20000 + $$ % 30000))
 "$ctl" lan open "$port" commands >/dev/null
-(cd "$guest_home" && HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" launch --offscreen --no-pause --resources "$launcher/resources/$version" >/dev/null)
+(cd "$guest_home" && HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" launch --offscreen --no-pause --resources "$resources" >/dev/null)
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" connect "127.0.0.1:$port" HcaGuest >/dev/null
 HORIZON_HOME="$guest_home" HORIZON_CONTROL="$guest_socket" "$ctl" wait-ready 120 >/dev/null
 # Client entity_pose only exposes the local player, not tracked mobs. The

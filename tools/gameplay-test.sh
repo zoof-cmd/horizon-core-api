@@ -24,7 +24,7 @@ ticks="$("$ctl" messages 100)"
 grep -Fq 'hca_consumer: gameplay scheduled_tick' <<< "$ticks" || fail "expected scheduled tick callback, got: $ticks"
 echo 'PASS: scheduled block tick fired'
 "$ctl" quit >/dev/null
-pid="$(jq -r '.launch.pid' "$t/launch.json")"
+pid="$(hca_launch_pid)"
 for _ in {1..60}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
 kill -0 "$pid" 2>/dev/null && fail "expected process $pid to exit after quit"
 hca_launch --world HcaTest --wait --offscreen --no-pause
