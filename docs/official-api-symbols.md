@@ -3,10 +3,9 @@
 Сверка HCA `86fa19451ae9124356b90685eaae18276ca37c5f` с
 `horizon-rust/horizon@fe2aeab55844548807f4d4569ef6d4eae54906b1`.
 Это приложение, не замена основной матрицы. Индекс строк — `docs/api-index.md`
-в указанном срезе HCA. Индекс содержит **155 строк**; ниже выборочно проверены
-конкретные символы из строк 7–10, 17, 21, 25, 35, 38, 44–50, 82–86, 94,
-101, 118, 146–149, 154, 157–158 и 161. Остальные строки и не названные здесь
-символы даже в перечисленных строках **не проверены**.
+в указанном срезе HCA. Индекс содержит **155 строк**, каждая учтена в реестре
+ниже. В составной строке наличие проверенного отдельного символа не означает
+сверки всех остальных символов этой строки.
 
 Пути:
 
@@ -102,6 +101,215 @@
 | `fabric::DataComponentType` (154), `H/components.rs` | **ЧАСТИЧНО:** SDK `ItemStack::get`/`set` (`V/item/item_stack.rs:495,509`) и `components` (`:572`) — составляющие, не подтверждение полной Java codec/network parity. |
 | `fabric::AttackBlockCallback` (148), `H/interaction.rs:77-83` | **ОБЪЯВЛЕН ограниченный hook:** `V/hooks/left_click_block.rs:19`; источник описывает server-side контекст, клиентскую prediction нельзя вывести из server cancellation. |
 | `fabric::PlayerBlockBreakEvents::BEFORE` (147), `H/interaction.rs:86-93` | **ОБЪЯВЛЕН:** `G/mod_api_generated.rs:3594` `break_block` принимает server host и event, возвращает `Flow`; все ранние отказы и контекст не покрыты этим фактом. |
+
+## Реестр всех строк индекса
+
+Номер — номер строки таблицы в [`api-index.md`](api-index.md) на указанном
+HCA SHA. **155/155 строк перечислены**; счётчик проверенных частей и полностью
+непроверенных строк приведён после таблицы. Статус `ЧАСТИЧНО` означает, что
+прочитана хотя бы одна указанная SDK-точка, но не весь составной контракт.
+`РАСХОЖДЕНИЕ` указывает только на конкретное исключение, не на весь набор
+символов в строке. `ТРЕБУЕТ ПРОВЕРКИ` означает, что сопоставление пока не
+установлено; это не утверждение об отсутствии API.
+
+| Строка индекса | Статус и подтверждение / что осталось |
+| ---: | --- |
+| 7 | ЧАСТИЧНО — `java_hash_code`, `compound_hash_code`: `K/nbt.rs:73,80`; JVM oracle не запускался. |
+| 8 | ЧАСТИЧНО — `food_properties`: `V/content/resource.rs:189`; не проверены все методы `FoodInfo`. |
+| 9 | ЧАСТИЧНО — position/distance/arrival: `V/host/entities.rs:217`, `V/host/mobs.rs:64`; `MoveTask` целиком требует проверки. |
+| 10 | ЧАСТИЧНО — item spawn/motion: `G/mod_api_generated_host.rs:3764`; Java RNG и полный drop требуют проверки. |
+| 11 | ЧАСТИЧНО — `living_knockback`: `H/lib.rs:126`, `G/mod_api_generated.rs:4540`; поля и runtime требуют проверки. |
+| 12 | ЧАСТИЧНО — `baby_entity_spawn`: `H/lib.rs:139`, `G/mod_api_generated.rs:6707`; детали порождения требуют проверки. |
+| 13 | ТРЕБУЕТ ПРОВЕРКИ — регистратор и renderer factory. |
+| 14 | ТРЕБУЕТ ПРОВЕРКИ — GeoBlockEntity и очистка кэша. |
+| 15 | ТРЕБУЕТ ПРОВЕРКИ — register_tick и hurt_server. |
+| 16 | ТРЕБУЕТ ПРОВЕРКИ — ProjectileBehavior. |
+| 17 | ЧАСТИЧНО — attachment get/set: `R/attachments.rs:479,505,542`; entity data и codec/sync целиком требуют проверки. |
+| 18 | ЧАСТИЧНО — hooks `tags_updated`, `player_start_tracking`, `player_stop_tracking`: `G/mod_api_generated.rs:11536,4799,4810`; семантика snapshots требует проверки. |
+| 19 | ТРЕБУЕТ ПРОВЕРКИ — use-item phases и stack event. |
+| 20 | ТРЕБУЕТ ПРОВЕРКИ — dynamic registries и синхронизация. |
+| 21 | ЧАСТИЧНО — attachment descriptor: `R/attachments.rs:143,479,542`; codec/сеть/сохранение требуют проверки. |
+| 22 | ТРЕБУЕТ ПРОВЕРКИ — HUD registration и ownership. |
+| 23 | ТРЕБУЕТ ПРОВЕРКИ — Curios/Trinkets. |
+| 24 | ТРЕБУЕТ ПРОВЕРКИ — ModConfig. |
+| 25 | ЧАСТИЧНО — `register_commands`: `H/lib.rs:237`, `G/mod_api_generated.rs:3552`; аргументы команд требуют проверки. |
+| 26 | ТРЕБУЕТ ПРОВЕРКИ — отправка и получение сообщений. |
+| 27 | ЧАСТИЧНО — `projectile_impact`: `H/lib.rs:248`, `G/mod_api_generated.rs:4704`; семейства попаданий требуют проверки. |
+| 28 | ТРЕБУЕТ ПРОВЕРКИ — разрешение и прекращение сна. |
+| 29 | ТРЕБУЕТ ПРОВЕРКИ — изменение экипировки. |
+| 30 | ЧАСТИЧНО — `entity_place`, `farmland_trample`: `G/mod_api_generated.rs:8252,8414`; данные и все пути размещения требуют проверки. |
+| 31 | ЧАСТИЧНО — `explosion_start`, `explosion_detonate`: `G/mod_api_generated.rs:8347,3689`; порядок и write-back требуют проверки. |
+| 32 | ЧАСТИЧНО — `player_xp_change`: `G/mod_api_generated.rs:9939`; level-change и другие поля требуют проверки. |
+| 33 | ТРЕБУЕТ ПРОВЕРКИ — события эффектов. |
+| 34 | ТРЕБУЕТ ПРОВЕРКИ — критический удар. |
+| 35 | ЧАСТИЧНО — `living_heal`: `G/mod_api_generated.rs:18203`; jump/fall требуют проверки. |
+| 36 | ТРЕБУЕТ ПРОВЕРКИ — load/unload уровня. |
+| 37 | ТРЕБУЕТ ПРОВЕРКИ — clone и copy-from. |
+| 38 | ЧАСТИЧНО — join и leave hooks: `G/mod_api_generated.rs:3843,3900,14891`; полнота участников и timing требуют проверки. |
+| 39 | ТРЕБУЕТ ПРОВЕРКИ — respawn. |
+| 40 | ЧАСТИЧНО — `living_death`: `H/lib.rs:446`, `G/mod_api_generated.rs:8966`; конкретные callback и исходы требуют проверки. |
+| 41 | ТРЕБУЕТ ПРОВЕРКИ — GeoEntityRenderer и кэш. |
+| 42 | ТРЕБУЕТ ПРОВЕРКИ — renderer registry, модели и слои. |
+| 43 | ТРЕБУЕТ ПРОВЕРКИ — EntityRenderersEvent. |
+| 44 | ЧАСТИЧНО — entity/particles/set-block: `V/host/levels.rs:494,1397,2029`; sound и полный контракт требуют проверки. |
+| 45 | РАСХОЖДЕНИЕ — отсутствует setter максимума: `V/host/entities.rs:697,703,1478`; подробности выше. |
+| 46 | ЧАСТИЧНО — шесть level read/ticket примитивов: `G/mod_api_generated_host.rs:2281,2384,2842,2917,3068,7177`; runtime не проверен. |
+| 47 | РАСХОЖДЕНИЕ — `spawn_mob_unfinalized` не найден; `V/host/levels.rs:1174-1196` финализирует spawn. |
+| 48 | РАСХОЖДЕНИЕ — broadcast есть, исключающий метод не найден: `V/host/levels.rs:2090-2098`. |
+| 49 | ЧАСТИЧНО — inventory/give/drop/XP: `G/mod_api_generated_host.rs:5813,6521,6553,6844`; runtime не проверен. |
+| 50 | ТРЕБУЕТ ПРОВЕРКИ — `world::ItemStackExt` и durability. |
+| 51 | ТРЕБУЕТ ПРОВЕРКИ — LocalInventoryStorage. |
+| 52 | ТРЕБУЕТ ПРОВЕРКИ — MenuScreens/HandledScreens. |
+| 53 | ТРЕБУЕТ ПРОВЕРКИ — AbstractContainerMenu. |
+| 54 | ТРЕБУЕТ ПРОВЕРКИ — DeferredRegister. |
+| 55 | ТРЕБУЕТ ПРОВЕРКИ — Registries/Registry. |
+| 56 | ТРЕБУЕТ ПРОВЕРКИ — TillableBlockRegistry. |
+| 57 | ТРЕБУЕТ ПРОВЕРКИ — StrippableBlockRegistry. |
+| 58 | ТРЕБУЕТ ПРОВЕРКИ — FlammableBlockRegistry. |
+| 59 | ТРЕБУЕТ ПРОВЕРКИ — CompostingChanceRegistry. |
+| 60 | ТРЕБУЕТ ПРОВЕРКИ — FuelRegistry. |
+| 61 | ТРЕБУЕТ ПРОВЕРКИ — BiomeModifications/BiomeModifier. |
+| 62 | ТРЕБУЕТ ПРОВЕРКИ — регистрация атрибутов. |
+| 63 | ТРЕБУЕТ ПРОВЕРКИ — loot-table events. |
+| 64 | ТРЕБУЕТ ПРОВЕРКИ — ItemGroupEvents. |
+| 65 | ТРЕБУЕТ ПРОВЕРКИ — BuildCreativeModeTabContentsEvent. |
+| 66 | ТРЕБУЕТ ПРОВЕРКИ — DataMapType. |
+| 67 | ТРЕБУЕТ ПРОВЕРКИ — ScreenEvent input Post. |
+| 68 | ТРЕБУЕТ ПРОВЕРКИ — ScreenEvent Opening/Render. |
+| 69 | ТРЕБУЕТ ПРОВЕРКИ — BLOCK_OUTLINE. |
+| 70 | ТРЕБУЕТ ПРОВЕРКИ — RenderPlayerEvent/RenderHandEvent. |
+| 71 | ТРЕБУЕТ ПРОВЕРКИ — viewport и FOV. |
+| 72 | ТРЕБУЕТ ПРОВЕРКИ — client lifecycle и connection events. |
+| 73 | ТРЕБУЕТ ПРОВЕРКИ — block color providers. |
+| 74 | ТРЕБУЕТ ПРОВЕРКИ — particle providers. |
+| 75 | ТРЕБУЕТ ПРОВЕРКИ — WorldRenderEvents::LAST. |
+| 76 | ТРЕБУЕТ ПРОВЕРКИ — регистрация menu screens. |
+| 77 | ТРЕБУЕТ ПРОВЕРКИ — keyboard/mouse screen events. |
+| 78 | ТРЕБУЕТ ПРОВЕРКИ — init/remove/render screen events. |
+| 79 | ТРЕБУЕТ ПРОВЕРКИ — key binding. |
+| 80 | ТРЕБУЕТ ПРОВЕРКИ — client/server setup phases. |
+| 81 | ТРЕБУЕТ ПРОВЕРКИ — CCA component и respawn strategy. |
+| 82 | ЧАСТИЧНО — `simulate_insert`/`move_exact`: `V/content/resource.rs:532`, `V/host/mod_state.rs:35-41`; транзакционная семантика в игре не проверена. |
+| 83 | РАСХОЖДЕНИЕ — HCA всегда `false`, но `V/host/config.rs:14-26` содержит loaded-mod query. |
+| 84 | РАСХОЖДЕНИЕ — HCA всегда `false` (`H/loader.rs:27-28`); точный SDK эквивалент не установлен. |
+| 85 | ЧАСТИЧНО — `instance_dir`: `V/host/config.rs:92-103`; HCA добавляет `config`, relocation требует проверки. |
+| 86 | ЧАСТИЧНО — `instance_dir`, `dist`: `V/host/config.rs:8-10,92-103`; прочие аспекты требуют проверки. |
+| 87 | ТРЕБУЕТ ПРОВЕРКИ — enchant/consume effect dispatch. |
+| 88 | ТРЕБУЕТ ПРОВЕРКИ — mob effect hooks. |
+| 89 | ТРЕБУЕТ ПРОВЕРКИ — brewing. |
+| 90 | ТРЕБУЕТ ПРОВЕРКИ — FabricParticleTypes::simple. |
+| 91 | ТРЕБУЕТ ПРОВЕРКИ — SoundEvent. |
+| 92 | ТРЕБУЕТ ПРОВЕРКИ — item renderer. |
+| 93 | ТРЕБУЕТ ПРОВЕРКИ — EntityRenderersEvent::RegisterRenderers. |
+| 94 | ТРЕБУЕТ ПРОВЕРКИ — EntityInteractSpecific и AttackEntityCallback. |
+| 95 | ТРЕБУЕТ ПРОВЕРКИ — BlockEntity wrapper. |
+| 96 | ТРЕБУЕТ ПРОВЕРКИ — NetworkRegistry/SimpleChannel. |
+| 97 | ТРЕБУЕТ ПРОВЕРКИ — ItemStackCodecs и COMPOUND_TAG. |
+| 98 | ТРЕБУЕТ ПРОВЕРКИ — play networking и PacketDistributor. |
+| 99 | ТРЕБУЕТ ПРОВЕРКИ — PayloadTypeRegistry. |
+| 100 | ТРЕБУЕТ ПРОВЕРКИ — FriendlyByteBuf/StreamCodec/ByteBufCodecs. |
+| 101 | ЧАСТИЧНО — ItemPart use animation/duration: `G/mod_api_generated.rs:13358,13366`; остальные Item/Properties требуют проверки. |
+| 102 | ТРЕБУЕТ ПРОВЕРКИ — EntityType builder. |
+| 103 | ТРЕБУЕТ ПРОВЕРКИ — spawn placements и biome spawn. |
+| 104 | ТРЕБУЕТ ПРОВЕРКИ — рецепты. |
+| 105 | ТРЕБУЕТ ПРОВЕРКИ — screen/buttons/edit box. |
+| 106 | ТРЕБУЕТ ПРОВЕРКИ — slider. |
+| 107 | ТРЕБУЕТ ПРОВЕРКИ — item properties/tint. |
+| 108 | ТРЕБУЕТ ПРОВЕРКИ — RenderTooltipEvent. |
+| 109 | ТРЕБУЕТ ПРОВЕРКИ — tooltip callbacks/image. |
+| 110 | ТРЕБУЕТ ПРОВЕРКИ — HUD callbacks. |
+| 111 | ТРЕБУЕТ ПРОВЕРКИ — GuiGraphics. |
+| 112 | ТРЕБУЕТ ПРОВЕРКИ — DamageSource. |
+| 113 | ТРЕБУЕТ ПРОВЕРКИ — progress criteria. |
+| 114 | ТРЕБУЕТ ПРОВЕРКИ — SavedData/PersistentState. |
+| 115 | ТРЕБУЕТ ПРОВЕРКИ — FluidInteractionRegistry. |
+| 116 | ТРЕБУЕТ ПРОВЕРКИ — fluid types и render handlers. |
+| 117 | ТРЕБУЕТ ПРОВЕРКИ — TamableAnimal. |
+| 118 | ЧАСТИЧНО — `Navigation::move_to/is_done`: `V/host/mobs.rs:64,328`; остальные control wrappers требуют проверки. |
+| 119 | ТРЕБУЕТ ПРОВЕРКИ — goals и registrar. |
+| 120 | ТРЕБУЕТ ПРОВЕРКИ — teleport/change_dimension. |
+| 121 | ТРЕБУЕТ ПРОВЕРКИ — StructureTemplateManager. |
+| 122 | ТРЕБУЕТ ПРОВЕРКИ — add_feature. |
+| 123 | ТРЕБУЕТ ПРОВЕРКИ — sign_blocks. |
+| 124 | ТРЕБУЕТ ПРОВЕРКИ — wood/block-set/boat types. |
+| 125 | ТРЕБУЕТ ПРОВЕРКИ — villager profession и POI. |
+| 126 | ТРЕБУЕТ ПРОВЕРКИ — ResourceKey. |
+| 127 | ТРЕБУЕТ ПРОВЕРКИ — render buffers и vertices. |
+| 128 | ТРЕБУЕТ ПРОВЕРКИ — pose и render dispatchers. |
+| 129 | ТРЕБУЕТ ПРОВЕРКИ — client sound/music. |
+| 130 | ТРЕБУЕТ ПРОВЕРКИ — client particles. |
+| 131 | ТРЕБУЕТ ПРОВЕРКИ — overlay/title/toast. |
+| 132 | ТРЕБУЕТ ПРОВЕРКИ — enchantment helpers. |
+| 133 | ТРЕБУЕТ ПРОВЕРКИ — item abilities. |
+| 134 | ТРЕБУЕТ ПРОВЕРКИ — GrindstoneEvent. |
+| 135 | ТРЕБУЕТ ПРОВЕРКИ — ItemSmeltedEvent. |
+| 136 | ТРЕБУЕТ ПРОВЕРКИ — остальные методы items::ItemStackExt. |
+| 137 | ТРЕБУЕТ ПРОВЕРКИ — GetEnchantmentLevelEvent. |
+| 138 | ТРЕБУЕТ ПРОВЕРКИ — ItemFishedEvent. |
+| 139 | ТРЕБУЕТ ПРОВЕРКИ — datapack reload/sync events. |
+| 140 | ТРЕБУЕТ ПРОВЕРКИ — MinecraftServer task queue. |
+| 141 | ТРЕБУЕТ ПРОВЕРКИ — InventoryStorage/Transaction. |
+| 142 | ТРЕБУЕТ ПРОВЕРКИ — ServerBossEvent. |
+| 143 | ТРЕБУЕТ ПРОВЕРКИ — send_title. |
+| 144 | ТРЕБУЕТ ПРОВЕРКИ — scoreboard/team. |
+| 145 | ТРЕБУЕТ ПРОВЕРКИ — displays::spawn. |
+| 146 | РАСХОЖДЕНИЕ — обе заглушки HCA; `V/hooks/player_destroyed_block.rs:3-15` только кандидат для AFTER, не CANCELED. |
+| 147 | ЧАСТИЧНО — pre-break hook `G/mod_api_generated.rs:3594`; охват всех отказов не проверен. |
+| 148 | ЧАСТИЧНО — server hook `V/hooks/left_click_block.rs:19`; клиентскую фазу не подтверждает. |
+| 149 | РАСХОЖДЕНИЕ — `event.player` отсутствует: `G/mod_api_generated.rs:14813-14821`; обе обёртки см. выше. |
+| 150 | ТРЕБУЕТ ПРОВЕРКИ — RenderLivingEvent::Pre. |
+| 151 | ТРЕБУЕТ ПРОВЕРКИ — entity template builder/attributes. |
+| 152 | ТРЕБУЕТ ПРОВЕРКИ — set_sleeping_visual. |
+| 153 | ТРЕБУЕТ ПРОВЕРКИ — start/stop_sleeping. |
+| 154 | ЧАСТИЧНО — stack component get/set `V/item/item_stack.rs:495,509,572`; все регистрации и codec не проверены. |
+| 155 | ТРЕБУЕТ ПРОВЕРКИ — RegisterEvent. |
+| 156 | ТРЕБУЕТ ПРОВЕРКИ — event phases и ordering. |
+| 157 | ЧАСТИЧНО — `server_tick`: `G/mod_api_generated.rs:3476`; все фазы не проверены. |
+| 158 | ЧАСТИЧНО — `client_tick_pre/post`: `G/mod_api_generated.rs:7492,7497`; поведение title screen не проверено. |
+| 159 | ТРЕБУЕТ ПРОВЕРКИ — EventBus cancellation. |
+| 160 | ТРЕБУЕТ ПРОВЕРКИ — EventBus register(object). |
+| 161 | ЧАСТИЧНО — reload snapshot `H/resources.rs:76-84`, `V/hooks/add_server_reload_listeners.rs:17`; все reload случаи не проверены. |
+
+### Полнота и воспроизведение
+
+Покрытие реестром: **155 из 155 строк**, без пропусков и дубликатов.
+Из них **31 частично сопоставлена**, **7 содержат конкретное расхождение**,
+**117 требуют проверки**. Эти категории относятся к строкам, а не к отдельным
+символам: внутри 31 частичной и семи строк с расхождениями также могут оставаться
+непроверенные символы. Полностью проверенных на сборке и runtime строк — **0**.
+SHA-256 исходного `docs/api-index.md`:
+`9397851964a126c1e18414eb4e7e5ec2508f282e5e4f1fc27aed052b4dbd7a3a`.
+
+Команда для повторной проверки полноты и подсчёта статусов из корня HCA:
+
+```bash
+source /root/work/env.sh
+python3 - <<'PY'
+from collections import Counter
+from pathlib import Path
+import re
+
+index = Path("docs/api-index.md").read_text().splitlines()
+expected = {n for n, line in enumerate(index, 1) if line.startswith("| `")}
+doc = Path("docs/official-api-symbols.md").read_text()
+table = doc.split("## Реестр всех строк индекса\n", 1)[1].split(
+    "\n### Полнота и воспроизведение", 1
+)[0]
+rows = re.findall(
+    r"^\|\s*(\d+)\s*\|\s*(ЧАСТИЧНО|РАСХОЖДЕНИЕ|ТРЕБУЕТ ПРОВЕРКИ)",
+    table, re.M,
+)
+numbers = [int(n) for n, _ in rows]
+actual = set(numbers)
+counts = Counter(status for _, status in rows)
+print("index", len(expected), "rows", len(rows), "status", dict(counts))
+print("missing", sorted(expected - actual), "extra", sorted(actual - expected))
+print("duplicates", sorted(n for n, count in Counter(numbers).items() if count > 1))
+assert len(expected) == 155 and len(rows) == 155
+assert actual == expected and len(actual) == len(numbers)
+assert counts == {"ЧАСТИЧНО": 31, "РАСХОЖДЕНИЕ": 7, "ТРЕБУЕТ ПРОВЕРКИ": 117}
+PY
+```
 
 ## План проверок и оставшийся объём
 
