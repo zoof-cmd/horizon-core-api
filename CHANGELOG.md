@@ -6,6 +6,9 @@ All notable changes to this project are documented here. This file follows
 
 ## [Unreleased]
 
+- Migration preview: official Horizon 26.4.1, verified SDK cache, updated registry lock and isolated runner.
+- Click callbacks use client/server player context. Excluded level events, persistent maximum air and unfinalized spawns remain unsupported; see `docs/official-compatibility.md`.
+
 ### Changed
 
 - Pin the test build to Horizon fork `dc1086d7` and align the prebuilt dependency graph.

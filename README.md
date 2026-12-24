@@ -1,7 +1,7 @@
 # Horizon Core API
 
 Horizon Core API is a native mod library for
-[Horizon](https://github.com/zoof-cmd/horizon). It offers familiar Fabric API
+[Horizon](https://github.com/horizon-rust/horizon). It offers familiar Fabric API
 and NeoForge-shaped interfaces over Horizon's SDK so Java mods can be ported
 to Horizon's Rust native-mod environment.
 
@@ -11,16 +11,17 @@ unchanged. Adapters may differ from their namesakes; check the
 
 ## Compatibility
 
-- Release: **0.1.0**; native mod API 0.2.
-- Game: Minecraft Java **26.3** on the `zoof-cmd/horizon` fork.
-- Tested Horizon build: **nightly-2026-12-13-83fb8bb**,
-  commit `83fb8bb8165b996689d031a7b962da7b6cabf180`.
+- Migration preview, not the published 0.1.0. Native mod API 0.2.
+- Official Horizon **26.4.1**, SDK `fe2aeab55844548807f4d4569ef6d4eae54906b1`.
+- Source checks passed; native linking and game tests pending. Read the
+  [limitations and SDK update steps](docs/official-compatibility.md) before testing.
+  Use disposable worlds. Fork-specific maximum air data may be lost on save.
 - Install the library on the sides required by your dependent mod.
 - A matching SDK and Horizon build are required to compile native mods.
 
 ## Installation
 
-1. Obtain `horizon_core_api-0.1.0.hmod` from this repository's release.
+1. For this migration use a package from this branch, not the earlier release.
 2. Add the library to Horizon's native mods alongside the mods that need it.
 3. Enable it and the dependent mods in Horizon.
 4. Use the tested Horizon nightly above; a different build can require
