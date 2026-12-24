@@ -44,7 +44,7 @@ printf '  "commit": "%s",\n' "$sha" > "$metadata"
     printf '{"launch":{"pid":42}}' > "$t/launch.json"
     [[ "$(hca_launch_pid)" == 42 ]]
     printf 'horizon = "%040d"\n' 0 > "$root/mod/horizon-mod.toml"
-    if (hca_setup official; hca_build); then fail 'rewrote mismatched manifest'; fi
+    if (hca_setup official; root="$tmp/fixture"; hca_build); then fail 'rewrote mismatched manifest'; fi
 )
 entities='{"entities":[{"health":0,"id":1},{"health":30.0,"id":2,"pos":[173,2,164]},{"id":3,"health":10,"pos":[169.5,2,164.5]}]}'
 [[ "$(hca_entity first <<< "$entities")" == 2 ]]
