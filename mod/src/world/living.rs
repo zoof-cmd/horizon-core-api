@@ -16,13 +16,10 @@ impl<'a> LivingEntity<'a> {
     attachment_methods!(|this: &Self| Holder::Entity(this.living.entity().id()));
     pub fn get_health(&self) -> Option<f32> { self.living.health(self.host) }
     pub fn set_health(&mut self, value: f32) -> bool { self.living.set_health(self.host, value) }
-    /// Overrides a mob's species-default maximum air on the server, clamping its current air.
-    ///
-    /// The override persists in the non-vanilla NBT key `MaxAirSupply`. Players and
-    /// guests have a fixed maximum of 300 and return false, as do non-mobs. The
-    /// client bubble bar still uses the species default, not this override.
-    pub fn set_max_air_supply(&mut self, max: i32) -> bool {
-        self.living.entity().set_max_air_supply(self.host, max)
+    /// Unsupported on official fe2aeab: writing current air would lose the override.
+    #[must_use = "Official Horizon cannot persist a maximum air override"]
+    pub fn set_max_air_supply(&mut self, _max: i32) -> bool {
+        false
     }
     pub fn heal(&mut self, amount: f32) -> bool { self.living.heal(self.host, amount) }
     pub fn hurt(&mut self, damage_type: &str, amount: f32, direct: Option<EntityRef>,
