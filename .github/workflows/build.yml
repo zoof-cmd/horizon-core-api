@@ -1,31 +1,18 @@
 name: build
 
-# Proves that:
-# - horizon_core_api (the library) builds against the newest zoof-cmd/horizon nightly with the SDK
-# - hca_consumer (a consumer that depends on the library) also builds against that same nightly
-# - The consumer correctly depends on the library version ^0.1 via horizon-mod.toml
-
 on:
   push:
     branches: ['**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
-    inputs:
-      release:
-        description: 'Horizon release tag (nightly-...); empty uses the tested nightly'
-        required: false
-        type: string
   schedule:
-    - cron: '17 4 * * 1'  # Weekly build against newest nightly (upstream drift check)
+    - cron: '17 4 * * 1'  # Weekly build against the pinned official SDK
 
 permissions:
   contents: read
 
 env:
-  HORIZON_REPO: zoof-cmd/horizon
-  MIRROR: https://horizon-mirror.nikitagrimm.de
-  MIXINS_SHA256: 4f3ec9d24deaa626840cdd09eb821a5173f93a299fbaaf0b26408999cbe92d81
   MOD_ID: horizon_core_api
   CONSUMER_ID: hca_consumer
   PORT_ID: kapibaramod
@@ -35,7 +22,7 @@ env:
 jobs:
   checks:
     name: Run pre-build checks
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -50,103 +37,37 @@ jobs:
           cargo test --manifest-path pure-tests/Cargo.toml
 
   build:
-    name: package and build
+    name: Official SDK source check and packaging
     needs: checks
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Horizon's Minecraft fetcher and research lock
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: zoof-cmd/horizon
-          ref: dc1086d7506b7e4567284c0d5a11d866866385f5
-          path: horizon
-          sparse-checkout: |
-            tools/zoof/
-            research-lock.json
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Pick the tested release (or newest for scheduled drift checks)
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          INPUT_RELEASE: ${{ inputs.release }}
-        run: |
-          set -euo pipefail
-          tag="${INPUT_RELEASE:-}"
-          if [ -z "$tag" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            tag=$(gh api --paginate "repos/$HORIZON_REPO/releases?per_page=100" \
-              --jq '.[] | select(.tag_name | startswith("nightly-")) | select(any(.assets[]; .name == "horizon-sdk-linux-x86_64.tar.gz")) | .tag_name' \
-              | sed -n '1p')
-          fi
-          if [ -z "$tag" ]; then tag="test-test-full-7ec3f5b-dc1086d"; fi
-          test -n "$tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Horizon release: $tag"
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-        with:
-          distribution: temurin
-          java-version: '25'
-      - name: What a Linux native build needs from the system
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config clang \
-            libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev libvulkan-dev \
-            libfontconfig-dev libfreetype-dev libssl-dev libx11-dev libxcb1-dev \
-            libxcursor-dev libxrandr-dev libxi-dev libx11-xcb-dev
-      - name: Cache Minecraft's pinned files
+      - name: Install the SDK Rust version
+        run: rustup toolchain install 1.99.1 --profile minimal
+      - name: Cache official SDK archives
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ${{ runner.temp }}/minecraft
-          key: minecraft-${{ runner.os }}-${{ hashFiles('horizon/research-lock.json') }}
-      - name: Cache the native build's work folder
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}/work
-          key: native-work-${{ runner.os }}-${{ steps.release.outputs.tag }}-${{ hashFiles('mod/**', 'examples/consumer/**', 'examples/ports/**') }}
-          restore-keys: |
-            native-work-${{ runner.os }}-${{ steps.release.outputs.tag }}-
-            native-work-${{ runner.os }}-
-      - name: The release, checked against its SHA256SUMS
+          path: ${{ runner.temp }}/official-horizon-cache
+          key: official-sdk-${{ runner.os }}-${{ hashFiles('tools/fetch-sdk.py') }}
+      - name: Verify SDK, manifests and all consumers
         env:
-          RELEASE: ${{ steps.release.outputs.tag }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/rel" && cd "$RUNNER_TEMP/rel"
-          base="https://github.com/$HORIZON_REPO/releases/download/$RELEASE"
-          for f in SHA256SUMS horizon-linux-x86_64.tar.gz horizon-sdk-linux-x86_64.tar.gz horizon-source.tar.gz; do
-            curl -fsSL --retry 3 -o "$f" "$base/$f"
-          done
-          grep -E ' (horizon-linux-x86_64|horizon-sdk-linux-x86_64|horizon-source)\.tar\.gz$' SHA256SUMS | sha256sum -c -
-          tar -xzf horizon-linux-x86_64.tar.gz
-          tar -xzf horizon-sdk-linux-x86_64.tar.gz
-          test -x horizon-linux-x86_64/horizon-native-build
-          test -x horizon-linux-x86_64/horizon-prepare
-          head -c 400 prebuilt/horizon-prebuilt.json; echo
+          RUSTUP_TOOLCHAIN: '1.99.1'
+        run: bash tools/check-sdk.sh "$RUNNER_TEMP/official-horizon-cache"
       - name: Package mods as .hmod files
         id: package
         run: |
           set -euo pipefail
-          # Pin all mods to the release they are checked against (its prebuilt game's commit).
-          commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' \
-            "$RUNNER_TEMP/rel/prebuilt/horizon-prebuilt.json")
-          echo "$commit" | grep -Eq '^[0-9a-f]{40}$'
-          if [[ "$GITHUB_REF" == refs/tags/v* || "${{ steps.release.outputs.tag }}" == "test-test-full-7ec3f5b-dc1086d" ]]; then
-            test "$commit" = "dc1086d7506b7e4567284c0d5a11d866866385f5"
-          fi
           # package DIR ID OUTPUT: zips DIR (a .hmod is the project, source included; the launcher
           # compiles it) and writes its path to the step output OUTPUT.
           package() {
             local dir="$1" id="$2" key="$3" version out
             version=$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/horizon-mod.toml" | sed -n '1p')
             test -n "$version"
-            sed -i -E "s/^horizon = \"[0-9a-f]{40}\"/horizon = \"$commit\"/" "$dir/horizon-mod.toml"
-            grep -n '^horizon = ' "$dir/horizon-mod.toml"
             out="$RUNNER_TEMP/$id-$version.hmod"
-            ( cd "$dir" && zip -q -r -X "$out" . -x 'target/*' -x '.git/*' )
+            ( cd "$dir" && zip -q -r -X "$out" . -x 'target/*' -x '.git/*' -x '.horizon/*' )
             unzip -l "$out" | sed -n '1,20p'
             unzip -p "$out" horizon-mod.toml | grep -q "^id = \"$id\""
             echo "$key=$out" >> "$GITHUB_OUTPUT"
@@ -156,71 +77,6 @@ jobs:
           package examples/ports/kapibaramod "$PORT_ID" port
           package examples/ports/neoteleport "$SERVER_PORT_ID" server_port
           package examples/ports/vertigoes "$NEOFORGE_PORT_ID" neoforge_port
-      - name: Minecraft 26.3 from Mojang (pinned by research-lock.json)
-        working-directory: horizon
-        run: python3 tools/zoof/fetch_minecraft.py "$RUNNER_TEMP/minecraft"
-      - name: Prepare the resources with the release's horizon-prepare
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/rel/horizon-linux-x86_64/horizon-prepare" --prepare --java-home "$JAVA_HOME" \
-            --minecraft-dir "$RUNNER_TEMP/minecraft" --server-jar "$RUNNER_TEMP/minecraft/server.jar" \
-            --output "$RUNNER_TEMP/resources" --complete
-          find "$RUNNER_TEMP/resources" -maxdepth 1 | head
-      - name: A game folder with all five mods enabled
-        run: |
-          set -euo pipefail
-          home="$RUNNER_TEMP/home"
-          rm -rf "$home"
-          mkdir -p "$home/horizon-native-mods"
-          cp "${{ steps.package.outputs.library }}" "${{ steps.package.outputs.consumer }}" "${{ steps.package.outputs.port }}" "$home/horizon-native-mods/"
-          cp "${{ steps.package.outputs.server_port }}" "$home/horizon-native-mods/"
-          cp "${{ steps.package.outputs.neoforge_port }}" "$home/horizon-native-mods/"
-          printf 'mod.%s:true\n' "$MOD_ID" "$CONSUMER_ID" "$PORT_ID" "$SERVER_PORT_ID" "$NEOFORGE_PORT_ID" > "$home/horizon-mods.txt"
-      - name: horizon-mixins from the mod mirror, where the launcher puts it
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/mixins.tar.gz" "$MIRROR/Horizon-Mixins-Linux-x64.tar.gz"
-          echo "$MIXINS_SHA256  $RUNNER_TEMP/mixins.tar.gz" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/work"
-          tar -xzf "$RUNNER_TEMP/mixins.tar.gz" -C "$RUNNER_TEMP/work"
-          find "$RUNNER_TEMP/work" -maxdepth 2 -type f
-      - name: horizon-native-build
-        run: |
-          set -euo pipefail
-          rel="$RUNNER_TEMP/rel"
-          "$rel/horizon-linux-x86_64/horizon-native-build" --build "$rel/horizon-linux-x86_64" \
-            --resources "$RUNNER_TEMP/resources" --sdk "$rel/prebuilt" --source "$rel/horizon-source.tar.gz" \
-            --home "$RUNNER_TEMP/home" --work "$RUNNER_TEMP/work" | tee "$RUNNER_TEMP/build.jsonl"
-          last=$(tail -1 "$RUNNER_TEMP/build.jsonl")
-          echo "last: $last"
-          echo "$last" | grep -q '"built"'
-      - name: The build kept all five mods
-        run: |
-          set -euo pipefail
-          built=$(tail -1 "$RUNNER_TEMP/build.jsonl" | sed -E 's/.*"built" *: *"([^"]*)".*/\1/')
-          find "$built" -maxdepth 1 | head -20
-          test -x "$built/horizon-client"
-          test -f "$built/.installed"
-          # The receipt must not list any of these mods as switched off.
-          python3 - "$built/native-mods.json" "$MOD_ID" "$CONSUMER_ID" "$PORT_ID" "$SERVER_PORT_ID" "$NEOFORGE_PORT_ID" <<'PY'
-          import json, sys
-          left = json.load(open(sys.argv[1])).get("left_out", [])
-          out = [m.get("id") for m in left if m.get("id") in sys.argv[2:]]
-          if out:
-              sys.exit(f"left out of the build: {out}: {left}")
-          PY
-          # A mod that was left out, or judged to fit but didn't compile, is announced in the log.
-          log=$(find "$RUNNER_TEMP/work" -maxdepth 4 -name build.log -print -quit)
-          test -n "$log"
-          if grep -E "($MOD_ID|$CONSUMER_ID|$PORT_ID|$SERVER_PORT_ID|$NEOFORGE_PORT_ID) (was left out|looked compatible with this game but didn.t build|couldn.t be built)" \
-              "$log" "$RUNNER_TEMP/build.jsonl"; then
-            echo "::error::a mod was left out or did not build"
-            exit 1
-          fi
-      - name: The build log
-        if: always()
-        run: |
-          find "$RUNNER_TEMP/work" -maxdepth 4 -name build.log -exec tail -200 {} \; || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.MOD_ID }}-hmod
@@ -264,6 +120,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate tag and select changelog section
+      # Official native-build requires a configured launcher instance and explicit trust.
+      # Set this repository variable only after verifying all five mods on this commit.
+      - name: Require official launcher native-build verification
+        env:
+          VERIFIED: ${{ vars.HCA_NATIVE_VERIFIED_SHA }}
+        run: test "$VERIFIED" = "$GITHUB_SHA"
         run: |
           set -euo pipefail
           python3 tools/release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
