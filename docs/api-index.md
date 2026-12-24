@@ -146,7 +146,7 @@ Every row corresponds to one `SUPPORT` entry in `mod/src/pure/support.rs`. `part
 | `fabric::PlayerBlockBreakEvents::{AFTER,CANCELED}` | `mod/src/interaction.rs` | stub | Listeners can be registered but are never called: the SDK pre-destruction hook does not establish the final outcome. |
 | `fabric::PlayerBlockBreakEvents::BEFORE` | `mod/src/interaction.rs` | partial | Server pre-destruction only, after earlier checks; does not observe earlier denials or expose the full Fabric context. |
 | `fabric::AttackBlockCallback` | `mod/src/interaction.rs` | partial | Server dig-start only, after reach and protection checks; no client callback or full Fabric result semantics. |
-| `fabric::UseEntityCallback / forge::PlayerInteractEvent::EntityInteract` | `mod/src/interaction.rs` | partial | The clicker is supplied on both sides when available; no nearby-player guess. FAIL denies the click; PASS continues listeners. |
+| `fabric::UseEntityCallback / forge::PlayerInteractEvent::EntityInteract` | `mod/src/interaction.rs` | partial | Local client player or server acting context; missing context yields None. Owner/guest identity unverified. FAIL denies the click; PASS continues listeners. |
 | `forge::RenderLivingEvent::Pre` | `mod/src/forge/render.rs` | partial | Per-instance state and cancellation; cancellation also removes name, shadow and leash. |
 | `entity_types::EntityTypeBuilder::template / fabric::FabricDefaultAttributeRegistry` | `mod/src/entity_types.rs` | partial | Generate living template content at build time; category, dimensions, behaviour and saves are inherited. |
 | `sleep_visual::set_sleeping_visual` | `mod/src/sleep_visual.rs` | partial | Client pose only for connected viewers; server sleep, beds and persistence are unchanged. |

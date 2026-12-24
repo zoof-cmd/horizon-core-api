@@ -70,7 +70,13 @@ impl Event<UseEntityCallbackFn> {
     /// Register a callback with the SDK's clicker, when available. No
     /// nearby-player guess is made.
     pub fn register_with_player(&self, callback: impl Fn(&mut HostSide, Option<PlayerRef>, &mut EntityInteractEvent<'_>) -> Option<InteractionResult> + Send + Sync + 'static) {
-        self.register(move |host, event| callback(host, event.player, event));
+        self.register(move |host, event| {
+            let actor = match host {
+                HostSide::Client(client) => client.local_player(),
+                HostSide::Server(server) => server.acting_player(),
+            };
+            callback(host, actor, event)
+        });
     }
 }
 
