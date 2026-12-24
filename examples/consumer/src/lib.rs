@@ -110,11 +110,11 @@ fn listen() {
         config_demo::tick(host);
         FABRIC_CLIENT.fetch_add(1, Relaxed);
     });
-    ServerPlayConnectionEvents::JOIN.register(|host, player, _| {
+    ServerPlayConnectionEvents::JOIN.register(|host, player, name| {
         reload_demo::join();
         config_demo::join();
         world_items_demo::join();
-        if let Err(error) = attachment_demo::join(host, player) {
+        if let Err(error) = attachment_demo::join(host, player, name) {
             let _ = host.messages().broadcast(Text::literal(format!("hca_consumer: attachment error {error:?}")));
         }
         if let Err(error) = saved_demo::join(host, player) {
